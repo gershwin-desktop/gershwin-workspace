@@ -6,6 +6,7 @@
 #import "GWInspectorViews.h"
 #import "GWCustomIcons.h"
 #import "GWLayoutHost.h"
+#import "GWNativeImage.h"
 #import "GWVolumePictures.h"
 
 /* The measures of the Info window: captions end 10 before the values, which
@@ -483,6 +484,13 @@ static NSImage *TextPagePreview(NSString *path)
   return image;
 }
 
+/* The pixels per point the application draws in (S-VIEW-329). */
+static CGFloat PreviewScale(void)
+{
+  double scale = [[GWSettings sharedSettings] scaleFactor];
+  return scale > 0 ? scale : 1.0;
+}
+
 NSImage *GWInspectorPreviewImage(GWItemInfo *info)
 {
   /* The provider of the column view's preview column (S-INSP-107).  A link
@@ -494,8 +502,7 @@ NSImage *GWInspectorPreviewImage(GWItemInfo *info)
      * wears a picture of its own (S-DESK-016, S-DESK-050). */
     NSImage *disk = GWVolumePictureForPath(path) ?: GWThemeHardDiskPicture();
     if (disk != nil) {
-      [disk setSize:NSMakeSize(128, 128)];
-      return disk;
+      return GWImageAtNativeSize(disk, 128, PreviewScale());
     }
   }
   NSString *kind = item.kindDescription;
@@ -509,11 +516,8 @@ NSImage *GWInspectorPreviewImage(GWItemInfo *info)
   NSImage *image = item != nil && item.kind != GWItemKindFolder
                        ? GWIconForItemShowingPreview(item, 128, YES)
                        : nil;
-  if (image == nil) {
-    /* The icon at its largest, so a folder is drawn crisply rather than a
-     * small one stretched. */
-    image = [[[NSWorkspace sharedWorkspace] iconForFile:path] copy];
-    [image setSize:NSMakeSize(128, 128)];
-  }
-  return image;
+  /* The picture that fits 128 points best, so a folder or an application is
+   * drawn from its large picture, not a small one stretched. */
+  return GWImageAtNativeSize(image ?: [[NSWorkspace sharedWorkspace] iconForFile:path], 128,
+                             PreviewScale());
 }

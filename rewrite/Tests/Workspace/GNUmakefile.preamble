@@ -154,7 +154,7 @@ t_OperationAlerts_OBJC_FILES += Support/OperationWordsShim.m Support/OperationWo
 # are the recording stand-in.
 t_InfoWindowSections_OBJC_FILES += Support/InfoWindowShim.m Support/OperationWordsShim.m \
   Support/OperationWordsStubs.m Support/InfoWindowStubs.m \
-  GWInteractionRules.m GWInspectorViews.m GWOpenWith.m \
+  GWInteractionRules.m GWInspectorViews.m GWNativeImage.m GWOpenWith.m \
   GWDiskRename.m GWCustomIcons.m \
   GWOperationsProgress.m GWLowDiskWarning.m
 Support/InfoWindowShim.m_FILE_FLAGS += -fobjc-arc
@@ -167,7 +167,7 @@ Support/InfoWindowShim.m_FILE_FLAGS += -fobjc-arc
 # like the application, with the same sources and stand-ins as above.
 t_InfoSummary_OBJC_FILES += Support/InfoSummaryShim.m Support/OperationWordsShim.m \
   Support/OperationWordsStubs.m Support/InfoWindowStubs.m \
-  GWInteractionRules.m GWInspectorViews.m \
+  GWInteractionRules.m GWInspectorViews.m GWNativeImage.m \
   GWOpenWith.m GWDiskRename.m GWCustomIcons.m \
   GWOperationsProgress.m GWLowDiskWarning.m
 Support/InfoSummaryShim.m_FILE_FLAGS += -fobjc-arc
@@ -178,7 +178,7 @@ Support/InfoSummaryShim.m_FILE_FLAGS += -fobjc-arc
 t_InfoWindowFollow_OBJC_FILES += Support/InspectorOwnerShim.m Support/InfoWindowShim.m \
   Support/OperationWordsShim.m Support/OperationWordsStubs.m Support/InfoWindowStubs.m \
   GWInspectorSummary.m GWInteractionRules.m \
-  GWInspectorViews.m GWOpenWith.m GWDiskRename.m \
+  GWInspectorViews.m GWNativeImage.m GWOpenWith.m GWDiskRename.m \
   GWCustomIcons.m GWOperationsProgress.m \
   GWLowDiskWarning.m
 Support/InspectorOwnerShim.m_FILE_FLAGS += -fobjc-arc
@@ -291,6 +291,10 @@ t_ViewGaps_OBJC_FILES += GWIconLayout.m GWColumnLayout.m \
 
 # (S-DESK-047) The menu bar's tree, from the command table as it is.
 t_MainMenu_OBJC_FILES += GWCommandTable.m
+# (S-INSP-107) The Info window's icon at its sharpest size, built in as it is,
+# with ARC like the application.
+t_NativeImage_OBJC_FILES += GWNativeImage.m
+../../Workspace/GWNativeImage.m_FILE_FLAGS += -fobjc-arc
 
 # (S-CORE-095 to S-CORE-097) The windows opened for a drag are closed by the
 # spring-loader as it is, with ARC like the application; the collection it
@@ -311,7 +315,7 @@ t_DesktopHit_OBJC_FILES += GWDesktopLayout.m GWDesktopBackground.m \
 t_InfoWindowOpen_OBJC_FILES += Support/InspectorOwnerShim.m Support/InfoWindowShim.m \
   Support/OperationWordsShim.m Support/OperationWordsStubs.m Support/InfoWindowStubs.m \
   GWInspectorSummary.m GWInteractionRules.m \
-  GWInspectorViews.m GWOpenWith.m GWDiskRename.m \
+  GWInspectorViews.m GWNativeImage.m GWOpenWith.m GWDiskRename.m \
   GWCustomIcons.m GWOperationsProgress.m \
   GWLowDiskWarning.m
 

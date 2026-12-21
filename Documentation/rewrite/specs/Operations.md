@@ -852,10 +852,16 @@ the user browses on.
   can be written.  Cards: none.  Test: unit `rewrite/Tests/Core/t_InspectorModel.m`.
 - **S-INSP-107** Preview shows the item's contents through the same
   provider as the column view's preview column (S-VIEW 3.3), or the item's
-  icon at 128 for what the provider cannot show.  A text file shows a small
+  icon at 128 for what the provider cannot show.  The icon is drawn from the
+  picture of the icon that fits 128 points best (the 128 pixel one of a
+  folder icon whose points are 48, the 256 pixel one on a display of two
+  pixels a point), pixel for pixel and on whole points, never a smaller
+  picture stretched; an icon that only has a small picture keeps its own
+  size and a large one is shrunk from its own pixels.  A text file shows a small
   white page with its first lines, and a link what it leads to.  The picture is rebuilt only
   when the item or its modification date changed, not on every refresh.
-  Cards: Q-A-0084.  Test: unit `rewrite/Tests/Core/t_InfoQuirks.m`.
+  Cards: Q-A-0084.  Test: unit `rewrite/Tests/Core/t_InfoQuirks.m`,
+  `rewrite/Tests/Workspace/t_NativeImage.m` (the picture chosen and its pixels).
 - **S-INSP-108** Ownership & Permissions shows "You can:" (Read & Write,
   Read only, Write only (Drop Box), No Access, for the current user), the
   owner and group names, and one pop-up each for Owner, Group and Others

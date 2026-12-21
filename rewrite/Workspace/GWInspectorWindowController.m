@@ -8,6 +8,7 @@
 #import "GWDiskRename.h"
 #import "GWInspectorViews.h"
 #import "GWLayoutHost.h"
+#import "GWNativeImage.h"
 #import "GWOperations.h"
 #import "GWOperationsQuestion.h"
 #import "GWVolumePictures.h"
@@ -73,7 +74,7 @@ static NSString *SectionTitle(NSUInteger index)
   NSString *_commentOnDisk;
   GWInspectorField *_nameField;
   GWInspectorField *_modeField;
-  NSImageView *_preview;
+  GWNativeImageView *_preview;
   NSString *_previewKey;
   GWSizeCounter *_counter;
   NSString *_folderSize;
@@ -453,9 +454,8 @@ static NSString *SectionTitle(NSUInteger index)
     return NSMaxY([_preview frame]) + 1;
   }
   _previewKey = key;
-  _preview = [[NSImageView alloc]
+  _preview = [[GWNativeImageView alloc]
       initWithFrame:NSMakeRect(Margin, BodyTop - 1, WindowWidth - 2 * Margin, 128)];
-  [_preview setImageScaling:NSScaleProportionally];
   [_preview setImage:GWInspectorPreviewImage(_info)];
   [body setSubviews:@[ _preview ]];
   return NSMaxY([_preview frame]) + 1;
