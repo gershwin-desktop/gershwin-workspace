@@ -66,12 +66,11 @@ WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 GS_WITH_ARC = 1
 ADDITIONAL_OBJCFLAGS += -Wall
 # WTP.h is the shared test protocol; the application implements it.
-ADDITIONAL_INCLUDE_DIRS += -I../Core/derived_src -I.. -I../../Tests/Contract
+ADDITIONAL_INCLUDE_DIRS += -I.. -I../../Tests/Contract
 ADDITIONAL_LIB_DIRS += -L../Core/GWCore.framework/Versions/Current \
 	-L../CoreServices/GWCoreServices.framework/Versions/Current
 ADDITIONAL_GUI_LIBS += -lGWCore -lGWCoreServices
 # The desktop and the Dock reach the window system through GWPlatform.
-ADDITIONAL_INCLUDE_DIRS += -I../Platform/derived_src
 ADDITIONAL_LIB_DIRS += -L../Platform/GWPlatform.framework/Versions/Current
 ADDITIONAL_GUI_LIBS += -lGWPlatform
 

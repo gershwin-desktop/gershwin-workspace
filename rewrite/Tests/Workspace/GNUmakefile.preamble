@@ -8,10 +8,6 @@
 # that it builds the same with the manual reference counting the
 # ObjectTesting macros use.
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace
-# The application's sources name the tree's frameworks as <GWCore/...> and
-# <GWPlatform/...>: their headers as built, so that nothing need be
-# installed first (the CI runs these before any install).
-ADDITIONAL_INCLUDE_DIRS += -I../../Core/derived_src -I../../Platform/derived_src
 ADDITIONAL_TOOL_LIBS += -lgnustep-gui
 
 # The tree's headers before installed ones.
