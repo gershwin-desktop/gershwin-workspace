@@ -71,6 +71,10 @@ int main(void)
   PASS([layout itemAtPoint:NSMakePoint(NSMidX(secondIcon), NSMidY(secondIcon))] == second,
        "another icon is hit on its own image");
   PASS(layout.lightNames, "names on the desktop are drawn light, with a shadow (S-DESK-025)");
+  /* The desktop window is never key while a folder window is, and AppKit hands a press on a
+   * window that is not key to the view only when the view takes the first mouse event. */
+  PASS([layout acceptsFirstMouse:nil],
+       "a press on the desktop reaches its icons while another window is key (S-DESK-004)");
   END_SET("S-DESK-032 S-DESK-025 Q-A-0196 Q-B-0203 hit testing on the desktop")
 
   [files removeItemAtPath:root error:NULL];

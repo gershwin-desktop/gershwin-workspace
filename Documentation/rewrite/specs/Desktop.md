@@ -72,6 +72,14 @@ Dock and the menu bar.
   the application or take the active window from another one.  Cards: none.
   Test: Workspace/t_DesktopStart.m (the click rule, GWDesktopEventActivates;
   the focus half is not unit: needs a live window server).
+  The desktop window lies at the desktop level and a click never makes it
+  key, so while a folder window or a panel is key every press on the desktop
+  is a first mouse event: the icon view takes it (`acceptsFirstMouse`), or the
+  icons would stop answering clicks, double clicks and drags as soon as the
+  first folder window is open.  Test: unit `Workspace/t_DesktopHit.m` (the
+  view takes the first mouse event) and `Contract/Shell/t_DesktopClicks.m`
+  (real pointer clicks select and open desktop icons while a folder window is
+  key).
 - **S-DESK-005** A press on the desktop puts away an open Dock stack
   (S-DOCK-047) and, through the desktop's own background click, clears the
   selection of spatial viewers; it leaves a name being edited alone.  Cards:

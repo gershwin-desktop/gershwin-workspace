@@ -66,6 +66,16 @@ static const CGFloat DesktopColumnWidth = 128;
   return self;
 }
 
+/* The desktop window lies below every other window and a click never makes
+ * it key (AppKit leaves windows of the desktop level alone), so while a
+ * folder window or a panel holds the key every press on the desktop is a
+ * first mouse event.  A view that declines it swallows the press: the icons
+ * would answer only until the first viewer opens (S-DESK-004). */
+- (BOOL)acceptsFirstMouse:(NSEvent *)event
+{
+  return YES;
+}
+
 - (void)setIconSize:(CGFloat)size
 {
   [(GWDesktopGrid *)self.grid setIconSize:size];
