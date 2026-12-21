@@ -28,7 +28,7 @@ int main(void)
     long values[2] = { 1, 2 };
     BOOL raised = NO;
 
-    START_SET("the stub window server")
+    START_SET("S-PLAT-801, S-PLAT-802 the stub window server")
     PASS(server != nil && server == [GWStubWindowServer sharedServer], "one shared stub");
     PASS(![server connected] && [server rootWindow] == 0 && [server windowIDForWindow:nil] == 0,
          "no display, no root, no windows");
@@ -82,7 +82,7 @@ int main(void)
       raised = YES;
     }
     PASS(!raised, "no stub call raises");
-    END_SET("the stub window server")
+    END_SET("S-PLAT-801, S-PLAT-802 the stub window server")
   }
   return 0;
 }
