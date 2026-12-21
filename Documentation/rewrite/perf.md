@@ -295,3 +295,30 @@ Fix: `GWFileCopier.m` drops the source's pages only when its mtime is more
 than `GWSourceCleanAfterSeconds` (60) old (`GWSourceCacheMayBeDropped`,
 unit-tested in `t_Destination.m`).  After (5 runs): old 236 ms wall / 140
 cpu, new 233 / 110 (bytes_ms 233 against 236), wall ratio 0.99.
+
+## 2026-12-21 - rewrite at c294f762, all scenarios
+
+`Tools/ab/run perf --app both --runs 5`, median of 5 runs, scale 1.0.
+
+| scenario | old wall ms | old cpu ms | old rss MB | new wall ms | new cpu ms | new rss MB | wall ratio |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| cold_start | 237 | 170 | 88 | 238 | 150 | 74 | 1.00 |
+| open_10k | 1454 | 1300 | 215 | 665 | 490 | 106 | 0.46 |
+| live_resize | 1321 | 210 | 215 | 1127 | 30 | 106 | 0.85 |
+| scroll_10k | 1576 | 1280 | 215 | 1675 | 1320 | 106 | 1.06 |
+| select_all_10k | 333 | 80 | 215 | 232 | 60 | 106 | 0.70 |
+| get_info_10k | 388 | 250 | 215 | 285 | 260 | 123 | 0.73 |
+| copy_1k | 919 | 980 | 223 | 337 | 220 | 123 | 0.37 |
+| copy_large | 283 | 160 | 223 | 234 | 100 | 124 | 0.83 |
+| close_10k | 546 | 230 | 225 | 389 | 20 | 123 | 0.71 |
+| search_10k | 1120 | 1060 | 268 | 1019 | 340 | 138 | 0.91 |
+
+Notes:
+
+- `scroll_10k` is the only scenario above 1.0, as in the 4e672494 run: the
+  wall is mostly the 1.6 s of wheel pacing (send_ms 1571 old, 1575 new) and
+  the cpu is within 3%.  Both apps spend about 1.3 s of cpu on the wheel
+  events, which is worth profiling on its own.
+- One `live_resize` run of the new app took 5.1 s (cpu 4.9 s); the other
+  four took 1.1 to 1.4 s.  Not reproduced yet.
+- The new app uses about half the memory in every scenario after the open.
