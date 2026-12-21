@@ -538,8 +538,8 @@ thumbnails and their store.
   with its content size divided by the scale factor while the origin is
   left alone; a value in device pixels is not treated as points.  Cards:
   Q-C-0203 (isolate-external, libs-gui draft G1).  Test: unit
-  `rewrite/Tests/Core/t_LookInsideModel.m` (the frame rule; the scale factor
-  needs a window).
+  `rewrite/Tests/Core/t_LookInsideModel.m` (the frame rule) and
+  `rewrite/Tests/Workspace/t_WindowPlace.m` (`GWWindowPlaceScaled`, at 2.0).
 - **S-LOOK-010** Closing the panel stops all its background work (a folder
   size sum, page rendering, a playing sound) and releases its views.  Cards:
   Q-C-0208.  Test: unit `rewrite/Tests/Workspace/t_LookInsideFacts.m` (the folder size sum is dropped when the view leaves; stopping a playing sound is not covered).

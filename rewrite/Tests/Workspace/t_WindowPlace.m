@@ -4,7 +4,8 @@
  */
 
 /* Where the Info windows and the progress window open (S-INSP-003,
- * S-OPS-202). */
+ * S-OPS-202), and how a stored viewer and preview window fit the screen
+ * (Q-C-0104, Q-C-0203). */
 
 #include "GWWindowPlace.h"
 #import "Testing.h"
@@ -45,6 +46,28 @@ int main(void)
   PASS(NSEqualRects(r, NSMakeRect(270, 620, 460, 100)),
        "with nothing stored it is centred near the top");
   END_SET("S-OPS-202 progress window placement")
+
+  START_SET("Q-C-0104 fitting to the screen")
+  NSRect inside = NSMakeRect(100, 100, 400, 300);
+  PASS(NSEqualRects(GWWindowPlaceFit(inside, visible, 24), inside), "a rectangle inside is kept")
+  NSRect high = GWWindowPlaceFit(NSMakeRect(100, 700, 400, 300), visible, 24);
+  PASS(NSMaxY(high) + 24 <= NSMaxY(visible) && NSHeight(high) == 300,
+       "a window hanging off the top is moved down so that its title bar is on the screen")
+  NSRect big = GWWindowPlaceFit(NSMakeRect(0, 0, 2000, 800), visible, 24);
+  PASS(NSWidth(big) == 1000 && NSHeight(big) == 776 && NSMaxY(big) + 24 <= NSMaxY(visible),
+       "shrunk when larger than the screen, the title bar counted")
+  NSRect side = GWWindowPlaceFit(NSMakeRect(800, -50, 400, 300), visible, 24);
+  PASS(NSMaxX(side) == 1000 && NSMinY(side) == 0, "moved in from the right and bottom edges")
+  END_SET("Q-C-0104 fitting to the screen")
+
+  START_SET("Q-C-0203 content size at a scale factor")
+  NSRect scaled = GWWindowPlaceScaled(NSMakeRect(40, 30, 800, 600), 2.0);
+  PASS(NSEqualSizes(scaled.size, NSMakeSize(400, 300)), "the size is divided by 2.0")
+  PASS(NSEqualPoints(scaled.origin, NSMakePoint(40, 30)), "the origin is not")
+  PASS(NSEqualRects(GWWindowPlaceScaled(NSMakeRect(40, 30, 800, 600), 1.0),
+                    NSMakeRect(40, 30, 800, 600)),
+       "at 1.0 nothing changes")
+  END_SET("Q-C-0203 content size at a scale factor")
 
   [pool release];
   return 0;

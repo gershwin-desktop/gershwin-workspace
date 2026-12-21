@@ -23,6 +23,7 @@
 #import "GWTopSeparator.h"
 #import "GWViewOptionsPanel.h"
 #import "GWViewerEffects.h"
+#import "GWWindowPlace.h"
 #import <GWPlatform/GWMonitors.h>
 #import <GWPlatform/GWShellPaths.h>
 #import <GWPlatform/GWWindowServer.h>
@@ -42,6 +43,9 @@ static NSString *const BarsChangedNotification = @"GWViewerBarsChanged";
 /* Measured on the old app's window (S-VIEW-347). */
 static const CGFloat ToolbarHeight = 41;
 static const CGFloat StatusHeight = 17;
+/* The viewer window's style, shared by its creation and its fit to the screen. */
+static const NSUInteger ViewerStyleMask =
+    NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask | NSResizableWindowMask;
 static const CGFloat PathBarHeight = 30;
 static const CGFloat SidebarWidth = 166;
 static const CGFloat PreviewWidth = 288; /* (T-035) S-LOOK-200 */
@@ -128,8 +132,7 @@ static BOOL GlobalFlag(NSString *key)
   }
   NSWindow *window =
       [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 300)
-                                  styleMask:NSTitledWindowMask | NSClosableWindowMask |
-                                            NSMiniaturizableWindowMask | NSResizableWindowMask
+                                  styleMask:ViewerStyleMask
                                     backing:NSBackingStoreBuffered
                                       defer:NO];
   /* ARC owns the window; closing must not release it a second time. */
@@ -237,13 +240,12 @@ static BOOL GlobalFlag(NSString *key)
 - (NSRect)frameOnScreen:(NSRect)rect
 {
   /* Moved in from edges it hangs over, shrunk only when larger than the
-   * screen (S-VIEW-330). */
-  NSRect screen = [[NSScreen mainScreen] visibleFrame];
-  rect.size.width = MIN(NSWidth(rect), NSWidth(screen));
-  rect.size.height = MIN(NSHeight(rect), NSHeight(screen));
-  rect.origin.x = MIN(MAX(NSMinX(rect), NSMinX(screen)), NSMaxX(screen) - NSWidth(rect));
-  rect.origin.y = MIN(MAX(NSMinY(rect), NSMinY(screen)), NSMaxY(screen) - NSHeight(rect));
-  return rect;
+   * screen including its title bar (S-VIEW-330, Q-C-0104). */
+  /* Measured on the class: before setWindow: there is no window to ask, and
+   * -window would try to load one. */
+  CGFloat titleBar =
+      NSHeight([NSWindow frameRectForContentRect:rect styleMask:ViewerStyleMask]) - NSHeight(rect);
+  return GWWindowPlaceFit(rect, [[NSScreen mainScreen] visibleFrame], titleBar);
 }
 
 /* A legacy fwi0 rectangle counts from the top of the screen, y down. */

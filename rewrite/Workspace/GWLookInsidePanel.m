@@ -6,6 +6,7 @@
 #import "GWLookInsidePanel.h"
 #import "GWLayoutHost.h"
 #import "GWLookInsidePreview.h"
+#import "GWWindowPlace.h"
 #import <GWPlatform/GWPlatform.h>
 
 static NSString *const FrameSizeKey = @"GWLookInsideFrameSize";
@@ -324,6 +325,7 @@ static GWLookInsidePanel *SharedPanel;
   NSRect content = GWLookInsidePanelFrame(usable, stored);
   /* The size is content size in points; the origin is left alone by the
    * scale factor (S-LOOK-009, Q-C-0203). */
+  content = GWWindowPlaceScaled(content, [window userSpaceScaleFactor]);
   [window setFrame:[window frameRectForContentRect:content] display:NO];
   _open = YES;
   _fullScreen = NO;

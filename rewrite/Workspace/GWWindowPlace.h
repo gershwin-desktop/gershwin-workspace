@@ -45,3 +45,29 @@ static inline NSRect GWProgressPanelFrame(NSRect frame, BOOL hasStored, NSPoint 
   frame.origin.y = NSMaxY(visible) - 80 - NSHeight(frame);
   return frame;
 }
+
+/* A stored content rectangle fitted to the screen's visible frame
+ * (S-VIEW-330, Q-C-0104).  The title bar hangs above the content, so it
+ * counts against the area: the rectangle is shrunk only when content plus
+ * title bar is larger than the area, and moved in from the edges it hangs
+ * over. */
+static inline NSRect GWWindowPlaceFit(NSRect content, NSRect visible, CGFloat titleBar)
+{
+  visible.size.height -= titleBar;
+  content.size.width = MIN(NSWidth(content), NSWidth(visible));
+  content.size.height = MIN(NSHeight(content), NSHeight(visible));
+  content.origin.x = MIN(MAX(NSMinX(content), NSMinX(visible)), NSMaxX(visible) - NSWidth(content));
+  content.origin.y =
+      MIN(MAX(NSMinY(content), NSMinY(visible)), NSMaxY(visible) - NSHeight(content));
+  return content;
+}
+
+/* A content rectangle measured in device pixels as the toolkit wants it at a
+ * scale factor (S-LOOK-009, Q-C-0203): the toolkit multiplies the size by
+ * the factor, so the size is divided by it; the origin is passed on as is. */
+static inline NSRect GWWindowPlaceScaled(NSRect pixels, CGFloat scale)
+{
+  pixels.size.width /= scale;
+  pixels.size.height /= scale;
+  return pixels;
+}

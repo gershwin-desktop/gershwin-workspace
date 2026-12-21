@@ -1061,8 +1061,9 @@ is persisted; everything else is shared.
   closing and reopening never makes the window drift or grow.  Only a mapped,
   framed window is saved.  A stored rectangle is moved in from the screen
   edges it hangs over and shrunk only when larger than the screen including
-  its title bar.  Cards: Q-C-0100, Q-C-0101, Q-C-0104, Q-C-0071.  Test:
-  Viewers/t_ViewStateStore.m (Q-C-0071, Q-C-0100), `Tests/window_placement.uitest`.
+  its title bar (`GWWindowPlaceFit`).  Cards: Q-C-0100, Q-C-0101, Q-C-0104,
+  Q-C-0071.  Test: Viewers/t_ViewStateStore.m (Q-C-0071, Q-C-0100),
+  `rewrite/Tests/Workspace/t_WindowPlace.m` (Q-C-0104), `Tests/window_placement.uitest`.
 - **S-VIEW-331** The same folder opens at the same frame on every open of a
   session, including the first.  Frame extents come from the window manager's
   live `_NET_FRAME_EXTENTS` after framing; when it has not set them (zeros)
