@@ -134,9 +134,10 @@ int main(void)
 
     [client waitUntilIdle:10.0];
     [client.app setFrame:@"{{20, 20}, {200, 150}}" ofWindow:vn];
-    ShSh([NSString stringWithFormat:@"DISPLAY=%@; export DISPLAY; xdotool mousemove 300 300 click 1",
-                                    ShDisplay()],
-         NULL);
+    ShSh(
+        [NSString stringWithFormat:@"DISPLAY=%@; export DISPLAY; xdotool mousemove 300 300 click 1",
+                                   ShDisplay()],
+        NULL);
     [NSThread sleepForTimeInterval:1.0];
     [client waitUntilIdle:10.0];
     PASS(Enabled(client, @"File > Close Window"),
