@@ -125,6 +125,65 @@ int main(void)
            "moving away fast: rarely");
     }
     END_SET("Dock pointer reading (S-PLAT-402)")
+
+    START_SET("stored window geometry (S-VIEW-329)")
+    {
+      /* Finder 10.6.8, evidence E7: content bounds {l, t, r, b} on a 768 high
+       * screen are WindowBounds {{l, 768 - b}, {r - l, (b - t) + 22}}. */
+      NSRect content = GWContentRectFromStoredBounds(NSMakeRect(200, 168, 500, 422), 1);
+      PASS(NSEqualRects(content, NSMakeRect(200, 168, 500, 400)),
+           "WindowBounds {{200, 168}, {500, 422}} is a 500 x 400 content rect");
+      PASS(NSEqualRects(GWStoredBoundsFromContentRect(NSMakeRect(200, 168, 500, 400), 1),
+                        NSMakeRect(200, 168, 500, 422)),
+           "a content rect stores 22 points taller, same origin");
+      /* AppleScript content bounds (left, top, right, bottom), screen 768. */
+      static const int e7[4][4] = {
+        { 200, 200, 700, 600 }, { 100, 390, 600, 668 }, { 50, 140, 450, 368 }, { 300, 90, 900, 468 }
+      };
+      static const int e7stored[4][4] = { { 200, 168, 500, 422 },
+                                          { 100, 100, 500, 300 },
+                                          { 50, 400, 400, 250 },
+                                          { 300, 300, 600, 400 } };
+      for (int i = 0; i < 4; i++) {
+        NSRect fromBounds = GWContentRectFromStoredBounds(
+            NSMakeRect(e7stored[i][0], e7stored[i][1], e7stored[i][2], e7stored[i][3]), 1);
+        NSRect fromScript =
+            NSMakeRect(e7[i][0], 768 - e7[i][3], e7[i][2] - e7[i][0], e7[i][3] - e7[i][1]);
+        PASS(NSEqualRects(fromBounds, fromScript), "E7 row %d: stored record <-> content bounds",
+             i);
+      }
+      /* E30 c1: fwi0 top 575, left 10, bottom 728, right 1014 with bwsp
+       * {{10, 40}, {1004, 175}} on a 768 high screen are one content rect. */
+      NSRect legacy = NSMakeRect(10, 575, 1004, 153);
+      NSRect fromLegacy = GWContentRectFromLegacyRect(legacy, 768, 1);
+      NSRect fromBounds = GWContentRectFromStoredBounds(NSMakeRect(10, 40, 1004, 175), 1);
+      PASS(NSEqualRects(fromLegacy, NSMakeRect(10, 40, 1004, 153)), "fwi0 counts from the top");
+      PASS(NSEqualRects(fromLegacy, fromBounds),
+           "E30 c1: fwi0 and bwsp name the same content rect");
+      PASS(NSEqualRects(GWLegacyRectFromContentRect(fromBounds, 768, 1), legacy),
+           "a content rect writes back the fwi0 rect");
+      /* Frames are device pixels, the store points. */
+      NSRect px = NSMakeRect(300, 150, 750, 600);
+      NSRect stored = GWStoredBoundsFromContentRect(px, 1.5);
+      PASS(NSEqualRects(stored, NSMakeRect(200, 100, 500, 422)), "pixels become points at 1.5");
+      PASS(NSEqualRects(GWContentRectFromStoredBounds(stored, 1.5), px), "and back without drift");
+      NSRect twice = GWContentRectFromStoredBounds(GWStoredBoundsFromContentRect(px, 1.5), 1.5);
+      PASS(NSEqualRects(GWStoredBoundsFromContentRect(twice, 1.5), stored),
+           "a second trip is stable");
+      NSRect odd = NSMakeRect(101, 53, 777, 433);
+      NSRect once = GWContentRectFromStoredBounds(GWStoredBoundsFromContentRect(odd, 1.5), 1.5);
+      NSRect again = GWContentRectFromStoredBounds(GWStoredBoundsFromContentRect(once, 1.5), 1.5);
+      PASS(NSEqualRects(once, again),
+           "a size that is no whole number of points settles after one trip");
+      PASS(NSEqualRects(GWLegacyRectFromContentRect(px, 1152, 1.5), NSMakeRect(200, 268, 500, 400)),
+           "fwi0 in points at 1.5 on a 1152 pixel high screen");
+      PASS(NSEqualRects(GWContentRectFromLegacyRect(NSMakeRect(200, 268, 500, 400), 1152, 1.5), px),
+           "and back");
+      PASS(NSEqualRects(GWContentRectFromStoredBounds(NSMakeRect(1, 2, 3, 4), 0),
+                        NSMakeRect(1, 2, 3, -18)),
+           "an unusable scale counts as 1");
+    }
+    END_SET("stored window geometry (S-VIEW-329)")
   }
   return 0;
 }

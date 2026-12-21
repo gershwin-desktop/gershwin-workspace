@@ -196,6 +196,8 @@ static NSNumber *NumberOf(NSWindow *window)
   [d setObject:[self kindOfWindow:window viewer:viewer] forKey:WTPWindowKind];
   [d setObject:[window title] ?: @"" forKey:WTPWindowTitle];
   [d setObject:NSStringFromRect([window frame]) forKey:WTPWindowFrame];
+  [d setObject:NSStringFromRect([window contentRectForFrameRect:[window frame]])
+        forKey:WTPWindowContentRect];
   [d setObject:@(viewer.spatial) forKey:WTPWindowSpatial];
   [d setObject:@([window isKeyWindow]) forKey:WTPWindowKey];
   [d setObject:@([window isMainWindow]) forKey:WTPWindowMain];

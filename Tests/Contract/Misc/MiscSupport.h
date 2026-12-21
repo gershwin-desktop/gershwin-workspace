@@ -133,6 +133,16 @@ static inline NSRect MSFrameOf(NSDictionary *d, NSString *key)
   return NSRectFromString([d objectForKey: key]);
 }
 
+/* The window without title bar and border; the old application does not
+ * report it, so its frame stands in (and fails Finder's rule, which the
+ * test states with WTP_PASS_FIXED). */
+static inline NSRect MSContentOf(NSDictionary *d)
+{
+  NSString *content = [d objectForKey: WTPWindowContentRect];
+
+  return NSRectFromString(content != nil ? content : [d objectForKey: WTPWindowFrame]);
+}
+
 /* A valid w x h 8-bit RGB PNG with a gradient, deflated with stored blocks
  * so no compressor is needed. */
 static inline uint32_t MSCrc32(const unsigned char *p, size_t n, uint32_t crc)

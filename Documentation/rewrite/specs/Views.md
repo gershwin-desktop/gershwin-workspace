@@ -1047,16 +1047,30 @@ is persisted; everything else is shared.
   written.  Records Workspace does not own survive.  Cards: Q-C-0014,
   Q-C-0020, Q-C-0033, Q-C-0034, Q-C-0036, Q-C-0044, Q-C-0244.  Test:
   Misc/t_DSStoreState.m, Items/t_StoreCarry.m.
-- **S-VIEW-329** The stored `WindowBounds` is the whole window with the
-  title bar included: origin bottom left, y up, height including the 22
-  point title bar, in points, whereas frames inside the app are device
-  pixels under the GNUstep scale factor.  One conversion in the Platform
-  layer serves read and write at every scale factor.  The path bar and
-  status bar flags are snapshots (S-VIEW-316).  Cards: Q-C-0013, Q-C-0021,
-  Q-C-0022.  Not built as written: the contract (Q-C-0027, Q-C-0069 in
-  Misc/t_DSStoreState.m and Viewers/t_ViewStateStore.m, which the old app
-  passes) takes the stored size as the window frame's size, with no title
-  bar added or removed; a conversion needs a decision against those tests.
+- **S-VIEW-329** The stored window geometry is Finder's, measured on a real
+  Finder 10.6.8 (evidence E7, E30): `WindowBounds` is `{{x, y}, {w, h}}` in
+  points, origin bottom left of the screen, y up, where the origin and width
+  are those of the window's content rectangle and the height is the content
+  height plus 22, Finder's own title bar, a constant of the format that is
+  not the title bar of this window manager (content 500 x 400 is stored as
+  500 x 422).  The legacy `fwi0` rectangle and the folder's FinderInfo
+  `frRect` hold the same content rectangle as int16 top, left, bottom, right
+  counted from the top of the screen, y down (E30 c1: fwi0 575, 10, 728, 1014
+  and `WindowBounds` `{{10, 40}, {1004, 175}}` on a 768 high screen).  Frames
+  inside the app are device pixels under the GNUstep scale factor, the store
+  holds points.  One pure conversion in the Platform layer
+  (`GWContentRectFromStoredBounds`, `GWStoredBoundsFromContentRect`,
+  `GWContentRectFromLegacyRect`, `GWLegacyRectFromContentRect` in
+  `GWGeometry`) serves every read and write at every scale factor: restore
+  turns the record into a content rectangle and gives it the real frame
+  extents of the window manager (S-VIEW-330); save measures the content
+  rectangle and converts it, rounding to whole points, so a trip settles
+  after one round and never drifts.  The path bar and status bar flags are
+  snapshots (S-VIEW-316).  Cards: Q-C-0013, Q-C-0021, Q-C-0022, Q-C-0027,
+  Q-C-0069.  Test: unit `rewrite/Tests/Platform/t_Geometry.m`, contract
+  Misc/t_DSStoreState.m and Viewers/t_ViewStateStore.m, which state the
+  content size (the old application takes the stored size as its frame and
+  fails them as a known bug).
 - **S-VIEW-330** What is persisted is the content rectangle (without title bar
   and border), measured from the real window geometry, not a tracked frame
   that can be a few pixels off; restore adds the real frame extents so that

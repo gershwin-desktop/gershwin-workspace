@@ -77,17 +77,19 @@ int main(void)
       VTouch(k1b, @"a.txt");
       [fixture writeToFile: [parent stringByAppendingPathComponent: kStore] atomically: NO];
       w = VOpen(client, k1, YES);
-      f = VFrame(client, w);
-      PASS(fabs(f.size.width - 500) <= 2 && fabs(f.size.height - 422) <= 2,
-           "Q-C-0069 a browsing window takes the bounds recorded in the parent's store (%s)",
-           WTPStr(NSStringFromRect(f)))
+      f = VContent(client, w);
+      /* Finder wrote 500 x 422: the window is 22 points taller than its
+       * content (S-VIEW-329, evidence E7), so the content is 500 x 400. */
+      WTP_PASS_FIXED(fabs(f.size.width - 500) <= 2 && fabs(f.size.height - 400) <= 2, "Q-C-0069",
+                     "a browsing window takes the bounds recorded in the parent's store (%s)",
+                     WTPStr(NSStringFromRect(f)));
       VClose(client, w);
 
       /* The same folder opened spatially. */
       w = VOpenSpatial(client, k1);
-      f = VFrame(client, w);
-      PASS(fabs(f.size.width - 500) <= 2 && fabs(f.size.height - 422) <= 2,
-           "Q-C-0069 a spatial window takes them as well (%s)", WTPStr(NSStringFromRect(f)))
+      f = VContent(client, w);
+      WTP_PASS_FIXED(fabs(f.size.width - 500) <= 2 && fabs(f.size.height - 400) <= 2, "Q-C-0069",
+                     "a spatial window takes them as well (%s)", WTPStr(NSStringFromRect(f)));
       VCloseAllUnder(client, root);
 
       /* A store written by the application for another frame replaces the
@@ -95,6 +97,7 @@ int main(void)
       w = VOpen(client, k1b, YES);
       [client.app setFrame: NSStringFromRect(NSMakeRect(60, 100, 420, 300)) ofWindow: w];
       [client waitUntilIdle: 20.0];
+      f = VContent(client, w);
       VFocus(client, w);
       VMenu(client, @"View > as List");
       VClose(client, w);
@@ -102,10 +105,12 @@ int main(void)
       PASS([appStore length] > 0, "Q-C-0083 the application wrote a store into the parent folder")
       [appStore writeToFile: [parent stringByAppendingPathComponent: kStore] atomically: NO];
       w = VOpen(client, k1, YES);
-      f = VFrame(client, w);
-      PASS(fabs(f.size.width - 420) <= 2 && fabs(f.size.height - 300) <= 2,
-           "Q-C-0069 the store is read again before the folder is shown again (%s)",
-           WTPStr(NSStringFromRect(f)))
+      /* The content size set before saving comes back: the record holds
+       * the content plus 22 points and restore adds the real extents. */
+      PASS(fabs(VContent(client, w).size.width - f.size.width) <= 2
+               && fabs(VContent(client, w).size.height - f.size.height) <= 2,
+           "Q-C-0069 the store is read again before the folder is shown again (%s vs %s)",
+           WTPStr(NSStringFromRect(VContent(client, w))), WTPStr(NSStringFromRect(f)))
       VClose(client, w);
     }
 

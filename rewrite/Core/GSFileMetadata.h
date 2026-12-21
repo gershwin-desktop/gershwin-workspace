@@ -232,7 +232,9 @@ typedef NS_ENUM(NSInteger, GSFileLabel) {
 /** Set the per-folder view style from a `vstl` 4-char code. */
 - (void)setViewStyleCodeForDirectory:(NSString *)code;
 
-/** Per-folder window bounds (frRect), or NSZeroRect when unset. */
+/** Per-folder window bounds (frRect), or NSZeroRect when unset: the window's
+ * content rectangle, origin (left, top), top-left counting, in points; convert
+ * with GWContentRectFromLegacyRect (S-VIEW-329). */
 - (NSRect)windowBoundsForDirectory;
 
 /** Set the per-folder window bounds (frRect). */

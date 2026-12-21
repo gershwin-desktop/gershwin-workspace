@@ -185,10 +185,13 @@ int main(void)
                                                  viewStyle: @"icnv"],
                   nil]);
     w = MSOpen(client, root, YES, &win);
-    fr = MSFrameOf(w, WTPWindowFrame);
-    PASS(w != nil && fr.size.width == 480 && fr.size.height == 360,
-         "Q-C-0027 bwsp decides the window size although fwi0 is present (%s)",
-         WTPStr([w objectForKey: WTPWindowFrame]))
+    fr = MSContentOf(w);
+    /* Finder's rule (S-VIEW-329, evidence E7): the stored height is the
+     * content height plus its 22 point title bar. */
+    WTP_PASS_FIXED(w != nil && fr.size.width == 480 && fr.size.height == 360 - 22, "Q-C-0027",
+                   "bwsp decides the content size although fwi0 is present, 480 x 338 for "
+                   "WindowBounds 480 x 360 (%s)",
+                   WTPStr([w objectForKey: WTPWindowContentRect]));
     [client.app closeWindow: win];
     [client waitUntilIdle: 30.0];
 
@@ -199,12 +202,46 @@ int main(void)
                                                                      rect: NSMakeRect(10, 20, 300, 400)
                                                                 viewStyle: @"icnv"]]);
     w = MSOpen(client, root, YES, &win);
-    fr = MSFrameOf(w, WTPWindowFrame);
-    PASS(w != nil && fr.origin.x == 10,
-         "Q-C-0027 fwi0 alone is still read (%s)", WTPStr([w objectForKey: WTPWindowFrame]))
+    fr = MSContentOf(w);
+    /* fwi0 is the content rectangle itself, counted from the top. */
+    WTP_PASS_FIXED(w != nil && fr.origin.x == 10 && fr.size.width == 300 && fr.size.height == 400,
+                   "Q-C-0027", "fwi0 alone is still read as a content rectangle (%s)",
+                   WTPStr([w objectForKey: WTPWindowContentRect]));
     [client.app closeWindow: win];
     [client waitUntilIdle: 30.0];
   END_SET("Q-C-0027 modern records win over legacy ones")
+
+  START_SET("S-VIEW-329 the stored window record follows Finder's formula")
+    NSString *root;
+    NSNumber *win = nil;
+    NSDictionary *w, *bwsp;
+    NSRect content, stored;
+
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    root = MSFreshRoot(@"dsformula");
+    MSWriteFile(root, @"a.txt", @"x");
+    seedStore(root, [NSArray arrayWithObject:
+                                 plistRec(@"bwsp", [NSDictionary dictionaryWithObjectsAndKeys:
+                                                                     @"{{100, 120}, {480, 382}}",
+                                                                     @"WindowBounds", nil])]);
+    w = MSOpen(client, root, YES, &win);
+    content = MSContentOf(w);
+    [client.app performMenuItem: @"View > as List"];
+    [client waitUntilIdle: 30.0];
+    [client.app closeWindow: win];
+    [client waitUntilIdle: 30.0];
+    bwsp = MSPlistRecord(root, @"bwsp");
+    stored = NSRectFromString([bwsp objectForKey: @"WindowBounds"]);
+    /* The record is the measured content rectangle, taller by 22 points. */
+    WTP_PASS_FIXED(stored.origin.x == content.origin.x && stored.origin.y == content.origin.y
+                       && stored.size.width == content.size.width
+                       && stored.size.height == content.size.height + 22,
+                   "S-VIEW-329", "WindowBounds written back is the content rectangle plus 22 (%s vs %s)",
+                   WTPStr([bwsp objectForKey: @"WindowBounds"]), WTPStr(NSStringFromRect(content)));
+  END_SET("S-VIEW-329 the stored window record follows Finder's formula")
 
   START_SET("Q-C-0037 / Q-C-0044 what the application writes")
     NSString *root;

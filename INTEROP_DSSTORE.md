@@ -14,6 +14,13 @@ what Finder reads and writes on disk.
 | Per-folder view style (`vstl`) | **NOT honored by 10.6** | Correctly encoded + round-trips in Gershwin, but 10.6 Finder ignores it (shows icon view regardless; see below). |
 | Window geometry (`bwsp`/`fwi0`) | **NOT honored by 10.6** | Correctly encoded + round-trips in Gershwin, but 10.6 Finder ignores it (uses default window bounds). |
 
+> Update: a later run against a real Finder 10.6.8 (`Documentation/interop/evidence.md`
+> E7, E30) shows the window records ARE honored.  `bwsp` `WindowBounds` is
+> `{{x, y}, {w, h}}` in points, origin bottom left, with `h` = content height
+> + 22 (Finder's title bar); legacy `fwi0` and `frRect` are the content rect as
+> top, left, bottom, right from the top of the screen.  The rows above that say
+> "NOT honored" predate this and are superseded for window geometry.
+
 ## Forward: Mac -> Gershwin (verified)
 
 Captured `ds_icon.DS_Store` from a real Finder session (four files dragged to

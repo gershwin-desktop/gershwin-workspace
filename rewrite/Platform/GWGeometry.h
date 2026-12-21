@@ -54,6 +54,29 @@ NSRect GWMonitorRectOnRoot(NSRect crtc, NSSize rootSize);
  * its neighbours' space. */
 void GWStrutForBar(NSRect barRect, NSSize rootSize, GWScreenEdge edge, long strut[12]);
 
+/* S-VIEW-329: the geometry a folder's window is stored with, measured on
+ * Finder 10.6.8 (evidence E7, E30).  The record is in points; frames in this
+ * application are device pixels, so every conversion takes the scale factor
+ * (a value of zero or less counts as 1).  Results are whole numbers: whole
+ * points for the record, whole pixels for the content rectangle, so a trip
+ * through the record settles after one round and then never drifts.
+ *
+ * The content rectangle is the window without title bar and border, origin
+ * bottom left of the screen, y up, in pixels.  The `bwsp` `WindowBounds`
+ * rectangle has the same origin and width, and is 22 points taller: the
+ * height of Finder's own title bar, a constant of the format that has
+ * nothing to do with the title bar of this window manager.  The legacy
+ * `fwi0` rectangle and the folder's FinderInfo `frRect` (top, left, bottom,
+ * right) name the same content rectangle counted from the top of the
+ * screen, y down; they are passed as origin (left, top) and size, in
+ * points, and screenHeight is the screen's height in pixels. */
+extern const CGFloat GWStoredTitleBarHeight;
+
+NSRect GWContentRectFromStoredBounds(NSRect stored, CGFloat scale);
+NSRect GWStoredBoundsFromContentRect(NSRect content, CGFloat scale);
+NSRect GWContentRectFromLegacyRect(NSRect legacy, CGFloat screenHeight, CGFloat scale);
+NSRect GWLegacyRectFromContentRect(NSRect content, CGFloat screenHeight, CGFloat scale);
+
 /* S-PLAT-309: the nine values of the birth animation property: the source
  * rectangle (at least 16 by 16, grown about its centre), the target
  * rectangle, both x, y, width, height in root pixels, and the type.  The

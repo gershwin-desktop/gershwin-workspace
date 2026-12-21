@@ -46,6 +46,8 @@
 #define WTPWindowKind @"kind"             /* see WTPKind* */
 #define WTPWindowTitle @"title"           /* NSString */
 #define WTPWindowFrame @"frame"           /* NSString */
+#define WTPWindowContentRect @"contentRect" /* NSString: the frame without title bar and border;
+                                                 absent in the old application */
 #define WTPWindowPath @"path"             /* folder shown, viewers only */
 #define WTPWindowViewType @"viewType"     /* see WTPViewType*, viewers only */
 #define WTPWindowSpatial @"spatial"       /* BOOL: spatial (no toolbar) window */

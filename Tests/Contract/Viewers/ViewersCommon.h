@@ -117,6 +117,16 @@ static inline NSRect VFrame(WTPClient *c, NSNumber *n)
   return NSRectFromString([VWin(c, n) objectForKey: WTPWindowFrame]);
 }
 
+/* The window without title bar and border.  The old application does not
+ * report it, so its frame stands in; a test that needs the content rect then
+ * measures a bug of that application, which it states with WTP_PASS_FIXED. */
+static inline NSRect VContent(WTPClient *c, NSNumber *n)
+{
+  NSString *content = [VWin(c, n) objectForKey: WTPWindowContentRect];
+
+  return content != nil ? NSRectFromString(content) : VFrame(c, n);
+}
+
 static inline void VClose(WTPClient *c, NSNumber *n)
 {
   if (n != nil && VWin(c, n) != nil)

@@ -47,6 +47,49 @@ NSRect GWScreenRectFromRootRect(NSRect rootRect, CGFloat rootHeight, CGFloat sca
   return scaled(GWFlipRect(rootRect, rootHeight), 1.0 / scale);
 }
 
+const CGFloat GWStoredTitleBarHeight = 22;
+
+static CGFloat usableScale(CGFloat scale)
+{
+  return scale > 0 ? scale : 1;
+}
+
+NSRect GWContentRectFromStoredBounds(NSRect stored, CGFloat scale)
+{
+  scale = usableScale(scale);
+  return NSMakeRect(round(stored.origin.x * scale), round(stored.origin.y * scale),
+                    round(stored.size.width * scale),
+                    round((stored.size.height - GWStoredTitleBarHeight) * scale));
+}
+
+NSRect GWStoredBoundsFromContentRect(NSRect content, CGFloat scale)
+{
+  scale = usableScale(scale);
+  return NSMakeRect(round(content.origin.x / scale), round(content.origin.y / scale),
+                    round(content.size.width / scale),
+                    round(content.size.height / scale) + GWStoredTitleBarHeight);
+}
+
+NSRect GWContentRectFromLegacyRect(NSRect legacy, CGFloat screenHeight, CGFloat scale)
+{
+  scale = usableScale(scale);
+  /* The bottom edge counts from the top in points; flip it against the
+   * screen's height in points, then scale. */
+  CGFloat bottom = screenHeight / scale - (legacy.origin.y + legacy.size.height);
+  return NSMakeRect(round(legacy.origin.x * scale), round(bottom * scale),
+                    round(legacy.size.width * scale), round(legacy.size.height * scale));
+}
+
+NSRect GWLegacyRectFromContentRect(NSRect content, CGFloat screenHeight, CGFloat scale)
+{
+  scale = usableScale(scale);
+  CGFloat width = round(content.size.width / scale);
+  CGFloat height = round(content.size.height / scale);
+  CGFloat bottom = round(content.origin.y / scale);
+  return NSMakeRect(round(content.origin.x / scale), round(screenHeight / scale) - bottom - height,
+                    width, height);
+}
+
 NSInteger GWPrimaryMonitorIndex(const NSRect *monitors, NSUInteger count, NSInteger randrPrimary)
 {
   NSUInteger i;

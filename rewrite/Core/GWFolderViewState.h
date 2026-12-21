@@ -40,13 +40,18 @@ extern NSString *const GWViewRecordList;   /* lsvp */
 /* Whether any record was found for the folder (store, cache or defaults). */
 @property (nonatomic, readonly) BOOL hasStoredState;
 
-/* The stored WindowBounds: the whole window, origin bottom left. */
+/* The stored WindowBounds as the record holds it, in points, origin bottom
+ * left: the content rectangle's origin and width, and its height plus the
+ * 22 points of Finder's title bar.  Callers convert with
+ * GWContentRectFromStoredBounds and GWStoredBoundsFromContentRect
+ * (S-VIEW-329); the state keeps the record's value untouched. */
 - (BOOL)getWindowFrame:(NSRect *)frame;
 - (void)setWindowFrame:(NSRect)frame;
 
 /* The window rectangle of a legacy fwi0 record, read only when no modern
- * record gives the bounds (S-VIEW-327): origin top left, y down, in
- * screen points as that record stores it.  It is never written. */
+ * record gives the bounds (S-VIEW-327): the content rectangle, origin top
+ * left, y down, in screen points as that record stores it; convert with
+ * GWContentRectFromLegacyRect (S-VIEW-329).  It is never written. */
 - (BOOL)getLegacyWindowRect:(NSRect *)rect;
 
 /* ShowToolbar of the window record: 1 browsing, 0 spatial, -1 none stored

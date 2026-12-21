@@ -25,6 +25,7 @@
 #import "GWViewOptionsPanel.h"
 #import "GWViewerEffects.h"
 #import "GWWindowPlace.h"
+#import <GWPlatform/GWGeometry.h>
 #import <GWPlatform/GWIdleHeapTrim.h>
 #import <GWPlatform/GWMonitors.h>
 #import <GWPlatform/GWShellPaths.h>
@@ -123,13 +124,11 @@ static BOOL GlobalFlag(NSString *key)
   _state = state ?: [[GWFolderViewState alloc] initWithFolder:path spatial:spatial defaults:nil];
 
   NSRect rect;
-  BOOL stored = YES;
   if (frame != nil) {
     rect = [frame rectValue];
   }
-  else if (![_state getWindowFrame:&rect] && ![self getLegacyFrame:&rect]) {
+  else if (![self getStoredFrame:&rect]) {
     rect = [self cascadedFrameFrom:cascadeFrom];
-    stored = NO;
   }
   if (frame == nil) {
     rect = [self frameClearOfOtherWindows:rect];
@@ -144,7 +143,7 @@ static BOOL GlobalFlag(NSString *key)
   /* Small enough that a stored size is never raised (S-VIEW-319). */
   [window setMinSize:NSMakeSize(240, 160)];
   /* The frame is final before the window first appears (Q-C-0073). */
-  [window setFrame:[self frameOnScreen:rect stored:stored] display:NO];
+  [window setFrame:[self frameOnScreen:rect] display:NO];
   [window setDelegate:self];
   [self setWindow:window];
   [self buildChrome];
@@ -241,33 +240,45 @@ static BOOL GlobalFlag(NSString *key)
   }
 }
 
-- (NSRect)frameOnScreen:(NSRect)rect stored:(BOOL)stored
+- (NSRect)frameOnScreen:(NSRect)rect
 {
   /* Moved in from edges it hangs over, shrunk only when larger than the
-   * screen including its title bar (S-VIEW-330, Q-C-0104).  Only a stored
-   * rectangle leaves its title bar out: the work area and a cascade step
-   * are frames already, and taking the title bar off them again shortened
-   * the first window whenever the toolkit had learned the window manager's
-   * frame extents by then (S-VIEW-348). */
-  /* Measured on the class: before setWindow: there is no window to ask, and
-   * -window would try to load one. */
-  CGFloat titleBar = stored ? NSHeight([NSWindow frameRectForContentRect:rect
-                                                               styleMask:ViewerStyleMask]) -
-                                  NSHeight(rect)
-                            : 0;
-  return GWWindowPlaceFit(rect, [[NSScreen mainScreen] visibleFrame], titleBar);
+   * screen (S-VIEW-330, Q-C-0104).  The rectangle is always a frame here:
+   * a stored content rectangle was given the real frame extents by
+   * getStoredFrame:, so no title bar is taken off a second time
+   * (S-VIEW-348). */
+  return GWWindowPlaceFit(rect, [[NSScreen mainScreen] visibleFrame], 0);
 }
 
-/* A legacy fwi0 rectangle counts from the top of the screen, y down. */
-- (BOOL)getLegacyFrame:(NSRect *)frame
+/* The scale the stored points are multiplied by to get this application's
+ * frames (S-VIEW-329). */
+- (CGFloat)storeScale
 {
-  NSRect legacy;
-  if (![_state getLegacyWindowRect:&legacy]) {
+  double scale = [[GWSettings sharedSettings] scaleFactor];
+  return scale > 0 ? scale : 1.0;
+}
+
+/* The window frame the stored record asks for: the content rectangle of
+ * the `bwsp` WindowBounds, else of the legacy `fwi0`, converted by one rule
+ * (S-VIEW-329) and given the real frame extents of the window manager, so
+ * closing and reopening never drifts (S-VIEW-330).  Measured on the class:
+ * before setWindow: there is no window to ask, and -window would try to
+ * load one. */
+- (BOOL)getStoredFrame:(NSRect *)frame
+{
+  NSRect stored;
+  NSRect content;
+  if ([_state getWindowFrame:&stored]) {
+    content = GWContentRectFromStoredBounds(stored, [self storeScale]);
+  }
+  else if ([_state getLegacyWindowRect:&stored]) {
+    content = GWContentRectFromLegacyRect(stored, NSHeight([[NSScreen mainScreen] frame]),
+                                          [self storeScale]);
+  }
+  else {
     return NO;
   }
-  NSRect screen = [[NSScreen mainScreen] frame];
-  *frame = NSMakeRect(NSMinX(legacy), NSMaxY(screen) - NSMaxY(legacy), NSWidth(legacy),
-                      NSHeight(legacy));
+  *frame = [NSWindow frameRectForContentRect:content styleMask:ViewerStyleMask];
   return YES;
 }
 
@@ -990,13 +1001,22 @@ static BOOL GlobalFlag(NSString *key)
   [self touch];
 }
 
+/* What the record holds for this window: the content rectangle measured
+ * from the real geometry, converted by the one rule of S-VIEW-329. */
+- (NSRect)storedBounds
+{
+  NSWindow *window = [self window];
+  return GWStoredBoundsFromContentRect([window contentRectForFrameRect:[window frame]],
+                                       [self storeScale]);
+}
+
 - (void)saveState
 {
   if (_state == nil) {
     return;
   }
   if (_frameChanged) {
-    [_state setWindowFrame:[[self window] frame]];
+    [_state setWindowFrame:[self storedBounds]];
   }
   NSPoint offset = [self scrollOffset];
   if (fabs(offset.x - _restoredScroll.x) > 1 || fabs(offset.y - _restoredScroll.y) > 1) {
@@ -1014,7 +1034,7 @@ static BOOL GlobalFlag(NSString *key)
   }
   /* A record without a frame is not written, so the frame goes with any
    * change (S-VIEW-328); the remainder keeps the selection (S-VIEW-326). */
-  [_state setWindowFrame:[[self window] frame]];
+  [_state setWindowFrame:[self storedBounds]];
   [_state setRemainderValue:[[_collection selectedItems] valueForKey:@"name"]
                      forKey:@"lastselection"];
   [_state saveWithBarSnapshot:@{
@@ -1773,8 +1793,7 @@ static BOOL GlobalFlag(NSString *key)
 - (void)arrangeOnFirstOpen
 {
   NSRect stored;
-  if ([_state getWindowFrame:&stored] || [self getLegacyFrame:&stored] ||
-      ![_viewType isEqualToString:GWViewTypeIcon] ||
+  if ([self getStoredFrame:&stored] || ![_viewType isEqualToString:GWViewTypeIcon] ||
       ![GWLogicalArrangement isSourceCheckout:_path]) {
     return;
   }
