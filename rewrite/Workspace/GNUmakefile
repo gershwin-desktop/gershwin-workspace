@@ -23,7 +23,7 @@ WorkspaceNext_OBJC_FILES += GWInspector.m GWInspectorWindowController.m GWInspec
 	GWInspectorSummary.m
 # Search, Look Inside, thumbnails and preferences (T-025).
 WorkspaceNext_OBJC_FILES += GWSearchController.m GWThumbnails.m GWLookInsidePanel.m \
-	GWLookInsidePreview.m GWPreferencesWindow.m
+	GWLookInsidePreview.m GWPreferencesWindow.m GWPreviewPlugIns.m
 # Make Alias, Show Original and the alias badge (T-026).
 WorkspaceNext_OBJC_FILES += GWAliasCommands.m GWLinkArrow.m
 # Go to Folder, Open in Terminal, the file manager bus and volume watch (T-027).

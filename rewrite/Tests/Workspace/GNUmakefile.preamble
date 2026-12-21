@@ -519,3 +519,12 @@ t_InfoWindowOpen_OBJC_FILES += GWStationery.m
 # (S-VIEW-337) The key window handover when a viewer closes.
 t_KeyHandover_OBJC_FILES += GWKeyHandover.m
 ../../Workspace/GWKeyHandover.m_FILE_FLAGS += -fobjc-arc
+
+# (S-LOOK-303) The outside previewers are one registry for the previews and
+# the thumbnails, built in as it is, with ARC like the application, in every
+# tool that builds either.
+t_ThumbnailPlugIn_OBJC_FILES += GWThumbnails.m
+$(foreach tool,t_ThumbnailOpenQuirks t_ThumbnailSetting t_ThumbnailAudio t_ThumbnailQuirksA4 \
+  t_ThumbnailPieces t_ThumbnailPlugIn t_LookInsideFacts t_LookInsidePreviews t_LookInsidePanel \
+  t_LookInsidePlugIn t_LookInsideSelection,$(eval $(tool)_OBJC_FILES += GWPreviewPlugIns.m))
+../../Workspace/GWPreviewPlugIns.m_FILE_FLAGS += -fobjc-arc

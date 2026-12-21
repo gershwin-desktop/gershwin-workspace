@@ -10,6 +10,7 @@
  * preview that fails to build is logged and the generic preview shows
  * (S-LOOK-111). */
 
+#import "GWPreviewPlugIns.h"
 #import <AppKit/AppKit.h>
 #import <GWCore/GWCore.h>
 
@@ -22,16 +23,6 @@ typedef NS_ENUM(NSInteger, GWPreviewStyle) {
 /* A view showing path, sized to frame; built for one frame and never
  * resized: a new frame asks for a new view (S-LOOK-202). */
 - (NSView *)viewForPath:(NSString *)path frame:(NSRect)frame style:(GWPreviewStyle)style;
-@end
-
-/* An outside previewer (S-LOOK-302): the principal class of a bundle in
- * Library/Previewers of any domain whose Info.plist lists the file name
- * extensions it serves under GWPreviewExtensions.  It is asked on a worker
- * thread, never the main one, for a picture of the file no larger than
- * size; an answer later than two seconds, nil or an exception leaves the
- * generic preview. */
-@protocol GWPreviewPlugIn <NSObject>
-- (NSImage *)previewImageForPath:(NSString *)path maximumSize:(NSSize)size;
 @end
 
 @interface GWLookInsidePreview : NSObject

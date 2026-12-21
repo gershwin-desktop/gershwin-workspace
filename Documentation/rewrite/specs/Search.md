@@ -686,10 +686,14 @@ type.
   audio (embedded cover art); a plug-in may add more.  A document preview
   (text, PDF) is a preview, not a thumbnail, and is made by the icon view's
   own drawing when "Show icon preview" is on (S-VIEW-009).  Cards: none.
-  Test: unit `rewrite/Tests/Workspace/t_ThumbnailAudio.m` (cover art becomes a thumbnail; a song without it keeps its icon).  Done: the kind
-  of an extension comes from the one decision of 2.2 (`GWPreviewKindOfExtension`) and audio
-  cover art is reduced like a picture.  Not done: thumbnails still do not go through the
-  registry of generators, so a plug-in cannot add a thumbnail type.
+  Test: unit `rewrite/Tests/Workspace/t_ThumbnailAudio.m` (cover art becomes a thumbnail; a song without it keeps its icon) and `rewrite/Tests/Workspace/t_ThumbnailPlugIn.m` (an outside previewer's picture becomes a thumbnail; a failing or slow one leaves the icon).  Built: the kind
+  of an extension comes from the one decision of 2.2 (`GWPreviewKindOfExtension`), audio
+  cover art is reduced like a picture, and a type that an outside previewer lists
+  (S-LOOK-302) gets its picture, asked on the thumbnail worker with the same two
+  second limit and reduced like a picture; the previews and the thumbnails ask one
+  registry of previewers (`GWPreviewPlugIns`).  Not built: the built-in image and
+  audio makers are still called directly and not through a registered generator
+  object, so a plug-in cannot replace the thumbnail of a type the built-ins serve.
 
 ### 2.5 Thumbnails and the store
 

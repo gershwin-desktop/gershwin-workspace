@@ -6,6 +6,7 @@
 #import "GWLookInsidePreview.h"
 #import "GWExternalTool.h"
 #import "GWLayoutHost.h"
+#import "GWPreviewPlugIns.h"
 #import <objc/runtime.h>
 
 /* A text preview shows this much of the file (S-LOOK-101). */
@@ -464,9 +465,8 @@ static NSArray *HelperPictures(NSString *program, NSArray * (^arguments)(NSStrin
 
 #pragma mark - Outside previewers (S-LOOK-302)
 
-/* An outside generator is called off the main thread and has this long. */
-static const NSTimeInterval PlugInLimit = 2.0;
-
+/* An outside generator is called off the main thread and has
+ * GWPreviewPlugInLimit seconds. */
 @interface GWPlugInPreview : NSObject
 @property (nonatomic, strong) id<GWPreviewPlugIn> plugIn;
 @property (nonatomic, weak) GWFactsView *view;
@@ -498,7 +498,7 @@ static const NSTimeInterval PlugInLimit = 2.0;
 {
   GWFactsView *view = _view;
   /* Past the limit the generic preview stays for this file. */
-  if (-[_started timeIntervalSinceNow] <= PlugInLimit && !view.cancelled) {
+  if (-[_started timeIntervalSinceNow] <= GWPreviewPlugInLimit && !view.cancelled) {
     view.picture = image;
   }
 }
@@ -720,50 +720,11 @@ static NSMutableDictionary *Generators;
   return extensions;
 }
 
-/* The bundles of Library/Previewers in every domain, by the extensions
- * their Info.plist lists under GWPreviewExtensions; a bundle's code is
- * loaded only when a file of its type is first shown (S-LOOK-302). */
+/* The outside previewers are one registry with the thumbnailer's
+ * (S-LOOK-303). */
 + (id<GWPreviewPlugIn>)plugInForExtension:(NSString *)extension
 {
-  static NSMutableDictionary *bundles; /* extension -> bundle path */
-  static NSMutableDictionary *loaded;  /* bundle path -> plug-in or NSNull */
-  if (bundles == nil) {
-    bundles = [NSMutableDictionary dictionary];
-    loaded = [NSMutableDictionary dictionary];
-    NSArray *libraries =
-        NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSAllDomainsMask, YES);
-    /* The user's domain comes first and wins. */
-    for (NSString *library in [libraries reverseObjectEnumerator]) {
-      NSString *folder = [library stringByAppendingPathComponent:@"Previewers"];
-      for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:folder
-                                                                                 error:NULL]) {
-        NSString *bundlePath = [folder stringByAppendingPathComponent:name];
-        NSDictionary *info = GWBundleInfoAtPath(bundlePath);
-        id types = [info objectForKey:@"GWPreviewExtensions"];
-        if (![types isKindOfClass:[NSArray class]]) {
-          continue;
-        }
-        for (NSString *type in types) {
-          if ([type isKindOfClass:[NSString class]]) {
-            [bundles setObject:bundlePath forKey:[type lowercaseString]];
-          }
-        }
-      }
-    }
-  }
-  NSString *bundlePath = [extension length] > 0 ? [bundles objectForKey:extension] : nil;
-  if (bundlePath == nil) {
-    return nil;
-  }
-  id plugIn = [loaded objectForKey:bundlePath];
-  if (plugIn == nil) {
-    Class principal = [[NSBundle bundleWithPath:bundlePath] principalClass];
-    plugIn = [principal instancesRespondToSelector:@selector(previewImageForPath:maximumSize:)]
-                 ? [[principal alloc] init]
-                 : nil;
-    [loaded setObject:plugIn ?: [NSNull null] forKey:bundlePath];
-  }
-  return plugIn == [NSNull null] ? nil : plugIn;
+  return [GWPreviewPlugIns plugInForExtension:extension];
 }
 
 + (NSArray *)pageImagesOfPDFAtPath:(NSString *)path
