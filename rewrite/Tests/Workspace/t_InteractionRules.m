@@ -108,6 +108,11 @@ int main(void)
       [NSArray arrayWithObjects:@"zed", @"TextEdit", @"Atom", @"TextEdit", nil], @"TextEdit");
   PASS_EQUAL(order, ([NSArray arrayWithObjects:@"TextEdit", @"Atom", @"zed", nil]),
              "the default first, then the others by name, each once");
+  PASS_EQUAL(GWOpenWithMenuTitle(@"TextEdit.app"), @"TextEdit",
+             "the menu names an application without its suffix and without a default mark");
+  PASS_EQUAL(GWOpenWithMenuTitle(@"TextEdit"), @"TextEdit", "a name without the suffix stays");
+  PASS_EQUAL(GWOpenWithMenuTitle(@"Abiword.app.app"), @"Abiword.app", "only the last suffix goes");
+  PASS_EQUAL(GWOpenWithMenuTitle(@"Notes.txt"), @"Notes.txt", "another extension stays");
   PASS_EQUAL(GWOpenWithOrder([NSArray arrayWithObject:@"b"], @"a"),
              ([NSArray arrayWithObjects:@"a", @"b", nil]), "a default nobody lists still leads");
   PASS_EQUAL(GWOpenWithCommonNames([NSArray arrayWithObjects:@"c", @"a", @"b", nil],

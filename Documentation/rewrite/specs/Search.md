@@ -1187,9 +1187,10 @@ behaviour as a window is S-VIEW-308; its content is here.
   the Info window part; the registry and the Launch Services shape belong to
   the Core Services spec; this rule fixes the observable chain.  File >
   Open With (after Open) and the context menu of documents list the
-  applications every selected item can open with: the default first, titled
-  "Name (default)", then a separator and the others by name ignoring case,
-  then a separator and "Other...".  Other... runs an open panel in the
+  applications every selected item can open with: the default first, then
+  the others by name ignoring case, each titled by its name alone, without
+  ".app" and without a mark for the default (the old menu has none), then
+  a separator and "Other...".  Other... runs an open panel in the
   Applications folder for an application, with an "Always Open With" check
   box when one item is chosen; the panel comes after the command has
   returned.  The per-file binding is Finder's: resource 'usro' id 0 in the

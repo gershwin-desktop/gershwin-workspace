@@ -77,6 +77,18 @@ int main(void)
       }
     PASS(apps > 0, "File > Open With lists the applications that open a text file (%s)",
          WTPStr(menu))
+    {
+      BOOL plain = YES;
+
+      for (i = 0; i + 1 < [menu count]; i++)
+        {
+          NSString *title = [[menu objectAtIndex: i] objectForKey: WTPMenuTitle];
+
+          plain = plain && ![title hasSuffix: @".app"] && [title rangeOfString: @"(default)"].location == NSNotFound;
+        }
+      PASS(plain, "the applications are named without .app and without a default mark (%s)",
+           WTPStr(menu))
+    }
     PASS([[last objectForKey: WTPMenuTitle] isEqual: @"Other..."]
            && [[last objectForKey: WTPMenuEnabled] boolValue],
          "the submenu ends with Other..., enabled")

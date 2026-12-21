@@ -370,13 +370,12 @@ static BOOL IsDocument(NSString *path)
   while ([menu numberOfItems] > 0) {
     [menu removeItemAtIndex:0];
   }
-  NSString *best = nil;
-  NSArray *names = [GWOpenWith applicationsForPaths:paths defaultName:&best];
+  /* The default leads the list but is not marked, as in the old
+   * application. */
+  NSArray *names = [GWOpenWith applicationsForPaths:paths defaultName:NULL];
   for (NSString *name in names) {
-    NSString *title =
-        [name isEqualToString:best] ? [NSString stringWithFormat:@"%@ (default)", name] : name;
     NSMenuItem *item = [[NSMenuItem alloc]
-        initWithTitle:title
+        initWithTitle:GWOpenWithMenuTitle(name)
                action:main ? @selector(openWithApplication:) : @selector(openWithChosen:)
         keyEquivalent:@""];
     [item setRepresentedObject:main ? name : @{ @"app" : name, @"paths" : paths }];
@@ -384,9 +383,6 @@ static BOOL IsDocument(NSString *path)
       [item setTarget:self];
     }
     [menu addItem:item];
-    if ([name isEqualToString:best] && [names count] > 1) {
-      [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
-    }
   }
   if ([names count] > 0) {
     [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];

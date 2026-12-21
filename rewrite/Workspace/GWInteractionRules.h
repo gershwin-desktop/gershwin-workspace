@@ -86,6 +86,10 @@ NSString *GWApplicationInBindingResource(NSData *resource);
 /* The applications of an Open With menu in order: the default first, the
  * others by name ignoring case, each once. */
 NSArray *GWOpenWithOrder(NSArray *names, NSString *defaultName);
+
+/* What Open With shows for an application: its name without ".app", and
+ * nothing that marks the default, as in the old application. */
+NSString *GWOpenWithMenuTitle(NSString *name);
 /* The names of common that names also holds, in the order of common. */
 NSArray *GWOpenWithCommonNames(NSArray *common, NSArray *names);
 /* The absolute paths among paths in standard form, each once, in the order

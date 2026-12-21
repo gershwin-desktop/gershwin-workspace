@@ -270,6 +270,12 @@ NSArray *GWOpenWithOrder(NSArray *names, NSString *defaultName)
   return others;
 }
 
+NSString *GWOpenWithMenuTitle(NSString *name)
+{
+  return [[name pathExtension] isEqualToString:@"app"] ? [name stringByDeletingPathExtension]
+                                                       : name;
+}
+
 NSArray *GWOpenWithCommonNames(NSArray *common, NSArray *names)
 {
   /* One set lookup per name; a predicate walked the list once for each. */
