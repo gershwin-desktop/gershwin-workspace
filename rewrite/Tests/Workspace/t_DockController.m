@@ -23,6 +23,7 @@
 extern BOOL ShimIsApplicationPath(NSString *path);
 extern BOOL ShimIsPlainFolder(NSString *path);
 extern NSMutableArray *GWStubTrashed(void);
+extern NSMutableArray *GWStubNotedApplications(void);
 
 /* Defaults that live in memory only, so a test never touches the user's.
  * What the test has not set is read from the global domain, as it would
@@ -616,6 +617,22 @@ int main(void)
   [first terminate];
   [first waitUntilExit];
   END_SET("S-DOCK-022 Q-B-0166 the launch process is recorded only when none is known")
+
+  START_SET("S-PREF-401 an application launched from the Dock is made known to the list")
+  dock = MakeDock(@{});
+  NSString *unseen = @"/nonexistent-dock-test/Unseen.app";
+  GWDockTile *unseenTile = [[GWDockTile alloc] initWithKind:GWDockTileApplication
+                                                       name:@"Unseen"
+                                                       path:unseen];
+  [GWStubNotedApplications() removeAllObjects];
+  [(id)dock performSelector:@selector(launch:) withObject:unseenTile];
+  PASS([GWStubNotedApplications() isEqual:@[ unseen ]],
+       "a launch from a tile tells the application list of its bundle");
+  [GWStubNotedApplications() removeAllObjects];
+  [(id)dock performSelector:@selector(bringToFront:) withObject:unseenTile];
+  PASS([GWStubNotedApplications() isEqual:@[ unseen ]],
+       "so does the launch that follows a running application found gone");
+  END_SET("S-PREF-401 an application launched from the Dock is made known to the list")
 
   START_SET("S-DOCK-032 Q-B-0160 the menu of an application tile")
   dock = MakeDock(

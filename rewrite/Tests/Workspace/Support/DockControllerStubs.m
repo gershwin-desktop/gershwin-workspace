@@ -9,6 +9,7 @@
 
 #import "DockControllerStubs.h"
 #import "GWDesktopWindowController.h"
+#import "GWOpenWith.h"
 #import "GWOperations.h"
 #import "GWPreferencesWindow.h"
 
@@ -24,6 +25,35 @@ NSMutableArray *GWStubTrashed(void)
   }
   return paths;
 }
+
+NSMutableArray *GWStubNotedApplications(void)
+{
+  static NSMutableArray *paths;
+  if (paths == nil) {
+    paths = [[NSMutableArray alloc] init];
+  }
+  return paths;
+}
+
+/* The Dock only tells the application list of what it launches; the
+ * stand-in records that and opens nothing, so the rest of the class is left
+ * out on purpose. */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wincomplete-implementation"
+@implementation GWOpenWith
++ (void)noteApplication:(NSString *)path
+{
+  [GWStubNotedApplications() addObject:path];
+}
+
++ (void)openPaths:(NSArray *)paths withApplication:(NSString *)application
+{
+  if ([application isAbsolutePath]) {
+    [self noteApplication:application];
+  }
+}
+@end
+#pragma clang diagnostic pop
 
 @implementation GWOperations
 @synthesize queue = _queue;

@@ -14,6 +14,7 @@
 #import "GWDockWindowMatch.h" /* (T-035) */
 #import "GWInteractionRules.h"
 #import "GWLinkArrow.h"
+#import "GWOpenWith.h"
 #import "GWOperations.h"
 #import "GWPreferencesWindow.h"
 #import <GWCore/GWCore.h>
@@ -1053,10 +1054,20 @@ static BOOL IsPlainFolder(NSString *path)
              afterDelay:0];
 }
 
-- (void)launch:(GWDockTile *)tile
+/* An application dragged into the Dock may come from a folder the list
+ * never saw; GWOpenWith learns of it as it does when a viewer opens it. */
+- (BOOL)launchApplicationOfTile:(GWDockTile *)tile
 {
   NSString *target = tile.path ?: tile.name;
-  if (![[NSWorkspace sharedWorkspace] launchApplication:target]) {
+  if ([target isAbsolutePath]) {
+    [GWOpenWith noteApplication:target];
+  }
+  return [[NSWorkspace sharedWorkspace] launchApplication:target];
+}
+
+- (void)launch:(GWDockTile *)tile
+{
+  if (![self launchApplicationOfTile:tile]) {
     [self applicationEnded:tile];
   }
 }
@@ -1066,7 +1077,7 @@ static BOOL IsPlainFolder(NSString *path)
 - (void)bringToFront:(GWDockTile *)tile
 {
   if (![self activateRunningTile:tile]) {
-    [[NSWorkspace sharedWorkspace] launchApplication:tile.path ?: tile.name];
+    [self launchApplicationOfTile:tile];
   }
 }
 
@@ -2498,9 +2509,7 @@ static BOOL IsKeepable(NSString *path)
                                                   operation:operation
                                                       error:NULL];
     case GWDockTileApplication:
-      for (NSString *path in paths) {
-        [[NSWorkspace sharedWorkspace] openFile:path withApplication:tile.path ?: tile.name];
-      }
+      [GWOpenWith openPaths:paths withApplication:tile.path ?: tile.name];
       return YES;
     default:
       return NO;

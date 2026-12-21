@@ -8,3 +8,5 @@
 #import <Foundation/Foundation.h>
 
 NSMutableArray *GWStubTrashed(void);
+/* The application paths the Open With stand-in was told of. */
+NSMutableArray *GWStubNotedApplications(void);
