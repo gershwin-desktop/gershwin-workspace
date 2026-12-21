@@ -48,6 +48,14 @@ static const CGFloat NearDistance = 120;
 /* A launch that never reports stops bouncing (S-DOCK-023). */
 static const NSTimeInterval BouncePeriod = 0.9;
 static const CGFloat BounceHeight = 14;
+/* The bar of the Classic style, and the 3D shelf's measures: its height,
+ * where its front face ends, how far its back edge is drawn in, and how
+ * far icons stand above the screen edge on it (S-DOCK-053). */
+static const CGFloat ClassicWhite = 0.6;
+static const CGFloat ShelfHeight = 26;
+static const CGFloat ShelfFront = 7;
+static const CGFloat ShelfSlant = 16;
+static const CGFloat ShelfLift = 9;
 /* How often the processes of running tiles are checked as a fallback. */
 static const NSTimeInterval LivenessInterval = 1.0;
 static const CGFloat DragThreshold = 4;
@@ -233,6 +241,9 @@ static BOOL IsPlainFolder(NSString *path)
   BOOL _hidden;
   BOOL _magnify;
   CGFloat _largeIcon;
+  NSInteger _appliedStyle;
+  /* The change source's token for the preferences folder (S-DOCK-067). */
+  id _prefsWatch;
 
   /* Geometry in window coordinates. */
   CGFloat _icon;
@@ -371,12 +382,34 @@ static BOOL IsPlainFolder(NSString *path)
              selector:@selector(screenChanged:)
                  name:NSApplicationDidChangeScreenParametersNotification
                object:nil];
+  [self watchPreferencesFolder];
   [self touch];
   return self;
 }
 
+/* Another tool (the Dock pane) writes the defaults file and tells nobody.
+ * The toolkit looks at the file only every half minute, so the folder is
+ * watched by event and the defaults read again when it changes; they then
+ * post their own change notice (S-DOCK-067). */
+- (void)watchPreferencesFolder
+{
+  NSString *library =
+      [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES) firstObject];
+  if (library == nil) {
+    return;
+  }
+  _prefsWatch = [[GWFolderModel changeSource]
+      watchPath:[library stringByAppendingPathComponent:@"Preferences"]
+        handler:^(NSSet *names) {
+          [[NSUserDefaults standardUserDefaults] synchronize];
+        }];
+}
+
 - (void)dealloc
 {
+  if (_prefsWatch != nil) {
+    [[GWFolderModel changeSource] unwatch:_prefsWatch];
+  }
   [NSObject cancelPreviousPerformRequestsWithTarget:self];
   [_iconService unregister];
   [_miniatures stop];
@@ -422,6 +455,7 @@ static BOOL IsPlainFolder(NSString *path)
   _magnify = [defaults objectForKey:MagnifyKey] == nil || [defaults boolForKey:MagnifyKey];
   id large = [defaults objectForKey:LargeSizeKey];
   _largeIcon = large != nil ? MIN([large doubleValue], LargestIcon) : DefaultLargeIcon;
+  _appliedStyle = [self style];
   _liveMiniatures =
       [defaults objectForKey:LiveMiniaturesKey] == nil || [defaults boolForKey:LiveMiniaturesKey];
   id limit = [defaults objectForKey:MiniatureLimitKey];
@@ -435,7 +469,12 @@ static BOOL IsPlainFolder(NSString *path)
   GWScreenEdge edge = _edge;
   BOOL hidden = _hidden, magnify = _magnify;
   CGFloat large = _largeIcon;
+  NSInteger style = _appliedStyle;
   [self readSettings];
+  /* A style needs no new layout, only a redraw (S-DOCK-067). */
+  if (style != _appliedStyle) {
+    [_view setNeedsDisplay:YES];
+  }
   /* (T-035) A changed scale factor is laid out at once (S-DESK-009). */
   double scale = [[GWSettings sharedSettings] scaleFactor];
   scale = scale > 0 ? scale : 1.0;
@@ -1271,9 +1310,36 @@ static BOOL IsPlainFolder(NSString *path)
   return bar;
 }
 
+/* The background of the tiles in frames: as long as they are, but always
+ * one resting tile thick at the screen edge, so it does not swell with
+ * magnification or a tile growing in (S-DOCK-066). */
+- (NSRect)barOfFrames:(NSArray *)frames
+{
+  NSRect span = [self unionOfFrames:frames];
+  if (NSIsEmptyRect(span)) {
+    return span;
+  }
+  CGFloat thickness = [self restThickness];
+  switch (_edge) {
+    case GWScreenEdgeLeft:
+      return NSMakeRect(0, NSMinY(span), thickness, NSHeight(span));
+    case GWScreenEdgeRight:
+      return NSMakeRect(NSWidth([self windowFrame]) - thickness, NSMinY(span), thickness,
+                        NSHeight(span));
+    default:
+      return NSMakeRect(NSMinX(span), 0, NSWidth(span), thickness);
+  }
+}
+
+/* The bar as drawn now. */
+- (NSRect)currentBar
+{
+  return [self barOfFrames:_frames];
+}
+
 - (NSRect)restBar
 {
-  return [self unionOfFrames:_restFrames];
+  return [self barOfFrames:_restFrames];
 }
 
 /* The bar only, not the room for magnification (S-DOCK-004); the desktop
@@ -1588,15 +1654,23 @@ static BOOL IsPlainFolder(NSString *path)
 {
   [[NSColor clearColor] set];
   NSRectFill(dirty);
-  NSRect bar = [self unionOfFrames:_frames];
+  NSRect bar = [self currentBar];
   NSInteger style = [self style];
+  BOOL shelf = style == 2 && _edge == GWScreenEdgeBottom;
   if (style == 1) {
     [self drawModernBar:bar];
   }
-  else {
-    [(style == 2 ? [NSColor colorWithCalibratedWhite:0.1 alpha:0.55]
-                 : [NSColor colorWithCalibratedWhite:0.25 alpha:1.0]) set];
+  else if (shelf) {
+    [self drawShelf:bar];
+  }
+  else if (style == 2) {
+    [[NSColor colorWithCalibratedWhite:0.1 alpha:0.55] set];
     [[NSBezierPath bezierPathWithRoundedRect:bar xRadius:4 yRadius:4] fill];
+  }
+  else {
+    /* A flat, square, opaque bar. */
+    [[NSColor colorWithCalibratedWhite:ClassicWhite alpha:1.0] set];
+    NSRectFill(bar);
   }
   NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
   NSColor *dot = style == 1 ? [NSColor colorWithCalibratedWhite:0.15 alpha:1]
@@ -1608,6 +1682,10 @@ static BOOL IsPlainFolder(NSString *path)
       continue;
     }
     NSRect icon = [self iconRectInCell:cell];
+    if (shelf) {
+      /* The icons stand on the shelf, not on the screen edge. */
+      icon = NSOffsetRect(icon, 0, ShelfLift);
+    }
     if (tile.launchState == GWLaunchStateLaunching) {
       /* A hop, then a pause, until the state changes (S-DOCK-022). */
       NSTimeInterval phase =
@@ -1631,7 +1709,7 @@ static BOOL IsPlainFolder(NSString *path)
     NSRect from = [tile artRectForPixels:pixels];
     NSRect art = GWDockArtRect(from.size, icon);
     if (style == 2 && _edge == GWScreenEdgeBottom) {
-      [self drawReflectionOfTile:tile art:art floor:NSMinY(cell) pixels:pixels];
+      [self drawReflectionOfTile:tile art:art floor:ShelfFront pixels:pixels];
     }
     GWDrawImage(image, art, from, NSCompositeSourceOver,
                 (tile == _pressed && _dragging) ? 0.5 : 1.0);
@@ -1654,7 +1732,8 @@ static BOOL IsPlainFolder(NSString *path)
           mark = NSMakeRect(NSMidX(cell) - 1.5, NSMinY(cell) + 1.5, 3, 3);
           break;
       }
-      [dot set];
+      /* A glow on the shelf's front edge. */
+      [(shelf ? [NSColor colorWithCalibratedRed:0.35 green:0.6 blue:1 alpha:1] : dot) set];
       [[NSBezierPath bezierPathWithOvalInRect:mark] fill];
     }
     [self drawIndicators:tile.indicators onIcon:icon];
@@ -1697,6 +1776,29 @@ static BOOL IsPlainFolder(NSString *path)
   GWDrawImage(strip, rect,
               NSMakeRect(0, size.height * (1 - shown), size.width, size.height * shown),
               NSCompositeSourceOver, 1.0);
+}
+
+/* (S-DOCK-053) The 3D style at the bottom: a glass shelf seen from above,
+ * narrower at the back, with a dark front edge and a faint shadow below.
+ * Its height does not depend on magnification (S-DOCK-066). */
+- (void)drawShelf:(NSRect)bar
+{
+  CGFloat left = NSMinX(bar), right = NSMaxX(bar);
+  [[NSColor colorWithCalibratedWhite:0 alpha:0.2] set];
+  NSRectFillUsingOperation(NSMakeRect(left + 1, 0, NSWidth(bar) - 2, 3), NSCompositeSourceOver);
+  [[NSColor colorWithCalibratedWhite:0.58 alpha:1] set];
+  NSRectFill(NSMakeRect(left, 3, NSWidth(bar), ShelfFront - 4));
+  NSBezierPath *top = [NSBezierPath bezierPath];
+  [top moveToPoint:NSMakePoint(left + 0.5, ShelfFront - 0.5)];
+  [top lineToPoint:NSMakePoint(right - 0.5, ShelfFront - 0.5)];
+  [top lineToPoint:NSMakePoint(right - ShelfSlant, ShelfHeight - 0.5)];
+  [top lineToPoint:NSMakePoint(left + ShelfSlant, ShelfHeight - 0.5)];
+  [top closePath];
+  [[NSColor colorWithCalibratedWhite:1 alpha:0.5] set];
+  [top fill];
+  [[NSColor colorWithCalibratedWhite:1 alpha:0.9] set];
+  [top setLineWidth:1];
+  [top stroke];
 }
 
 /* (T-039) A light frosted panel flush with the tiles, its corners at the
@@ -1990,6 +2092,21 @@ static BOOL IsPlainFolder(NSString *path)
                                              keyEquivalent:@""];
   [menu addItem:position];
   [menu setSubmenu:positions forItem:position];
+  NSMenu *styles = [[NSMenu alloc] initWithTitle:@"Style"];
+  [styles setAutoenablesItems:NO];
+  NSInteger current = [self style];
+  NSArray *styleTitles = @[ @"Classic", @"Modern", @"3D" ];
+  for (NSUInteger i = 0; i < [styleTitles count]; i++) {
+    NSMenuItem *item = [self addItem:[styleTitles objectAtIndex:i]
+                              action:@selector(chooseStyle:)
+                                tile:nil
+                                  to:styles];
+    [item setTag:(NSInteger)i];
+    [item setState:current == (NSInteger)i ? NSOnState : NSOffState];
+  }
+  NSMenuItem *style = [[NSMenuItem alloc] initWithTitle:@"Style" action:NULL keyEquivalent:@""];
+  [menu addItem:style];
+  [menu setSubmenu:styles forItem:style];
   [self addItem:_magnify ? @"Turn Magnification Off" : @"Turn Magnification On"
          action:@selector(toggleMagnification:)
            tile:nil
@@ -2177,6 +2294,11 @@ static BOOL IsPlainFolder(NSString *path)
 - (void)choosePosition:(NSMenuItem *)sender
 {
   [self setSetting:PositionKey to:@([sender tag])];
+}
+
+- (void)chooseStyle:(NSMenuItem *)sender
+{
+  [self setSetting:StyleKey to:@([sender tag])];
 }
 
 - (void)toggleMagnification:(NSMenuItem *)sender

@@ -33,6 +33,7 @@ extern NSMutableArray *GWStubNotedApplications(void);
 }
 @property (nonatomic, readonly) NSMutableDictionary *store;
 @property (nonatomic, retain) NSDictionary *global;
+@property (nonatomic) NSUInteger syncs;
 @end
 
 @implementation MemoryDefaults
@@ -88,7 +89,36 @@ extern NSMutableArray *GWStubNotedApplications(void);
 }
 - (BOOL)synchronize
 {
+  self.syncs++;
   return YES;
+}
+@end
+
+/* A change source that remembers what is watched and lets a test deliver
+ * a change by hand (S-DOCK-067). */
+@interface RecordingSource : NSObject <GWChangeSource>
+@property (nonatomic, retain) NSMutableArray *paths;
+@property (nonatomic, retain) NSMutableArray *handlers;
+@end
+@implementation RecordingSource
+@synthesize paths, handlers;
+- (id)watchPath:(NSString *)path handler:(GWChangeHandler)handler
+{
+  if (paths == nil) {
+    self.paths = [NSMutableArray array];
+    self.handlers = [NSMutableArray array];
+  }
+  [paths addObject:path];
+  [handlers addObject:[[handler copy] autorelease]];
+  return path;
+}
+- (void)unwatch:(id)token
+{
+  NSUInteger i = [paths indexOfObject:token];
+  if (i != NSNotFound) {
+    [paths removeObjectAtIndex:i];
+    [handlers removeObjectAtIndex:i];
+  }
 }
 @end
 
@@ -134,6 +164,8 @@ static void UseMemoryDefaults(void)
 - (CGFloat)growthOf:(GWDockTile *)tile;
 - (NSRect)windowFrame;
 - (NSRect)restBar;
+- (NSRect)currentBar;
+- (CGFloat)restThickness;
 - (void)updateInputShape;
 - (void)hideTile:(NSMenuItem *)sender;
 - (void)quitTile:(NSMenuItem *)sender;
@@ -685,9 +717,26 @@ int main(void)
   START_SET("S-DOCK-034 the menu of the divider")
   dock = MakeDock(@{@"dockposition" : @1, @"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
   menu = [dock dividerMenu];
-  PASS_EQUAL(Titles(menu),
-             (@[ @"Position on Screen", @"Turn Magnification Off", @"Dock Preferences..." ]),
-             "position, magnification and preferences");
+  PASS_EQUAL(
+      Titles(menu),
+      (@[ @"Position on Screen", @"Style", @"Turn Magnification Off", @"Dock Preferences..." ]),
+      "position, style, magnification and preferences");
+  NSMenu *styles = [ItemTitled(menu, @"Style") submenu];
+  PASS_EQUAL(Titles(styles), (@[ @"Classic", @"Modern", @"3D" ]), "classic, modern and 3D");
+  PASS([ItemTitled(styles, @"Classic") state] == NSOnState &&
+           [ItemTitled(styles, @"Modern") state] == NSOffState &&
+           [ItemTitled(styles, @"3D") state] == NSOffState,
+       "the current style is checked, read from the settings");
+  NSMenuItem *threeD = ItemTitled(styles, @"3D");
+  [(id)[threeD target] performSelector:[threeD action] withObject:threeD];
+  PASS([[Memory.store objectForKey:@"dockstyle"] integerValue] == 2 && [dock style] == 2 &&
+           [ItemTitled([ItemTitled([dock dividerMenu], @"Style") submenu], @"3D") state] ==
+               NSOnState,
+       "a choice is stored as the style code, applies, and the check mark moves");
+  NSMenuItem *modern = ItemTitled([ItemTitled([dock dividerMenu], @"Style") submenu], @"Modern");
+  [(id)[modern target] performSelector:[modern action] withObject:modern];
+  PASS([[Memory.store objectForKey:@"dockstyle"] integerValue] == 1, "Modern is stored as 1");
+  [Memory.store removeObjectForKey:@"dockstyle"];
   NSMenu *positions = [ItemTitled(menu, @"Position on Screen") submenu];
   PASS_EQUAL(Titles(positions), (@[ @"Left", @"Bottom", @"Right" ]), "left, bottom and right");
   PASS([ItemTitled(positions, @"Right") state] == NSOnState &&
@@ -1010,6 +1059,60 @@ int main(void)
   }
   PASS([[dock valueForKey:@"_shown"] boolValue], "and it is shown within a bounded time");
   END_SET("S-DOCK-062 Q-B-0192 the Dock appears once, when its sources are in")
+
+  START_SET("S-DOCK-066 the bar keeps its thickness while the Dock animates")
+  for (NSNumber *code in @[ @0, @1, @2 ]) {
+    dock = MakeDock(
+        @{@"dockposition" : code,
+          @"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
+    [dock showDock];
+    CGFloat thickness = [dock restThickness];
+    NSRect rest = [dock currentBar];
+    BOOL flat =
+        [[[dock valueForKey:@"_edge"] description] isEqual:[@(GWScreenEdgeBottom) description]];
+    CGFloat across = flat ? NSHeight(rest) : NSWidth(rest);
+    PASS(fabs(across - thickness) < 0.01, "at rest the bar is one tile thick (edge %d)",
+         [code intValue]);
+    [dock setValue:@(NSWidth([dock windowFrame]) / 3) forKey:@"_pointerAlong"];
+    [dock computeFramesInto:[dock valueForKey:@"_frames"] progress:1];
+    NSRect magnified = [dock currentBar];
+    across = flat ? NSHeight(magnified) : NSWidth(magnified);
+    PASS(fabs(across - thickness) < 0.01,
+         "magnified, only its length changes, not its thickness (edge %d)", [code intValue]);
+    PASS((flat ? NSWidth(magnified) : NSHeight(magnified)) >
+             (flat ? NSWidth(rest) : NSHeight(rest)),
+         "and the length grows (edge %d)", [code intValue]);
+    [dock keepPaths:@[ gamma ] atAlong:5000];
+    NSMapTable *entering = [dock valueForKey:@"_growing"];
+    [entering setObject:@([NSDate timeIntervalSinceReferenceDate])
+                 forKey:TileNamed(dock, @"Gamma")];
+    [dock computeFramesInto:[dock valueForKey:@"_frames"] progress:0];
+    NSRect during = [dock currentBar];
+    across = flat ? NSHeight(during) : NSWidth(during);
+    PASS(fabs(across - thickness) < 0.01, "while a tile grows in (edge %d)", [code intValue]);
+    [entering removeAllObjects];
+  }
+  END_SET("S-DOCK-066 the bar keeps its thickness while the Dock animates")
+
+  START_SET("S-DOCK-067 the Dock follows the defaults while running")
+  dock = MakeDock(@{@"dockposition" : @2, @"dockstyle" : @0});
+  NSView *dockView = [dock valueForKey:@"_view"];
+  [dockView setNeedsDisplay:NO];
+  [Memory.store setObject:@2 forKey:@"dockstyle"];
+  [dock defaultsChanged:nil];
+  PASS([dockView needsDisplay], "a changed style redraws the Dock at once");
+  RecordingSource *source = [[[RecordingSource alloc] init] autorelease];
+  [GWFolderModel setChangeSource:source];
+  dock = MakeDock(@{});
+  PASS([source.paths count] == 1 && [[source.paths lastObject] hasSuffix:@"Library/Preferences"],
+       "the folder of the preferences is watched, with no timer");
+  NSUInteger before = Memory.syncs;
+  GWChangeHandler handler = [source.handlers lastObject];
+  handler(nil);
+  PASS(Memory.syncs == before + 1, "a change there makes the defaults read the file again");
+  dock = nil;
+  [GWFolderModel setChangeSource:nil];
+  END_SET("S-DOCK-067 the Dock follows the defaults while running")
 
   START_SET("S-DOCK-063 the tiles' images are ready when the Dock is first shown")
   dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }, @"folders" : @[ docs ]});

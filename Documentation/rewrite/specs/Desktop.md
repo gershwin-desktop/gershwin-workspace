@@ -803,7 +803,10 @@ not a separate process.
   "Remove from Dock" and the two stack choices of S-DOCK-045.  Cards: none.
   Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-034** The divider has a menu of the Dock settings: "Position on
-  Screen" with Left, Bottom and Right (the current one checked), "Turn
+  Screen" with Left, Bottom and Right (the current one checked), "Style"
+  with Classic, Modern and 3D (the current one checked; stored as
+  `dockstyle` 0, 1, 2 and applied live; the old Dock's menu has no such
+  choice, it is an addition at the user's request), "Turn
   Magnification On" or "Off", and "Dock Preferences...".  A choice is applied
   through the same settings path as Workspace Preferences, so the menu, the
   preferences panel and the Dock cannot disagree, and the preferences panel
@@ -960,7 +963,7 @@ not a separate process.
   Q-B-0139.  Test: unit `rewrite/Tests/Platform/t_Geometry.m`.
 - **S-DOCK-053** The style is `dockstyle`: 0 Classic (default), 1 Modern, 2
   3D.  An unknown value is Classic, so a value written by a later version
-  never leaves the Dock unstyled.  Classic is a flat, opaque bar; Modern is a
+  never leaves the Dock unstyled.  Classic is a flat, opaque, square-cornered bar (60 percent white); Modern is a
   light frosted translucent panel at the screen edge (white at 95 percent
   brightness and 60 percent opacity, a one-pixel line of the same white at
   90 percent opacity around it, the corners away from the screen edge
@@ -975,6 +978,23 @@ not a separate process.
   holds room for magnification; only the bar is drawn.  Cards: Q-B-0130,
   Q-B-0144, Q-B-0141, Q-B-0154.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`,
   `rewrite/Tests/Workspace/t_DockReflection.m` (old unit: Tests/Dock/t_DockStyle.m).
+- **S-DOCK-066** The background keeps its thickness.  Whatever animates
+  (magnification, a tile growing in, a launch bounce, a tile being removed)
+  the bar's thickness across the Dock (height at the bottom, width at a
+  side) is always that of a resting tile; only its length follows the tiles.
+  Magnified icons and the tile growing in are drawn over the screen edge
+  side of the bar's room without widening it, as in the old Dock.  The 3D
+  shelf at the bottom is 26 points high, its back edge drawn 16 points in
+  at each end, with the icons standing 9 points above the screen edge.
+  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
+- **S-DOCK-067** The Dock follows the defaults while it runs.  The Dock pane
+  writes `org.gnustep.Workspace` and posts nothing, and the toolkit reads
+  the file again only every 30 seconds, so the Dock watches the folder of
+  the preferences through the change source (an event, no timer) and reads
+  the defaults again when it changes; the toolkit then posts its change
+  notice.  A changed position, style, magnification size, magnification or
+  Show Dock is laid out or redrawn at once; a style change needs only a
+  redraw.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-054** Art fills a fixed fraction of the tile with its larger side
   (the icon box, 48 of 64 points at rest), measured on its visible part:
   transparent margins of the image are left out, and the visible part is
