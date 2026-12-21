@@ -604,7 +604,7 @@ off at the end; everything else generic.
   G5).  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.
 - **S-LOOK-110** A preview is laid out again on every size change of its
   view (window resize, full screen, pane width).  Cards: Q-C-0213.  Test:
-  missing.
+  unit `rewrite/Tests/Workspace/t_LookInsideSelection.m`.
 - **S-LOOK-111** Showing a preview can never break selection or opening: an
   error while building one is logged and shows the generic preview.  Cards:
   Q-C-0081.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.

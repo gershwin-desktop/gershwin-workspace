@@ -933,7 +933,7 @@ is persisted; everything else is shared.
   tracks the folder: items that appear or vanish without a selection change
   update the count.  With the toolbar hidden the text moves under the title
   bar (E13).  Cards: Q-C-0084, Q-C-0093.  Test: Viewers/t_Browsing.m
-  (Q-C-0093); text format missing in Contract.
+  (Q-C-0093); text format: unit `rewrite/Tests/Workspace/t_StatusBarText.m`.
 - **S-VIEW-316** The three bar flags in a folder's `bwsp` are a snapshot of
   the global settings: written, never applied on read (Finder 10.6 ignores
   them).  `ShowToolbar` and `SidebarWidth` are per folder.  Cards: Q-C-0095.

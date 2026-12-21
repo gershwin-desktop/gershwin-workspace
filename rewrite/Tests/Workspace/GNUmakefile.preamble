@@ -393,9 +393,29 @@ t_PrefsBackground_OBJC_FILES += GWDesktopBackground.m
 # (S-DESK-004, S-DESK-014) The start-up rules of the desktop, built in as they are.
 t_DesktopStart_OBJC_FILES += GWDesktopArea.m
 
+# (Q-C-0024) The label colour table, built in as it is, with ARC like the
+# application.
+t_LabelColors_OBJC_FILES += GWLabelDot.m
+
+# (Q-C-0067) The sidebar's places, built in as they are, with ARC like the
+# application.
+t_SidebarPlaces_OBJC_FILES += GWSidebar.m
+
 # (Q-A-0169) The grid spacing of the icon view, built in as it is.
 t_GridSpacing_OBJC_FILES += GWIconLayout.m GWArrangeLogically.m \
   Support/IconLayoutStubs.m
+
+# (Q-C-0084) The status line text, built in as it is, with ARC like the
+# application.
+t_StatusBarText_OBJC_FILES += GWViewerChrome.m
+../../Workspace/GWViewerChrome.m_FILE_FLAGS += -fobjc-arc
+
+# (Q-C-0200, Q-C-0202) The Look Inside panel follows a collection's
+# selection, built in as in t_LookInsidePanel.
+t_LookInsideSelection_OBJC_FILES += GWLookInsidePanel.m \
+  GWLookInsidePreview.m GWExternalTool.m \
+  GWItemCollectionController.m GWInteractionRules.m \
+  Support/ItemCollectionStubs.m
 
 # (Q-A-0182, Q-A-0211, Q-A-0244, Q-A-0245) The icon, list and column views
 # are built in as they are, with the stand-ins of Support/IconLayoutStubs.m.
