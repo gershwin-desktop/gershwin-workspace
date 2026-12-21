@@ -484,6 +484,19 @@ class Session:
         p = self.tool(" ".join(args))
         return [int(x) for x in p.stdout.split() if x.isdigit()]
 
+    def client_windows(self, wids):
+        """The application's own windows among wids.  The window manager
+        gives its frame the client's name and pid, and xdotool lists the two
+        in no fixed order; only the client carries WM_STATE, so only it
+        receives what is sent to it (a resize of the frame alone reaches
+        the application as nothing)."""
+        out = []
+        for wid in wids:
+            p = self.tool("xprop -id %d WM_STATE" % wid)
+            if p.returncode == 0 and b"WM_STATE(WM_STATE)" in p.stdout:
+                out.append(wid)
+        return out
+
     def geometry(self, wid):
         p = self.tool("xdotool getwindowgeometry --shell %d" % wid)
         m = dict(re.findall(r"(\w+)=(-?\d+)", p.stdout.decode()))

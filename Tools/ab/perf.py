@@ -183,7 +183,7 @@ class Context:
         s = self.session
         end = time.monotonic() + timeout
         while time.monotonic() < end:
-            found = s.find_windows(regex, pid=s.pid())
+            found = s.client_windows(s.find_windows(regex, pid=s.pid()))
             if found:
                 return found[0]
             time.sleep(0.02)
