@@ -121,11 +121,13 @@ static BOOL GlobalFlag(NSString *key)
   _state = state ?: [[GWFolderViewState alloc] initWithFolder:path spatial:spatial defaults:nil];
 
   NSRect rect;
+  BOOL stored = YES;
   if (frame != nil) {
     rect = [frame rectValue];
   }
   else if (![_state getWindowFrame:&rect] && ![self getLegacyFrame:&rect]) {
     rect = [self cascadedFrameFrom:cascadeFrom];
+    stored = NO;
   }
   if (frame == nil) {
     rect = [self frameClearOfOtherWindows:rect];
@@ -140,7 +142,7 @@ static BOOL GlobalFlag(NSString *key)
   /* Small enough that a stored size is never raised (S-VIEW-319). */
   [window setMinSize:NSMakeSize(240, 160)];
   /* The frame is final before the window first appears (Q-C-0073). */
-  [window setFrame:[self frameOnScreen:rect] display:NO];
+  [window setFrame:[self frameOnScreen:rect stored:stored] display:NO];
   [window setDelegate:self];
   [self setWindow:window];
   [self buildChrome];
@@ -237,14 +239,20 @@ static BOOL GlobalFlag(NSString *key)
   }
 }
 
-- (NSRect)frameOnScreen:(NSRect)rect
+- (NSRect)frameOnScreen:(NSRect)rect stored:(BOOL)stored
 {
   /* Moved in from edges it hangs over, shrunk only when larger than the
-   * screen including its title bar (S-VIEW-330, Q-C-0104). */
+   * screen including its title bar (S-VIEW-330, Q-C-0104).  Only a stored
+   * rectangle leaves its title bar out: the work area and a cascade step
+   * are frames already, and taking the title bar off them again shortened
+   * the first window whenever the toolkit had learned the window manager's
+   * frame extents by then (S-VIEW-348). */
   /* Measured on the class: before setWindow: there is no window to ask, and
    * -window would try to load one. */
-  CGFloat titleBar =
-      NSHeight([NSWindow frameRectForContentRect:rect styleMask:ViewerStyleMask]) - NSHeight(rect);
+  CGFloat titleBar = stored ? NSHeight([NSWindow frameRectForContentRect:rect
+                                                               styleMask:ViewerStyleMask]) -
+                                  NSHeight(rect)
+                            : 0;
   return GWWindowPlaceFit(rect, [[NSScreen mainScreen] visibleFrame], titleBar);
 }
 
