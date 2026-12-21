@@ -58,6 +58,11 @@ enum {
                       destination:(NSString *)destination
                             files:(NSArray *)files;
 
+/* Why operation may not put items into destination, nil when it may: a
+ * copy, a move or a link needs a folder (or a link to one) to go into. */
++ (NSString *)destinationRefusalForOperation:(NSString *)operation
+                                 destination:(NSString *)destination;
+
 - (void)performOperation:(NSDictionary *)opdict;
 
 - (BOOL)isLockedAction:(int)action
