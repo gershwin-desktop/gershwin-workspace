@@ -363,7 +363,13 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
   NSString *_linkTarget;
   NSDate *_accessDate;
   NSDate *_changeDate;
+  BOOL _userMetadataRead;
 }
+
+@synthesize comment = _comment;
+@synthesize tags = _tags;
+@synthesize ownerName = _ownerName;
+@synthesize groupName = _groupName;
 
 + (instancetype)infoForPath:(NSString *)path
 {
@@ -442,16 +448,41 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
   _stationery = !_isFolder && (flags & GWFinderFlagStationery) != 0;
   _isAlias = _isSymbolicLink || (!_isFolder && (flags & GWFinderFlagIsAlias) != 0);
   /* An alias may keep its Finder information in a sidecar, and its
-   * original is where the record leads, not a link text (S-ALIAS-206). */
-  if (!_isSymbolicLink && !_isFolder && [GWAlias isAliasFileAtPath:_path]) {
+   * original is where the record leads, not a link text (S-ALIAS-206).
+   * The flags just read are what +isAliasFileAtPath: would read again for a
+   * regular file, so they decide without a second read. */
+  if (!_isSymbolicLink && !_isFolder && S_ISREG(_stat.st_mode) &&
+      (flags & GWFinderFlagIsAlias) != 0) {
     _isAlias = YES;
     _originalPath = [GWAlias originalOfItemAtPath:_path];
   }
-  /* The comment and tags as the attributes keep them, or the attributes in
-   * a sidecar's entry 9 where the volume refuses attributes. */
+}
+
+/* The comment and tags as the attributes keep them, or the attributes in a
+ * sidecar's entry 9 where the volume refuses attributes.  They are read
+ * when first asked for: a Summary Info panel for thousands of items needs
+ * neither, and reading them was a seventh of its time. */
+- (void)readUserMetadata
+{
+  if (_userMetadataRead) {
+    return;
+  }
+  _userMetadataRead = YES;
   GSFileMetadata *metadata = _isSymbolicLink ? nil : [GSFileMetadata metadataForFileAtPath:_path];
   _comment = [metadata finderComment] ?: @"";
   _tags = [metadata userTags] ?: @[];
+}
+
+- (NSString *)comment
+{
+  [self readUserMetadata];
+  return _comment;
+}
+
+- (NSArray *)tags
+{
+  [self readUserMetadata];
+  return _tags;
 }
 
 - (unsigned)finderFlags
@@ -507,16 +538,44 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
 #endif
 }
 
+/* The names are looked up when asked for: the user and group databases are
+ * slow on some systems (a file read or a service call per lookup), and a
+ * Summary Info panel for thousands of items asks for none of them.  The
+ * reentrant lookups serve the reader thread of that panel as well. */
+- (NSString *)ownerName
+{
+  if (_ownerName == nil) {
+    char buffer[4096];
+    struct passwd entry;
+    struct passwd *user = NULL;
+    if (getpwuid_r(_stat.st_uid, &entry, buffer, sizeof(buffer), &user) != 0) {
+      user = NULL;
+    }
+    _ownerName = user != NULL && user->pw_name != NULL
+                     ? [NSString stringWithUTF8String:user->pw_name]
+                     : [NSString stringWithFormat:@"%u", (unsigned)_stat.st_uid];
+  }
+  return _ownerName;
+}
+
+- (NSString *)groupName
+{
+  if (_groupName == nil) {
+    char buffer[4096];
+    struct group entry;
+    struct group *group = NULL;
+    if (getgrgid_r(_stat.st_gid, &entry, buffer, sizeof(buffer), &group) != 0) {
+      group = NULL;
+    }
+    _groupName = group != NULL && group->gr_name != NULL
+                     ? [NSString stringWithUTF8String:group->gr_name]
+                     : [NSString stringWithFormat:@"%u", (unsigned)_stat.st_gid];
+  }
+  return _groupName;
+}
+
 - (void)readOwnership
 {
-  struct passwd *user = getpwuid(_stat.st_uid);
-  _ownerName = user != NULL && user->pw_name != NULL
-                   ? [NSString stringWithUTF8String:user->pw_name]
-                   : [NSString stringWithFormat:@"%u", (unsigned)_stat.st_uid];
-  struct group *group = getgrgid(_stat.st_gid);
-  _groupName = group != NULL && group->gr_name != NULL
-                   ? [NSString stringWithUTF8String:group->gr_name]
-                   : [NSString stringWithFormat:@"%u", (unsigned)_stat.st_gid];
   const char *path = [_path fileSystemRepresentation];
   BOOL read = access(path, R_OK) == 0;
   BOOL write = access(path, W_OK) == 0;

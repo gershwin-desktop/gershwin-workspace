@@ -14,8 +14,9 @@ static const CGFloat Margin = 12;
 
 @implementation GWInspectorSummary {
   NSArray *_paths;
-  NSArray *_infos;
+  NSArray *_infos; /* nil until the items have been read */
   GWSizeCounter *_counter;
+  NSUInteger _generation; /* of the selection shown; a stale reader is ignored */
 }
 
 + (instancetype)sharedSummary
@@ -51,14 +52,16 @@ static const CGFloat Margin = 12;
 {
   [_counter cancel];
   _paths = [paths copy];
-  NSMutableArray *infos = [NSMutableArray array];
-  for (NSString *path in paths) {
-    GWItemInfo *info = [GWItemInfo infoForPath:path];
-    if (info != nil) {
-      [infos addObject:info];
-    }
-  }
-  _infos = infos;
+  /* Reading every item (a stat, attributes and ownership each) on the main
+   * thread held the panel back for seconds with thousands of items.  The
+   * panel comes up at once, the kinds, label and lock rows read
+   * "Calculating..." like the totals, and they fill in when the reader
+   * thread is done. */
+  _infos = nil;
+  _generation++;
+  [NSThread detachNewThreadSelector:@selector(readInfos:)
+                           toTarget:self
+                         withObject:@{ @"paths" : _paths, @"generation" : @(_generation) }];
   _counter = [[GWSizeCounter alloc] initWithPaths:paths];
   __weak GWInspectorSummary *weakSelf = self;
   [_counter startWithHandler:^(GWSizeCounter *counter) {
@@ -71,6 +74,36 @@ static const CGFloat Margin = 12;
   [window setInitialFirstResponder:[window contentView]];
   [window makeKeyAndOrderFront:nil];
   [window makeFirstResponder:[window contentView]];
+}
+
+/* On the reader thread: plain reads, no view is touched. */
+- (void)readInfos:(NSDictionary *)job
+{
+  @autoreleasepool {
+    NSMutableArray *infos = [NSMutableArray array];
+    for (NSString *path in [job objectForKey:@"paths"]) {
+      GWItemInfo *info = [GWItemInfo infoForPath:path];
+      if (info != nil) {
+        [infos addObject:info];
+      }
+    }
+    [self performSelectorOnMainThread:@selector(infosRead:)
+                           withObject:@{
+                             @"infos" : infos,
+                             @"generation" : [job objectForKey:@"generation"]
+                           }
+                        waitUntilDone:NO];
+  }
+}
+
+- (void)infosRead:(NSDictionary *)result
+{
+  /* A newer selection, or a closed panel, has made this one stale. */
+  if ([[result objectForKey:@"generation"] unsignedIntegerValue] != _generation) {
+    return;
+  }
+  _infos = [result objectForKey:@"infos"];
+  [self render];
 }
 
 /* The label all items share, -1 when they differ. */
@@ -118,7 +151,9 @@ static const CGFloat Margin = 12;
 
 - (void)render
 {
-  BOOL counted = _counter.finished;
+  BOOL read = _infos != nil;
+  BOOL totals = _counter.finished;
+  BOOL counted = totals && read; /* what the label needs */
   NSView *content = [[self window] contentView];
   [content setSubviews:@[]];
   NSImageView *icon = [[NSImageView alloc] initWithFrame:NSMakeRect(Margin, 12, 32, 32)];
@@ -133,12 +168,12 @@ static const CGFloat Margin = 12;
 
   NSMutableArray *rows = [NSMutableArray array];
   [rows addObject:@[
-    @"Items:", counted ? GWGroupedNumber([_paths count] + _counter.items) : @"Calculating..."
+    @"Items:", totals ? GWGroupedNumber([_paths count] + _counter.items) : @"Calculating..."
   ]];
   [rows addObject:@[
-    @"Size:", counted ? GWSizeOnDiskText(_counter.bytesOnDisk, _counter.bytes) : @"Calculating..."
+    @"Size:", totals ? GWSizeOnDiskText(_counter.bytesOnDisk, _counter.bytes) : @"Calculating..."
   ]];
-  NSArray *kinds = [self kindLines];
+  NSArray *kinds = read ? [self kindLines] : @[ @"Calculating..." ];
   for (NSUInteger i = 0; i < [kinds count]; i++) {
     [rows addObject:@[ i == 0 ? @"Kinds:" : @"", [kinds objectAtIndex:i] ]];
   }
@@ -156,7 +191,7 @@ static const CGFloat Margin = 12;
   [label setTarget:self];
   [label setAction:@selector(chooseLabel:)];
   y = GWInspectorAddControlRow(content, @"Label:", label, y);
-  NSString *locked = [self lockText];
+  NSString *locked = read ? [self lockText] : nil;
   if (locked != nil) {
     y = GWInspectorAddRows(content, @[ @[ @"Locked:", locked ] ], y);
   }
@@ -209,6 +244,7 @@ static const CGFloat Margin = 12;
 
 - (void)windowWillClose:(NSNotification *)note
 {
+  _generation++;
   [_counter cancel];
 }
 

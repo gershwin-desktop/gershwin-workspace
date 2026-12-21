@@ -142,7 +142,69 @@ Confirmed by two more runs of each scenario alone (`--scenarios`):
 
 Select All on 10,000 items costs the new app about 0.75 s of cpu against
 0.09 s, and Get Info on the 10,000-item selection about 1.8 s against 0.23 s
-(1.1 s before the panel is even mapped).  No fix is attempted here.
+(1.1 s before the panel is even mapped).
+
+### Fixes for select_all_10k and get_info_10k
+
+Found with `perf record --call-graph dwarf` attached to the WorkspaceNext
+process in the chroot (Select All: 733 samples before, 137 after the first
+fixes).  Shares are of the samples of the profiled span before the fix.
+
+1. **Every validated menu item walked all the items for the selection**
+   (`Workspace/GWViewerWindowController.m`, `GWItemCollectionController.m`,
+   `GWAppDelegate.m`, `GWNetworkCommands.m`, `GWLookInsidePanel.m`).
+   `-validateAction:` asked for `selectedItems` (10,000 identity lookups
+   with 10,000 selected) before looking at which action it was, the Move to
+   Trash, Show Original, Open With, Look Inside and Write Image items did
+   the same through `selectedPaths`, and the menu is validated several
+   times per event (52% of Select All, 33% of Get Info).  Each answer now
+   asks for what it needs: `-selectedItemsUpTo:` stops the walk at the
+   first items (`-hasSelectedItems`, "exactly one" with a limit of 2), the
+   writable check runs only for the commands that use it, and Move to
+   Trash lists the selection only inside the Trash.
+2. **Open With asked the registry once per selected path, and narrowed the
+   list with a predicate each time** (`Workspace/GWOpenWith.m`,
+   `GWInteractionRules.m`).  Every selection change refreshes the Open With
+   menu (25% of Select All).  The applications of a document depend on its
+   extension, so they are looked up once per extension, the list is
+   narrowed once per extension with a set (`GWOpenWithCommonNames`) and the
+   walk ends when nothing is common any more.
+3. **Get Info removed duplicates with a linear search**
+   (`Workspace/GWInspector.m`).  `containsObject:` on the list built so far
+   made it quadratic: 23% of Get Info.  `GWUniqueStandardPaths` uses a set.
+4. **The Summary Info panel read every item on the main thread**
+   (`Workspace/GWInspectorSummary.m`, `Core/GWItemInfo.m`).  A full
+   `GWItemInfo` per item (stat, attributes, ownership, kind, comment, tags)
+   took 0.4 s of the 1.1 s before the panel was mapped.  The panel is now
+   shown at once; the items are read on a plain `NSThread` and the Kinds,
+   Label and Locked rows read "Calculating..." like the totals until the
+   reader delivers on the main thread (a stale reader is ignored by a
+   generation count).  The finished panel shows the same values.  Reading
+   an item got cheaper too: the owner and group names (a user database
+   lookup each, 40% of the reader) and the comment and tags are read when
+   asked for, which only the Info window of a single item does, the
+   lookups are the reentrant ones because the reader is a thread, and an
+   alias is no longer detected by reading the item's Finder information a
+   second time.
+
+After (median of 5 runs, `--app both` in one run; the new application was
+started with the tree's `libGWCore` first in `LD_LIBRARY_PATH`, as the
+installed one predates the Core change):
+
+| scenario | old wall ms | old cpu ms | new wall before | new cpu before | new wall after | new cpu after | wall ratio after |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| select_all_10k | 432 | 120 | 936 | 750 | 233 | 70 | 0.54 |
+| get_info_10k | 389 | 240 | 2018 | 1820 | 281 | 240 | 0.72 |
+
+The old application moves between runs (select_all_10k 333 to 432 ms);
+the panel is mapped at 188 ms (old 174 ms to 190 ms, before 1100 ms).  The
+reader thread's cpu counts for the new application, the old one does this
+in its own process too (no helper is counted for either).
+
+Checks: `gnustep-tests Core` 2106 passed, `gnustep-tests Workspace` 1299
+passed, contract suite Items 138 passed.  New tests: `selectedItemsUpTo:` in
+`t_ItemCollection`, `GWOpenWithCommonNames` and `GWUniqueStandardPaths` in
+`t_InteractionRules`, owner and group names in `t_InspectorModel`.
 
 ### Harness notes
 

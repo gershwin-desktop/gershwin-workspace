@@ -14,6 +14,8 @@
 #import "Testing.h"
 #import <Foundation/Foundation.h>
 
+#include <grp.h>
+#include <pwd.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -104,6 +106,20 @@ int main(void)
 
     START_SET("S-INSP-108 who may do what")
     PASS([info.ownerName length] > 0 && [info.groupName length] > 0, "owner and group are named")
+    {
+      /* Looked up when asked for, and the same names the system gives. */
+      struct stat st;
+      stat([file fileSystemRepresentation], &st);
+      struct passwd *user = getpwuid(st.st_uid);
+      struct group *group = getgrgid(st.st_gid);
+      NSString *owner = user != NULL ? [NSString stringWithUTF8String:user->pw_name]
+                                     : [NSString stringWithFormat:@"%u", (unsigned)st.st_uid];
+      NSString *groupName = group != NULL ? [NSString stringWithUTF8String:group->gr_name]
+                                          : [NSString stringWithFormat:@"%u", (unsigned)st.st_gid];
+      PASS_EQUAL(info.ownerName, owner, "the owner is the system's name for the user")
+      PASS_EQUAL(info.groupName, groupName, "the group is the system's name for the group")
+      PASS_EQUAL(info.ownerName, owner, "asking again gives the same name")
+    }
     chmod([file fileSystemRepresentation], 0600);
     PASS([GWItemInfo infoForPath:file].currentUserAccess == GWAccessReadWrite,
          "You can: Read & Write for an item the user may read and write")
