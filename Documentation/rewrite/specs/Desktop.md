@@ -810,9 +810,10 @@ not a separate process.
   Escape key, a press on the desktop, a click on its tile, or its tile going
   away.  The stack is not always the key window, so dismissal is learned from
   the events its window passes on and not from loss of the keyboard.  The
-  stack holds the pointer until its menu is done, so a click elsewhere
-  reaches Workspace even when the window manager does not activate the
-  application; when its menu goes away the stack is unregistered so the next
+  stack holds the pointer while it is up, so every press reaches its window:
+  one outside it puts the stack away and is not passed on, and a click
+  elsewhere reaches Workspace even when the window manager does not activate
+  the application; a list holds it through its menu, and when its menu goes away the stack is unregistered so the next
   click is not counted as a put-away.  A submenu is attached to its item only
   after the item is in the list, because adding an item changes its action.
   Cards: Q-B-0186, Q-B-0188, Q-B-0191.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.

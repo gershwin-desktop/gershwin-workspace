@@ -479,6 +479,36 @@ int main(void)
   PASS([dock style] == 2, "a style written by hand is followed while running");
   END_SET("S-DOCK-053 Q-B-0130 the style of the Dock")
 
+  START_SET("S-DOCK-047 Q-B-0186 a press elsewhere is learned from the window's events")
+  dock = MakeDock(@{@"dockposition" : @1, @"folders" : @[ docs ]});
+  GWDockTile *openTile = TileNamed(dock, @"Docs");
+  NSPoint openAt = CentreOf(dock, openTile);
+  [dock pressAt:openAt];
+  [dock releaseAt:openAt clicks:1];
+  NSPanel *openPanel = [[dock valueForKey:@"_stack"] valueForKey:@"_panel"];
+  NSPoint inside = NSMakePoint(NSWidth([openPanel frame]) / 2, NSHeight([openPanel frame]) / 2);
+  /* A left press inside would land on the footer button of an empty folder
+   * and wait for its release, so the press inside is a right one. */
+  NSEvent * (^pressAt)(NSPoint, NSEventType) = ^NSEvent *(NSPoint where, NSEventType type) {
+    return [NSEvent mouseEventWithType:type
+                              location:where
+                         modifierFlags:0
+                             timestamp:0
+                          windowNumber:[openPanel windowNumber]
+                               context:nil
+                           eventNumber:0
+                            clickCount:1
+                              pressure:1];
+  };
+  [openPanel sendEvent:pressAt(inside, NSRightMouseDown)];
+  PASS([dock valueForKey:@"_stack"] != nil, "a press in the stack leaves it open");
+  [openPanel sendEvent:pressAt(NSMakePoint(-40, -40), NSLeftMouseDown)];
+  PASS([dock valueForKey:@"_stack"] == nil && ![openPanel isVisible],
+       "a press outside it, passed on by its window, puts it away");
+  [openPanel sendEvent:pressAt(NSMakePoint(-40, -40), NSLeftMouseDown)];
+  PASS([dock valueForKey:@"_stack"] == nil, "a second press is harmless");
+  END_SET("S-DOCK-047 Q-B-0186 a press elsewhere is learned from the window's events")
+
   START_SET("S-DOCK-047 Q-B-0186 a stack is put away")
   dock = MakeDock(@{@"dockposition" : @1, @"folders" : @[ docs ]});
   GWDockTile *stackTile = TileNamed(dock, @"Docs");

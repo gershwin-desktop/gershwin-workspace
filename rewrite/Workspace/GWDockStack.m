@@ -6,6 +6,7 @@
 #import "GWDockStack.h"
 #import "GWLayoutHost.h"
 #import "GWOperations.h"
+#import <GNUstepGUI/GSDisplayServer.h>
 #import <GWCore/GWCore.h>
 
 static const NSUInteger FanLimit = 15;
@@ -115,8 +116,11 @@ NSSize GWDockMenuSize(NSMenu *menu)
 - (void)openPath:(NSString *)path;
 @end
 
-/* Key while it is up, so Escape reaches it and a press in another window
- * or application takes the key away and puts it away. */
+/* Key while it is up, so Escape reaches it.  It holds the pointer, so every
+ * press is passed on by this window: one outside it puts the stack away and
+ * goes no further, so it cannot open something else or reopen the stack
+ * (S-DOCK-047).  Loss of the keyboard is no sign of a press elsewhere: the
+ * window manager may leave the application inactive. */
 @interface GWDockStackPanel : NSPanel
 @property (nonatomic, weak) GWDockStack *stack;
 @end
@@ -142,10 +146,15 @@ NSSize GWDockMenuSize(NSMenu *menu)
   [_stack close];
 }
 
-- (void)resignKeyWindow
+- (void)sendEvent:(NSEvent *)event
 {
-  [super resignKeyWindow];
-  [_stack performSelector:@selector(close) withObject:nil afterDelay:0];
+  NSEventType type = [event type];
+  if ((type == NSLeftMouseDown || type == NSRightMouseDown || type == NSOtherMouseDown) &&
+      !NSPointInRect([event locationInWindow], [[self contentView] frame])) {
+    [_stack close];
+    return;
+  }
+  [super sendEvent:event];
 }
 
 @end
@@ -360,6 +369,9 @@ static NSImage *SmallIcon(NSString *path)
   }
   _closed = YES;
   _panel.stack = nil;
+  if (_panel != nil) {
+    [GSCurrentServer() releasemouse];
+  }
   [_panel orderOut:nil];
   [_owner stackDidClose:self];
 }
@@ -438,6 +450,7 @@ static NSImage *SmallIcon(NSString *path)
 
   [NSApp activateIgnoringOtherApps:YES];
   [_panel makeKeyAndOrderFront:nil];
+  [GSCurrentServer() capturemouse:(int)[_panel windowNumber]];
 }
 
 /* Beside the tile, towards the middle of the screen, and on it. */
