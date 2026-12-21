@@ -58,6 +58,9 @@ WorkspaceNext_OBJC_FILES += GWArrangeLogically.m GWRewindWindow.m GWRewindRules.
 # The desktop picture, the application icon and the Tools and Help menus
 # (T-039).
 WorkspaceNext_OBJC_FILES += GWDesktopBackground.m GWAppIcon.m GWRunPanel.m GWRunCompletion.m
+# The one launcher of programs: environment, binary check, OOM score and
+# early-failure alert (S-SHELL-100 to S-SHELL-132).
+WorkspaceNext_OBJC_FILES += GWLauncher.m
 # The sidebar and path bar of folder windows (T-040).
 WorkspaceNext_OBJC_FILES += GWSidebar.m
 WorkspaceNext_OBJC_FILES += GWLowDiskWarning.m GWDesktopArea.m

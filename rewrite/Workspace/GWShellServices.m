@@ -7,6 +7,7 @@
 #import "GWDockWindowController.h"
 #import "GWGoToFolderPanel.h"
 #import "GWInspector.h"
+#import "GWLauncher.h"
 #import "GWTerminalChoice.h"
 
 #import <GWPlatform/GWPlatform.h>
@@ -116,8 +117,8 @@ static GWShellServices *Shared;
 + (void)openTerminalAt:(NSString *)folder
 {
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  if ([defaults boolForKey:@"terminal_services"] &&
-      [[NSWorkspace sharedWorkspace] openFile:folder withApplication:@"Terminal"]) {
+  if ([defaults boolForKey:@"terminal_services"] && [GWLauncher openFile:folder
+                                                         withApplication:@"Terminal"]) {
     return;
   }
   NSString *preference = [defaults stringForKey:@"defxterm"];
@@ -128,14 +129,12 @@ static GWShellServices *Shared;
                     nil, nil, program);
     return;
   }
-  NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:launchPath];
-  [task setArguments:GWTerminalArguments([defaults stringForKey:@"defaultxtermargs"])];
-  [task setCurrentDirectoryPath:folder];
-  @try {
-    [task launch];
-  }
-  @catch (NSException *exception) {
+  GWLaunchOutcome outcome = [GWLauncher
+      launchProgramAtPath:launchPath
+                arguments:GWTerminalArguments([defaults stringForKey:@"defaultxtermargs"])
+                directory:folder];
+  /* A refused binary has told the user why already. */
+  if (outcome == GWLaunchFailed) {
     NSRunAlertPanel(@"Open in Terminal", @"The terminal program \"%@\" cannot be started.", @"OK",
                     nil, nil, program);
   }

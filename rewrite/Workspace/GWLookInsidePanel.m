@@ -4,6 +4,7 @@
  */
 
 #import "GWLookInsidePanel.h"
+#import "GWLauncher.h"
 #import "GWLayoutHost.h"
 #import "GWLookInsidePreview.h"
 #import "GWWindowPlace.h"
@@ -478,7 +479,7 @@ static GWLookInsidePanel *SharedPanel;
   NSString *path = _shownPath;
   [[self window] close];
   if (path != nil) {
-    [[NSWorkspace sharedWorkspace] openFile:path];
+    [GWLauncher openFile:path];
   }
 }
 

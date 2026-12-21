@@ -12,6 +12,7 @@
 #import "GWExtensionsManager.h"
 #import "GWFolderBackground.h"
 #import "GWIconLayout.h"
+#import "GWLauncher.h"
 #import "GWListLayout.h"
 #import "GWLookInsidePanel.h"
 #import "GWNetworkCommands.h"
@@ -1240,7 +1241,7 @@ static BOOL GlobalFlag(NSString *key)
     if (item.kind == GWItemKindFolder && GWHasPackageLayout(item.path)) {
       if ([[NSWorkspace sharedWorkspace] getBestAppInRole:nil
                                              forExtension:[item.path pathExtension]] != nil) {
-        [[NSWorkspace sharedWorkspace] openFile:item.path];
+        [GWLauncher openFile:item.path];
       }
       else {
         [_viewerOwner viewer:self openFolder:item.path];

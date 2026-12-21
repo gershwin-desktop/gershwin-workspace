@@ -13,6 +13,7 @@
 #import "GWDockIcon.h"
 #import "GWGeometry.h"
 #import "GWImageWrite.h"
+#import "GWLaunchEnvironment.h"
 #import "GWLiveMiniatures.h"
 #import "GWMonitors.h"
 #import "GWNetwork.h"

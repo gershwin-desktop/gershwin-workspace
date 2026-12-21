@@ -10,6 +10,7 @@
 #import "GWDiskImageOpen.h"
 #import "GWDiskRename.h"
 #import "GWExtensionsManager.h"
+#import "GWLauncher.h"
 #import "GWOpenWith.h"
 #import "GWOperations.h"
 #import "GWOperationsQuestion.h"
@@ -960,7 +961,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 {
   NSString *path = [self backgroundPreferencesPath];
   if (path != nil) {
-    [[NSWorkspace sharedWorkspace] openFile:path];
+    [GWLauncher openFile:path];
   }
 }
 

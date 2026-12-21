@@ -4,6 +4,7 @@
  */
 
 #import "GWRunPanel.h"
+#import "GWLauncher.h"
 #import "GWPanelMetrics.h"
 
 #import "GWCompletionEditor.h"
@@ -162,26 +163,18 @@ static const CGFloat MenuBarHeight = 22;
   if (target == nil) {
     return NO;
   }
-  NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
   if (target.kind == GWRunTargetURL) {
     NSURL *url = [NSURL URLWithString:target.location];
-    return url != nil && [workspace openURL:url];
+    return url != nil && [[NSWorkspace sharedWorkspace] openURL:url];
   }
   if (target.kind == GWRunTargetApplication) {
-    return [workspace launchApplication:target.location];
+    return [GWLauncher launchApplication:target.location];
   }
-  NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:target.location];
-  [task setArguments:target.arguments];
-  [task setCurrentDirectoryPath:NSHomeDirectory()];
-  @try {
-    [task launch];
-    return YES;
-  }
-  @catch (NSException *exception) {
-    NSLog(@"Run: %@ did not start: %@", target.location, [exception reason]);
-    return NO;
-  }
+  /* A refused binary has told the user why; the dialog closes on it, as
+   * it does for a program that started and failed at once. */
+  return [GWLauncher launchProgramAtPath:target.location
+                               arguments:target.arguments
+                               directory:NSHomeDirectory()] != GWLaunchFailed;
 }
 
 @end

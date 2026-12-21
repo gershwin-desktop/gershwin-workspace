@@ -39,6 +39,11 @@ GWPlatform_OBJC_FILES = \
 GWPlatform_HEADER_FILES += GWShellPaths.h
 GWPlatform_OBJC_FILES += GWShellPaths.m
 
+# The environment, binary check and failure decisions of launching programs
+# (S-SHELL-101 to S-SHELL-132).
+GWPlatform_HEADER_FILES += GWLaunchEnvironment.h
+GWPlatform_OBJC_FILES += GWLaunchEnvironment.m
+
 # The Dock icon service: badges, progress and urgency of tiles (T-029).
 GWPlatform_HEADER_FILES += GWDockIcon.h
 GWPlatform_OBJC_FILES += GWDockIcon.m

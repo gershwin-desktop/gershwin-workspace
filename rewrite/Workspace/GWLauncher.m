@@ -1,0 +1,517 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWLauncher.h"
+#import <AppKit/AppKit.h>
+#import <GWCore/GWCore.h>
+#import <GWPlatform/GWPlatform.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+/* How much of the stderr the alert shows; the log keeps all of it. */
+static const NSUInteger TailLines = 20;
+static const NSUInteger TailBytes = 4000;
+
+/* A program that was started a moment ago and is not yet known to the
+ * workspace counts as starting for this long (S-SHELL-105). */
+static const NSTimeInterval StartingSeconds = 30.0;
+
+static void (^AlertHandler)(NSString *, NSString *) = nil;
+
+/* One watched launch: the task, when it started and where its stderr goes. */
+@interface GWLaunchWatch : NSObject
+@property (nonatomic, strong) NSTask *task;
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic, copy) NSString *logPath;
+@property (nonatomic, strong) NSDate *started;
+/* The size of the log when this launch began: older runs share the file. */
+@property (nonatomic) unsigned long long logOffset;
+@end
+
+@implementation GWLaunchWatch
+@synthesize task, name, logPath, started, logOffset;
+@end
+
+/* A file waiting for the application that is still starting. */
+@interface GWPendingOpen : NSObject
+@property (nonatomic, copy) NSString *path;
+@property (nonatomic, copy) NSString *application;
+@property (nonatomic, strong) NSDate *since;
+@end
+
+@implementation GWPendingOpen
+@synthesize path, application, since;
+@end
+
+/* The alert of a failed launch.  It is an ordinary panel, not a modal
+ * alert: the user may be busy with something else when it appears, and a
+ * modal alert would hold up the whole application until dismissed
+ * (S-SHELL-123).  The system's alert panel is not used because its buttons
+ * only end a modal session. */
+@interface GWLaunchAlert : NSObject
++ (void)showTitle:(NSString *)title message:(NSString *)message;
+@end
+
+@implementation GWLaunchAlert
+
++ (NSMutableSet *)open
+{
+  static NSMutableSet *panels;
+  if (panels == nil) {
+    panels = [[NSMutableSet alloc] init];
+  }
+  return panels;
+}
+
++ (void)showTitle:(NSString *)title message:(NSString *)message
+{
+  const CGFloat width = 440, margin = 20, textHeight = 150, buttonWidth = 80, buttonHeight = 24;
+  NSRect frame = NSMakeRect(0, 0, width, margin * 3 + textHeight + buttonHeight);
+  NSPanel *panel = [[NSPanel alloc] initWithContentRect:frame
+                                              styleMask:NSTitledWindowMask | NSClosableWindowMask
+                                                backing:NSBackingStoreBuffered
+                                                  defer:NO];
+  [panel setTitle:title];
+  [panel setReleasedWhenClosed:NO];
+
+  NSScrollView *scroll = [[NSScrollView alloc]
+      initWithFrame:NSMakeRect(margin, margin * 2 + buttonHeight, width - 2 * margin, textHeight)];
+  [scroll setHasVerticalScroller:YES];
+  [scroll setBorderType:NSBezelBorder];
+  NSTextView *text = [[NSTextView alloc] initWithFrame:[[scroll contentView] bounds]];
+  [text setEditable:NO];
+  [text setSelectable:YES];
+  [text setVerticallyResizable:YES];
+  [text setAutoresizingMask:NSViewWidthSizable];
+  [text setString:message ?: @""];
+  [scroll setDocumentView:text];
+  [[panel contentView] addSubview:scroll];
+
+  NSButton *ok = [[NSButton alloc]
+      initWithFrame:NSMakeRect(width - margin - buttonWidth, margin, buttonWidth, buttonHeight)];
+  [ok setTitle:@"OK"];
+  [ok setBezelStyle:NSRoundedBezelStyle];
+  [ok setKeyEquivalent:@"\r"];
+  [ok setTarget:self];
+  [ok setAction:@selector(dismiss:)];
+  [[panel contentView] addSubview:ok];
+  [panel setDefaultButtonCell:[ok cell]];
+
+  [[self open] addObject:panel];
+  [panel center];
+  [panel makeKeyAndOrderFront:nil];
+}
+
+/* Closing is all OK does; the panel is released with it. */
++ (void)dismiss:(id)sender
+{
+  NSWindow *window = [sender window];
+  [window close];
+  [[self open] removeObject:window];
+}
+
+@end
+
+@interface GWLauncher ()
++ (NSMutableSet *)watches;
++ (NSMutableDictionary *)starting;
++ (NSMutableArray *)pending;
+@end
+
+@implementation GWLauncher
+
+#pragma mark - State
+
++ (NSMutableSet *)watches
+{
+  static NSMutableSet *set;
+  if (set == nil) {
+    set = [[NSMutableSet alloc] init];
+  }
+  return set;
+}
+
+/* Application path -> the task that was started for it. */
++ (NSMutableDictionary *)starting
+{
+  static NSMutableDictionary *table;
+  if (table == nil) {
+    table = [[NSMutableDictionary alloc] init];
+  }
+  return table;
+}
+
++ (NSMutableArray *)pending
+{
+  static NSMutableArray *list;
+  if (list == nil) {
+    list = [[NSMutableArray alloc] init];
+  }
+  return list;
+}
+
++ (void)setAlertHandler:(void (^)(NSString *, NSString *))handler
+{
+  AlertHandler = [handler copy];
+}
+
++ (NSArray *)toolkitTable
+{
+  static NSArray *table;
+  if (table == nil) {
+    table = GWLoadToolkitTable(NSSearchPathForDirectoriesInDomains(
+        NSLibraryDirectory, NSUserDomainMask | NSLocalDomainMask | NSSystemDomainMask, YES));
+  }
+  return table;
+}
+
++ (NSString *)logPathForProgramNamed:(NSString *)name
+{
+  NSArray *folders = NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES);
+  NSString *library = [folders firstObject] ?: NSTemporaryDirectory();
+  NSString *folder = [[library stringByAppendingPathComponent:@"Logs"]
+      stringByAppendingPathComponent:@"Workspace"];
+  [[NSFileManager defaultManager] createDirectoryAtPath:folder
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  return [folder stringByAppendingPathComponent:[name stringByAppendingPathExtension:@"log"]];
+}
+
+#pragma mark - Alerts
+
+/* The alert is scheduled from a timer in the default mode: a modal loop
+ * started inside a performer would hold up the redraws queued with it
+ * (Q-B-0067, S-SHELL-124). */
++ (void)scheduleAlertWithTitle:(NSString *)title message:(NSString *)message
+{
+  NSDictionary *info = @{ @"title" : title ?: @"", @"message" : message ?: @"" };
+  [NSTimer scheduledTimerWithTimeInterval:0
+                                   target:self
+                                 selector:@selector(showAlert:)
+                                 userInfo:info
+                                  repeats:NO];
+}
+
++ (void)showAlert:(NSTimer *)timer
+{
+  NSDictionary *info = [timer userInfo];
+  if (AlertHandler != nil) {
+    AlertHandler([info objectForKey:@"title"], [info objectForKey:@"message"]);
+    return;
+  }
+  [GWLaunchAlert showTitle:[info objectForKey:@"title"] message:[info objectForKey:@"message"]];
+}
+
+#pragma mark - Programs
+
+/* The stderr goes to an append-mode file, not to a pipe: a child that
+ * cannot drain a pipe stalls its own interface, and nothing here would
+ * have to wait on a reader (S-SHELL-121).  nil when the file cannot be
+ * opened; the child then inherits the stderr of Workspace. */
++ (NSFileHandle *)openLog:(NSString *)path
+{
+  int fd = open([path fileSystemRepresentation], O_WRONLY | O_CREAT | O_APPEND, 0600);
+  if (fd < 0) {
+    return nil;
+  }
+  return [[NSFileHandle alloc] initWithFileDescriptor:fd closeOnDealloc:YES];
+}
+
++ (GWLaunchOutcome)startProgramAtPath:(NSString *)path
+                                 name:(NSString *)name
+                            arguments:(NSArray *)arguments
+                            directory:(NSString *)directory
+                                 task:(NSTask **)startedTask
+{
+  NSFileManager *files = [NSFileManager defaultManager];
+  if (path == nil || ![files isExecutableFileAtPath:path]) {
+    return GWLaunchFailed;
+  }
+  NSString *what = nil;
+  if (GWClassifyExecutableAtPath(path, &what) == GWBinaryKindForeign) {
+    /* A Linux program on a BSD, a program of another processor: it would
+     * fail without a word, so the user is told what it is instead. */
+    [self scheduleAlertWithTitle:GWLaunchFailureTitle(name)
+                         message:GWForeignBinaryMessage(name, what)];
+    return GWLaunchRefused;
+  }
+
+  NSTask *task = [[NSTask alloc] init];
+  [task setLaunchPath:path];
+  [task setArguments:arguments ?: @[]];
+  if (directory != nil) {
+    [task setCurrentDirectoryPath:directory];
+  }
+  [task setEnvironment:GWLaunchEnvironment([[NSProcessInfo processInfo] environment],
+                                           [self toolkitTable],
+                                           [[GWSettings sharedSettings] scaleFactor])];
+  NSString *log = [self logPathForProgramNamed:name];
+  NSFileHandle *handle = [self openLog:log];
+  unsigned long long offset = [[[[NSFileManager defaultManager] attributesOfItemAtPath:log
+                                                                                 error:NULL]
+      objectForKey:NSFileSize] unsignedLongLongValue];
+  if (handle != nil) {
+    [task setStandardError:handle];
+  }
+  @try {
+    [task launch];
+  }
+  @catch (NSException *exception) {
+    NSLog(@"Launch: %@ did not start: %@", path, [exception reason]);
+    return GWLaunchFailed;
+  }
+  /* NSTask gives no hook between fork and exec, so the child cannot lower
+   * its own score before it runs.  Writing the file of the new process
+   * right after the launch leaves it a few milliseconds with the score it
+   * inherited, which is harmless: the kernel decides under memory pressure,
+   * not at start (S-SHELL-130). */
+  GWResetOOMScore([task processIdentifier]);
+
+  GWLaunchWatch *watch = [[GWLaunchWatch alloc] init];
+  watch.task = task;
+  watch.name = name;
+  watch.logPath = handle != nil ? log : nil;
+  watch.started = [NSDate date];
+  watch.logOffset = offset;
+  [[self watches] addObject:watch];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(taskDidTerminate:)
+                                               name:NSTaskDidTerminateNotification
+                                             object:task];
+  [self performSelector:@selector(watchExpired:)
+             withObject:watch
+             afterDelay:GWLaunchWatchSeconds + 0.5];
+  if (startedTask != NULL) {
+    *startedTask = task;
+  }
+  return GWLaunchStarted;
+}
+
++ (GWLaunchWatch *)watchOfTask:(NSTask *)task
+{
+  for (GWLaunchWatch *watch in [self watches]) {
+    if (watch.task == task) {
+      return watch;
+    }
+  }
+  return nil;
+}
+
+/* The task-termination notice detects the exit: no thread waits in the
+ * process table (S-SHELL-120). */
++ (void)taskDidTerminate:(NSNotification *)note
+{
+  NSTask *task = [note object];
+  GWLaunchWatch *watch = [self watchOfTask:task];
+  if (watch == nil) {
+    return;
+  }
+  NSTimeInterval elapsed = -[watch.started timeIntervalSinceNow];
+  BOOL signalled = [task terminationReason] == NSTaskTerminationReasonUncaughtSignal;
+  int status = [task terminationStatus];
+  if (GWLaunchFailureWanted(elapsed, status, signalled)) {
+    NSData *captured = [self logDataOfWatch:watch];
+    NSString *tail = GWStderrTail(captured, TailLines, TailBytes);
+    [self scheduleAlertWithTitle:GWLaunchFailureTitle(watch.name)
+                         message:GWLaunchFailureMessage(status, signalled, tail)];
+    [self endWatch:watch keepLog:YES];
+    return;
+  }
+  [self endWatch:watch keepLog:NO];
+}
+
+/* What this launch wrote to the log, not what earlier runs left in it. */
++ (NSData *)logDataOfWatch:(GWLaunchWatch *)watch
+{
+  NSData *all = watch.logPath != nil ? [NSData dataWithContentsOfFile:watch.logPath] : nil;
+  if ([all length] <= watch.logOffset) {
+    return nil;
+  }
+  return [all subdataWithRange:NSMakeRange((NSUInteger)watch.logOffset,
+                                           [all length] - (NSUInteger)watch.logOffset)];
+}
+
++ (void)watchExpired:(GWLaunchWatch *)watch
+{
+  if ([[self watches] containsObject:watch]) {
+    [self endWatch:watch keepLog:NO];
+  }
+}
+
+/* A log that stayed empty is not worth a file. */
++ (void)endWatch:(GWLaunchWatch *)watch keepLog:(BOOL)keep
+{
+  [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                  name:NSTaskDidTerminateNotification
+                                                object:watch.task];
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(watchExpired:)
+                                             object:watch];
+  if (!keep && watch.logPath != nil) {
+    NSDictionary *attributes = [[NSFileManager defaultManager] attributesOfItemAtPath:watch.logPath
+                                                                                error:NULL];
+    if ([[attributes objectForKey:NSFileSize] unsignedLongLongValue] == 0) {
+      [[NSFileManager defaultManager] removeItemAtPath:watch.logPath error:NULL];
+    }
+  }
+  [[self watches] removeObject:watch];
+}
+
++ (GWLaunchOutcome)launchProgramAtPath:(NSString *)path
+                             arguments:(NSArray *)arguments
+                             directory:(NSString *)directory
+{
+  return [self startProgramAtPath:path
+                             name:[path lastPathComponent]
+                        arguments:arguments
+                        directory:directory
+                             task:NULL];
+}
+
+#pragma mark - Applications
+
++ (NSString *)bundlePathOfApplication:(NSString *)application
+{
+  NSString *path = [application isAbsolutePath]
+                       ? application
+                       : [[NSWorkspace sharedWorkspace] fullPathForApplication:application];
+  return [path stringByStandardizingPath];
+}
+
++ (BOOL)isRunning:(NSString *)bundlePath
+{
+  for (NSDictionary *info in [[NSWorkspace sharedWorkspace] launchedApplications]) {
+    NSString *other = [[info objectForKey:@"NSApplicationPath"] stringByStandardizingPath];
+    if ([other isEqualToString:bundlePath]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+/* YES while a process started here for this application has not yet
+ * announced itself to the workspace. */
++ (BOOL)isStarting:(NSString *)bundlePath
+{
+  NSDictionary *entry = [[self starting] objectForKey:bundlePath];
+  NSTask *task = [entry objectForKey:@"task"];
+  NSDate *since = [entry objectForKey:@"since"];
+  if (task == nil || ![task isRunning] || -[since timeIntervalSinceNow] > StartingSeconds) {
+    [[self starting] removeObjectForKey:bundlePath];
+    return NO;
+  }
+  return YES;
+}
+
+/* Starts a new process of the application with the arguments the system's
+ * own launch would pass. */
++ (BOOL)startApplication:(NSString *)application arguments:(NSArray *)arguments
+{
+  NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
+  NSString *binary = [workspace locateApplicationBinary:application];
+  NSString *bundle = [self bundlePathOfApplication:application];
+  if (binary == nil || bundle == nil) {
+    return NO;
+  }
+  NSString *name = [[bundle lastPathComponent] stringByDeletingPathExtension];
+  [[workspace notificationCenter] postNotificationName:NSWorkspaceWillLaunchApplicationNotification
+                                                object:workspace
+                                              userInfo:@{
+                                                @"NSApplicationName" : name,
+                                                @"NSApplicationPath" : bundle,
+                                              }];
+  NSTask *task = nil;
+  GWLaunchOutcome outcome = [self startProgramAtPath:binary
+                                                name:name
+                                           arguments:arguments
+                                           directory:nil
+                                                task:&task];
+  if (outcome != GWLaunchStarted) {
+    return NO;
+  }
+  [[self starting] setObject:@{ @"task" : task, @"since" : [NSDate date] } forKey:bundle];
+  return YES;
+}
+
++ (BOOL)launchApplication:(NSString *)application
+{
+  NSString *bundle = [self bundlePathOfApplication:application];
+  if (bundle == nil) {
+    return NO;
+  }
+  if ([self isRunning:bundle]) {
+    /* Its own route brings the copy that runs to the front (S-DOCK-014). */
+    return [[NSWorkspace sharedWorkspace] launchApplication:application];
+  }
+  if ([self isStarting:bundle]) {
+    return YES;
+  }
+  return [self startApplication:application arguments:nil];
+}
+
++ (BOOL)openFile:(NSString *)path
+{
+  return [self openFile:path withApplication:nil];
+}
+
++ (BOOL)openFile:(NSString *)path withApplication:(NSString *)application
+{
+  NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
+  if (application == nil) {
+    NSString *claimed = nil, *type = nil;
+    [workspace getInfoForFile:path application:&claimed type:&type];
+    if (claimed == nil) {
+      /* Nobody claims it: the system's own handling of such files. */
+      return [workspace openFile:path];
+    }
+    application = claimed;
+  }
+  NSString *bundle = [self bundlePathOfApplication:application];
+  if (bundle == nil) {
+    return [workspace openFile:path withApplication:application];
+  }
+  if ([self isRunning:bundle]) {
+    return [workspace openFile:path withApplication:application];
+  }
+  if ([self isStarting:bundle]) {
+    /* Several files for one application not yet up: each waits for it
+     * instead of starting a copy of its own. */
+    GWPendingOpen *open = [[GWPendingOpen alloc] init];
+    open.path = path;
+    open.application = application;
+    open.since = [NSDate date];
+    [[self pending] addObject:open];
+    [self performSelector:@selector(retryPending) withObject:nil afterDelay:0.5];
+    return YES;
+  }
+  return [self startApplication:application arguments:@[ @"-GSFilePath", path ]];
+}
+
++ (void)retryPending
+{
+  NSArray *waiting = [[self pending] copy];
+  BOOL again = NO;
+  for (GWPendingOpen *open in waiting) {
+    NSString *bundle = [self bundlePathOfApplication:open.application];
+    if ([self isRunning:bundle]) {
+      [[self pending] removeObject:open];
+      [[NSWorkspace sharedWorkspace] openFile:open.path withApplication:open.application];
+    }
+    else if ([self isStarting:bundle] && -[open.since timeIntervalSinceNow] < StartingSeconds) {
+      again = YES;
+    }
+    else {
+      /* The application ended or never came up; its alert says why. */
+      [[self pending] removeObject:open];
+    }
+  }
+  if (again) {
+    [self performSelector:@selector(retryPending) withObject:nil afterDelay:0.5];
+  }
+}
+
+@end

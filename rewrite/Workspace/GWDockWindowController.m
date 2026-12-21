@@ -13,6 +13,7 @@
 #import "GWDockTile.h"
 #import "GWDockWindowMatch.h" /* (T-035) */
 #import "GWInteractionRules.h"
+#import "GWLauncher.h"
 #import "GWLinkArrow.h"
 #import "GWOpenWith.h"
 #import "GWOperations.h"
@@ -1062,7 +1063,7 @@ static BOOL IsPlainFolder(NSString *path)
   if ([target isAbsolutePath]) {
     [GWOpenWith noteApplication:target];
   }
-  return [[NSWorkspace sharedWorkspace] launchApplication:target];
+  return [GWLauncher launchApplication:target];
 }
 
 - (void)launch:(GWDockTile *)tile
@@ -2305,7 +2306,7 @@ static BOOL IsPlainFolder(NSString *path)
     [_dockOwner dockOpenFolder:path];
   }
   else {
-    [[NSWorkspace sharedWorkspace] openFile:path];
+    [GWLauncher openFile:path];
   }
 }
 

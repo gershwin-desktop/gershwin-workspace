@@ -1,0 +1,212 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The launcher starts real child processes: environment, refused foreign
+ * binaries, the out-of-memory score, the alert for an early failure and
+ * the arguments of an application started for a file (S-SHELL-100 to
+ * S-SHELL-132). */
+
+#import "GWLauncher.h"
+#import "Testing.h"
+#import <AppKit/AppKit.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static NSMutableArray *Alerts;
+
+/* Runs the loop until the condition holds or the limit passes. */
+static BOOL WaitFor(BOOL (*condition)(void), NSTimeInterval limit)
+{
+  NSDate *end = [NSDate dateWithTimeIntervalSinceNow:limit];
+  while (!condition() && [end timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  }
+  return condition();
+}
+
+static BOOL Never(void)
+{
+  return NO;
+}
+
+static void Spin(NSTimeInterval seconds)
+{
+  WaitFor(Never, seconds);
+}
+
+static NSString *Slurp(NSString *path)
+{
+  NSString *text = [NSString stringWithContentsOfFile:path
+                                             encoding:NSUTF8StringEncoding
+                                                error:NULL];
+  return [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+}
+
+static void WriteExecutable(NSString *path, NSString *text)
+{
+  [text writeToFile:path atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+  chmod([path fileSystemRepresentation], 0755);
+}
+
+static GWLaunchOutcome RunSh(NSString *script)
+{
+  NSArray *arguments = @[ @"-c", script ];
+  return [GWLauncher launchProgramAtPath:@"/bin/sh" arguments:arguments directory:nil];
+}
+
+static BOOL AlertSeen(void)
+{
+  return [Alerts count] > 0;
+}
+
+/* Waits until the file has text in it. */
+static BOOL WaitForFile(NSString *path)
+{
+  NSDate *end = [NSDate dateWithTimeIntervalSinceNow:5];
+  while ([Slurp(path) length] == 0 && [end timeIntervalSinceNow] > 0) {
+    Spin(0.05);
+  }
+  return [Slurp(path) length] > 0;
+}
+
+static NSString *AlertMessage(void)
+{
+  return [[Alerts firstObject] objectAtIndex:1];
+}
+
+static BOOL Contains(NSString *text, NSString *part)
+{
+  return [text rangeOfString:part].location != NSNotFound;
+}
+
+int main(void)
+{
+  @autoreleasepool {
+    Alerts = [NSMutableArray array];
+    [GWLauncher setAlertHandler:^(NSString *title, NSString *message) {
+      [Alerts addObject:@[ title, message ]];
+    }];
+    NSString *dir = [NSTemporaryDirectory()
+        stringByAppendingPathComponent:[NSString stringWithFormat:@"t_Launcher-%d", (int)getpid()]];
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+
+    START_SET("environment (S-SHELL-102)")
+    NSString *out = [dir stringByAppendingPathComponent:@"env.txt"];
+    NSString *script =
+        [NSString stringWithFormat:@"echo \"$QT_SCALE_FACTOR/$GDK_SCALE/$DISPLAY\" > %@", out];
+    PASS(RunSh(script) == GWLaunchStarted, "a program starts");
+    PASS(WaitForFile(out), "and runs");
+    NSString *display = [[[NSProcessInfo processInfo] environment] objectForKey:@"DISPLAY"] ?: @"";
+    NSString *expected = [NSString stringWithFormat:@"1/1/%@", display];
+    PASS([Slurp(out) isEqualToString:expected],
+         "it has the scale variables and the caller's display");
+    Spin(0.3);
+    PASS([Alerts count] == 0, "a program that ends well raises no alert");
+    END_SET("environment (S-SHELL-102)")
+
+    START_SET("early failure alert (S-SHELL-120 to S-SHELL-124)")
+    [Alerts removeAllObjects];
+    PASS(RunSh(@"echo first >&2; echo boom happened >&2; exit 3") == GWLaunchStarted,
+         "a failing program starts");
+    PASS(WaitFor(AlertSeen, 5), "its early failure raises an alert");
+    PASS(Contains([[Alerts firstObject] objectAtIndex:0], @"sh"), "the title names it");
+    PASS(Contains(AlertMessage(), @"boom happened"), "the message shows its stderr");
+    PASS(Contains(AlertMessage(), @"status 3"), "and the exit status");
+    NSString *log = [GWLauncher logPathForProgramNamed:@"sh"];
+    PASS([[NSFileManager defaultManager] fileExistsAtPath:log], "the stderr stays in a log");
+    [Alerts removeAllObjects];
+    RunSh(@"exit 9");
+    WaitFor(AlertSeen, 5);
+    PASS(Contains(AlertMessage(), @"no error message"), "an empty stderr gives the placeholder");
+    [Alerts removeAllObjects];
+    RunSh(@"kill -SEGV $$");
+    WaitFor(AlertSeen, 5);
+    PASS(Contains(AlertMessage(), @"signal"), "a crash names the signal");
+    [Alerts removeAllObjects];
+    RunSh(@"kill -KILL $$");
+    Spin(1.0);
+    PASS([Alerts count] == 0, "a program that is killed raises no alert");
+    [[NSFileManager defaultManager] removeItemAtPath:log error:NULL];
+    END_SET("early failure alert (S-SHELL-120 to S-SHELL-124)")
+
+    START_SET("foreign binary (S-SHELL-111, S-SHELL-114)")
+    [Alerts removeAllObjects];
+    NSString *foreign = [dir stringByAppendingPathComponent:@"foreign"];
+    NSMutableData *elf = [NSMutableData dataWithLength:128];
+    unsigned char *b = [elf mutableBytes];
+    memcpy(b,
+           "\x7f"
+           "ELF",
+           4);
+    b[4] = 2;
+    b[5] = 1;
+    b[6] = 1;
+    b[18] = 0x0f; /* e_machine 9999 (0x270f), no processor has it */
+    b[19] = 0x27;
+    [elf writeToFile:foreign atomically:NO];
+    chmod([foreign fileSystemRepresentation], 0755);
+    PASS([GWLauncher launchProgramAtPath:foreign arguments:nil directory:nil] == GWLaunchRefused,
+         "a foreign binary is refused");
+    PASS(WaitFor(AlertSeen, 5), "with an alert");
+    PASS(Contains(AlertMessage(), @"type 9999"), "that says what it is");
+    GWLaunchOutcome missing = [GWLauncher launchProgramAtPath:@"/nonexistent-quokka"
+                                                    arguments:nil
+                                                    directory:nil];
+    PASS(missing == GWLaunchFailed, "a missing program is a plain failure");
+    END_SET("foreign binary (S-SHELL-111, S-SHELL-114)")
+
+#if defined(__linux__)
+    START_SET("out-of-memory score (S-SHELL-130)")
+    NSString *score = [dir stringByAppendingPathComponent:@"score.txt"];
+    /* Workspace itself runs lowered; the test makes itself so (a higher
+     * value is always allowed) and the child must not inherit it. */
+    BOOL raised = [@"100" writeToFile:@"/proc/self/oom_score_adj"
+                           atomically:NO
+                             encoding:NSUTF8StringEncoding
+                                error:NULL];
+    NSString *report =
+        [NSString stringWithFormat:@"sleep 0.4; cat /proc/self/oom_score_adj > %@", score];
+    RunSh(report);
+    PASS(WaitForFile(score), "the child reports its score");
+    PASS(raised && [Slurp(score) isEqualToString:@"0"],
+         "a child of a process with score 100 has the default 0");
+    [@"0" writeToFile:@"/proc/self/oom_score_adj"
+           atomically:NO
+             encoding:NSUTF8StringEncoding
+                error:NULL];
+    END_SET("out-of-memory score (S-SHELL-130)")
+#endif
+
+    START_SET("applications (S-SHELL-104, S-SHELL-105)")
+    [Alerts removeAllObjects];
+    NSString *app = [dir stringByAppendingPathComponent:@"Quokka.app"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:app
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+    NSString *args = [dir stringByAppendingPathComponent:@"args.txt"];
+    NSString *body = [NSString
+        stringWithFormat:@"#!/bin/sh\necho \"$@|$QT_SCALE_FACTOR\" > %@\nsleep 1\n", args];
+    WriteExecutable([app stringByAppendingPathComponent:@"Quokka"], body);
+    PASS([GWLauncher openFile:@"/tmp/some file.txt" withApplication:app],
+         "a file opens in an application that is not running");
+    PASS(WaitForFile(args), "which starts");
+    PASS([Slurp(args) isEqualToString:@"-GSFilePath /tmp/some file.txt|1"],
+         "with the file path argument of the system's own launch and the scale");
+    PASS([GWLauncher launchApplication:app], "a second request while it starts is accepted");
+    Spin(1.5);
+    PASS([Alerts count] == 0, "and no alert was raised");
+    PASS(![GWLauncher launchApplication:@"/nonexistent/Quokka.app"], "a missing application fails");
+    END_SET("applications (S-SHELL-104, S-SHELL-105)")
+
+    PASS([[GWLauncher toolkitTable] isKindOfClass:[NSArray class]], "the toolkit table is a list");
+    [[NSFileManager defaultManager] removeItemAtPath:dir error:NULL];
+  }
+  return 0;
+}

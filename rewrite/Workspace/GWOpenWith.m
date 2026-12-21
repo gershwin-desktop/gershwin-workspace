@@ -6,6 +6,7 @@
 #import "GWOpenWith.h"
 #import "GWInteractionRules.h"
 #import "GWItemCollectionController.h"
+#import "GWLauncher.h"
 #import "GWOperations.h"
 #import <GWCore/GWCore.h>
 
@@ -239,7 +240,7 @@ static BOOL IsDocument(NSString *path)
   }
   NSString *bound = [self boundApplicationOfPath:path];
   if (bound != nil) {
-    return [Workspace() openFile:path withApplication:bound];
+    return [GWLauncher openFile:path withApplication:bound];
   }
   NSString *application = nil, *type = nil;
   [Workspace() getInfoForFile:path application:&application type:&type];
@@ -252,7 +253,7 @@ static BOOL IsDocument(NSString *path)
     [self chooseApplicationForPaths:@[ path ]];
     return NO;
   }
-  return [Workspace() openFile:path];
+  return [GWLauncher openFile:path];
 }
 
 + (void)openPaths:(NSArray *)paths withApplication:(NSString *)application
@@ -261,7 +262,7 @@ static BOOL IsDocument(NSString *path)
     [self noteApplication:application];
   }
   for (NSString *path in paths) {
-    [Workspace() openFile:path withApplication:application];
+    [GWLauncher openFile:path withApplication:application];
   }
 }
 

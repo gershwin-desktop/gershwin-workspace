@@ -6,6 +6,7 @@
 #import "GWRequestServices.h"
 #import "GWAppDelegate.h"
 #import "GWInspector.h"
+#import "GWLauncher.h"
 
 #include <sys/stat.h>
 
@@ -117,10 +118,10 @@ void GWBecomeWorkspaceApplication(void)
     return;
   }
   if (app != nil) {
-    [[NSWorkspace sharedWorkspace] openFile:path withApplication:app];
+    [GWLauncher openFile:path withApplication:app];
   }
   else {
-    [[NSWorkspace sharedWorkspace] openFile:path];
+    [GWLauncher openFile:path];
   }
 }
 

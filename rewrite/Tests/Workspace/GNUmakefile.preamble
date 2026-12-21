@@ -39,6 +39,11 @@ ADDITIONAL_LDFLAGS += -Wl,-rpath,$(CURDIR)/../../Core/GWCore.framework/Versions/
   -Wl,-rpath,$(CURDIR)/../../Platform/GWPlatform.framework/Versions/1 \
   -Wl,-rpath,$(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1 \
   -Wl,--disable-new-dtags
+# An installed copy of the frameworks (a developer machine) must not win over
+# the built ones at link time.
+ADDITIONAL_LDFLAGS += -L$(CURDIR)/../../Core/GWCore.framework/Versions/1 \
+  -L$(CURDIR)/../../Platform/GWPlatform.framework/Versions/1 \
+  -L$(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1
 
 # (T-040) The sidebar is built in as it is, with ARC like the application.
 t_SidebarLook_OBJC_FILES += GWSidebar.m
@@ -461,3 +466,17 @@ t_PlaceCounterpart_OBJC_FILES += GWPlaceCounterpart.m
 t_SidebarLook_OBJC_FILES += GWPlaceCounterpart.m
 t_SidebarHighlight_OBJC_FILES += GWPlaceCounterpart.m
 t_SidebarPlaces_OBJC_FILES += GWPlaceCounterpart.m
+
+# (S-SHELL-100 to S-SHELL-132) The launcher starts real child processes.
+t_Launcher_OBJC_FILES += GWLauncher.m
+../../Workspace/GWLauncher.m_FILE_FLAGS += -fobjc-arc
+
+# The launcher is what these sources open files and applications through (S-SHELL-104).
+t_DockController_OBJC_FILES += GWLauncher.m
+t_DockLabel_OBJC_FILES += GWLauncher.m
+t_InfoSummary_OBJC_FILES += GWLauncher.m
+t_InfoWindowFollow_OBJC_FILES += GWLauncher.m
+t_InfoWindowOpen_OBJC_FILES += GWLauncher.m
+t_InfoWindowSections_OBJC_FILES += GWLauncher.m
+t_LookInsidePanel_OBJC_FILES += GWLauncher.m
+t_LookInsideSelection_OBJC_FILES += GWLauncher.m
