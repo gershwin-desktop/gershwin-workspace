@@ -718,6 +718,14 @@ and folders (also through links) are opened for their contents: `GWPathOpensCont
 refuses FIFOs, sockets and devices, and Open does nothing for them.
 Cards: Q-A-0270, Q-A-0224.  Test: unit `rewrite/Tests/Core/t_PackageRule.m`.
 
+**S-CORE-113** The `.DS_Store` record store keeps its records in the order the file needs
+(names without regard to case, then the exact name, then the four-letter code), and that
+order is also its index: a record is found, replaced or inserted by binary search, never by
+scanning the list or sorting it again, so writing the icon positions of a folder of
+thousands of items takes a fraction of a second.  Setting a record that exists replaces it
+in place; a record that does not exist is inserted at its place.
+Cards: Q-A-0027.  Test: unit `rewrite/Tests/Core/t_DSStoreScale.m` (20000 sets of 10000 records in a few seconds, was about a minute with a scan and a sort per set; order and replacement kept).
+
 **S-CORE-097** Drag updates repeat every 30 ms while a drag is over one of our
 windows.  If none arrives for 0.6 seconds the drag is taken to have ended and
 spring-opened windows close.  The toolkit also goes quiet while the pointer

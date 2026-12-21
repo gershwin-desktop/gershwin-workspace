@@ -305,16 +305,35 @@ static NSData *BlockAt(NSData *file, uint32_t address)
   return names;
 }
 
+/* The records are always kept in the order the file needs, so that order is
+ * the index: a binary search finds a record or the place for a new one.  A
+ * scan per set made writing a folder of thousands of icon positions
+ * quadratic (Q-A-0027).  Finds the first record that does not sort before
+ * the probe; sets *found when that record is the probe's own. */
+- (NSUInteger)insertionIndexForName:(NSString *)name code:(NSString *)code found:(BOOL *)found
+{
+  GWDSRecord *probe = [[GWDSRecord alloc] initWithName:name code:code type:nil value:nil];
+  NSUInteger low = 0;
+  NSUInteger high = [_records count];
+  while (low < high) {
+    NSUInteger middle = low + (high - low) / 2;
+    if ([[_records objectAtIndex:middle] compareRecord:probe] == NSOrderedAscending) {
+      low = middle + 1;
+    }
+    else {
+      high = middle;
+    }
+  }
+  *found = low < [_records count] && [[_records objectAtIndex:low]
+                                         compareRecord:probe] == NSOrderedSame;
+  return low;
+}
+
 - (NSUInteger)indexOfName:(NSString *)name code:(NSString *)code
 {
-  NSUInteger index = 0;
-  for (GWDSRecord *record in _records) {
-    if ([record.name isEqualToString:name] && [record.code isEqualToString:code]) {
-      return index;
-    }
-    index++;
-  }
-  return NSNotFound;
+  BOOL found = NO;
+  NSUInteger index = [self insertionIndexForName:name code:code found:&found];
+  return found ? index : NSNotFound;
 }
 
 - (GWDSRecord *)recordForName:(NSString *)name code:(NSString *)code
@@ -325,13 +344,14 @@ static NSData *BlockAt(NSData *file, uint32_t address)
 
 - (void)setRecord:(GWDSRecord *)record
 {
-  NSUInteger index = [self indexOfName:record.name code:record.code];
-  if (index != NSNotFound) {
+  BOOL found = NO;
+  NSUInteger index = [self insertionIndexForName:record.name code:record.code found:&found];
+  if (found) {
     [_records replaceObjectAtIndex:index withObject:record];
-    return;
   }
-  [_records addObject:record];
-  [_records sortUsingSelector:@selector(compareRecord:)];
+  else {
+    [_records insertObject:record atIndex:index];
+  }
 }
 
 - (void)removeRecordsForName:(NSString *)name codes:(NSSet *)codes
