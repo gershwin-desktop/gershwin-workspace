@@ -92,7 +92,7 @@ Q-A-0090	Removable and network copies written in waited windows	os	partial	Opera
 Q-A-0091	Copy write window grows slowly, at most doubling	ours	missing		unit	carry	Window growth is capped at doubling.
 Q-A-0092	Small files flushed once at the end, not one by one	ours	missing		unit	carry	Files smaller than one window are flushed once at the end.
 Q-A-0093	Copy speed on a monotonic clock	os	missing		unit	carry	Copy speed uses a monotonic clock.
-Q-A-0094	Copy starts at the destination's current offset	ours	missing		unit	carry	A copy starts at the destination's current offset.
+Q-A-0094	Copy starts at the destination's current offset	ours	pinned	rewrite/Tests/Core/t_OpsBasics.m (set copier)	unit	drop	Not kept: a copy always writes a destination it just created (S-OPS-303, S-OPS-304).
 Q-A-0095	Windows copy path through file manager never reached	ours	partial	Operation/t_GWFileDataCopier.m (the file covers the topic by name or header; the exact assertion for this rule was not located)	unit	drop	The unreached Windows copy branch is not rebuilt; one copy path.
 Q-A-0096	File manager copies data itself, rest via system manager	ours	pinned	Operation/t_GWFileManager.m:87	unit	carry	Only regular file data uses the fast copier; the rest follows the system file manager.
 Q-A-0097	Copy errors carry the system manager's error shape	ours	missing		unit	carry	Error dictionaries keep the system manager's shape.
@@ -140,7 +140,7 @@ Q-A-0138	Alias creation shares the workspace operation layer	ours	partial	FSNode
 Q-A-0139	Arrange By order matches the Finder (labels, kinds, dates, sizes)	finder-spec	partial	FSNode/t_FSNSortOrderForDirectory.m (the file covers the topic by name or header; the exact assertion for this rule was not located)	wtp	keep-spec	Arrange By follows Finder order for labels, kinds, dates and sizes.
 Q-A-0140	Name sort compares digit runs by value	ours	partial	FSNodeModel/t_FSNodeNameOrder.m (the file covers the topic by name or header; the exact assertion for this rule was not located)	unit	carry	Digit runs compare by value.
 Q-A-0141	Removal and admin rights: writable folder, sticky-folder owner, limit	ours	pinned	FSNode/t_FSNAuthorization.m:77	unit	carry	Removal rights need a writable folder and, for sticky folders, ownership; the tree check is capped.
-Q-A-0142	Cross-process lock waits one second and breaks locks older than twenty	ours	pinned	FSNode/t_FSNDistributedLock.m:35	unit	carry	Cross-process lock waits one second and breaks locks older than twenty seconds.
+Q-A-0142	Cross-process lock waits one second and breaks locks older than twenty	ours	absent		unit	design-away	No spec item asks for it: operations lock their items in process and announce changes to other processes (S-OPS-601).
 Q-A-0143	Modifier keys from events; global modifier query unusable here	gnustep	pinned	FSNode/t_FSNDragModifierFlags.m:48	unit	isolate-external	The global modifier query returns zero in this libs-gui; take modifiers from events in one function.
 Q-A-0144	Drop modifier rules: Option copies, Command links, forced copy across volumes	finder-spec	pinned	FSNodeIcons/t_FSNDropOperation.m:31	unit	keep-spec	Option copies, Command links, and a forced copy across volumes.
 Q-A-0145	Drop offer fixed on entry; keys may change but the offer does not	ours	partial	FSNodeIcons/t_FSNIconsViewDropOperation.m (the file covers the topic by name or header; the exact assertion for this rule was not located)	wtp	carry	The drop offer is fixed on entry.

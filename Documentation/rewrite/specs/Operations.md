@@ -374,9 +374,10 @@ history.
 - **S-OPS-304** A source examined as a regular file is opened without
   following a link that was put there since, and a FIFO or device is refused
   rather than opened (it would wait for a writer).  Reads never wait, and
-  the data copy works on blocking descriptors.  A copy starts at the
-  destination's current end and may append to a file that already holds
-  data.  Cards: Q-A-0099, Q-A-0094.  Test: unit `rewrite/Tests/Core/t_OpsSpecPins.m`, `rewrite/Tests/Core/t_OpsBasics.m`.
+  the data copy works on blocking descriptors.  A copy always starts at
+  offset 0 of a destination it has just created (S-OPS-303); it never
+  appends to or resumes a file that already exists.  Cards: Q-A-0099,
+  Q-A-0094 (the old "may append" is not carried over).  Test: unit `rewrite/Tests/Core/t_OpsSpecPins.m`, `rewrite/Tests/Core/t_OpsBasics.m` (set "copier": "the destination is created exclusively, never overwritten").
 - **S-OPS-305** Speed.  Where the kernel can copy between two files, it is
   asked to, and the plain read and write loop is used only when the kernel
   says it cannot copy between these two files at all; any other error is
