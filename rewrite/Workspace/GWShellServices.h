@@ -14,6 +14,8 @@
 @interface GWShellServices : NSObject
 /* Started once at launch; the services live as long as the application. */
 + (void)startForOwner:(GWAppDelegate *)owner;
+/* A terminal in the folder, as the Terminal preferences choose it. */
++ (void)openTerminalAt:(NSString *)folder;
 @end
 
 @interface GWAppDelegate (GWShell)

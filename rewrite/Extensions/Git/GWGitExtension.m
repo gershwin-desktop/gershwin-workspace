@@ -267,33 +267,51 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
   return _git != nil && GWGitCommonWorkTree(paths) != nil;
 }
 
+- (NSMenuItem *)menuItemFor:(GWGitCommand)command selection:(NSDictionary *)selection
+{
+  NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:GWGitCommandTitle(command)
+                                                action:@selector(runCommand:)
+                                         keyEquivalent:@""];
+  [item setTarget:self];
+  [item setTag:command];
+  [item setRepresentedObject:selection];
+  return item;
+}
+
 - (void)extensionAppendToContextMenu:(NSMenu *)menu forPaths:(NSArray *)paths
 {
   NSString *root = GWGitCommonWorkTree(paths);
   if (root == nil) {
     return;
   }
+  BOOL hasFiles = NO;
+  for (NSString *path in paths) {
+    BOOL folder = NO;
+    hasFiles = hasFiles ||
+               ![[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] ||
+               !folder;
+  }
   NSDictionary *selection = @{ @"root" : root, @"paths" : GWGitRelativePaths(paths, root) };
   NSMenu *submenu = [[NSMenu alloc] initWithTitle:@"Git"];
-  GWGitCommand groups[3][3] = { { GWGitCommandStatus, GWGitCommandLog, GWGitCommandDiff },
-                                { GWGitCommandAdd, GWGitCommandDiscard, GWGitCommandCommit },
-                                { GWGitCommandPull, GWGitCommandPush, GWGitCommandCount } };
-  for (int group = 0; group < 3; group++) {
-    if (group > 0) {
+  BOOL first = YES;
+  for (NSArray *group in GWGitMenuGroups(hasFiles)) {
+    if (!first) {
       [submenu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
     }
-    for (int i = 0; i < 3; i++) {
-      GWGitCommand command = groups[group][i];
-      if (command == GWGitCommandCount) {
-        continue;
-      }
-      NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:GWGitCommandTitle(command)
-                                                    action:@selector(runCommand:)
-                                             keyEquivalent:@""];
-      [item setTarget:self];
-      [item setTag:command];
-      [item setRepresentedObject:selection];
+    first = NO;
+    for (NSNumber *number in group) {
+      GWGitCommand command = (GWGitCommand)[number integerValue];
+      NSMenuItem *item = [self menuItemFor:command selection:selection];
       [submenu addItem:item];
+      if (command == GWGitCommandBranch) {
+        NSMenu *branches = [[NSMenu alloc] initWithTitle:GWGitCommandTitle(command)];
+        for (NSNumber *each in GWGitBranchCommands()) {
+          [branches addItem:[self menuItemFor:(GWGitCommand)[each integerValue]
+                                    selection:selection]];
+        }
+        [item setAction:NULL];
+        [submenu setSubmenu:branches forItem:item];
+      }
     }
   }
   NSMenuItem *top = [[NSMenuItem alloc] initWithTitle:@"Git" action:NULL keyEquivalent:@""];
@@ -305,44 +323,171 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
 {
   @try {
     NSDictionary *selection = [sender representedObject];
-    GWGitCommand command = [sender tag];
+    GWGitCommand command = (GWGitCommand)[sender tag];
     NSString *root = [selection objectForKey:@"root"];
     NSArray *paths = [selection objectForKey:@"paths"];
-    NSString *message = nil;
-    if (command == GWGitCommandDiscard) {
-      /* Changes thrown away are gone: the user says so first (S-EXT-104). */
-      if (NSRunAlertPanel(@"Discard Changes",
-                          @"The changes to the selected items since the last commit will be "
-                          @"lost. This cannot be undone.",
-                          @"Cancel", @"Discard", nil) != NSAlertAlternateReturn) {
+    switch (command) {
+      case GWGitCommandTerminal:
+        [_host extensionOpenTerminalAtFolder:root];
+        return;
+      case GWGitCommandOpenRemote:
+        [self openRemoteOfTree:root];
+        return;
+      case GWGitCommandSwitchBranch:
+        [self switchBranchInTree:root];
+        return;
+      case GWGitCommandNewBranch:
+      case GWGitCommandDeleteBranch: {
+        BOOL creating = command == GWGitCommandNewBranch;
+        NSString *name = [self
+            askBranchTitled:GWGitWindowWord(command)
+                     prompt:creating ? @"Create and check out the branch:" : @"Delete the branch:"
+                    choices:nil];
+        [self runBranchCommand:command named:name inTree:root];
         return;
       }
-    }
-    if (command == GWGitCommandCommit) {
-      message = [self askCommitMessageForTree:root];
-      if (message == nil) {
+      case GWGitCommandDiscard:
+        /* Changes thrown away are gone: the user says so first (S-EXT-104). */
+        if (NSRunAlertPanel(@"Discard Changes",
+                            @"The changes to the selected items since the last commit will be "
+                            @"lost. This cannot be undone.",
+                            @"Cancel", @"Discard", nil) != NSAlertAlternateReturn) {
+          return;
+        }
+        break;
+      case GWGitCommandCommit: {
+        BOOL stage = NO;
+        NSString *message = [self askCommitMessageForTree:root stageFirst:&stage];
+        if (message != nil) {
+          [self commit:message inTree:root stageFirst:stage];
+        }
         return;
       }
+      default:
+        break;
     }
-    NSArray *arguments = GWGitArguments(command, paths, message);
-    if (arguments == nil) {
-      return;
+    NSArray *arguments = GWGitArguments(command, paths, nil);
+    if (arguments != nil) {
+      [self runCommand:command arguments:arguments inTree:root];
     }
-    [self runCommand:command arguments:arguments inTree:root];
   }
   @catch (NSException *exception) {
     NSLog(@"Git extension: %@", [exception reason]);
   }
 }
 
+/* Commit, after staging everything when the panel says so; a failed
+ * staging ends the commit and shows why. */
+- (void)commit:(NSString *)message inTree:(NSString *)root stageFirst:(BOOL)stage
+{
+  NSArray *arguments = GWGitArguments(GWGitCommandCommit, @[], message);
+  if (arguments == nil) {
+    return;
+  }
+  if (!stage) {
+    [self runCommand:GWGitCommandCommit arguments:arguments inTree:root];
+    return;
+  }
+  [self runQuietly:GWGitCommandStageAll
+            inTree:root
+            ending:^(int status, NSString *output) {
+              if (status != 0) {
+                [self showFailure:output ofCommand:GWGitCommandStageAll inTree:root status:status];
+                return;
+              }
+              [self runCommand:GWGitCommandCommit arguments:arguments inTree:root];
+            }];
+}
+
+/* The branch commands that need a name; nothing runs without one. */
+- (void)runBranchCommand:(GWGitCommand)command named:(NSString *)name inTree:(NSString *)root
+{
+  NSArray *arguments = GWGitArguments(command, @[], name);
+  if (arguments != nil) {
+    [self runCommand:command arguments:arguments inTree:root];
+  }
+}
+
+/* Asks for one of the local branches, so the panel lists what git has. */
+- (void)switchBranchInTree:(NSString *)root
+{
+  [self runQuietly:GWGitCommandBranchList
+            inTree:root
+            ending:^(int status, NSString *output) {
+              if (status != 0) {
+                [self showFailure:output
+                        ofCommand:GWGitCommandSwitchBranch
+                           inTree:root
+                           status:status];
+                return;
+              }
+              NSMutableArray *branches = [NSMutableArray array];
+              for (NSString *line in [output componentsSeparatedByString:@"\n"]) {
+                if ([line length] > 0) {
+                  [branches addObject:line];
+                }
+              }
+              if ([branches count] == 0) {
+                [self->_host extensionShowError:@"There is no branch yet." title:@"Switch Branch"];
+                return;
+              }
+              NSString *name = [self askBranchTitled:GWGitWindowWord(GWGitCommandSwitchBranch)
+                                              prompt:@"Check out the branch:"
+                                             choices:branches];
+              [self runBranchCommand:GWGitCommandSwitchBranch named:name inTree:root];
+            }];
+}
+
+/* Opens the page of the origin in the web browser. */
+- (void)openRemoteOfTree:(NSString *)root
+{
+  [self runQuietly:GWGitCommandRemoteURL
+            inTree:root
+            ending:^(int status, NSString *output) {
+              NSURL *page = status == 0 ? GWGitRemoteWebURL(output) : nil;
+              if (page == nil || ![self->_host extensionOpenURL:page]) {
+                [self->_host extensionShowError:@"This repository has no remote with a web page."
+                                          title:@"Open Remote"];
+              }
+            }];
+}
+
+/* A run whose output the extension reads and no window shows. */
+- (void)runQuietly:(GWGitCommand)command
+            inTree:(NSString *)root
+            ending:(void (^)(int status, NSString *output))ending
+{
+  GWGitRun *run = [[GWGitRun alloc] init];
+  run.completion = ^(int status, NSData *output, BOOL timedOut) {
+    NSString *text = [[NSString alloc] initWithData:output encoding:NSUTF8StringEncoding]
+                         ?: [[NSString alloc] initWithData:output
+                                                  encoding:NSISOLatin1StringEncoding];
+    ending(timedOut ? -1 : status, text ?: @"");
+  };
+  NSTimeInterval timeout = GWGitCommandUsesNetwork(command) ? NetworkTimeout : LocalTimeout;
+  if (![run runGit:_git arguments:GWGitArguments(command, @[], nil) inTree:root timeout:timeout]) {
+    [_host extensionShowError:@"git could not be started." title:GWGitCommandTitle(command)];
+  }
+}
+
+- (void)showFailure:(NSString *)output
+          ofCommand:(GWGitCommand)command
+             inTree:(NSString *)root
+             status:(int)status
+{
+  NSTextView *text = [self showWindowTitled:[self windowTitleOf:command inTree:root]];
+  [text setString:[output stringByAppendingFormat:@"\n(git ended with status %d)", status]];
+}
+
+- (NSString *)windowTitleOf:(GWGitCommand)command inTree:(NSString *)root
+{
+  return [NSString
+      stringWithFormat:@"Git %@ - %@", GWGitWindowWord(command), [root lastPathComponent]];
+}
+
 - (void)runCommand:(GWGitCommand)command arguments:(NSArray *)arguments inTree:(NSString *)root
 {
-  NSString *title =
-      [NSString stringWithFormat:@"Git %@ - %@",
-                                 [GWGitCommandTitle(command)
-                                     stringByTrimmingCharactersInSet:[NSCharacterSet
-                                                                         punctuationCharacterSet]],
-                                 [root lastPathComponent]];
+  NSString *title = [self windowTitleOf:command inTree:root];
   /* Commands that only change files show a window only when they fail. */
   BOOL quiet = command == GWGitCommandAdd || command == GWGitCommandDiscard;
   NSTextView *text = quiet ? nil : [self showWindowTitled:title];
@@ -380,7 +525,7 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
     result = [result stringByAppendingFormat:@"\n(git ended with status %d)", status];
   }
   else if ([result length] == 0) {
-    result = @"Done.";
+    result = @"(no output)";
   }
   if (text == nil && (status != 0 || timedOut)) {
     text = [self showWindowTitled:title];
@@ -441,49 +586,121 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
   [_windows removeObjectIdenticalTo:[note object]];
 }
 
-/* The message of a commit, asked in a small modal panel; nil when the
- * user cancels or gives none (S-EXT-104). */
-- (NSString *)askCommitMessageForTree:(NSString *)root
+/* Runs a small panel with the content the caller builds, and answers
+ * whether the user chose the default button.  Cancel and the escape key
+ * end it otherwise. */
+- (BOOL)runPanelTitled:(NSString *)title
+                  size:(NSSize)size
+               content:(void (^)(NSView *content))build
+            doneButton:(NSString *)done
+        firstResponder:(NSView * (^)(void))responder
 {
-  NSPanel *panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 420, 190)
+  NSPanel *panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, size.width, size.height)
                                               styleMask:NSTitledWindowMask
                                                 backing:NSBackingStoreBuffered
                                                   defer:NO];
-  [panel setTitle:[NSString stringWithFormat:@"Commit - %@", [root lastPathComponent]]];
+  [panel setTitle:title];
   NSView *content = [panel contentView];
-  NSTextField *label = [[NSTextField alloc] initWithFrame:NSMakeRect(20, 156, 380, 18)];
-  [label setStringValue:@"Commit the staged changes with this message:"];
-  [label setEditable:NO];
-  [label setBordered:NO];
-  [label setDrawsBackground:NO];
-  [content addSubview:label];
-  NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 56, 380, 94)];
-  [scroll setHasVerticalScroller:YES];
-  [scroll setBorderType:NSBezelBorder];
-  NSTextView *text = [[NSTextView alloc] initWithFrame:[[scroll contentView] bounds]];
-  [scroll setDocumentView:text];
-  [content addSubview:scroll];
-  NSButton *commit = [[NSButton alloc] initWithFrame:NSMakeRect(300, 16, 100, 26)];
-  [commit setTitle:@"Commit"];
-  [commit setKeyEquivalent:@"\r"];
-  [commit setTarget:NSApp];
-  [commit setAction:@selector(stopModal)];
-  [content addSubview:commit];
-  NSButton *cancel = [[NSButton alloc] initWithFrame:NSMakeRect(190, 16, 100, 26)];
+  build(content);
+  NSButton *ok = [[NSButton alloc] initWithFrame:NSMakeRect(size.width - 120, 16, 100, 26)];
+  [ok setTitle:done];
+  [ok setKeyEquivalent:@"\r"];
+  [ok setTarget:NSApp];
+  [ok setAction:@selector(stopModal)];
+  [content addSubview:ok];
+  NSButton *cancel = [[NSButton alloc] initWithFrame:NSMakeRect(size.width - 230, 16, 100, 26)];
   [cancel setTitle:@"Cancel"];
   [cancel setKeyEquivalent:@"\e"];
   [cancel setTarget:NSApp];
   [cancel setAction:@selector(abortModal)];
   [content addSubview:cancel];
   [panel center];
-  [panel makeFirstResponder:text];
+  NSView *first = responder();
+  if (first != nil) {
+    [panel makeFirstResponder:first];
+  }
   NSInteger answer = [NSApp runModalForWindow:panel];
   [panel orderOut:nil];
-  if (answer != NSRunStoppedResponse) {
+  return answer == NSRunStoppedResponse;
+}
+
+static NSTextField *PanelLabel(NSString *text, NSRect frame)
+{
+  NSTextField *label = [[NSTextField alloc] initWithFrame:frame];
+  [label setStringValue:text];
+  [label setEditable:NO];
+  [label setBordered:NO];
+  [label setDrawsBackground:NO];
+  return label;
+}
+
+/* The message of a commit, asked in a small modal panel, with the choice
+ * to stage everything first (on, as git add -A); nil when the user cancels
+ * or gives none (S-EXT-104). */
+- (NSString *)askCommitMessageForTree:(NSString *)root stageFirst:(BOOL *)stage
+{
+  __block NSTextView *text = nil;
+  __block NSButton *staging = nil;
+  BOOL done = [self runPanelTitled:@"Commit Changes"
+      size:NSMakeSize(420, 230)
+      content:^(NSView *content) {
+        [content addSubview:PanelLabel(@"Enter a commit message.", NSMakeRect(20, 196, 380, 18))];
+        staging = [[NSButton alloc] initWithFrame:NSMakeRect(20, 168, 380, 20)];
+        [staging setButtonType:NSSwitchButton];
+        [staging setTitle:@"Stage all changes first (git add -A)"];
+        [staging setState:NSOnState];
+        [content addSubview:staging];
+        NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 56, 380, 104)];
+        [scroll setHasVerticalScroller:YES];
+        [scroll setBorderType:NSBezelBorder];
+        text = [[NSTextView alloc] initWithFrame:[[scroll contentView] bounds]];
+        [scroll setDocumentView:text];
+        [content addSubview:scroll];
+      }
+      doneButton:@"Commit"
+      firstResponder:^NSView * {
+        return text;
+      }];
+  if (!done) {
     return nil;
   }
   NSString *message = [[text string] copy];
+  if (stage != NULL) {
+    *stage = [staging state] == NSOnState;
+  }
   return GWGitArguments(GWGitCommandCommit, @[], message) != nil ? message : nil;
+}
+
+/* A branch, asked in a small modal panel: one of the choices in a pop-up,
+ * or a name typed when there are none.  nil when cancelled. */
+- (NSString *)askBranchTitled:(NSString *)title prompt:(NSString *)prompt choices:(NSArray *)choices
+{
+  __block NSControl *field = nil;
+  BOOL done = [self runPanelTitled:title
+      size:NSMakeSize(360, 130)
+      content:^(NSView *content) {
+        [content addSubview:PanelLabel(prompt, NSMakeRect(20, 92, 320, 18))];
+        if (choices != nil) {
+          NSPopUpButton *popUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(20, 60, 320, 24)
+                                                            pullsDown:NO];
+          [popUp addItemsWithTitles:choices];
+          field = popUp;
+        }
+        else {
+          NSTextField *name = [[NSTextField alloc] initWithFrame:NSMakeRect(20, 60, 320, 22)];
+          field = name;
+        }
+        [content addSubview:field];
+      }
+      doneButton:@"OK"
+      firstResponder:^NSView * {
+        return field;
+      }];
+  if (!done) {
+    return nil;
+  }
+  return choices != nil ? [(NSPopUpButton *)field titleOfSelectedItem]
+                        : [(NSTextField *)field stringValue];
 }
 
 #pragma mark Badges

@@ -131,6 +131,9 @@ static void CountRefresh(id self, SEL _cmd)
 {
   return YES;
 }
+- (void)extensionOpenTerminalAtFolder:(NSString *)path
+{
+}
 - (void)extensionBadgesDidChange
 {
 }

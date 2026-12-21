@@ -148,16 +148,31 @@ part of git is built in.
   folder; a menu of commands that can only fail there is left out.  Cards:
   none.  Test: Shell/t_Extensions.m; white-box
   `rewrite/Tests/Extensions/t_Git.m`.
-- **S-EXT-102** The submenu holds Status, Log and Diff; Add, Discard
-  Changes... and Commit...; Pull and Push, in three groups.  Status, Log,
-  Diff, Add and Discard Changes act on the selected items (given to git
-  relative to the tree, the tree's top as "."); Commit, Pull and Push act
-  on the whole tree.  Log shows the last 200 commits, one line each (short
-  hash, date, author, subject).  Commit commits what is staged, as git
-  does; Add stages the selection.  Pull only fast-forwards, so it never
-  makes a merge commit on its own.  Cards: none.  Test:
-  Shell/t_Extensions.m (Status); white-box
-  `rewrite/Tests/Extensions/t_Git.m`.
+- **S-EXT-102** The submenu holds, in five groups as the old application's
+  Git menu does: Status, Diff, Diff Staged, Log; Stage All, Unstage All,
+  Commit...; Pull, Push, Fetch; Branch (a submenu of Switch to Branch...,
+  New Branch... and Delete Branch...), Stash, Pop Stash; Remotes..., Open
+  Remote, Open Terminal Here.  A selection that holds a file adds a sixth
+  group, Add and Discard Changes..., which act on the selected items (the
+  old menu is offered on folders only and has no such commands).  Status,
+  Diff, Diff Staged, Log, Add and Discard Changes act on the selected items
+  (given to git relative to the tree, the tree's top as "."); everything
+  else acts on the whole tree.  Log shows the last 200 commits, one line
+  each with the branches drawn beside them (`--oneline --graph
+  --decorate`).  Stage All is `git add -A`, Unstage All `git reset -q`.
+  Commit commits what is staged, after staging everything when its panel
+  says so; Add stages the selection.  Pull only fast-forwards, so it never
+  makes a merge commit on its own.  Switch to Branch... asks for one of the
+  local branches in a pop-up, New Branch... for a name to create and check
+  out, Delete Branch... for the name of a merged branch to delete (a name
+  that git would read as an option is refused).  Open Remote opens the web
+  page of the origin: a web address without its `.git`, an address of the
+  `user@host:path` or `ssh://` form as the same host and path on https;
+  without an origin or with a local path an alert says so.  Open Terminal
+  Here opens a terminal in the tree's top as Open in Terminal does.  Where
+  the old menu differs, on purpose: it is offered only inside a working
+  tree (S-EXT-101).  Cards: none.  Test: Shell/t_Extensions.m (Status);
+  white-box `rewrite/Tests/Extensions/t_Git.m`.
 - **S-EXT-103** Every command is a task of its own whose output (both
   streams) is read in the background as it comes, so neither git nor the
   application can block on a full pipe.  Git never waits for input: its
@@ -169,12 +184,17 @@ part of git is built in.
   (the output window); white-box `rewrite/Tests/Extensions/t_Git.m`.
 - **S-EXT-104** Discard Changes asks first, with Cancel as the default
   button, since the changes are lost.  Commit asks for the message in a
-  small panel; an empty or blank message commits nothing.  Cards: none.
+  small panel titled "Commit Changes" ("Enter a commit message.", a check
+  box "Stage all changes first (git add -A)", on, Cancel and Commit); an
+  empty or blank message commits nothing.  Cards: none.
   Test: white-box `rewrite/Tests/Extensions/t_Git.m` (the empty message).
-- **S-EXT-105** Status, Log, Diff, Commit, Pull and Push show their output
-  in a window of their own titled "Git <command> - <tree name>", in a
-  fixed-width font, ending with git's exit status when it is not zero.
-  Add and Discard Changes show a window only when git fails.  Cards: none.
+- **S-EXT-105** Every command but Add, Discard Changes, Open Remote and
+  the lists the branch panels read shows its output in a window of its own
+  titled "Git <command> - <tree name>" (the command without its ellipsis,
+  "Switch Branch" for Switch to Branch...), in a fixed-width font, ending
+  with git's exit status when it is not zero; a command that prints nothing
+  shows "(no output)", as the old windows do.  Add and Discard Changes show
+  a window only when git fails.  Cards: none.
   Test: Shell/t_Extensions.m.
 - **S-EXT-106** The top folder of a working tree wears the Git badge (an
   orange tile with a branch), whether or not git is installed.  With git,

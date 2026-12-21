@@ -31,6 +31,8 @@
 /* Opens the address in the program that handles it (the web browser for a
  * page).  NO when nothing could be started. */
 - (BOOL)extensionOpenURL:(NSURL *)url;
+/* Opens a terminal in the folder, as Open in Terminal does. */
+- (void)extensionOpenTerminalAtFolder:(NSString *)path;
 /* The extension's badges changed: the icons are drawn again. */
 - (void)extensionBadgesDidChange;
 @end

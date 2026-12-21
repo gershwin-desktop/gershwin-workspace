@@ -13,7 +13,9 @@
 
 #import <Foundation/Foundation.h>
 
-/* The commands of the Git menu. */
+/* The commands of the Git menu.  Branch and Terminal are entries of the
+ * menu that are no git run of their own: Branch holds a submenu, Terminal
+ * asks the application for a terminal in the tree. */
 typedef NS_ENUM(NSInteger, GWGitCommand) {
   GWGitCommandStatus = 0,
   GWGitCommandLog,
@@ -23,8 +25,41 @@ typedef NS_ENUM(NSInteger, GWGitCommand) {
   GWGitCommandCommit,
   GWGitCommandPull,
   GWGitCommandPush,
+  GWGitCommandDiffStaged,
+  GWGitCommandStageAll,
+  GWGitCommandUnstageAll,
+  GWGitCommandFetch,
+  GWGitCommandStash,
+  GWGitCommandPopStash,
+  GWGitCommandRemotes,
+  GWGitCommandBranch,
+  GWGitCommandBranchList, /* the choices of the branch panels */
+  GWGitCommandSwitchBranch,
+  GWGitCommandNewBranch,
+  GWGitCommandDeleteBranch,
+  GWGitCommandOpenRemote,
+  GWGitCommandRemoteURL, /* what Open Remote asks git for */
+  GWGitCommandTerminal,
   GWGitCommandCount /* the badge count: status for the machine */
 };
+
+/* The entries of the menu in groups (a separator between groups), as
+ * NSNumbers of commands.  The commands that act on the selection itself,
+ * Add and Discard Changes, make a group of their own at the end and only
+ * when the selection holds a file (S-EXT-102). */
+NSArray *GWGitMenuGroups(BOOL selectionHasFiles);
+
+/* The commands of the Branch submenu. */
+NSArray *GWGitBranchCommands(void);
+
+/* The command's title in a window title: the menu title without its
+ * ellipsis, "Switch to Branch..." being "Switch Branch". */
+NSString *GWGitWindowWord(GWGitCommand command);
+
+/* The page a remote's address stands for (a web address with .git cut off,
+ * the ssh forms of a host and path as https), or nil for a local path or
+ * nothing. */
+NSURL *GWGitRemoteWebURL(NSString *remote);
 
 /* The executable named name in the colon-separated search path, or nil. */
 NSString *GWGitFindExecutable(NSString *name, NSString *searchPath);

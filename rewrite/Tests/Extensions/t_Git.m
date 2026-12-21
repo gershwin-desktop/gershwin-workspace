@@ -76,8 +76,11 @@ int main(void)
              (@[ @"commit", @"-m", @"Fix it" ]), "commit what is staged with the message");
   PASS(GWGitArguments(GWGitCommandCommit, files, @"  \n") == nil,
        "an empty commit message runs nothing");
-  PASS_EQUAL([GWGitArguments(GWGitCommandLog, files, nil) firstObject], @"log",
-             "log of the selection");
+  PASS_EQUAL(GWGitArguments(GWGitCommandLog, files, nil), (@[
+               @"log", @"--no-color", @"--oneline", @"--graph", @"--decorate", @"--max-count=200",
+               @"--", @"src/a.c"
+             ]),
+             "log of the selection, one line per commit with the branch graph");
   PASS([GWGitArguments(GWGitCommandLog, files, nil) containsObject:@"--no-color"] &&
            [GWGitArguments(GWGitCommandDiff, files, nil) containsObject:@"--no-color"],
        "output for the window has no colour codes");
@@ -85,6 +88,37 @@ int main(void)
              "pull never makes a merge commit on its own");
   PASS_EQUAL(GWGitArguments(GWGitCommandCount, files, nil),
              (@[ @"status", @"--porcelain=v1", @"-z" ]), "the badge count reads the whole tree");
+  PASS_EQUAL(GWGitArguments(GWGitCommandDiffStaged, files, nil),
+             (@[ @"diff", @"--no-color", @"--cached", @"--", @"src/a.c" ]),
+             "the staged changes of the selection");
+  PASS_EQUAL(GWGitArguments(GWGitCommandStageAll, files, nil), (@[ @"add", @"-A" ]),
+             "stage all stages the whole tree, new files too");
+  PASS_EQUAL(GWGitArguments(GWGitCommandUnstageAll, files, nil), (@[ @"reset", @"-q" ]),
+             "unstage all keeps the files as they are");
+  PASS_EQUAL(GWGitArguments(GWGitCommandFetch, files, nil), (@[ @"fetch" ]), "fetch");
+  PASS_EQUAL(GWGitArguments(GWGitCommandStash, files, nil), (@[ @"stash" ]), "stash");
+  PASS_EQUAL(GWGitArguments(GWGitCommandPopStash, files, nil), (@[ @"stash", @"pop" ]),
+             "pop stash");
+  PASS_EQUAL(GWGitArguments(GWGitCommandRemotes, files, nil), (@[ @"remote", @"-v" ]),
+             "the remotes with their addresses");
+  PASS_EQUAL(GWGitArguments(GWGitCommandBranchList, files, nil),
+             (@[ @"branch", @"--format=%(refname:short)" ]), "the local branches, one per line");
+  PASS_EQUAL(GWGitArguments(GWGitCommandSwitchBranch, files, @"topic"),
+             (@[ @"checkout", @"topic", @"--" ]), "switch to a branch");
+  PASS_EQUAL(GWGitArguments(GWGitCommandNewBranch, files, @"topic"),
+             (@[ @"checkout", @"-b", @"topic" ]), "create a branch and switch to it");
+  PASS_EQUAL(GWGitArguments(GWGitCommandDeleteBranch, files, @"topic"),
+             (@[ @"branch", @"-d", @"topic" ]), "delete a merged branch");
+  PASS(GWGitArguments(GWGitCommandSwitchBranch, files, @"") == nil &&
+           GWGitArguments(GWGitCommandNewBranch, files, @"  ") == nil &&
+           GWGitArguments(GWGitCommandDeleteBranch, files, nil) == nil,
+       "a branch command without a name runs nothing");
+  PASS(GWGitArguments(GWGitCommandSwitchBranch, files, @"--force") == nil &&
+           GWGitArguments(GWGitCommandNewBranch, files, @"-x") == nil,
+       "a name that git would read as an option runs nothing");
+  PASS_EQUAL(GWGitArguments(GWGitCommandRemoteURL, files, nil),
+             (@[ @"remote", @"get-url", @"origin" ]), "the address of the origin");
+  PASS(GWGitCommandUsesNetwork(GWGitCommandFetch), "fetch is allowed the longer time");
   PASS(GWGitCommandUsesNetwork(GWGitCommandPull) && GWGitCommandUsesNetwork(GWGitCommandPush) &&
            !GWGitCommandUsesNetwork(GWGitCommandStatus),
        "pull and push are allowed the longer time");
@@ -115,6 +149,58 @@ int main(void)
   PASS(GWGitFindExecutable(@"git", @"/nonexistent") == nil, "and nil when it is not there");
   [[NSFileManager defaultManager] removeItemAtPath:bin error:NULL];
   END_SET("commands")
+
+  START_SET("the menu")
+  NSArray *folderMenu = GWGitMenuGroups(NO);
+  PASS_EQUAL(
+      folderMenu, (@[
+        @[
+          @(GWGitCommandStatus), @(GWGitCommandDiff), @(GWGitCommandDiffStaged), @(GWGitCommandLog)
+        ],
+        @[ @(GWGitCommandStageAll), @(GWGitCommandUnstageAll), @(GWGitCommandCommit) ],
+        @[ @(GWGitCommandPull), @(GWGitCommandPush), @(GWGitCommandFetch) ],
+        @[ @(GWGitCommandBranch), @(GWGitCommandStash), @(GWGitCommandPopStash) ],
+        @[ @(GWGitCommandRemotes), @(GWGitCommandOpenRemote), @(GWGitCommandTerminal) ]
+      ]),
+      "the groups of the old menu, in its order");
+  NSArray *fileMenu = GWGitMenuGroups(YES);
+  NSArray *fileGroup = @[ @(GWGitCommandAdd), @(GWGitCommandDiscard) ];
+  PASS([fileMenu count] == [folderMenu count] + 1 &&
+           [[fileMenu subarrayWithRange:NSMakeRange(0, [folderMenu count])] isEqual:folderMenu] &&
+           [[fileMenu lastObject] isEqual:fileGroup],
+       "files in the selection add Add and Discard Changes in a group of their own");
+  PASS_EQUAL(
+      GWGitBranchCommands(),
+      (@[ @(GWGitCommandSwitchBranch), @(GWGitCommandNewBranch), @(GWGitCommandDeleteBranch) ]),
+      "the Branch submenu");
+  PASS_EQUAL(GWGitCommandTitle(GWGitCommandDiffStaged), @"Diff Staged", "titles of the menu");
+  PASS_EQUAL(GWGitCommandTitle(GWGitCommandStageAll), @"Stage All", "stage all");
+  PASS_EQUAL(GWGitCommandTitle(GWGitCommandUnstageAll), @"Unstage All", "unstage all");
+  PASS_EQUAL(GWGitCommandTitle(GWGitCommandPopStash), @"Pop Stash", "pop stash");
+  PASS_EQUAL(GWGitCommandTitle(GWGitCommandBranch), @"Branch", "the submenu");
+  PASS_EQUAL(GWGitCommandTitle(GWGitCommandSwitchBranch), @"Switch to Branch...", "switch");
+  PASS_EQUAL(GWGitCommandTitle(GWGitCommandNewBranch), @"New Branch...", "new branch");
+  PASS_EQUAL(GWGitCommandTitle(GWGitCommandDeleteBranch), @"Delete Branch...", "delete branch");
+  PASS_EQUAL(GWGitCommandTitle(GWGitCommandRemotes), @"Remotes...", "remotes");
+  PASS_EQUAL(GWGitCommandTitle(GWGitCommandOpenRemote), @"Open Remote", "open remote");
+  PASS_EQUAL(GWGitCommandTitle(GWGitCommandTerminal), @"Open Terminal Here", "terminal");
+  PASS_EQUAL(GWGitWindowWord(GWGitCommandRemotes), @"Remotes", "a window title has no ellipsis");
+  PASS_EQUAL(GWGitWindowWord(GWGitCommandDiffStaged), @"Diff Staged", "nor changes a plain name");
+  PASS_EQUAL(GWGitWindowWord(GWGitCommandSwitchBranch), @"Switch Branch", "a branch window");
+  END_SET("the menu")
+
+  START_SET("the address of the remote")
+  PASS_EQUAL([GWGitRemoteWebURL(@"https://example.org/team/app.git\n") absoluteString],
+             @"https://example.org/team/app", "a web address loses .git and the line end");
+  PASS_EQUAL([GWGitRemoteWebURL(@"git@example.org:team/app.git") absoluteString],
+             @"https://example.org/team/app", "an address of the ssh form is a web page");
+  PASS_EQUAL([GWGitRemoteWebURL(@"ssh://git@example.org:2222/team/app.git") absoluteString],
+             @"https://example.org/team/app", "so is one of the ssh:// form, without the port");
+  PASS_EQUAL([GWGitRemoteWebURL(@"http://example.org/app") absoluteString],
+             @"http://example.org/app", "a plain http address stays");
+  PASS(GWGitRemoteWebURL(@"/srv/git/app.git") == nil && GWGitRemoteWebURL(@"  \n") == nil,
+       "a local path or nothing has no page");
+  END_SET("the address of the remote")
 
   START_SET("status output")
   const char raw[] = " M src/a.c\0?? new file.txt\0R  b.c\0old b.c\0A  c.h\0";

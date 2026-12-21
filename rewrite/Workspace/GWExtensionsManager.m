@@ -4,10 +4,10 @@
  */
 
 #import "GWExtensionsManager.h"
-#import "GWLauncher.h"
-#import "GWLayoutHost.h"
 #import "GWAppDelegate.h"
 #import "GWExtensionRules.h"
+#import "GWLauncher.h"
+#import "GWLayoutHost.h"
 #import "GWOperations.h"
 
 NSString *const GWExtensionBadgesDidChangeNotification = @"GWExtensionBadgesDidChangeNotification";
@@ -233,6 +233,16 @@ static const NSUInteger FailureLimit = 3;
 - (BOOL)extensionOpenURL:(NSURL *)url
 {
   return [GWLauncher openURL:url];
+}
+
+- (void)extensionOpenTerminalAtFolder:(NSString *)path
+{
+  /* Looked up by name so the manager, which several tests build alone, does
+   * not pull the whole shell layer into its link. */
+  Class shell = NSClassFromString(@"GWShellServices");
+  if ([shell respondsToSelector:@selector(openTerminalAt:)]) {
+    [shell performSelector:@selector(openTerminalAt:) withObject:path];
+  }
 }
 
 /* Many badge changes in one pass draw the icons once. */

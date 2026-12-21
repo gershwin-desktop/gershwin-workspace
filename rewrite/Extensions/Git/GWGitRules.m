@@ -89,6 +89,14 @@ NSArray *GWGitRelativePaths(NSArray *paths, NSString *root)
   return relative;
 }
 
+/* A branch name as git is given it: not empty, and not read as an option. */
+static NSString *BranchName(NSString *name)
+{
+  NSString *trimmed =
+      [name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  return [trimmed length] > 0 && ![trimmed hasPrefix:@"-"] ? trimmed : nil;
+}
+
 NSArray *GWGitArguments(GWGitCommand command, NSArray *relativePaths, NSString *message)
 {
   NSMutableArray *arguments = [NSMutableArray array];
@@ -98,12 +106,16 @@ NSArray *GWGitArguments(GWGitCommand command, NSArray *relativePaths, NSString *
       [arguments addObject:@"status"];
       break;
     case GWGitCommandLog:
+      /* One line per commit with the branches drawn beside them. */
       [arguments addObjectsFromArray:@[
-        @"log", @"--no-color", @"--max-count=200", @"--date=short", @"--format=%h  %ad  %an  %s"
+        @"log", @"--no-color", @"--oneline", @"--graph", @"--decorate", @"--max-count=200"
       ]];
       break;
     case GWGitCommandDiff:
       [arguments addObjectsFromArray:@[ @"diff", @"--no-color" ]];
+      break;
+    case GWGitCommandDiffStaged:
+      [arguments addObjectsFromArray:@[ @"diff", @"--no-color", @"--cached" ]];
       break;
     case GWGitCommandAdd:
       [arguments addObject:@"add"];
@@ -111,13 +123,22 @@ NSArray *GWGitArguments(GWGitCommand command, NSArray *relativePaths, NSString *
     case GWGitCommandDiscard:
       [arguments addObject:@"checkout"];
       break;
+    case GWGitCommandStageAll:
+      /* -A takes the new files and the removed ones too. */
+      [arguments addObjectsFromArray:@[ @"add", @"-A" ]];
+      withPaths = NO;
+      break;
+    case GWGitCommandUnstageAll:
+      [arguments addObjectsFromArray:@[ @"reset", @"-q" ]];
+      withPaths = NO;
+      break;
     case GWGitCommandCommit: {
       NSString *trimmed = [message
           stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
       if ([trimmed length] == 0) {
         return nil;
       }
-      /* What is staged, as git commit does; Add stages the selection. */
+      /* What is staged, as git commit does; Add and Stage All stage. */
       [arguments addObjectsFromArray:@[ @"commit", @"-m", message ]];
       withPaths = NO;
       break;
@@ -130,10 +151,68 @@ NSArray *GWGitArguments(GWGitCommand command, NSArray *relativePaths, NSString *
       [arguments addObject:@"push"];
       withPaths = NO;
       break;
+    case GWGitCommandFetch:
+      [arguments addObject:@"fetch"];
+      withPaths = NO;
+      break;
+    case GWGitCommandStash:
+      [arguments addObject:@"stash"];
+      withPaths = NO;
+      break;
+    case GWGitCommandPopStash:
+      [arguments addObjectsFromArray:@[ @"stash", @"pop" ]];
+      withPaths = NO;
+      break;
+    case GWGitCommandRemotes:
+      [arguments addObjectsFromArray:@[ @"remote", @"-v" ]];
+      withPaths = NO;
+      break;
+    case GWGitCommandBranchList:
+      [arguments addObjectsFromArray:@[ @"branch", @"--format=%(refname:short)" ]];
+      withPaths = NO;
+      break;
+    case GWGitCommandSwitchBranch: {
+      NSString *name = BranchName(message);
+      if (name == nil) {
+        return nil;
+      }
+      /* The "--" ends the name, so a file of that name is not meant. */
+      [arguments addObjectsFromArray:@[ @"checkout", name, @"--" ]];
+      withPaths = NO;
+      break;
+    }
+    case GWGitCommandNewBranch: {
+      NSString *name = BranchName(message);
+      if (name == nil) {
+        return nil;
+      }
+      [arguments addObjectsFromArray:@[ @"checkout", @"-b", name ]];
+      withPaths = NO;
+      break;
+    }
+    case GWGitCommandDeleteBranch: {
+      NSString *name = BranchName(message);
+      if (name == nil) {
+        return nil;
+      }
+      /* -d refuses a branch that is not merged, so no work is lost. */
+      [arguments addObjectsFromArray:@[ @"branch", @"-d", name ]];
+      withPaths = NO;
+      break;
+    }
+    case GWGitCommandRemoteURL:
+      [arguments addObjectsFromArray:@[ @"remote", @"get-url", @"origin" ]];
+      withPaths = NO;
+      break;
     case GWGitCommandCount:
       [arguments addObjectsFromArray:@[ @"status", @"--porcelain=v1", @"-z" ]];
       withPaths = NO;
       break;
+    case GWGitCommandBranch:
+    case GWGitCommandOpenRemote:
+    case GWGitCommandTerminal:
+      /* Entries of the menu that are no git command of their own. */
+      return nil;
   }
   if (withPaths && [relativePaths count] > 0) {
     /* "--" keeps a file named like an option a file. */
@@ -152,25 +231,168 @@ NSString *GWGitCommandTitle(GWGitCommand command)
       return @"Log";
     case GWGitCommandDiff:
       return @"Diff";
+    case GWGitCommandDiffStaged:
+      return @"Diff Staged";
     case GWGitCommandAdd:
       return @"Add";
     case GWGitCommandDiscard:
       return @"Discard Changes...";
+    case GWGitCommandStageAll:
+      return @"Stage All";
+    case GWGitCommandUnstageAll:
+      return @"Unstage All";
     case GWGitCommandCommit:
       return @"Commit...";
     case GWGitCommandPull:
       return @"Pull";
     case GWGitCommandPush:
       return @"Push";
+    case GWGitCommandFetch:
+      return @"Fetch";
+    case GWGitCommandBranch:
+      return @"Branch";
+    case GWGitCommandBranchList:
+      return @"Branches";
+    case GWGitCommandSwitchBranch:
+      return @"Switch to Branch...";
+    case GWGitCommandNewBranch:
+      return @"New Branch...";
+    case GWGitCommandDeleteBranch:
+      return @"Delete Branch...";
+    case GWGitCommandStash:
+      return @"Stash";
+    case GWGitCommandPopStash:
+      return @"Pop Stash";
+    case GWGitCommandRemotes:
+      return @"Remotes...";
+    case GWGitCommandOpenRemote:
+    case GWGitCommandRemoteURL:
+      return @"Open Remote";
+    case GWGitCommandTerminal:
+      return @"Open Terminal Here";
     case GWGitCommandCount:
       return @"Count";
   }
   return @"";
 }
 
+NSString *GWGitWindowWord(GWGitCommand command)
+{
+  if (command == GWGitCommandSwitchBranch) {
+    return @"Switch Branch";
+  }
+  NSString *title = GWGitCommandTitle(command);
+  NSRange dots = [title rangeOfString:@"..." options:NSBackwardsSearch];
+  return dots.location != NSNotFound && NSMaxRange(dots) == [title length]
+             ? [title substringToIndex:dots.location]
+             : title;
+}
+
+NSArray *GWGitMenuGroups(BOOL selectionHasFiles)
+{
+  NSMutableArray *groups = [NSMutableArray
+      arrayWithObjects:[NSArray
+                           arrayWithObjects:[NSNumber numberWithInteger:GWGitCommandStatus],
+                                            [NSNumber numberWithInteger:GWGitCommandDiff],
+                                            [NSNumber numberWithInteger:GWGitCommandDiffStaged],
+                                            [NSNumber numberWithInteger:GWGitCommandLog], nil],
+                       [NSArray
+                           arrayWithObjects:[NSNumber numberWithInteger:GWGitCommandStageAll],
+                                            [NSNumber numberWithInteger:GWGitCommandUnstageAll],
+                                            [NSNumber numberWithInteger:GWGitCommandCommit], nil],
+                       [NSArray arrayWithObjects:[NSNumber numberWithInteger:GWGitCommandPull],
+                                                 [NSNumber numberWithInteger:GWGitCommandPush],
+                                                 [NSNumber numberWithInteger:GWGitCommandFetch],
+                                                 nil],
+                       [NSArray arrayWithObjects:[NSNumber numberWithInteger:GWGitCommandBranch],
+                                                 [NSNumber numberWithInteger:GWGitCommandStash],
+                                                 [NSNumber numberWithInteger:GWGitCommandPopStash],
+                                                 nil],
+                       [NSArray
+                           arrayWithObjects:[NSNumber numberWithInteger:GWGitCommandRemotes],
+                                            [NSNumber numberWithInteger:GWGitCommandOpenRemote],
+                                            [NSNumber numberWithInteger:GWGitCommandTerminal], nil],
+                       nil];
+  if (selectionHasFiles) {
+    [groups
+        addObject:[NSArray arrayWithObjects:[NSNumber numberWithInteger:GWGitCommandAdd],
+                                            [NSNumber numberWithInteger:GWGitCommandDiscard], nil]];
+  }
+  return groups;
+}
+
+NSArray *GWGitBranchCommands(void)
+{
+  return [NSArray arrayWithObjects:[NSNumber numberWithInteger:GWGitCommandSwitchBranch],
+                                   [NSNumber numberWithInteger:GWGitCommandNewBranch],
+                                   [NSNumber numberWithInteger:GWGitCommandDeleteBranch], nil];
+}
+
 BOOL GWGitCommandUsesNetwork(GWGitCommand command)
 {
-  return command == GWGitCommandPull || command == GWGitCommandPush;
+  return command == GWGitCommandPull || command == GWGitCommandPush || command == GWGitCommandFetch;
+}
+
+NSURL *GWGitRemoteWebURL(NSString *remote)
+{
+  NSString *address =
+      [remote stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  NSString *scheme = nil;
+  NSString *host = nil;
+  NSString *path = nil;
+  NSRange marker = [address rangeOfString:@"://"];
+  if (marker.location != NSNotFound) {
+    scheme = [address substringToIndex:marker.location];
+    NSString *rest = [address substringFromIndex:NSMaxRange(marker)];
+    NSRange slash = [rest rangeOfString:@"/"];
+    if (slash.location == NSNotFound) {
+      return nil;
+    }
+    host = [rest substringToIndex:slash.location];
+    path = [rest substringFromIndex:slash.location + 1];
+    NSRange login = [host rangeOfString:@"@"];
+    if (login.location != NSNotFound) {
+      host = [host substringFromIndex:NSMaxRange(login)];
+    }
+    if ([scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"]) {
+      /* The port of a web address is the page's port. */
+      scheme = [scheme lowercaseString];
+    }
+    else if ([scheme isEqualToString:@"ssh"] || [scheme isEqualToString:@"git"]) {
+      /* The port of the ssh service is not the web's. */
+      NSRange port = [host rangeOfString:@":"];
+      if (port.location != NSNotFound) {
+        host = [host substringToIndex:port.location];
+      }
+      scheme = @"https";
+    }
+    else {
+      return nil;
+    }
+  }
+  else {
+    /* user@host:path, the short form of ssh. */
+    NSRange colon = [address rangeOfString:@":"];
+    NSRange slash = [address rangeOfString:@"/"];
+    if (colon.location == NSNotFound ||
+        (slash.location != NSNotFound && slash.location < colon.location)) {
+      return nil;
+    }
+    host = [address substringToIndex:colon.location];
+    path = [address substringFromIndex:colon.location + 1];
+    NSRange login = [host rangeOfString:@"@"];
+    if (login.location != NSNotFound) {
+      host = [host substringFromIndex:NSMaxRange(login)];
+    }
+    scheme = @"https";
+  }
+  if ([path hasSuffix:@".git"]) {
+    path = [path substringToIndex:[path length] - 4];
+  }
+  if ([host length] == 0 || [path length] == 0) {
+    return nil;
+  }
+  return [NSURL URLWithString:[NSString stringWithFormat:@"%@://%@/%@", scheme, host, path]];
 }
 
 NSDictionary *GWGitEnvironment(NSDictionary *base)
