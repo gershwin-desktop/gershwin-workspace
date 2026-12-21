@@ -378,8 +378,14 @@ BOOL GWCopyFileDataThrough(NSString *source, NSString *destination, GWStopCheck 
       *attributesFailed = YES;
     }
 #if defined(POSIX_FADV_DONTNEED)
-    /* Keep a big copy from pushing the user's programs out of memory. */
-    (void)posix_fadvise(out, 0, 0, POSIX_FADV_DONTNEED);
+    /* Keep a big copy from pushing the user's programs out of memory.  The
+     * source's pages are clean and go at no cost; the copy's go only once
+     * they are on the device.  Dropping dirty pages starts their writeback
+     * and frees nothing until it ends, which made every paste wait for
+     * the disk. */
+    if (flushed > 0) {
+      (void)posix_fadvise(out, 0, 0, POSIX_FADV_DONTNEED);
+    }
     (void)posix_fadvise(in, 0, 0, POSIX_FADV_DONTNEED);
 #endif
   }
