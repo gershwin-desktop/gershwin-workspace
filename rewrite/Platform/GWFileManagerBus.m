@@ -83,8 +83,12 @@ static NSArray *uriArgument(DBusMessage *message)
   }
   /* The startup id is accepted and ignored (S-PLAT-703). */
   if (!dbus_message_iter_next(&arguments) ||
-      dbus_message_iter_get_arg_type(&arguments) != DBUS_TYPE_STRING ||
-      dbus_message_iter_has_next(&arguments)) {
+      dbus_message_iter_get_arg_type(&arguments) != DBUS_TYPE_STRING) {
+    return nil;
+  }
+  /* Nothing may follow the startup id; dbus_message_iter_next answers that
+   * where dbus_message_iter_has_next is no longer declared. */
+  if (dbus_message_iter_next(&arguments)) {
     return nil;
   }
   return uris;
