@@ -151,6 +151,35 @@ int main(void)
        "final report: complete stage, user-cancelled error");
   END_SET("S-OPS-903 cancel ends the operation with the cancelled error")
 
+  START_SET("S-OPS-904 a report still waiting at the end is not a second end")
+  /* A short operation can end before the loop has delivered its start
+   * report; that report must not arrive as a second end. */
+  enum { Runs = 100 };
+  Seen late[Runs];
+  FSFileOperationClientContext lateContext[Runs];
+  const char *lateSource = [[src stringByAppendingPathComponent:@"f0"] fileSystemRepresentation];
+  int heardOnce = 0;
+  for (int run = 0; run < Runs; run++) {
+    late[run] = (Seen){ 0, 0, NO, YES, kFSOperationStageUndefined, 0, nil };
+    lateContext[run] = (FSFileOperationClientContext){ 0, &late[run], NULL, NULL, NULL };
+    FSFileOperationRef lateOp = FSFileOperationCreate(NULL);
+    FSFileOperationScheduleWithRunLoop(lateOp, [NSRunLoop currentRunLoop], NSDefaultRunLoopMode);
+    NSString *name = [NSString stringWithFormat:@"late%d", run];
+    if (FSPathCopyObjectAsync(lateOp, lateSource, cdst, name, 0, Callback, 0.0,
+                              &lateContext[run]) == noErr) {
+      NSDate *until = [NSDate dateWithTimeIntervalSinceNow:15];
+      while (late[run].finals == 0 && [until timeIntervalSinceNow] > 0) {
+        [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                                 beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+      }
+      [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    }
+    FSFileOperationRelease(lateOp);
+    heardOnce += late[run].finals == 1 ? 1 : 0;
+  }
+  PASS(heardOnce == Runs, "the complete stage is heard once by every operation");
+  END_SET("S-OPS-904 a report still waiting at the end is not a second end")
+
   [files removeItemAtPath:root error:NULL];
   [pool release];
   return 0;
