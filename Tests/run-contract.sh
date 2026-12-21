@@ -184,17 +184,6 @@ clear_names() {
 }
 clear_names
 
-# The suites were recorded on the plain desktop color.  The system defaults
-# now name a desktop picture, and the window manager draws a picture
-# through a helper copy of itself, whose start makes the window manager
-# itself raise in its launch notice and stop before the first suite (a
-# window manager bug).  The plain color keeps the recorded conditions; the
-# home is emptied again before every suite.
-mkdir -p "$home/Library/Preferences"
-cat >"$home/Library/Preferences/org.gnustep.Workspace.plist" <<'PLIST'
-{ desktopinfo = { usebackimage = 0; }; }
-PLIST
-
 "$wm" >"$logs/wm.log" 2>&1 &
 wmpid=$!
 have_wm() { xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; }
@@ -206,11 +195,20 @@ have_desktop() {
   xwininfo -root -tree 2>/dev/null | grep -q '"Desktop":'
 }
 
-# A home as the A/B sessions start with: empty but for the marker, and
-# no names left by the last suite's application.
+# A home as the A/B sessions start with: empty but for the marker.  The
+# names stay: the window manager keeps its own there, and removing the
+# directory while it registers makes it raise and quit.  Names of the last
+# suite's application need no removal, since the name server drops those of
+# dead processes itself; only a lock that application held when it was
+# killed would stop the next one for 15 s.  A live holder keeps the lock
+# for moments, so one still there a second later is stale.
 fresh_home() {
   find "$home" -mindepth 1 -maxdepth 1 ! -name .contract-scratch -exec rm -rf {} +
-  clear_names
+  lock="${TMPDIR:-/tmp}/GNUstepSecure$(id -u)/NSMessagePort/names/lock"
+  if [ -e "$lock" ]; then
+    sleep 1
+    [ -e "$lock" ] && rm -rf "$lock"
+  fi
 }
 
 failed=""
