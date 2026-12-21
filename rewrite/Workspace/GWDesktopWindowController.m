@@ -807,7 +807,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
     return YES;
   }
   if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(duplicate:)) ||
-      sel_isEqual(action, @selector(moveToTrash:)) || sel_isEqual(action, @selector(compress:))) {
+      sel_isEqual(action, @selector(moveToTrash:)) || sel_isEqual(action, @selector(compress:)) ||
+      sel_isEqual(action, @selector(deleteImmediately:))) {
     return files;
   }
   if (sel_isEqual(action, @selector(openSelection:))) {
@@ -893,6 +894,12 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 {
   /* Disks are never moved by a file command (S-DESK-039). */
   [[GWOperations sharedOperations] trashPaths:[self selectedFilePaths]];
+}
+
+- (void)deleteImmediately:(id)sender
+{
+  /* Disks are never deleted by a file command (S-DESK-039). */
+  [[GWOperations sharedOperations] deletePaths:[self selectedFilePaths]];
 }
 
 - (void)compress:(id)sender

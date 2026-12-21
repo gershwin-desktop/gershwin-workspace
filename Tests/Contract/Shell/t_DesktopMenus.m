@@ -99,6 +99,8 @@ int main(void)
   PASS(Enabled(client, @"File > Look Inside") && Enabled(client, @"File > Find") &&
            Enabled(client, @"Edit > Copy") && Enabled(client, @"File > Duplicate"),
        "S-DESK-034 with a file selected Look Inside, Find, Copy and Duplicate are on offer")
+  PASS(Enabled(client, @"File > Delete Immediately..."),
+       "S-DESK-034 with a file selected Delete Immediately is on offer, as in a folder window")
 
   /* A disk selected. */
   [client.app selectItems:[NSArray arrayWithObject:@"System Disk"] inWindow:dn];

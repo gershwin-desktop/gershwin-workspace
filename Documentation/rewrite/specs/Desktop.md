@@ -472,8 +472,10 @@ Dock and the menu bar.
   Disk..., Cut in context menus, Sort By in the folder window's empty-space
   menu); Command-Up on Enclosing Folder and Command-Option-Delete on
   Delete Immediately..., which the specification names (S-OPS-405) and the
-  old menu does not show; the Git item that the old application's
-  extension adds to context menus (extensions are S-EXT).  Cards: Q-B-0086,
+  old menu does not show.  The Git item of the old application's context
+  menus comes from the Git extension (S-EXT-101, S-EXT-102).  Delete
+  Immediately... is on offer with files selected on the Desktop as in a
+  folder window, in the File menu only; no context menu has it.  Cards: Q-B-0086,
   Q-B-0089.  Test: unit `rewrite/Tests/Workspace/t_MainMenu.m` (the whole
   tree with separators), `Shell/t_MenuTree.m` (against both applications).
 - **S-DESK-048** Tools has one item, "Run..." on Command-Shift-R.  It opens a
