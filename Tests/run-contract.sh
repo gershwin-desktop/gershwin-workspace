@@ -103,6 +103,7 @@ stop_app() {
 cleanup() {
   stop_app
   stop "$wmpid"
+  pkill -u "$user" -x "$(basename "$wm")" 2>/dev/null
   stop "$buspid"
   stop "$xpid"
   # A test tool can start a notification server of its own as well.
@@ -177,17 +178,33 @@ wait_for 10 have_bus || { echo "FATAL: the session bus did not start" >&2; exit 
 # The message port name server keeps its names, and the lock guarding
 # them, here.  GNUstep breaks that lock only once it is 15 s old, so a run
 # killed while holding it would leave the window manager of the next run,
-# started within those seconds, unable to register.  Nothing of the
-# scratch account runs yet, so whatever is here is left over.
+# started within those seconds, unable to register.  It is cleared only
+# while nothing of the scratch account runs.
 clear_names() {
   rm -rf "${TMPDIR:-/tmp}/GNUstepSecure$(id -u)"
 }
-clear_names
 
-"$wm" >"$logs/wm.log" 2>&1 &
-wmpid=$!
+# The window manager runs as the scratch account too, so it reads and
+# writes the home and the names that every suite starts without.  Emptying
+# them under a running window manager made it raise and quit, so each
+# suite gets a window manager of its own, started after the home is fresh.
+# The copy of itself it starts to draw the desktop picture goes with it.
+wmname=$(basename "$wm")
+stop_wm() {
+  stop "$wmpid"
+  wmpid=""
+  pkill -u "$user" -x "$wmname" 2>/dev/null
+  xprop -root -remove _NET_SUPPORTING_WM_CHECK 2>/dev/null
+  return 0
+}
 have_wm() { xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; }
-wait_for 30 have_wm || { echo "FATAL: the window manager did not start" >&2; tail -n 20 "$logs/wm.log"; exit 1; }
+start_wm() {
+  echo "== window manager for $1" >>"$logs/wm.log"
+  "$wm" >>"$logs/wm.log" 2>&1 &
+  wmpid=$!
+  wait_for 30 have_wm || { echo "FATAL: the window manager did not start" >&2; tail -n 20 "$logs/wm.log"; exit 1; }
+}
+: >"$logs/wm.log"
 
 echo "gershwin-workspace contract suites, $(uname -s), $app app on $server"
 
@@ -195,20 +212,11 @@ have_desktop() {
   xwininfo -root -tree 2>/dev/null | grep -q '"Desktop":'
 }
 
-# A home as the A/B sessions start with: empty but for the marker.  The
-# names stay: the window manager keeps its own there, and removing the
-# directory while it registers makes it raise and quit.  Names of the last
-# suite's application need no removal, since the name server drops those of
-# dead processes itself; only a lock that application held when it was
-# killed would stop the next one for 15 s.  A live holder keeps the lock
-# for moments, so one still there a second later is stale.
+# A home as the A/B sessions start with: empty but for the marker, and
+# no names left by the last suite.
 fresh_home() {
   find "$home" -mindepth 1 -maxdepth 1 ! -name .contract-scratch -exec rm -rf {} +
-  lock="${TMPDIR:-/tmp}/GNUstepSecure$(id -u)/NSMessagePort/names/lock"
-  if [ -e "$lock" ]; then
-    sleep 1
-    [ -e "$lock" ] && rm -rf "$lock"
-  fi
+  clear_names
 }
 
 failed=""
@@ -216,7 +224,9 @@ for suite in $suites; do
   name=$(echo "$suite" | tr / -)
   echo "== $suite"
   stop_app
+  stop_wm
   fresh_home
+  start_wm "$suite"
   "$ws" -d >"$logs/$name-app.log" 2>&1 &
   wspid=$!
   if ! wait_for 60 have_desktop; then
