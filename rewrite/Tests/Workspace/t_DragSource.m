@@ -21,13 +21,52 @@
 @interface RecordingView : NSView
 @property (nonatomic, copy) NSArray *draggedPaths;
 @property (nonatomic) NSUInteger drags;
+/* Keys typed while the drag is held, each pressed and let go at once, and
+ * whether the drag was then ended as by a release. */
+@property (nonatomic, copy) NSString *typed;
+@property (nonatomic) BOOL ended;
 @end
+
+static NSEvent *Key(NSEventType type, NSString *characters)
+{
+  return [NSEvent keyEventWithType:type
+                          location:NSZeroPoint
+                     modifierFlags:0
+                         timestamp:0
+                      windowNumber:0
+                           context:nil
+                        characters:characters
+       charactersIgnoringModifiers:characters
+                         isARepeat:NO
+                           keyCode:0];
+}
 
 @implementation RecordingView
 - (void)dealloc
 {
   [_draggedPaths release];
+  [_typed release];
   [super dealloc];
+}
+
+/* As the toolkit's drag loop does: the keys stay queued, the tracking run
+ * loop runs until the release. */
+- (void)holdDrag
+{
+  for (NSUInteger i = 0; i < [_typed length]; i++) {
+    NSString *c = [_typed substringWithRange:NSMakeRange(i, 1)];
+    [NSApp postEvent:Key(NSKeyDown, c) atStart:NO];
+    [NSApp postEvent:Key(NSKeyUp, c) atStart:NO];
+  }
+  /* The toolkit's periodic events wake its loop; short waits stand in. */
+  NSDate *until = [NSDate dateWithTimeIntervalSinceNow:0.5];
+  _ended = NO;
+  while (!_ended && [until timeIntervalSinceNow] > 0) {
+    _ended = [NSApp nextEventMatchingMask:NSLeftMouseUpMask
+                                untilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]
+                                   inMode:NSEventTrackingRunLoopMode
+                                  dequeue:YES] != nil;
+  }
 }
 - (void)dragImage:(NSImage *)image
                at:(NSPoint)point
@@ -39,6 +78,9 @@
 {
   self.draggedPaths = [pasteboard propertyListForType:NSFilenamesPboardType];
   _drags++;
+  if (_typed != nil) {
+    [self holdDrag];
+  }
 }
 @end
 
@@ -172,6 +214,34 @@ int main(void)
   [collection beginDragFromView:view event:nil imageAt:NSZeroPoint];
   PASS(view.drags == drags, "with nothing selected no drag starts");
   END_SET("S-CORE-084 Q-A-0144 a drag from an unselected item drags that item")
+
+  START_SET("S-CORE-096 Escape typed during a drag cancels it")
+  if (!haveApplication) {
+    SKIP("no Xvfb could start")
+  }
+  [NSApp discardEventsMatchingMask:NSAnyEventMask beforeEvent:nil];
+  [collection selectItems:@[ [items objectAtIndex:1] ]];
+  view.typed = @"a";
+  [collection beginDragFromView:view event:nil imageAt:NSZeroPoint];
+  PASS(!view.ended, "other keys do not end a drag");
+  NSEvent *kept = [NSApp nextEventMatchingMask:NSKeyDownMask
+                                     untilDate:nil
+                                        inMode:NSDefaultRunLoopMode
+                                       dequeue:YES];
+  PASS([[kept characters] isEqualToString:@"a"], "and are delivered after it");
+  [NSApp discardEventsMatchingMask:NSAnyEventMask beforeEvent:nil];
+  /* Pressed and let go before the next look at the keyboard could see it
+   * held. */
+  view.typed = @"b\033c";
+  [collection beginDragFromView:view event:nil imageAt:NSZeroPoint];
+  PASS(view.ended, "a tap of Escape ends the drag as a release would");
+  PASS([NSApp nextEventMatchingMask:NSKeyDownMask | NSKeyUpMask
+                          untilDate:nil
+                             inMode:NSDefaultRunLoopMode
+                            dequeue:YES] == nil,
+       "and no key typed during it reaches the window afterwards");
+  view.typed = nil;
+  END_SET("S-CORE-096 Escape typed during a drag cancels it")
 
   START_SET("S-CORE-089 Q-A-0145 every view behind a drag is told, whatever it answers")
   if (!haveApplication) {

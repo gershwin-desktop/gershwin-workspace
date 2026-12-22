@@ -30,3 +30,5 @@ t_TerminalDrop_OBJC_FILES += ../WTPClient.m
 t_TerminalDrop_TOOL_LIBS += -lDSStore -lgnustep-gui
 t_ColumnDrag_OBJC_FILES += ../WTPClient.m
 t_ColumnDrag_TOOL_LIBS += -lDSStore -lgnustep-gui
+t_DragEscape_OBJC_FILES += ../WTPClient.m
+t_DragEscape_TOOL_LIBS += -lDSStore -lgnustep-gui
