@@ -298,7 +298,8 @@ history.
   button (14 square, tooltip "Stop").  The icon is the item's own icon for
   one item, the stack-of-documents icon for several, and the Trash icon for
   Empty Trash.  Rows changed while the window is off screen are redrawn
-  explicitly when it is shown.  Cards: Q-A-0123.  Test: unit `rewrite/Tests/Workspace/t_ProgressWindow.m` (sizes and parts; the icon choice and the redraw are not).
+  explicitly when it is shown, and the rows stand on an opaque ground so a
+  changed line leaves nothing of the old one behind.  Cards: Q-A-0123.  Test: unit `rewrite/Tests/Workspace/t_ProgressWindow.m` (sizes and parts; the icon choice and the redraw are not).
 - **S-OPS-205** Titles.  While the items are being counted the row says
   "Preparing to copy..." (move, duplicate, link, make aliases, delete, "to
   move to the Trash", "to empty the Trash").  After counting, when the

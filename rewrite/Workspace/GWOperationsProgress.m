@@ -353,6 +353,13 @@ static NSImage *IconFor(GWOperation *operation)
   return YES;
 }
 
+/* So a line that changes is drawn on a cleared background: the labels draw
+ * none of their own, and would pile up text on text. */
+- (BOOL)isOpaque
+{
+  return YES;
+}
+
 - (void)drawRect:(NSRect)rect
 {
   [[NSColor windowBackgroundColor] set];

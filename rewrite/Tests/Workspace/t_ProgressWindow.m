@@ -120,6 +120,8 @@ int main(void)
   }
   NSArray *rows = RowsOf([GWOperationsProgress sharedProgress].window);
   PASS([rows count] == 4, "four rows are in the window");
+  PASS([[[rows objectAtIndex:0] superview] isOpaque],
+       "the rows stand on an opaque ground, so a changed line leaves nothing behind");
   NSView *row = [rows objectAtIndex:0];
   NSImageView *icon = nil;
   NSButton *stop = nil;
@@ -148,6 +150,32 @@ int main(void)
   PASS(NSMinX([icon frame]) < NSMinX([stop frame]) && [rows count] > 0,
        "the icon is at the left and the Stop button at the right");
   END_SET("S-OPS-204 a row holds a 32 point icon, a bar, two lines and a 14 point Stop button")
+
+  START_SET("S-OPS-201 the window of a later operation holds its row again")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  GWOperationsProgress *progress = [GWOperationsProgress sharedProgress];
+  for (GWOperation *operation in operations) {
+    [progress removeOperation:operation];
+  }
+  PASS(![progress.window isVisible], "the window goes with its last row");
+  [progress addOperation:[operations objectAtIndex:1]];
+  [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+  NSArray *rows = RowsOf(progress.window);
+  NSString *title = nil;
+  BOOL stops = NO;
+  for (NSView *view in [[rows lastObject] subviews]) {
+    if ([view isKindOfClass:[NSButton class]]) {
+      stops = [(NSButton *)view isEnabled] && [[view toolTip] isEqual:@"Stop"];
+    }
+    else if ([view isKindOfClass:[NSTextField class]] &&
+             [[(NSTextField *)view stringValue] rangeOfString:@"f1.txt"].length > 0) {
+      title = [(NSTextField *)view stringValue];
+    }
+  }
+  PASS([rows count] == 1 && title != nil && stops, "with its title and its Stop button");
+  END_SET("S-OPS-201 the window of a later operation holds its row again")
 
   /* Let the copies end before the folder goes. */
   [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.0]];
