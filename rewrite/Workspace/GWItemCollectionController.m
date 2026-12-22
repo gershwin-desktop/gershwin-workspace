@@ -436,6 +436,26 @@ static __weak GWItemCollectionController *RenamingCollection;
   [(NSScrollView *)[clip superview] reflectScrolledClipView:clip];
 }
 
+/* Command keys that do what a menu item does but that the menu, with one key
+ * per item, cannot take: the forward Delete key besides Backspace
+ * (S-OPS-402). */
+- (SEL)commandOfKey:(NSString *)characters modifiers:(NSUInteger)modifiers
+{
+  if ((modifiers & NSCommandKeyMask) == 0 || (modifiers & NSControlKeyMask) != 0 ||
+      [characters length] != 1) {
+    return NULL;
+  }
+  BOOL shift = (modifiers & NSShiftKeyMask) != 0;
+  BOOL option = (modifiers & NSAlternateKeyMask) != 0;
+  switch ([characters characterAtIndex:0]) {
+    case NSDeleteFunctionKey:
+      return shift ? NSSelectorFromString(@"emptyTrash:")
+                   : NSSelectorFromString(option ? @"deleteImmediately:" : @"moveToTrash:");
+    default:
+      return NULL;
+  }
+}
+
 - (BOOL)handleKeyDown:(NSEvent *)event
 {
   /* Typing cancels a rename the click would start (T-034). */
@@ -461,6 +481,11 @@ static __weak GWItemCollectionController *RenamingCollection;
       id<GWCollectionOwner> owner = _owner;
       [owner collectionOpenItems:[self selectedItems]];
     }
+    return YES;
+  }
+  SEL command = _renamed == nil ? [self commandOfKey:characters modifiers:modifiers] : NULL;
+  if (command != NULL) {
+    [NSApp sendAction:command to:nil from:self];
     return YES;
   }
   if ((modifiers & (NSCommandKeyMask | NSControlKeyMask)) != 0 || [characters length] == 0 ||

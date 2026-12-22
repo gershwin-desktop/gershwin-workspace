@@ -19,6 +19,10 @@
 @property (nonatomic, copy) NSArray *lastMenuItems;
 @end
 
+@interface GWItemCollectionController (CommandKeys)
+- (SEL)commandOfKey:(NSString *)characters modifiers:(NSUInteger)modifiers;
+@end
+
 @implementation StubOwner
 - (BOOL)collectionOpenItems:(NSArray *)items
 {
@@ -323,6 +327,19 @@ int main(void)
   [list handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSLeftArrowFunctionKey], NSShiftKeyMask)];
   PASS_EQUAL(Names([list selectedItems]), (@[ @"b.txt", @"c.txt" ]), "moving back gives rows up");
   END_SET("S-CORE-067 Shift with an arrow")
+
+  START_SET("S-OPS-402 command keys besides the menu's")
+  NSString *del = [NSString stringWithFormat:@"%C", (unichar)NSDeleteFunctionKey];
+  PASS_EQUAL(NSStringFromSelector([collection commandOfKey:del modifiers:NSCommandKeyMask]),
+             @"moveToTrash:", "Command with forward Delete trashes");
+  PASS_EQUAL(NSStringFromSelector([collection commandOfKey:del
+                                                 modifiers:NSCommandKeyMask | NSAlternateKeyMask]),
+             @"deleteImmediately:", "with Option it deletes at once");
+  PASS_EQUAL(NSStringFromSelector([collection commandOfKey:del
+                                                 modifiers:NSCommandKeyMask | NSShiftKeyMask]),
+             @"emptyTrash:", "with Shift it empties the Trash");
+  PASS([collection commandOfKey:del modifiers:0] == NULL, "a bare Delete does nothing");
+  END_SET("S-OPS-402 command keys besides the menu's")
 
   START_SET("S-CORE-068 Tab")
   [collection selectItems:@[ [items objectAtIndex:1] ]];

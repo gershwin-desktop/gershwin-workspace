@@ -475,7 +475,7 @@ static NSString *KeyCharacters(NSString *name)
       @"escape" : @"\033",
       @"tab" : @"\t",
       @"space" : @" ",
-      @"delete" : @"\x7f",
+      @"delete" : [NSString stringWithFormat:@"%C", (unichar)NSDeleteFunctionKey],
       @"backspace" : @"\x7f",
       @"up" : [NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey],
       @"down" : [NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey],

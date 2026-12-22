@@ -136,7 +136,8 @@ int main(void)
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
 
   START_SET("Keyboard commands of a folder window")
-    NSString *root, *folder, *child;
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *root, *folder, *child, *file;
     NSNumber *w, *panel;
     NSSet *before;
 
@@ -170,6 +171,18 @@ int main(void)
     Key(@"alt+j");
     PASS(VPOLL(3.0, !Shown(panel)), "S-PREF-300 alt+j again closes View Options")
     PASS(Shown(w), "S-PREF-300 the folder window stays")
+
+    /* S-OPS-402: both delete keys move to the Trash. */
+    file = [folder stringByAppendingPathComponent: @"apple.txt"];
+    Select(w, @"apple.txt");
+    Key(@"alt+Delete");
+    PASS(VPOLL(5.0, ![fm fileExistsAtPath: file]),
+         "S-OPS-402 Command with the forward Delete key moves the file to the Trash")
+    file = [folder stringByAppendingPathComponent: @"banana.txt"];
+    Select(w, @"banana.txt");
+    Key(@"alt+BackSpace");
+    PASS(VPOLL(5.0, ![fm fileExistsAtPath: file]),
+         "S-OPS-402 Command-BackSpace moves the file to the Trash")
 
     VClose(client, w);
     VCloseAllUnder(client, root);

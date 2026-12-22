@@ -490,12 +490,14 @@ history.
   directory.  A window showing it is titled "Trash".  Everywhere the user
   sees the word it is "Trash", not "Recycler" (decision: the old application
   mixes the two; section 4.2).  Cards: Q-C-0040.  Test: unit `rewrite/Tests/Core/t_Trash.m`.
-- **S-OPS-402** Move to Trash (File menu, Command-Delete, context menu,
+- **S-OPS-402** Move to Trash (File menu, Command with Backspace or the forward
+  Delete key, context menu,
   Dock drop, external request) moves the items into the Trash without
   asking.  An item whose name is already in the Trash keeps both: it gets
   the copy name of S-OPS-103, without a question.  Progress is shown as for
   any move ("Moving "x" to the Trash").  Cards: none.  Test:
-  Items/t_FileOps.m.
+  Items/t_FileOps.m, Keys/t_KeyCommands.m, unit
+  `rewrite/Tests/Workspace/t_ItemCollection.m`.
 - **S-OPS-403** Where an item came from is kept so that it can be put back,
   also after a restart: in the Trash folder's own `.DS_Store` store, for each
   trashed item, the records `ptbN` (the original name, a string) and `ptbL`
