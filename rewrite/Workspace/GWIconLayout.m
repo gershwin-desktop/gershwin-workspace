@@ -944,7 +944,7 @@ static int CompareIndexes(const void *a, const void *b)
     NSRect icon = _geometry[indexes[n]].icon;
     if (selected) {
       [[NSColor colorWithCalibratedWhite:0 alpha:0.15] set];
-      NSRectFillUsingOperation(NSInsetRect(icon, -3, -3), NSCompositeSourceOver);
+      [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(icon, -3, -3) xRadius:4 yRadius:4] fill];
     }
     GWDrawImageUpright(GWIconForItemInLayout(self, item, _iconSize, _showsIconPreview), icon,
                        fraction);
