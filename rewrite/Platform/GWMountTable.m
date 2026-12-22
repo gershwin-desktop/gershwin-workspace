@@ -4,7 +4,7 @@
  */
 
 /* The table reader and the classifier of the volume pipeline (design
- * note 3), written from the getmntent(3), getmntinfo(3), statfs(2) and
+ * note 3), written from the getmntent(3), getfsstat(2), statfs(2) and
  * udev label directory documentation. */
 
 #import "GWVolumes.h"
@@ -119,6 +119,11 @@ static NSString *unescapedField(NSString *field)
   return entries;
 }
 
+/* Every reader keeps its own buffers: the table is read on the watcher
+ * threads of each volume list and on the main thread at once, and the
+ * plain getmntent(3) and getmntinfo(3) share one buffer per process, so
+ * concurrent reads garbled each other's entries (a disk still mounted
+ * looked removed). */
 + (NSArray *)currentEntries
 {
   NSMutableArray *entries = [NSMutableArray array];
@@ -126,27 +131,33 @@ static NSString *unescapedField(NSString *field)
   /* The live table: the only one the watcher can wait on, and reading it
    * never touches a mount point, so a hung network mount cannot block. */
   FILE *table = setmntent("/proc/self/mounts", "r");
-  struct mntent *entry;
+  struct mntent entry;
+  char line[4 * PATH_MAX];
 
   if (table == NULL) {
     return entries;
   }
-  while ((entry = getmntent(table)) != NULL) {
+  while (getmntent_r(table, &entry, line, sizeof(line)) != NULL) {
     NSString *mountPoint =
-        [[NSFileManager defaultManager] stringWithFileSystemRepresentation:entry->mnt_dir
-                                                                    length:strlen(entry->mnt_dir)];
-    NSString *device = [NSString stringWithUTF8String:entry->mnt_fsname];
+        [[NSFileManager defaultManager] stringWithFileSystemRepresentation:entry.mnt_dir
+                                                                    length:strlen(entry.mnt_dir)];
+    NSString *device = [NSString stringWithUTF8String:entry.mnt_fsname];
     [entries addObject:[[GWMountEntry alloc]
                            initWithMountPoint:mountPoint
                                        device:device != nil ? device : @""
-                               fileSystemType:[NSString stringWithUTF8String:entry->mnt_type]
-                                      options:[NSString stringWithUTF8String:entry->mnt_opts]]];
+                               fileSystemType:[NSString stringWithUTF8String:entry.mnt_type]
+                                      options:[NSString stringWithUTF8String:entry.mnt_opts]]];
   }
   endmntent(table);
 #elif defined(__NetBSD__)
-  struct statvfs *mounts = NULL;
-  int count = getmntinfo(&mounts, MNT_NOWAIT), i;
+  /* ST_NOWAIT answers from the kernel's cache instead of asking every
+   * file system, so a hung server cannot block the read.  Room for a few
+   * mounts more than were counted, in case one arrives in between. */
+  int count = getvfsstat(NULL, 0, ST_NOWAIT), i;
+  size_t room = count > 0 ? (size_t)count + 8 : 0;
+  struct statvfs *mounts = room > 0 ? calloc(room, sizeof(*mounts)) : NULL;
 
+  count = mounts != NULL ? getvfsstat(mounts, room * sizeof(*mounts), ST_NOWAIT) : 0;
   for (i = 0; i < count; i++) {
     [entries
         addObject:[[GWMountEntry alloc]
@@ -155,12 +166,16 @@ static NSString *unescapedField(NSString *field)
                           fileSystemType:[NSString stringWithUTF8String:mounts[i].f_fstypename]
                                  options:@""]];
   }
+  free(mounts);
 #elif !defined(_WIN32)
-  struct statfs *mounts = NULL;
   /* MNT_NOWAIT answers from the kernel's cache instead of asking every
-   * file system, so a hung server cannot block the read. */
-  int count = getmntinfo(&mounts, MNT_NOWAIT), i;
+   * file system, so a hung server cannot block the read.  Room for a few
+   * mounts more than were counted, in case one arrives in between. */
+  int count = getfsstat(NULL, 0, MNT_NOWAIT), i;
+  size_t room = count > 0 ? (size_t)count + 8 : 0;
+  struct statfs *mounts = room > 0 ? calloc(room, sizeof(*mounts)) : NULL;
 
+  count = mounts != NULL ? getfsstat(mounts, room * sizeof(*mounts), MNT_NOWAIT) : 0;
   for (i = 0; i < count; i++) {
     [entries
         addObject:[[GWMountEntry alloc]
@@ -169,6 +184,7 @@ static NSString *unescapedField(NSString *field)
                           fileSystemType:[NSString stringWithUTF8String:mounts[i].f_fstypename]
                                  options:(mounts[i].f_flags & MNT_RDONLY) ? @"ro" : @"rw"]];
   }
+  free(mounts);
 #endif
   return entries;
 }
