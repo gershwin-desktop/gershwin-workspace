@@ -72,6 +72,16 @@ static NSArray *Extract(WTPClient *client, NSNumber *window, NSString *folder, N
         }
     }
   [client waitUntilIdle: 10.0];
+  /* The window must show what was made before the next Extract reads the
+   * archive's place: the new folder can sort before it and move it, and a
+   * menu asked for at the old place would be the folder's. */
+  until = [NSDate dateWithTimeIntervalSinceNow: 10.0];
+  while ([added count] > 0 && ShItemNamed(client, window, [added lastObject]) == nil
+         && [until timeIntervalSinceNow] > 0)
+    {
+      [NSThread sleepForTimeInterval: 0.2];
+    }
+  [client waitUntilIdle: 10.0];
   return added;
 }
 
