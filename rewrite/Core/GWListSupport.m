@@ -180,14 +180,25 @@ NSArray *GWRecursiveExpansion(NSString *folder, NSArray * (^children)(NSString *
       if (_cancelled) {
         return;
       }
-      [_calculator performSelectorOnMainThread:@selector(jobDelivered:)
-                                    withObject:@[ self, path, @(size) ]
-                                 waitUntilDone:NO];
+      [self performSelectorOnMainThread:@selector(deliver:)
+                             withObject:@[ self, path, @(size) ]
+                          waitUntilDone:NO];
     }
-    [_calculator performSelectorOnMainThread:@selector(jobFinished:)
-                                  withObject:self
-                               waitUntilDone:NO];
+    [self performSelectorOnMainThread:@selector(finish) withObject:nil waitUntilDone:NO];
   }
+}
+
+/* The calculator is let go of on the main thread, so its weak reference is
+ * read only there: read on the worker, it could hand over a calculator in the
+ * middle of going away, and the delivery would reach a freed object. */
+- (void)deliver:(NSArray *)result
+{
+  [_calculator jobDelivered:result];
+}
+
+- (void)finish
+{
+  [_calculator jobFinished:self];
 }
 
 @end

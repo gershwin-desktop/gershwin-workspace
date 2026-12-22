@@ -136,6 +136,26 @@ int main(void)
     [calculator release];
     END_SET("background walk (S-VIEW-123)")
 
+    START_SET("a calculator let go of while it walks (S-VIEW-123)")
+    /* A window closes while its sizes are worked out: the walk's deliveries
+     * must not reach the calculator once it has gone away. */
+    __block NSUInteger delivered = 0;
+    for (int i = 0; i < 300; i++) {
+      GWFolderSizeCalculator *gone = [[GWFolderSizeCalculator alloc]
+          initWithSizeHandler:^(NSString *path, unsigned long long size) {
+            delivered++;
+          }
+                   completion:nil];
+      [gone calculatePaths:@[ [folder stringByAppendingPathComponent:@"small"] ]];
+      if (i % 2 == 0) {
+        SpinRunLoop(0.001);
+      }
+      [gone release];
+    }
+    SpinRunLoop(0.5);
+    PASS(delivered <= 300, "the run survives deliveries to calculators that went away")
+    END_SET("a calculator let go of while it walks (S-VIEW-123)")
+
     START_SET("recursive expansion (S-VIEW-124, S-CORE-049)")
     /* A synthetic tree: r has 5 folders f0..f4, each with 300 files. */
     NSArray * (^children)(NSString *) = ^NSArray *(NSString *path) {
