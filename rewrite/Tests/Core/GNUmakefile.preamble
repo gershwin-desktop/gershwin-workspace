@@ -27,3 +27,8 @@ ADDITIONAL_LDFLAGS += -L$(FRAMEWORK_DIR)
 
 # The tree's headers before installed ones.
 include ../../LocalHeaders.make
+
+# (S-LOOK-411) The AppImage reader test writes its images with the
+# contract suites' writer, which uses zlib.
+ADDITIONAL_INCLUDE_DIRS += -I../../../Tests/Contract
+t_AppImageReader_TOOL_LIBS += -lz

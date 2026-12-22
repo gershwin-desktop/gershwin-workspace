@@ -36,6 +36,7 @@ GWCore_HEADER_FILES = \
 	GWSearchMatcher.h \
 	GWMetadataQuery.h \
 	GWThumbnailStore.h \
+	GWAppImage.h \
 	GWDecorationQueue.h \
 	GWLookInsideModel.h \
 	GWDestination.h \
@@ -60,6 +61,24 @@ GWCore_OBJC_FILES = $(wildcard *.m)
 CORESERVICES_DIR = $(CURDIR)/../CoreServices/GWCoreServices.framework/Versions/1
 ADDITIONAL_INCLUDE_DIRS += -I../CoreServices
 GWCore_LIBRARIES_DEPEND_UPON += -L$(CORESERVICES_DIR) -lGWCoreServices
+
+# (S-LOOK-411) The AppImage reader expands squashfs blocks: gzip with
+# zlib, which the GNUstep libraries need anyway; xz and zstd where
+# pkg-config finds their libraries (the GNUstep libraries usually link
+# them already).  An image compressed another way gets the generic icon.
+GWCore_LIBRARIES_DEPEND_UPON += -lz
+ZSTD_PKG := $(shell pkg-config --exists libzstd 2>/dev/null && echo yes)
+LZMA_PKG := $(shell pkg-config --exists liblzma 2>/dev/null && echo yes)
+ifeq ($(ZSTD_PKG),yes)
+  ADDITIONAL_CPPFLAGS += -DGW_HAVE_ZSTD=1
+  ADDITIONAL_OBJCFLAGS += $(shell pkg-config --cflags libzstd)
+  GWCore_LIBRARIES_DEPEND_UPON += $(shell pkg-config --libs libzstd)
+endif
+ifeq ($(LZMA_PKG),yes)
+  ADDITIONAL_CPPFLAGS += -DGW_HAVE_LZMA=1
+  ADDITIONAL_OBJCFLAGS += $(shell pkg-config --cflags liblzma)
+  GWCore_LIBRARIES_DEPEND_UPON += $(shell pkg-config --libs liblzma)
+endif
 
 GS_WITH_ARC = 1
 ADDITIONAL_OBJCFLAGS += -Wall -Werror=implicit-function-declaration

@@ -227,6 +227,7 @@ static NSString *KindOfName(NSString *name)
       @"*.bmp" : @"BMP Image",
       @"*.ico" : @"Icon Image",
       @"*.iso" : @"Disk Image",
+      @"*.appimage" : @"AppImage Application",
       @"*.avi" : @"AVI Movie",
       @"*.flac" : @"FLAC Audio",
       @"*.c" : @"C Source",

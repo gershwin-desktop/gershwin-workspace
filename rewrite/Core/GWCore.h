@@ -4,6 +4,7 @@
  */
 
 #import <GWCore/GWAlias.h>
+#import <GWCore/GWAppImage.h>
 #import <GWCore/GWAskWithin.h>
 #import <GWCore/GWCollectionRules.h>
 #import <GWCore/GWCustomIcon.h>
