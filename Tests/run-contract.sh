@@ -20,6 +20,9 @@
 #                   the tests report a pinned bug of the old one as a dashed
 #                   hope, see Contract/WTPExpect.h
 #   CONTRACT_KEEP   directory for the logs (default: a fresh temp dir)
+#   CONTRACT_GDB    when set, the application runs under gdb, which writes
+#                   the stack of every thread to the suite's app log if the
+#                   application crashes (needs gdb)
 #   CONTRACT_DISPLAY  an X server to use instead of a private Xvfb; it must
 #                   be one 800x600 monitor (see ci-contract-xorg.sh)
 #   CONTRACT_WM     window manager to run (default: the installed one);
@@ -240,6 +243,10 @@ fresh_home() {
   clear_names
 }
 
+# Under gdb the stacks of all threads follow the crash.
+died_lines=30
+[ -n "${CONTRACT_GDB:-}" ] && died_lines=400
+
 failed=""
 for suite in $suites; do
   name=$(echo "$suite" | tr / -)
@@ -248,7 +255,15 @@ for suite in $suites; do
   stop_wm
   fresh_home
   start_wm "$suite"
-  "$ws" -d >"$logs/$name-app.log" 2>&1 &
+  if [ -n "${CONTRACT_GDB:-}" ]; then
+    # A crash in CI leaves no core to look at afterwards, so the stacks are
+    # taken while the process is still there.
+    gdb -q -batch -ex 'set debuginfod enabled off' -ex 'handle all nostop noprint pass' \
+      -ex 'handle SIGSEGV SIGBUS SIGABRT SIGILL SIGFPE stop print' -ex run -ex 'thread apply all bt 25' \
+      --args "$ws" -d >"$logs/$name-app.log" 2>&1 </dev/null &
+  else
+    "$ws" -d >"$logs/$name-app.log" 2>&1 &
+  fi
   wspid=$!
   if ! wait_for 60 have_desktop; then
     echo "FAIL: $suite: the application shows no Desktop window"
@@ -267,7 +282,7 @@ for suite in $suites; do
   if [ $status -ne 0 ] || ! kill -0 "$wspid" 2>/dev/null; then
     failed="$failed $suite"
     grep -B 2 -A 12 '^Failed \|^Uncaught\|aborted without\|error:' "$logs/$name-tests.log" | head -n 200
-    kill -0 "$wspid" 2>/dev/null || { echo "the application died:"; tail -n 30 "$logs/$name-app.log"; }
+    kill -0 "$wspid" 2>/dev/null || { echo "the application died:"; tail -n "$died_lines" "$logs/$name-app.log"; }
   fi
 done
 
