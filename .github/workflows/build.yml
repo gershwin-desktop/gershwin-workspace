@@ -311,7 +311,7 @@ jobs:
         # Each Tests/ directory with a TestInfo marker, against the installed
         # build, on a private Xvfb started by the script.
         run: |
-          apt-get -y install xvfb
+          apt-get -y install xvfb libarchive-tools
           sh gershwin-workspace/Tests/ci-install-gershwin-fonts.sh gershwin-developer
           sh gershwin-workspace/Tests/run-suites.sh
 

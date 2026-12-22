@@ -5,6 +5,7 @@
 
 #import "GWViewerWindowController.h"
 #import "GWAliasCommands.h"
+#import "GWArchive.h"
 #import "GWArrangeLogically.h" /* (T-037) */
 #import "GWColumnLayout.h"
 #import "GWCommandTable.h"
@@ -1462,8 +1463,12 @@ static NSDictionary *SortKeyNames(void)
     ];
   }
   else {
-    NSString *compress = [GWCommandTable compressTitleForCount:[items count]
-                                                     firstName:[[items firstObject] name]];
+    GWItem *first = [items firstObject];
+    /* One archive offers to be expanded instead (S-OPS-702). */
+    NSString *compress =
+        [items count] == 1 && first.kind != GWItemKindFolder && GWIsArchivePath(first.path)
+            ? @"Extract"
+            : [GWCommandTable compressTitleForCount:[items count] firstName:first.name];
     paths = @[
       @"File > Open", @"Open With", @"File > Open as Folder", @"File > Open in Terminal", @"-",
       @"File > Move to Trash", @"-", @"File > Get Info", compress, @"File > Duplicate",
@@ -1487,6 +1492,9 @@ static NSDictionary *SortKeyNames(void)
     NSMenuItem *item = [path hasPrefix:@"Compress"]
                            ? [GWCommandTable itemForPath:@"File > Compress" title:path]
                            : [GWCommandTable itemForPath:path title:nil];
+    if ([path isEqualToString:@"Extract"]) {
+      item = [[NSMenuItem alloc] initWithTitle:path action:@selector(extract:) keyEquivalent:@""];
+    }
     if (item == nil) {
       continue;
     }
@@ -1628,7 +1636,7 @@ static NSDictionary *SortKeyNames(void)
   }
   if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(copy:)) ||
       sel_isEqual(action, @selector(duplicate:)) || sel_isEqual(action, @selector(moveToTrash:)) ||
-      sel_isEqual(action, @selector(compress:)) ||
+      sel_isEqual(action, @selector(compress:)) || sel_isEqual(action, @selector(extract:)) ||
       sel_isEqual(action, @selector(setLabel:)) || sel_isEqual(action, @selector(openSelection:)) ||
       sel_isEqual(action, @selector(deleteImmediately:))) {
     return [_collection hasSelectedItems];
@@ -1851,6 +1859,11 @@ static NSDictionary *SortKeyNames(void)
 - (void)compress:(id)sender
 {
   [GWOperations compressPaths:[self selectedPaths]];
+}
+
+- (void)extract:(id)sender
+{
+  [GWOperations expandArchiveAtPath:[[self selectedPaths] firstObject]];
 }
 
 - (void)lookInside:(id)sender

@@ -150,6 +150,9 @@ NSMutableArray *GWStubRenameRequests(void)
 {
   return YES;
 }
++ (void)expandArchiveAtPath:(NSString *)path
+{
+}
 @end
 
 @implementation GWSpringLoader

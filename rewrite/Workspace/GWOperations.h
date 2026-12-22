@@ -96,5 +96,7 @@
 + (BOOL)hasPasteContent;
 + (BOOL)setLabel:(GWLabel)label ofPath:(NSString *)path;
 + (BOOL)compressPaths:(NSArray *)paths;
+/* Expands the archive beside itself on a thread of its own (S-OPS-702). */
++ (void)expandArchiveAtPath:(NSString *)path;
 
 @end

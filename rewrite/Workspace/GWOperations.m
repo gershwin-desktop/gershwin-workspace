@@ -4,6 +4,7 @@
  */
 
 #import "GWOperations.h"
+#import "GWArchive.h"
 #import "GWLowDiskWarning.h"
 #import "GWOperationsProgress.h"
 #import "GWOperationsQuestion.h"
@@ -1124,6 +1125,31 @@ static NSArray *ArchiveCommand(NSString *output, NSArray *names)
       tellTitle:[NSString stringWithFormat:@"The archive %@ could not be created.",
                                            Quoted([archive lastPathComponent])]
            text:@"An item could not be read, or no archiving tool is installed."];
+}
+
++ (void)expandArchiveAtPath:(NSString *)path
+{
+  [NSThread detachNewThreadSelector:@selector(expandInBackground:) toTarget:self withObject:path];
+}
+
++ (void)expandInBackground:(NSString *)path
+{
+  @autoreleasepool {
+    if (GWExpandArchive(path) == nil) {
+      [self performSelectorOnMainThread:@selector(reportExpandFailure:)
+                             withObject:path
+                          waitUntilDone:NO
+                                  modes:@[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
+    }
+  }
+}
+
++ (void)reportExpandFailure:(NSString *)path
+{
+  [GWOperationsQuestion
+      tellTitle:[NSString
+                    stringWithFormat:@"%@ could not be expanded.", Quoted([path lastPathComponent])]
+           text:@"The archive may be damaged, or in a format that cannot be read."];
 }
 
 @end

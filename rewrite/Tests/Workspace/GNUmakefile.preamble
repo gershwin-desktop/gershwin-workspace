@@ -595,3 +595,11 @@ t_DockLabel_OBJC_FILES += GWDockPrograms.m GWDockBadge.m
 t_DockPrograms_OBJC_FILES += GWDockPrograms.m GWDockWindowMatch.m
 ../../Workspace/GWDockPrograms.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWDockBadge.m_FILE_FLAGS += -fobjc-arc
+# (S-OPS-702) The operations controller expands archives through GWArchive.
+t_OperationWords_OBJC_FILES += GWArchive.m
+t_OperationAlerts_OBJC_FILES += GWArchive.m
+t_InfoWindowSections_OBJC_FILES += GWArchive.m
+t_InfoSummary_OBJC_FILES += GWArchive.m
+t_InfoWindowFollow_OBJC_FILES += GWArchive.m
+t_InfoWindowOpen_OBJC_FILES += GWArchive.m
+../../Workspace/GWArchive.m_FILE_FLAGS += -fobjc-arc

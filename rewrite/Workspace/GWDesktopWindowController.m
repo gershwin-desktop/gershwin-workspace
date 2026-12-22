@@ -5,6 +5,7 @@
 
 #import "GWDesktopWindowController.h"
 #import "GWAliasCommands.h"
+#import "GWArchive.h"
 #import "GWCommandTable.h"
 #import "GWDesktopArea.h"
 #import "GWDiskImageOpen.h"
@@ -660,8 +661,13 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   }
   else {
     NSArray *files = [self selectedFiles];
-    NSString *compress = [GWCommandTable compressTitleForCount:[files count]
-                                                     firstName:[[files firstObject] name]];
+    GWItem *first = [files firstObject];
+    /* One archive offers to be expanded instead (S-OPS-702). */
+    NSString *compress = [files count] == 1 && [[self selectedDisks] count] == 0 &&
+                                 first.kind != GWItemKindFolder && GWIsArchivePath(first.path)
+                             ? @"Extract"
+                             : [GWCommandTable compressTitleForCount:[files count]
+                                                           firstName:first.name];
     NSMutableArray *list = [NSMutableArray arrayWithArray:@[
       @"File > Open", @"Open With", @"File > Open in Terminal", @"-", @"File > Move to Trash", @"-",
       @"File > Get Info", compress, @"File > Duplicate", @"File > Make Alias",
@@ -692,6 +698,9 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
     NSMenuItem *item = [path hasPrefix:@"Compress"]
                            ? [GWCommandTable itemForPath:@"File > Compress" title:path]
                            : [GWCommandTable itemForPath:path title:nil];
+    if ([path isEqualToString:@"Extract"]) {
+      item = [[NSMenuItem alloc] initWithTitle:path action:@selector(extract:) keyEquivalent:@""];
+    }
     if (item == nil) {
       continue;
     }
@@ -828,7 +837,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
    * application (S-DESK-039); a label then marks only files. */
   if (sel_isEqual(action, @selector(copy:)) || sel_isEqual(action, @selector(cut:)) ||
       sel_isEqual(action, @selector(duplicate:)) || sel_isEqual(action, @selector(moveToTrash:)) ||
-      sel_isEqual(action, @selector(compress:)) ||
+      sel_isEqual(action, @selector(compress:)) || sel_isEqual(action, @selector(extract:)) ||
       sel_isEqual(action, @selector(deleteImmediately:))) {
     return [_collection hasSelectedItems];
   }
@@ -976,6 +985,11 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 - (void)compress:(id)sender
 {
   [GWOperations compressPaths:[self selectedItemPaths]];
+}
+
+- (void)extract:(id)sender
+{
+  [GWOperations expandArchiveAtPath:[[self selectedItemPaths] firstObject]];
 }
 
 - (void)setLabel:(id)sender

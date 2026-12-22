@@ -663,6 +663,16 @@ history.
   base name is its extension.  The work runs on a GNUstep thread, never a
   libdispatch worker.  Cards: Q-B-0071, Q-B-0014.  Test: Shell/t_Archive.m.
 
+- **S-OPS-702** The context menu of one archive (a file named .7z, .ar, .bz2,
+  .cab, .cbz, .cpio, .gz, .iso, .lzma, .rar, .tar, .tbz2, .tgz, .tlz, .txz,
+  .xz, .zip or .zst, in either case) offers "Extract" in place of Compress.
+  It expands into a new folder next to the archive, named without the
+  archive's extensions ("a.tar.gz" gives "a"), numbered ("a 2") when the name
+  is taken; a lone top folder of the archive becomes that folder.  It works
+  off the main thread; a failure leaves nothing behind and one alert says
+  that the item could not be expanded.  Test: Shell/t_SystemVolumes.m, unit
+  `rewrite/Tests/Workspace/t_Archive.m`.
+
 ## 1.9 Finishing promptly (8xx)
 
 - **S-OPS-801** An operation is reported finished promptly.  Within one

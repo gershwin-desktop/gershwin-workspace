@@ -174,6 +174,9 @@ NSMutableArray *GWStubNotedApplications(void)
 {
   return YES;
 }
++ (void)expandArchiveAtPath:(NSString *)path
+{
+}
 
 - (BOOL)transferPaths:(NSArray *)paths
              toFolder:(NSString *)folder
