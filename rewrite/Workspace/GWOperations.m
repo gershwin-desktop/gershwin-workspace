@@ -169,25 +169,22 @@ NSString *const GWOperationsActivityNotification = @"GWOperationsActivity";
 #pragma mark - Starting
 
 /* Starts the requests of one action as one group, so requests for items
- * of several folders do not lock each other out; a refusal is shown and
- * returned. */
-- (NSArray *)startAll:(NSArray *)requests error:(NSString **)error
+ * of several folders do not lock each other out; a refusal is shown.  The
+ * queue reads the file system on its own thread, so a hung volume
+ * never holds up the application; a refusal is told when it is found. */
+- (void)startAll:(NSArray *)requests then:(void (^)(NSArray *operations))then
 {
-  NSError *failure = nil;
-  NSArray *operations = [_queue addRequests:requests delegate:self error:&failure];
-  if (operations == nil) {
-    NSString *text = RefusalText(failure);
-    if (error != NULL) {
-      *error = text;
-    }
-    [GWOperationsQuestion tellTitle:text text:nil];
-  }
-  return operations;
-}
-
-- (GWOperation *)start:(GWOperationRequest *)request error:(NSString **)error
-{
-  return [[self startAll:@[ request ] error:error] firstObject];
+  void (^after)(NSArray *) = [then copy];
+  [_queue addRequests:requests
+             delegate:self
+                 done:^(NSArray *operations, NSError *failure) {
+                   if (operations == nil) {
+                     [GWOperationsQuestion tellTitle:RefusalText(failure) text:nil];
+                   }
+                   else if (after != nil) {
+                     after(operations);
+                   }
+                 }];
 }
 
 /* One request of kind per folder of paths. */
@@ -258,12 +255,13 @@ static NSArray *RequestsByFolder(GWOperationKind kind, NSArray *paths, NSString 
      * (S-OPS-006). */
     request.duplicatesInPlace = kind == GWOperationKindCopy;
   }
-  return [self startAll:requests error:error] != nil;
+  [self startAll:requests then:nil];
+  return YES;
 }
 
 - (void)duplicatePaths:(NSArray *)paths
 {
-  [self startAll:RequestsByFolder(GWOperationKindDuplicate, paths, nil) error:NULL];
+  [self startAll:RequestsByFolder(GWOperationKindDuplicate, paths, nil) then:nil];
 }
 
 #pragma mark - Trash
@@ -303,24 +301,32 @@ static NSArray *RequestsByFolder(GWOperationKind kind, NSArray *paths, NSString 
   for (GWOperationRequest *request in requests) {
     request.confirmed = confirmed;
   }
-  NSArray *operations = [self startAll:requests error:NULL];
-  for (NSUInteger i = [loud count]; i < [operations count]; i++) {
-    [_quiet addObject:[operations objectAtIndex:i]];
-  }
+  NSUInteger first = [loud count];
+  [self startAll:requests
+            then:^(NSArray *operations) {
+              for (NSUInteger i = first; i < [operations count]; i++) {
+                [self->_quiet addObject:[operations objectAtIndex:i]];
+              }
+            }];
 }
 
+/* Menus ask on every event, and the Trash's records may lie on a volume
+ * that does not answer. */
 - (BOOL)canPutBackPaths:(NSArray *)paths
 {
   if ([paths count] == 0) {
     return NO;
   }
-  for (NSArray *group in GroupsByParent(paths)) {
-    if (![self isTrashFolder:[group firstObject]] ||
-        ![_queue.trash canPutBackNames:[group lastObject]]) {
-      return NO;
+  NSString *key = [@"putback:" stringByAppendingString:[paths componentsJoinedByString:@":"]];
+  return [GWAskWithin(key, GWAskLimit, @NO, ^id {
+    for (NSArray *group in GroupsByParent(paths)) {
+      if (![self isTrashFolder:[group firstObject]] ||
+          ![_queue.trash canPutBackNames:[group lastObject]]) {
+        return @NO;
+      }
     }
-  }
-  return YES;
+    return @YES;
+  }) boolValue];
 }
 
 - (void)putBackPaths:(NSArray *)paths
@@ -328,12 +334,12 @@ static NSArray *RequestsByFolder(GWOperationKind kind, NSArray *paths, NSString 
   if (![self canPutBackPaths:paths]) {
     return;
   }
-  [self startAll:RequestsByFolder(GWOperationKindPutBack, paths, nil) error:NULL];
+  [self startAll:RequestsByFolder(GWOperationKindPutBack, paths, nil) then:nil];
 }
 
 - (void)deletePaths:(NSArray *)paths
 {
-  [self startAll:RequestsByFolder(GWOperationKindDelete, paths, nil) error:NULL];
+  [self startAll:RequestsByFolder(GWOperationKindDelete, paths, nil) then:nil];
 }
 
 - (BOOL)trashHasItems
@@ -347,11 +353,11 @@ static NSArray *RequestsByFolder(GWOperationKind kind, NSArray *paths, NSString 
     return;
   }
   GWTrash *trash = _queue.trash;
-  [self start:[GWOperationRequest requestWithKind:GWOperationKindEmptyTrash
-                                           source:trash.path
-                                      destination:trash.path
-                                            names:[trash visibleNames]]
-        error:NULL];
+  [self startAll:@[ [GWOperationRequest requestWithKind:GWOperationKindEmptyTrash
+                                                 source:trash.path
+                                            destination:trash.path
+                                                  names:[trash visibleNames]] ]
+            then:nil];
 }
 
 #pragma mark - User data of a bundle (S-OPS-408)
@@ -464,22 +470,21 @@ static BOOL IsPreferenceFile(NSString *path)
 - (void)newFolderIn:(NSString *)folder completion:(void (^)(NSString *path))done
 {
   NSString *name = [GWOperations freeNewFolderNameIn:folder];
-  GWOperation *operation =
-      [self start:[GWOperationRequest requestToCreate:GWOperationKindNewFolder
-                                             inFolder:[folder stringByStandardizingPath]
-                                                 name:name]
-            error:NULL];
-  if (operation != nil && done != nil) {
-    NSString *path = [[folder stringByStandardizingPath] stringByAppendingPathComponent:name];
-    void (^finish)(NSString *) = [done copy];
-    [_completions
-        setObject:^{
-          if (Exists(path)) {
-            finish(path);
-          }
-        }
-           forKey:operation];
-  }
+  NSString *path = [[folder stringByStandardizingPath] stringByAppendingPathComponent:name];
+  void (^finish)(NSString *) = [done copy];
+  [self startAll:@[ [GWOperationRequest requestToCreate:GWOperationKindNewFolder
+                                               inFolder:[folder stringByStandardizingPath]
+                                                   name:name] ]
+            then:^(NSArray *operations) {
+              if (finish != nil) {
+                [self afterOperation:[operations firstObject]
+                             perform:^{
+                               if (Exists(path)) {
+                                 finish(path);
+                               }
+                             }];
+              }
+            }];
 }
 
 - (BOOL)renamePath:(NSString *)path toName:(NSString *)name error:(NSString **)error
@@ -733,7 +738,7 @@ static NSString *ProtocolState(GWOperationState state)
   /* An operation waiting for an answer is not running: whoever is asked
    * answers the panel next.  A pending one waits either for its
    * confirmation, which is such a question, or for another operation. */
-  if ([NSDate timeIntervalSinceReferenceDate] - _lastEnd < 0.5) {
+  if (_queue.submissions > 0 || [NSDate timeIntervalSinceReferenceDate] - _lastEnd < 0.5) {
     return NO;
   }
   BOOL asking = [GWOperationsQuestion isAsking];

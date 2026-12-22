@@ -70,6 +70,16 @@
                 delegate:(id<GWOperationDelegate>)delegate
                    error:(NSError **)error;
 
+/* The same, but the file system is read on a thread of its own, so that a
+ * hung volume holds up only that; done runs on the main thread, later. */
+- (void)addRequests:(NSArray *)requests
+           delegate:(id<GWOperationDelegate>)delegate
+               done:(void (^)(NSArray *operations, NSError *error))done;
+
+/* Submissions of addRequests:delegate:done: whose file system checks are
+ * still being read; their operations are not in operations yet. */
+@property (nonatomic, readonly) NSUInteger submissions;
+
 /* The checks of addRequest without starting anything. */
 - (BOOL)validateRequest:(GWOperationRequest *)request error:(NSError **)error;
 

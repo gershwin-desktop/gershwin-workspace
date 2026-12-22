@@ -146,6 +146,13 @@ static NSNumber *NumberOf(NSWindow *window)
 
 - (NSDictionary *)waitForIdle:(NSTimeInterval)timeout
 {
+  /* Served inside the application's own wait for the answer to a call it
+   * made (a distributed notification an operation posts as it starts):
+   * what this would wait for goes on only after it returns, so the caller
+   * is told to ask again (WTP). */
+  if ([[[NSRunLoop currentRunLoop] currentMode] isEqual:NSConnectionReplyMode]) {
+    return WTPFail(WTPErrorNested);
+  }
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:timeout];
   /* Changes reach the views through timers of the folder model (0.05 s)
    * and the event stream; a quiet spell longer than both means settled. */

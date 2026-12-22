@@ -44,8 +44,9 @@ extern NSString *const GWOperationsActivityNotification;
 
 /* A drop or a paste (S-OPS-003): move, copy or link paths into folder as
  * the drag operation says.  Items out of the Trash are moved out of it, a
- * move into the Trash is a Move to Trash.  NO and the reason, also shown
- * to the user, when the request is refused before it starts. */
+ * move into the Trash is a Move to Trash.  NO and the reason when the
+ * operation itself is refused; what the file system refuses is found off
+ * the main thread and shown to the user later. */
 - (BOOL)transferPaths:(NSArray *)paths
              toFolder:(NSString *)folder
             operation:(NSDragOperation)operation

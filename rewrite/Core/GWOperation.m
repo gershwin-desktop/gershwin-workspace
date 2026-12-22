@@ -69,7 +69,7 @@ static const double GWRateNewestWeight = 0.3;
 /* The modes a hand-over to the main thread is served in: the common ones,
  * a modal panel's and a waiting connection's, so the end of an operation is
  * never held back by what the main thread is waiting for (S-OPS-801). */
-static NSArray *MainModes(void)
+NSArray *GWMainModes(void)
 {
   static NSArray *modes;
   if (modes == nil) {
@@ -768,7 +768,7 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
     [self performSelectorOnMainThread:@selector(deliverProgress)
                            withObject:nil
                         waitUntilDone:NO
-                                modes:MainModes()];
+                                modes:GWMainModes()];
   }
 }
 
@@ -896,7 +896,7 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   [self performSelectorOnMainThread:@selector(askConflictOnMain:)
                          withObject:conflict
                       waitUntilDone:NO
-                              modes:MainModes()];
+                              modes:GWMainModes()];
   if (![self waitForAnswer]) {
     return GWConflictChoiceStop;
   }
@@ -943,7 +943,7 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   [self performSelectorOnMainThread:@selector(askErrorOnMain:)
                          withObject:full
                       waitUntilDone:NO
-                              modes:MainModes()];
+                              modes:GWMainModes()];
   if (![self waitForAnswer]) {
     return GWStepStop;
   }
@@ -1895,7 +1895,7 @@ static int OpenFolderNoFollow(NSString *path)
     [self performSelectorOnMainThread:@selector(finishOnMain)
                            withObject:nil
                         waitUntilDone:NO
-                                modes:MainModes()];
+                                modes:GWMainModes()];
   }
 }
 
@@ -1931,7 +1931,7 @@ static int OpenFolderNoFollow(NSString *path)
                                     handler(answer);
                                   }
                                      order:0
-                                     modes:MainModes()];
+                                     modes:GWMainModes()];
 }
 
 - (void)askConfirmation:(void (^)(BOOL proceed))reply
@@ -2087,14 +2087,14 @@ static int OpenFolderNoFollow(NSString *path)
     [self performSelectorOnMainThread:@selector(finishOnMain)
                            withObject:nil
                         waitUntilDone:NO
-                                modes:MainModes()];
+                                modes:GWMainModes()];
   }
   if (pending && !self.started) {
     GWOperationQueue *queue = _queue;
     [queue performSelectorOnMainThread:@selector(cancelPendingOperation:)
                             withObject:self
                          waitUntilDone:NO
-                                 modes:MainModes()];
+                                 modes:GWMainModes()];
   }
 }
 

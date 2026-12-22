@@ -5,12 +5,32 @@
 
 #import "GWOperationQueue.h"
 #import "GWAdministrator.h"
+#import "GWAskWithin.h"
 #import "GWFileCopier.h"
 #import "GWOperationPrivate.h"
 #import "GWTrash.h"
 #import "GWUndoStack.h"
 
 #include <sys/stat.h>
+
+/* What the checks and the locks of a request need from the file system,
+ * gathered on any thread so that a hung volume holds only that thread. */
+@interface GWRequestFacts : NSObject
+/* The request itself, or the duplicate it stands for (S-OPS-006). */
+@property (nonatomic, strong) GWOperationRequest *request;
+@property (nonatomic) BOOL sourceIsFolder;
+@property (nonatomic) BOOL destinationIsFolder;
+@property (nonatomic, copy) NSArray *missing;
+@property (nonatomic, copy) NSSet *volumes; /* paths that are mount points */
+@property (nonatomic, copy) NSString *resolvedSource;
+@property (nonatomic, copy) NSString *resolvedDestination;
+@property (nonatomic, copy) NSArray *originals; /* where Put Back writes */
+@property (nonatomic, copy) NSString *volumeKey;
+@property (nonatomic, copy) NSString *needsAdministrator;
+@end
+
+@implementation GWRequestFacts
+@end
 
 static NSError *QueueError(GWOperationErrorCode code, NSString *path, NSString *reason)
 {
@@ -194,7 +214,90 @@ static BOOL IsFolder(NSString *path)
               }];
 }
 
+#pragma mark Facts
+
+- (GWRequestFacts *)factsForRequest:(GWOperationRequest *)request asksAdministrator:(BOOL)asks
+{
+  GWRequestFacts *facts = [[GWRequestFacts alloc] init];
+  GWOperationKind kind = request.kind;
+  NSString *source = request.source;
+  facts.sourceIsFolder = IsFolder(source);
+  facts.destinationIsFolder = IsFolder(request.destination);
+  BOOL transfers =
+      kind == GWOperationKindCopy || kind == GWOperationKindMove || kind == GWOperationKindLink;
+  if (transfers) {
+    /* Links in the folders are resolved, not in the items: a link is moved
+     * as the link (S-OPS-006). */
+    facts.resolvedSource = [source stringByResolvingSymlinksInPath];
+    facts.resolvedDestination = [request.destination stringByResolvingSymlinksInPath];
+  }
+  /* An Option-drag into the items' own folder duplicates them (S-OPS-006). */
+  if (kind == GWOperationKindCopy && request.duplicatesInPlace &&
+      [facts.resolvedSource isEqual:facts.resolvedDestination]) {
+    facts.request = [request copyWithKind:GWOperationKindDuplicate];
+  }
+  else {
+    facts.request = request;
+  }
+  BOOL creates = kind == GWOperationKindNewFolder || kind == GWOperationKindNewFile;
+  NSMutableArray *missing = [NSMutableArray array];
+  NSMutableSet *volumes = [NSMutableSet set];
+  NSMutableArray *originals = [NSMutableArray array];
+  for (NSString *name in kind == GWOperationKindEmptyTrash ? @[] : request.names) {
+    NSString *path = [source stringByAppendingPathComponent:name];
+    struct stat st;
+    if (!creates && lstat([path fileSystemRepresentation], &st) != 0) {
+      [missing addObject:name];
+    }
+    if (kind == GWOperationKindTrash && IsMountPoint(path)) {
+      [volumes addObject:path];
+    }
+    if (kind == GWOperationKindPutBack) {
+      NSString *original = [_trash originalPathForName:name];
+      if (original != nil) {
+        [originals addObject:original];
+      }
+    }
+  }
+  facts.missing = missing;
+  facts.volumes = volumes;
+  facts.originals = originals;
+
+  unsigned long long from = 0;
+  unsigned long long to = 0;
+  NSString *standard = [source stringByStandardizingPath];
+  GWDeviceOfPath(standard ?: _trash.path, &from);
+  NSString *target = kind == GWOperationKindTrash
+                         ? _trash.path
+                         : ([request.destination stringByStandardizingPath] ?: standard);
+  if (!GWDeviceOfPath(target, &to)) {
+    to = from;
+  }
+  facts.volumeKey = [NSString stringWithFormat:@"%llu:%llu", from, to];
+  if (asks) {
+    facts.needsAdministrator = GWPathNeedingAdministrator(facts.request, _trash);
+  }
+  return facts;
+}
+
+/* Whether the administrator may be asked for request (S-OPS-012). */
+- (BOOL)asksAdministratorFor:(GWOperationRequest *)request
+                    delegate:(id<GWOperationDelegate>)delegate
+{
+  return _administratorCommand != nil && !request.asAdministrator &&
+         [delegate respondsToSelector:@selector(operation:authenticateForPath:reply:)];
+}
+
 - (BOOL)validateRequest:(GWOperationRequest *)request error:(NSError **)error
+{
+  return [self validateFacts:[self factsForRequest:request asksAdministrator:NO]
+                    original:request
+                       error:error];
+}
+
+- (BOOL)validateFacts:(GWRequestFacts *)facts
+             original:(GWOperationRequest *)request
+                error:(NSError **)error
 {
   GWOperationKind kind = request.kind;
   NSString *source = request.source;
@@ -204,25 +307,14 @@ static BOOL IsFolder(NSString *path)
   if (source == nil || [request.names count] == 0) {
     return Refuse(error, GWOperationErrorMissingItem, source, @"the request names no items");
   }
-  if (!IsFolder(source)) {
+  if (!facts.sourceIsFolder) {
     return Refuse(error, GWOperationErrorMissingItem, source, @"the folder does not exist");
   }
-  BOOL creates = kind == GWOperationKindNewFolder || kind == GWOperationKindNewFile;
-  if (!creates) {
-    NSMutableArray *missing = [NSMutableArray array];
-    for (NSString *name in request.names) {
-      struct stat st;
-      if (lstat([[source stringByAppendingPathComponent:name] fileSystemRepresentation], &st) !=
-          0) {
-        [missing addObject:name];
-      }
-    }
-    if ([missing count] > 0) {
-      [self announceMissing:missing inFolder:source];
-      return Refuse(error, GWOperationErrorMissingItem,
-                    [source stringByAppendingPathComponent:[missing firstObject]],
-                    @"the item does not exist");
-    }
+  if ([facts.missing count] > 0) {
+    [self announceMissing:facts.missing inFolder:source];
+    return Refuse(error, GWOperationErrorMissingItem,
+                  [source stringByAppendingPathComponent:[facts.missing firstObject]],
+                  @"the item does not exist");
   }
 
   BOOL takesAway = kind == GWOperationKindMove || kind == GWOperationKindTrash ||
@@ -244,7 +336,7 @@ static BOOL IsFolder(NSString *path)
       return Refuse(error, GWOperationErrorInTrash, path, inTrash);
     }
     /* Volumes are ejected, not trashed (S-OPS-407). */
-    if (kind == GWOperationKindTrash && IsMountPoint(path)) {
+    if ([facts.volumes containsObject:path]) {
       return Refuse(error, GWOperationErrorIsVolume, path, @"the item is a volume");
     }
   }
@@ -252,14 +344,12 @@ static BOOL IsFolder(NSString *path)
   BOOL transfers =
       kind == GWOperationKindCopy || kind == GWOperationKindMove || kind == GWOperationKindLink;
   if (transfers) {
-    if (!IsFolder(request.destination)) {
+    if (!facts.destinationIsFolder) {
       return Refuse(error, GWOperationErrorMissingItem, request.destination,
                     @"the destination folder does not exist");
     }
-    /* Links in the folders are resolved, not in the items: a link is moved
-     * as the link (S-OPS-006). */
-    NSString *from = [source stringByResolvingSymlinksInPath];
-    NSString *to = [request.destination stringByResolvingSymlinksInPath];
+    NSString *from = facts.resolvedSource;
+    NSString *to = facts.resolvedDestination;
     if ([from isEqual:to] && !(kind == GWOperationKindCopy && request.duplicatesInPlace) &&
         [request.targetNames count] == 0) {
       return Refuse(error, GWOperationErrorAlreadyInFolder, request.destination,
@@ -273,11 +363,11 @@ static BOOL IsFolder(NSString *path)
       }
     }
   }
-  if (kind == GWOperationKindAlias && !IsFolder(request.destination ?: source)) {
+  if (kind == GWOperationKindAlias && request.destination != nil && !facts.destinationIsFolder) {
     return Refuse(error, GWOperationErrorMissingItem, request.destination,
                   @"the destination folder does not exist");
   }
-  if (kind == GWOperationKindRename && !IsFolder(request.destination)) {
+  if (kind == GWOperationKindRename && !facts.destinationIsFolder) {
     return Refuse(error, GWOperationErrorMissingItem, request.destination,
                   @"the destination folder does not exist");
   }
@@ -286,7 +376,7 @@ static BOOL IsFolder(NSString *path)
 
 #pragma mark Locks
 
-- (void)assignLocks:(GWOperation *)op
+- (void)assignLocks:(GWOperation *)op facts:(GWRequestFacts *)facts
 {
   GWOperationRequest *request = op.request;
   NSString *source = [request.source stringByStandardizingPath];
@@ -318,12 +408,7 @@ static BOOL IsFolder(NSString *path)
       break;
     case GWOperationKindPutBack:
       [exclusive addObjectsFromArray:items];
-      for (NSString *name in names) {
-        NSString *original = [_trash originalPathForName:name];
-        if (original != nil) {
-          [exclusive addObject:original];
-        }
-      }
+      [exclusive addObjectsFromArray:facts.originals];
       break;
     case GWOperationKindDelete:
       /* A delete locks only what it deletes. */
@@ -353,14 +438,8 @@ static BOOL IsFolder(NSString *path)
   op.exclusivePaths = exclusive;
   op.sharedPaths = shared;
 
-  unsigned long long from = 0;
-  unsigned long long to = 0;
-  GWDeviceOfPath(source ?: _trash.path, &from);
-  NSString *target = request.kind == GWOperationKindTrash ? _trash.path : (destination ?: source);
-  if (!GWDeviceOfPath(target, &to)) {
-    to = from;
-  }
-  op.volumeKey = [NSString stringWithFormat:@"%llu:%llu", from, to];
+  op.volumeKey = facts.volumeKey;
+  op.needsAdministrator = facts.needsAdministrator;
 }
 
 - (BOOL)operationIsBlocked:(GWOperation *)op
@@ -384,15 +463,22 @@ static BOOL IsFolder(NSString *path)
                    delegate:(id<GWOperationDelegate>)delegate
                       error:(NSError **)error
 {
-  if (![self validateRequest:request error:error]) {
+  BOOL asks = [self asksAdministratorFor:request delegate:delegate];
+  return [self addFacts:[self factsForRequest:request asksAdministrator:asks]
+               original:request
+               delegate:delegate
+                  error:error];
+}
+
+- (GWOperation *)addFacts:(GWRequestFacts *)facts
+                 original:(GWOperationRequest *)original
+                 delegate:(id<GWOperationDelegate>)delegate
+                    error:(NSError **)error
+{
+  if (![self validateFacts:facts original:original error:error]) {
     return nil;
   }
-  /* An Option-drag into the items' own folder duplicates them (S-OPS-006). */
-  if (request.kind == GWOperationKindCopy && request.duplicatesInPlace &&
-      [[request.source stringByResolvingSymlinksInPath]
-          isEqual:[request.destination stringByResolvingSymlinksInPath]]) {
-    request = [request copyWithKind:GWOperationKindDuplicate];
-  }
+  GWOperationRequest *request = facts.request;
   GWOperation *op = [[GWOperation alloc] initWithRequest:request
                                               identifier:_nextIdentifier++
                                                    queue:self
@@ -400,7 +486,7 @@ static BOOL IsFolder(NSString *path)
   op.delegate = delegate;
   op.group = _currentGroup;
   op.treatsMovesAsCrossVolume = _treatsMovesAsCrossVolume;
-  [self assignLocks:op];
+  [self assignLocks:op facts:facts];
   if ([self operationIsBlocked:op]) {
     Refuse(error, GWOperationErrorInUse, request.source,
            @"some files are in use by another operation");
@@ -440,11 +526,7 @@ static BOOL IsFolder(NSString *path)
   if (request.asAdministrator && _administratorCommand != nil) {
     op.administratorCommand = _administratorCommand;
   }
-  NSString *blocked = nil;
-  if (_administratorCommand != nil && op.administratorCommand == nil &&
-      [op.delegate respondsToSelector:@selector(operation:authenticateForPath:reply:)]) {
-    blocked = GWPathNeedingAdministrator(request, _trash);
-  }
+  NSString *blocked = op.needsAdministrator;
   if (blocked == nil) {
     [self startWaitingOperations];
     return;
@@ -474,16 +556,34 @@ static BOOL IsFolder(NSString *path)
                 delegate:(id<GWOperationDelegate>)delegate
                    error:(NSError **)error
 {
+  NSMutableArray *facts = [NSMutableArray array];
   for (GWOperationRequest *request in requests) {
-    if (![self validateRequest:request error:error]) {
+    BOOL asks = [self asksAdministratorFor:request delegate:delegate];
+    [facts addObject:[self factsForRequest:request asksAdministrator:asks]];
+  }
+  return [self addRequests:requests facts:facts delegate:delegate error:error];
+}
+
+- (NSArray *)addRequests:(NSArray *)requests
+                   facts:(NSArray *)facts
+                delegate:(id<GWOperationDelegate>)delegate
+                   error:(NSError **)error
+{
+  for (NSUInteger i = 0; i < [requests count]; i++) {
+    if (![self validateFacts:[facts objectAtIndex:i]
+                    original:[requests objectAtIndex:i]
+                       error:error]) {
       return nil;
     }
   }
   NSMutableArray *ops = [NSMutableArray array];
   NSUInteger outer = _currentGroup;
   _currentGroup = _nextGroup++;
-  for (GWOperationRequest *request in requests) {
-    GWOperation *op = [self addRequest:request delegate:delegate error:error];
+  for (NSUInteger i = 0; i < [requests count]; i++) {
+    GWOperation *op = [self addFacts:[facts objectAtIndex:i]
+                            original:[requests objectAtIndex:i]
+                            delegate:delegate
+                               error:error];
     if (op == nil) {
       for (GWOperation *added in ops) {
         [added stop];
@@ -495,6 +595,34 @@ static BOOL IsFolder(NSString *path)
   }
   _currentGroup = outer;
   return ops;
+}
+
+- (void)addRequests:(NSArray *)requests
+           delegate:(id<GWOperationDelegate>)delegate
+               done:(void (^)(NSArray *operations, NSError *error))done
+{
+  BOOL asks = [self asksAdministratorFor:[requests firstObject] delegate:delegate];
+  NSMutableArray *facts = [NSMutableArray array];
+  _submissions++;
+  GWDetach(
+      ^{
+        for (GWOperationRequest *request in requests) {
+          [facts addObject:[self factsForRequest:request asksAdministrator:asks]];
+        }
+      },
+      ^{
+        /* Counted only until the facts are in: what admission does next
+         * (a distributed notification waits for its reply) can serve a
+         * caller waiting for the queue to settle, which must then see the
+         * operations, not a submission that never ends. */
+        self->_submissions--;
+        NSError *error = nil;
+        NSArray *operations = [self addRequests:requests
+                                          facts:facts
+                                       delegate:delegate
+                                          error:&error];
+        done(operations, error);
+      });
 }
 
 /* Starts each pending operation whose volumes are free; operations on the
@@ -589,7 +717,7 @@ static BOOL IsFolder(NSString *path)
                                                    identifier:0
                                                         queue:self
                                                         trash:_trash];
-    [self assignLocks:probe];
+    [self assignLocks:probe facts:[self factsForRequest:request asksAdministrator:NO]];
     if ([self operationIsBlocked:probe]) {
       return Refuse(error, GWOperationErrorInUse, request.source,
                     @"some files are in use by another operation");

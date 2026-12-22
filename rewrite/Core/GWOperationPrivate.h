@@ -10,6 +10,9 @@
 
 @class GWTrash;
 
+/* The run loop modes of a hand-over to the main thread. */
+NSArray *GWMainModes(void);
+
 @interface GWOperationRequest ()
 - (instancetype)copyWithKind:(GWOperationKind)kind;
 @end
@@ -44,6 +47,8 @@
 /* (T-036) Set when the operation runs as the administrator through this
  * command (S-OPS-012). */
 @property (nonatomic, copy) NSArray *administratorCommand;
+/* The path the user may not change; found before admission. */
+@property (nonatomic, copy) NSString *needsAdministrator;
 
 /* Asks the delegate for confirmation on the next turn of the main loop and
  * calls back with the answer. */

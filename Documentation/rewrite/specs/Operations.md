@@ -145,7 +145,11 @@ history.
   happening (hiding icons for the Trash flight, the flight itself, undo
   records) act only after the user's answer, never on the return of the
   request, and nothing is left hidden or half-done when the user cancels.
-  Cards: Q-B-0101, Q-B-0102.  Test: unit `rewrite/Tests/Core/t_OpsRefusals.m`.
+  The checks of what is asked (the items and folders exist, their volumes,
+  the rights) read the file system away from the main thread, so pasting
+  into a hung volume holds up nothing; a refusal is told when it is found.
+  Cards: Q-B-0101, Q-B-0102.  Test: unit `rewrite/Tests/Core/t_OpsRefusals.m`,
+  `rewrite/Tests/Core/t_OpsSubmit.m`.
 - **S-OPS-012** Administrator rights.  Before starting, the engine finds
   out whether the user may do all of it (add to the destination folder,
   remove the sources, or for a cross-volume move or a delete, remove every
