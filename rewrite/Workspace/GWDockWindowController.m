@@ -97,6 +97,23 @@ static BOOL IsApplicationPath(NSString *path)
          [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] && folder;
 }
 
+/* What the Dock keeps and launches: an application or a program file (S-DOCK-068). */
+static BOOL IsLaunchable(NSString *path)
+{
+  return IsApplicationPath(path) || [GWLauncher isProgramFile:path];
+}
+
+/* Whether a drop on tile keeps the paths after it (S-DOCK-038): applications
+ * after an application tile, where any other file is a document for it
+ * (S-DOCK-042), and program files too after the Workspace tile. */
+static BOOL (*KeptAfter(GWDockTile *tile))(NSString *)
+{
+  return tile == nil                          ? NULL
+         : tile.kind == GWDockTileWorkspace   ? IsLaunchable
+         : tile.kind == GWDockTileApplication ? IsApplicationPath
+                                              : NULL;
+}
+
 static BOOL IsPlainFolder(NSString *path)
 {
   BOOL folder = NO;
@@ -555,8 +572,16 @@ static BOOL IsPlainFolder(NSString *path)
     }
     case GWDockTileProgram:
       return tile.image;
-    default:
-      return tile.path != nil ? [[NSWorkspace sharedWorkspace] iconForFile:tile.path] : nil;
+    default: {
+      if (tile.path == nil) {
+        return nil;
+      }
+      NSString *picture =
+          GWDesktopIconPath([[GWLauncher desktopEntryOfFile:tile.path] icon],
+                            GWXDGDataDirectories([[NSProcessInfo processInfo] environment]));
+      NSImage *own = picture != nil ? [[NSImage alloc] initWithContentsOfFile:picture] : nil;
+      return own ?: [[NSWorkspace sharedWorkspace] iconForFile:tile.path];
+    }
   }
 }
 
@@ -603,7 +628,7 @@ static BOOL IsPlainFolder(NSString *path)
     else if ([entry isKindOfClass:[NSString class]]) {
       name = entry;
     }
-    if (!IsApplicationPath(path)) {
+    if (!IsLaunchable(path)) {
       path = name != nil ? [self pathForApplicationNamed:name] : nil;
     }
     if (path == nil || [self applicationTileFor:name path:path] != nil) {
@@ -735,7 +760,7 @@ static BOOL IsPlainFolder(NSString *path)
  * no icon get no tile (S-DOCK-012). */
 - (BOOL)wantsTileForPath:(NSString *)path pid:(int)pid
 {
-  if (pid == (int)getpid() || ![[path pathExtension] isEqualToString:@"app"]) {
+  if (pid == (int)getpid() || !IsLaunchable(path)) {
     return NO;
   }
   if ([[[path lastPathComponent] stringByDeletingPathExtension]
@@ -1240,6 +1265,14 @@ static BOOL IsPlainFolder(NSString *path)
 - (BOOL)launchApplicationOfTile:(GWDockTile *)tile
 {
   NSString *target = tile.path ?: tile.name;
+  /* A program file sends no notice of its own: its process is watched at once. */
+  if ([GWLauncher isProgramFile:target]) {
+    int pid = [GWLauncher runProgramFile:target];
+    if (pid > 0) {
+      [self noteLaunchOf:tile.name path:target pid:pid];
+    }
+    return pid > 0;
+  }
   if ([target isAbsolutePath]) {
     [GWOpenWith noteApplication:target];
   }
@@ -2995,7 +3028,7 @@ static BOOL ApplicationTakes(NSString *app, NSString *path)
 
 static BOOL IsKeepable(NSString *path)
 {
-  return IsApplicationPath(path) || IsPlainFolder(path);
+  return IsLaunchable(path) || IsPlainFolder(path);
 }
 
 /* Where a tile kept by a drop at along would go: the first place in its
@@ -3032,11 +3065,10 @@ static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
   BOOL application = NO;
   if (tile == nil && [self allPaths:paths pass:IsKeepable]) {
     NSPoint point = [_view convertPoint:[info draggingLocation] fromView:nil];
-    application = IsApplicationPath([paths firstObject]);
+    application = IsLaunchable([paths firstObject]);
     gap = [self insertionIndexForApplication:application atAlong:[self alongOfPoint:point]];
   }
-  else if ((tile.kind == GWDockTileWorkspace || tile.kind == GWDockTileApplication) &&
-           [self allPaths:paths pass:IsApplicationPath]) {
+  else if (KeptAfter(tile) != NULL && [self allPaths:paths pass:KeptAfter(tile)]) {
     application = YES;
     gap = [_tiles indexOfObjectIdenticalTo:tile] + 1;
   }
@@ -3068,8 +3100,7 @@ static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
   /* Applications dropped on an application tile or on the Workspace tile
    * are kept after it, wherever on the tile the pointer is, as in the old
    * Dock (S-DOCK-038). */
-  if (tile != nil && (tile.kind == GWDockTileWorkspace || tile.kind == GWDockTileApplication) &&
-      [self allPaths:paths pass:IsApplicationPath]) {
+  if (KeptAfter(tile) != NULL && [self allPaths:paths pass:KeptAfter(tile)]) {
     return NSDragOperationCopy;
   }
   if (tile != nil && tile.kind == GWDockTileWorkspace) {
@@ -3127,8 +3158,7 @@ static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
     [self keepPaths:paths atAlong:[self alongOfPoint:point]];
     return YES;
   }
-  if ((tile.kind == GWDockTileWorkspace || tile.kind == GWDockTileApplication) &&
-      [self allPaths:paths pass:IsApplicationPath]) {
+  if (KeptAfter(tile) != NULL && [self allPaths:paths pass:KeptAfter(tile)]) {
     /* Just after the tile: its middle, and a little more. */
     [self keepPaths:paths
             atAlong:[self restAlongOfTileAtIndex:[_tiles indexOfObjectIdenticalTo:tile]] + 1];
@@ -3169,8 +3199,9 @@ static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
 - (void)keepPaths:(NSArray *)paths atAlong:(CGFloat)along
 {
   for (NSString *path in paths) {
-    BOOL application = IsApplicationPath(path);
-    NSString *name = [[path lastPathComponent] stringByDeletingPathExtension];
+    BOOL application = IsLaunchable(path);
+    NSString *name = [[GWLauncher desktopEntryOfFile:path] name]
+                         ?: [[path lastPathComponent] stringByDeletingPathExtension];
     GWDockTile *tile = nil;
     if (application) {
       tile = [self applicationTileFor:name path:path];

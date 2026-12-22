@@ -1236,6 +1236,13 @@ not a separate process.
   is painted over what the Dock draws.  Cards: none.  Test:
   Shell/t_DockPrograms.m.
 
+- **S-DOCK-070** Program files in the Dock.  A launcher (S-SHELL-140) and an
+  executable program can be dragged between the tiles or onto the Workspace
+  tile and are kept like an application, the launcher under its Name and
+  Icon; on an application tile they are files like any other (S-DOCK-042).  A
+  click runs a kept one and the tile shows it running while its process
+  lives.  Test: Contract Shell/t_Opening.m.
+
 ### 2.12 Start-up
 
 - **S-DOCK-062** The Dock appears once, with all its items: the saved tiles,

@@ -1035,6 +1035,28 @@ int main(void)
        "an application that declares no kinds takes no files");
   END_SET("S-DOCK-042 Q-A-0279 files dropped on an application tile")
 
+  START_SET("S-DOCK-070 program files dropped on the Dock")
+  NSString *launcher = P(root, @"files/tool.desktop");
+  [@"[Desktop Entry]\nType=Application\nName=Tool\nExec=/bin/sh\n" writeToFile:launcher
+                                                                    atomically:NO
+                                                                      encoding:NSUTF8StringEncoding
+                                                                         error:NULL];
+  dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
+  NSPoint overWorkspace = CentreOf(dock, TileNamed(dock, @"Workspace"));
+  PASS(OperationFor(dock, @[ launcher ], overWorkspace) == NSDragOperationNone,
+       "a desktop file without the executable bit is not kept");
+  chmod([launcher fileSystemRepresentation], 0755);
+  dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
+  overWorkspace = CentreOf(dock, TileNamed(dock, @"Workspace"));
+  PASS(OperationFor(dock, @[ launcher ], overWorkspace) == NSDragOperationCopy,
+       "a launcher is kept by a drop on the Workspace tile");
+  PASS(OperationFor(dock, @[ launcher ], CentreOf(dock, TileNamed(dock, @"Alpha"))) ==
+           NSDragOperationNone,
+       "on an application tile it is a file, refused unless the application takes it");
+  [dock keepPaths:@[ launcher ] atAlong:5000];
+  PASS(TileNamed(dock, @"Tool").kind == GWDockTileApplication, "kept under its name");
+  END_SET("S-DOCK-070 program files dropped on the Dock")
+
   START_SET("S-DOCK-038 an application dropped on a tile is kept after it")
   dock = MakeDock(
       @{@"applications" : @{ @"0" : Entry(@"Alpha", alpha), @"1" : Entry(@"Beta", beta) }});
