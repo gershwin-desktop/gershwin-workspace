@@ -137,6 +137,21 @@ void GWBecomeWorkspaceApplication(void)
   }
 }
 
+- (BOOL)openTempFile:(NSString *)path
+{
+  NSString *checked = RequestPath(path);
+  if (checked == nil) {
+    return NO;
+  }
+  Later(self, @selector(runOpenTemp:), checked);
+  return YES;
+}
+
+- (void)runOpenTemp:(NSString *)path
+{
+  [GWLauncher openTempFile:path];
+}
+
 - (BOOL)selectFile:(NSString *)path inFileViewerRootedAtPath:(NSString *)rootPath
 {
   NSString *checked = RequestPath(path);

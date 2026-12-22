@@ -4,6 +4,7 @@
  */
 
 #import "GWLauncher.h"
+#import "GWOpenQueue.h"
 #import "GWStationery.h"
 #import "GWTerminalChoice.h"
 #import <AppKit/AppKit.h>
@@ -17,11 +18,10 @@
 static const NSUInteger TailLines = 20;
 static const NSUInteger TailBytes = 4000;
 
-/* A program that was started a moment ago and is not yet known to the
- * workspace counts as starting for this long (S-SHELL-105). */
-static const NSTimeInterval StartingSeconds = 30.0;
-
 static void (^AlertHandler)(NSString *, NSString *) = nil;
+static void (^QueueLogHandler)(NSString *) = nil;
+/* Runs the rounds of the open queue while files wait (S-SHELL-152). */
+static NSTimer *QueueTimer = nil;
 static BOOL (^QuestionHandler)(NSString *, NSString *, NSString *) = nil;
 static NSDictionary *URLEnvironment = nil;
 
@@ -43,18 +43,6 @@ static NSDictionary *URLEnvironment = nil;
 
 @implementation GWLaunchWatch
 @synthesize task, name, logPath, started, logOffset;
-@end
-
-/* A file waiting for the application that is still starting. */
-@interface GWPendingOpen : NSObject
-@property (nonatomic, copy) NSString *path;
-@property (nonatomic, copy) NSURL *url; /* set instead of path for an address */
-@property (nonatomic, copy) NSString *application;
-@property (nonatomic, strong) NSDate *since;
-@end
-
-@implementation GWPendingOpen
-@synthesize path, url, application, since;
 @end
 
 /* The alert of a failed launch.  It is an ordinary panel, not a modal
@@ -129,7 +117,7 @@ static NSDictionary *URLEnvironment = nil;
 @interface GWLauncher ()
 + (NSMutableSet *)watches;
 + (NSMutableDictionary *)starting;
-+ (NSMutableArray *)pending;
++ (GWOpenQueue *)openQueue;
 @end
 
 @implementation GWLauncher
@@ -155,13 +143,13 @@ static NSDictionary *URLEnvironment = nil;
   return table;
 }
 
-+ (NSMutableArray *)pending
++ (GWOpenQueue *)openQueue
 {
-  static NSMutableArray *list;
-  if (list == nil) {
-    list = [[NSMutableArray alloc] init];
+  static GWOpenQueue *queue;
+  if (queue == nil) {
+    queue = [[GWOpenQueue alloc] init];
   }
-  return list;
+  return queue;
 }
 
 + (void)setAlertHandler:(void (^)(NSString *, NSString *))handler
@@ -172,6 +160,11 @@ static NSDictionary *URLEnvironment = nil;
 + (void)setQuestionHandler:(BOOL (^)(NSString *, NSString *, NSString *))handler
 {
   QuestionHandler = [handler copy];
+}
+
++ (void)setQueueLogHandler:(void (^)(NSString *))handler
+{
+  QueueLogHandler = [handler copy];
 }
 
 + (NSArray *)toolkitTable
@@ -612,18 +605,37 @@ static NSDictionary *URLEnvironment = nil;
   return NO;
 }
 
-/* YES while a process started here for this application has not yet
- * announced itself to the workspace. */
+/* The process started here for this application while it runs, else nil.
+ * It is kept for as long as it runs, not only while it starts: a program
+ * that never announces itself, such as a plain X11 program in a bundle,
+ * must not be started again each time it is opened (S-SHELL-150). */
++ (NSTask *)startedTaskOf:(NSString *)bundlePath
+{
+  NSTask *task = [[[self starting] objectForKey:bundlePath] objectForKey:@"task"];
+  if (task != nil && ![task isRunning]) {
+    [[self starting] removeObjectForKey:bundlePath];
+    return nil;
+  }
+  return task;
+}
+
+/* YES while a process started here for this application runs and the
+ * application is not listed as running. */
 + (BOOL)isStarting:(NSString *)bundlePath
 {
-  NSDictionary *entry = [[self starting] objectForKey:bundlePath];
-  NSTask *task = [entry objectForKey:@"task"];
-  NSDate *since = [entry objectForKey:@"since"];
-  if (task == nil || ![task isRunning] || -[since timeIntervalSinceNow] > StartingSeconds) {
-    [[self starting] removeObjectForKey:bundlePath];
-    return NO;
+  return [self startedTaskOf:bundlePath] != nil;
+}
+
+/* Its windows come forward at once, whether or not it can be asked yet:
+ * the user sees that the request arrived, and a program that never
+ * answers comes forward as it always did (S-SHELL-154). */
++ (void)bringForward:(NSString *)bundlePath
+{
+  NSTask *task = [self startedTaskOf:bundlePath];
+  if (task != nil) {
+    [[GWWindowServer sharedServer] activateApplicationWithPid:[task processIdentifier]
+                                             startedProcesses:nil];
   }
-  return YES;
 }
 
 /* Starts a new process of the application with the arguments the system's
@@ -670,6 +682,7 @@ static NSDictionary *URLEnvironment = nil;
     return [[NSWorkspace sharedWorkspace] launchApplication:application];
   }
   if ([self isStarting:bundle]) {
+    [self bringForward:bundle];
     return YES;
   }
   return [self startApplication:application arguments:nil];
@@ -720,21 +733,140 @@ static NSDictionary *URLEnvironment = nil;
   if (bundle == nil) {
     return [workspace openFile:path withApplication:application];
   }
-  if ([self isRunning:bundle]) {
-    return [workspace openFile:path withApplication:application];
+  return [self open:[GWQueuedOpen openOfKind:GWOpenKindFile target:path application:application]
+      inApplication:bundle];
+}
+
++ (BOOL)openTempFile:(NSString *)path
+{
+  return [self openTempFile:path withApplication:nil];
+}
+
++ (BOOL)openTempFile:(NSString *)path withApplication:(NSString *)application
+{
+  NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
+  if (application == nil) {
+    NSString *type = nil;
+    [workspace getInfoForFile:path application:&application type:&type];
   }
-  if ([self isStarting:bundle]) {
-    /* Several files for one application not yet up: each waits for it
-     * instead of starting a copy of its own. */
-    GWPendingOpen *open = [[GWPendingOpen alloc] init];
-    open.path = path;
-    open.application = application;
-    open.since = [NSDate date];
-    [[self pending] addObject:open];
-    [self performSelector:@selector(retryPending) withObject:nil afterDelay:0.5];
+  NSString *bundle = application != nil ? [self bundlePathOfApplication:application] : nil;
+  if (bundle == nil) {
+    /* Nobody claims it: the system's own handling of such files. */
+    return [workspace openTempFile:path];
+  }
+  return [self open:[GWQueuedOpen openOfKind:GWOpenKindTempFile target:path application:application]
+      inApplication:bundle];
+}
+
+#pragma mark - Handing over
+
+/* The arguments the system's own launch passes for what is opened. */
++ (NSArray *)launchArgumentsOf:(GWQueuedOpen *)open
+{
+  switch (open.kind) {
+    case GWOpenKindFile:
+      return @[ @"-GSFilePath", open.target ];
+    case GWOpenKindTempFile:
+      return @[ @"-GSTempPath", open.target ];
+    case GWOpenKindURL:
+      return @[ @"-GSOpenURL", open.target ];
+  }
+  return nil;
+}
+
+/* The one way a file, temporary file or address reaches an application
+ * that is a bundle (S-SHELL-150, S-SHELL-151).  Files that wait for it
+ * come first, so a new one joins them, even when it could be asked by now.
+ * An application that runs gets it at once; one whose process lives but
+ * cannot be asked yet gets it once it can; else it is started with it. */
++ (BOOL)open:(GWQueuedOpen *)open inApplication:(NSString *)bundle
+{
+  if ([[self openQueue] isWaitingForApplication:bundle]) {
+    [self queue:open forApplication:bundle];
     return YES;
   }
-  return [self startApplication:application arguments:@[ @"-GSFilePath", path ]];
+  if ([self isRunning:bundle]) {
+    return [self deliver:open];
+  }
+  if ([self isStarting:bundle]) {
+    [self queue:open forApplication:bundle];
+    return YES;
+  }
+  return [self startApplication:open.application arguments:[self launchArgumentsOf:open]];
+}
+
++ (void)queue:(GWQueuedOpen *)open forApplication:(NSString *)bundle
+{
+  [[self openQueue] addOpen:open forApplication:bundle];
+  [self bringForward:bundle];
+  [self scheduleQueueRounds];
+}
+
+/* Hands over to an application that runs; NSWorkspace does the
+ * distributed-object part. */
++ (BOOL)deliver:(GWQueuedOpen *)open
+{
+  NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
+  switch (open.kind) {
+    case GWOpenKindFile:
+      return [workspace openFile:open.target withApplication:open.application];
+    case GWOpenKindTempFile:
+      return [workspace openTempFile:open.target];
+    case GWOpenKindURL:
+      return [workspace openURL:[NSURL URLWithString:open.target]];
+  }
+  return NO;
+}
+
+/* The rounds run from a timer on the main run loop, also while a modal
+ * panel is up; nothing waits for the application (S-SHELL-152). */
++ (void)scheduleQueueRounds
+{
+  if (QueueTimer != nil) {
+    return;
+  }
+  QueueTimer = [NSTimer timerWithTimeInterval:GWOpenQueueInterval
+                                       target:self
+                                     selector:@selector(queueRound:)
+                                     userInfo:nil
+                                      repeats:YES];
+  [[NSRunLoop mainRunLoop] addTimer:QueueTimer forMode:NSDefaultRunLoopMode];
+  [[NSRunLoop mainRunLoop] addTimer:QueueTimer forMode:NSModalPanelRunLoopMode];
+}
+
++ (void)queueRound:(NSTimer *)timer
+{
+  /* The list is read once a round, not once for each application. */
+  NSMutableSet *listed = [NSMutableSet set];
+  for (NSDictionary *info in [[NSWorkspace sharedWorkspace] launchedApplications]) {
+    NSString *path = [[info objectForKey:@"NSApplicationPath"] stringByStandardizingPath];
+    if (path != nil) {
+      [listed addObject:path];
+    }
+  }
+  BOOL waiting = [[self openQueue]
+      serviceWithState:^GWOpenTargetState(NSString *bundle) {
+        NSDictionary *entry = [[self starting] objectForKey:bundle];
+        NSDate *since = [entry objectForKey:@"since"];
+        return GWOpenTargetStateOf([listed containsObject:bundle], [self isStarting:bundle],
+                                   since != nil ? -[since timeIntervalSinceNow] : 0);
+      }
+      deliver:^(GWQueuedOpen *open) {
+        [self deliver:open];
+      }
+      giveUp:^(NSString *bundle, NSArray *opens, GWOpenTargetState why) {
+        NSString *line = GWOpenQueueGiveUpMessage(bundle, opens, why);
+        if (QueueLogHandler != nil) {
+          QueueLogHandler(line);
+        }
+        else {
+          NSLog(@"%@", line);
+        }
+      }];
+  if (!waiting && timer == QueueTimer) {
+    [QueueTimer invalidate];
+    QueueTimer = nil;
+  }
 }
 
 #pragma mark - Addresses
@@ -769,19 +901,8 @@ static NSDictionary *URLEnvironment = nil;
   NSString *application = [workspace getBestAppInRole:nil forScheme:scheme];
   NSString *bundle = application != nil ? [self bundlePathOfApplication:application] : nil;
   if (bundle != nil) {
-    if ([self isRunning:bundle]) {
-      return [workspace openURL:url];
-    }
-    if ([self isStarting:bundle]) {
-      GWPendingOpen *open = [[GWPendingOpen alloc] init];
-      open.url = url;
-      open.application = application;
-      open.since = [NSDate date];
-      [[self pending] addObject:open];
-      [self performSelector:@selector(retryPending) withObject:nil afterDelay:0.5];
-      return YES;
-    }
-    return [self startApplication:application arguments:@[ @"-GSOpenURL", address ]];
+    return [self open:[GWQueuedOpen openOfKind:GWOpenKindURL target:address application:application]
+        inApplication:bundle];
   }
 
   NSDictionary *environment = URLEnvironment ?: [[NSProcessInfo processInfo] environment];
@@ -804,34 +925,6 @@ static NSDictionary *URLEnvironment = nil;
   return [self launchProgramAtPath:[words objectAtIndex:0]
                          arguments:[words subarrayWithRange:NSMakeRange(1, [words count] - 1)]
                          directory:directory] == GWLaunchStarted;
-}
-
-+ (void)retryPending
-{
-  NSArray *waiting = [[self pending] copy];
-  BOOL again = NO;
-  for (GWPendingOpen *open in waiting) {
-    NSString *bundle = [self bundlePathOfApplication:open.application];
-    if ([self isRunning:bundle]) {
-      [[self pending] removeObject:open];
-      if (open.url != nil) {
-        [[NSWorkspace sharedWorkspace] openURL:open.url];
-      }
-      else {
-        [[NSWorkspace sharedWorkspace] openFile:open.path withApplication:open.application];
-      }
-    }
-    else if ([self isStarting:bundle] && -[open.since timeIntervalSinceNow] < StartingSeconds) {
-      again = YES;
-    }
-    else {
-      /* The application ended or never came up; its alert says why. */
-      [[self pending] removeObject:open];
-    }
-  }
-  if (again) {
-    [self performSelector:@selector(retryPending) withObject:nil afterDelay:0.5];
-  }
 }
 
 @end

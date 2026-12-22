@@ -23,6 +23,9 @@
 /* What the wopen command sends, the application delegate's call: the same
  * as openFile: without an application. */
 - (BOOL)application:(id)sender openFile:(NSString *)path;
+/* NSWorkspace's openTempFile: of another process (S-SHELL-155): the file
+ * goes to the application that claims it as a temporary file. */
+- (BOOL)openTempFile:(NSString *)path;
 - (BOOL)selectFile:(NSString *)path inFileViewerRootedAtPath:(NSString *)rootPath;
 /* S-OPS-602: operation is "move", "copy", "link", "destroy", "duplicate"
  * or "recycle"; tag gets the operation's number, or -1. */

@@ -642,3 +642,22 @@ t_ExtensionBadges_OBJC_FILES := $(sort $(t_ExtensionBadges_OBJC_FILES) GWExterna
 # suites' writer, which uses zlib.
 t_AppImageIcons_INCLUDE_DIRS += -I../../../Tests/Contract
 t_AppImageIcons_TOOL_LIBS += -lz
+
+# (S-SHELL-150 to S-SHELL-155) The launcher keeps the files of an
+# application that is starting in GWOpenQueue, so every test that builds
+# the launcher builds the queue too.
+t_OpenQueue_OBJC_FILES += GWLauncher.m GWStationery.m GWTerminalChoice.m GWExternalTool.m
+../../Workspace/GWOpenQueue.m_FILE_FLAGS += -fobjc-arc
+t_OpenQueue_OBJC_FILES += GWOpenQueue.m
+t_Launcher_OBJC_FILES += GWOpenQueue.m
+t_DockController_OBJC_FILES += GWOpenQueue.m
+t_DockLabel_OBJC_FILES += GWOpenQueue.m
+t_ExtensionBadges_OBJC_FILES += GWOpenQueue.m
+t_ExtensionsManager_OBJC_FILES += GWOpenQueue.m
+t_GlobalShortcutsManager_OBJC_FILES += GWOpenQueue.m
+t_InfoSummary_OBJC_FILES += GWOpenQueue.m
+t_InfoWindowFollow_OBJC_FILES += GWOpenQueue.m
+t_InfoWindowOpen_OBJC_FILES += GWOpenQueue.m
+t_InfoWindowSections_OBJC_FILES += GWOpenQueue.m
+t_LookInsidePanel_OBJC_FILES += GWOpenQueue.m
+t_LookInsideSelection_OBJC_FILES += GWOpenQueue.m

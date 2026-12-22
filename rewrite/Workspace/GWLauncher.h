@@ -12,10 +12,11 @@
  *
  * Applications that are already running are never started again: the file
  * or the activation goes to them through NSWorkspace, which does the
- * distributed-object part.  Only the start of a new process is ours.  That
- * is why NSWorkspace launchApplication: is not used for a new process:
- * it builds the task itself and gives no place to set an environment, to
- * capture stderr or to watch the exit.  Everything else it does for a start
+ * distributed-object part.  Files for one whose process lives but cannot
+ * be asked yet wait in GWOpenQueue (S-SHELL-150).  Only the start of a new
+ * process is ours.  That is why NSWorkspace launchApplication: is not used
+ * for a new process: it builds the task itself and gives no place to set an
+ * environment, to capture stderr or to watch the exit.  Everything else it does for a start
  * is repeated here (the will-launch notice, the -GSFilePath, -GSTempPath
  * and -GSOpenURL arguments); the did-launch notice is sent by the
  * application itself.
@@ -73,8 +74,17 @@ typedef NS_ENUM(NSInteger, GWLaunchOutcome) {
 /* Opens the file in the application that claims it. */
 + (BOOL)openFile:(NSString *)path;
 
-/* Opens the file in the application; nil means the one that claims it. */
+/* Opens the file in the application; nil means the one that claims it.
+ * Files for an application whose process lives but cannot be asked yet
+ * wait for it, in order (S-SHELL-150 to S-SHELL-154). */
 + (BOOL)openFile:(NSString *)path withApplication:(NSString *)application;
+
+/* Opens a temporary file (S-SHELL-155): the application may delete it when
+ * done.  A new process gets -GSTempPath; otherwise as openFile:. */
++ (BOOL)openTempFile:(NSString *)path;
+
+/* The same in the application; nil means the one that claims it. */
++ (BOOL)openTempFile:(NSString *)path withApplication:(NSString *)application;
 
 /* Opens the address in the program that handles its scheme (S-SHELL-300 to
  * S-SHELL-318): a file address goes the way of a file; a GNUstep
@@ -102,5 +112,9 @@ typedef NS_ENUM(NSInteger, GWLaunchOutcome) {
  * message, the button that agrees), which answers YES to agree, instead of
  * an alert panel. */
 + (void)setQuestionHandler:(BOOL (^)(NSString *title, NSString *message, NSString *action))handler;
+
+/* The seam of the tests: when set, the line that says which files were
+ * given up (S-SHELL-153) goes to this block instead of the log. */
++ (void)setQueueLogHandler:(void (^)(NSString *line))handler;
 
 @end

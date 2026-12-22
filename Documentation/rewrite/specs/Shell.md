@@ -75,9 +75,9 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   system's own launch would pass: `-GSFilePath <file>` for a file.  The
   did-launch notice is sent by the application itself, so the Dock and the
   application list see the same notices as before.  While a process the
-  launcher started has not announced itself (for up to 30 s), a second
-  launch request for it is accepted without starting a copy, and files
-  wait for it and are handed over once it is listed as running.  Reason
+  launcher started runs and has not announced itself, a second launch
+  request for it is accepted without starting a copy and brings it
+  forward, and files wait for it as S-SHELL-150 to S-SHELL-155 say.  Reason
   for not using the system's launch: it builds its own task and leaves no
   place for an environment, a stderr log or a watch.  Card: Q-B-0055.
   Test: Workspace/t_Launcher.m ("applications").
@@ -285,6 +285,66 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   bit (user decision): a downloaded file must not run under a name and
   picture of its own choosing.  Test: Platform/t_URLOpener.m, Workspace/t_Launcher.m,
   Contract Shell/t_Opening.m.
+
+## 1.6 Files for an application that is starting (15x)
+
+Opening several documents at once (a selection, Open With, a request of
+another process) hands them to the launcher one at a time.  The first one
+starts the application with its launch argument; the others come a moment
+later, while its process lives but cannot be asked yet: a GNUstep
+application answers only once it has registered its connection, which a
+slow one (a Windows program under Wine, say) does seconds after its start.
+Taking that silence for "an X11 program that cannot be asked" loses every
+file but the first without a word, a defect of the old application.
+
+- **S-SHELL-150** One process.  While the process the launcher started for
+  an application runs and the application is not listed as running, no
+  second copy of it is started: a launch request is accepted and brings it
+  forward (S-SHELL-154), a file waits for it (S-SHELL-151).  This holds for
+  as long as the process runs, not only for a while after its start, so a
+  program that never announces itself is never started twice.  An
+  application listed as running gets the file at once.  Test:
+  Workspace/t_OpenQueue.m ("launcher"), Contract Shell/t_OpenQueue.m.
+- **S-SHELL-151** Order.  Files that wait are kept in one queue for each
+  application, in the order they came, and are handed over in that order
+  once it is listed as running; the first one, which went with the launch
+  arguments, reaches it before them.  A file that comes while others wait
+  for the same application joins the end of the queue, even when the
+  application could be asked by then, so it never overtakes them.  A file
+  that comes while a queue is being handed over waits for the next round,
+  so none is lost or handed over twice.  Test: Workspace/t_OpenQueue.m
+  ("order"), Contract Shell/t_OpenQueue.m (three documents opened at once
+  arrive in order; the old application loses two of them).
+- **S-SHELL-152** Rounds.  The queues are looked at about every 0.2 s from
+  a timer on the main run loop, in the default and the modal panel modes,
+  and the timer stops when no file waits.  Nothing blocks or sleeps while
+  waiting and no thread is used: the application list is read once a
+  round.  Test: Workspace/t_OpenQueue.m.
+- **S-SHELL-153** Giving up.  The files of an application are given up when
+  its process ends before it is listed as running, or when it has not been
+  listed within 30 s of its start.  Each time one line goes to the log,
+  "Launch: <name> was not given "<file>", ...: <reason>", with every file
+  in order and the reason (it ended before it could be asked, or it did
+  not answer within 30 s of its start).  The start's own alert
+  (S-SHELL-122) says why a process failed.  Test: Workspace/t_OpenQueue.m
+  ("log line", "launcher").
+- **S-SHELL-154** Programs that never answer.  A file or launch request
+  for an application whose process runs but is not listed brings that
+  process's windows forward at once (a window of the process is activated,
+  else the application is raised by process id), whatever the waiting.  So
+  a plain X11 program in a bundle comes forward each time it is opened,
+  as before, and is never started a second time; a file for it that it can
+  never be asked to open is given up once 30 s have passed since its start
+  (S-SHELL-153).  Test: Contract Shell/t_OpenQueue.m (opened again within
+  and after 30 s, it comes forward and no second copy starts).
+- **S-SHELL-155** Temporary files and addresses.  A temporary file waits,
+  is ordered and is given up in the same way; a new process gets
+  `-GSTempPath <file>` and a running one gets it as a temporary file.  An
+  address for a GNUstep application that declares its scheme (S-SHELL-302)
+  does the same with `-GSOpenURL <address>`.  The NSWorkspace call
+  `openTempFile:` of another process is accepted under the name Workspace
+  like `openFile:` (S-PLAT-704) and ends here.  Test:
+  Workspace/t_OpenQueue.m ("launcher").
 
 ## Cards covered and left out
 
