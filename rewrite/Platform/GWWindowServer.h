@@ -50,6 +50,9 @@ typedef struct {
 @property (nonatomic, readonly) BOOL hidden;                    /* minimized */
 @property (nonatomic, readonly) BOOL skipsTaskbar;
 @property (nonatomic, readonly) BOOL mapped;
+/* A dialog or a window transient for another: it belongs to an application
+ * but is not one of its windows of its own. */
+@property (nonatomic) BOOL secondary;
 - (instancetype)initWithID:(GWWindowID)windowID
                      title:(NSString *)title
                      class:(NSString *)windowClass
@@ -184,6 +187,9 @@ typedef struct {
 /* The graceful close request: WM_DELETE_WINDOW where the window takes it,
  * else the window manager's close request. */
 - (BOOL)closeWindow:(GWWindowID)window;
+/* Ends the client connection that owns window, for a program that will not
+ * quit; no process id is needed. */
+- (BOOL)killClientOfWindow:(GWWindowID)window;
 
 /* S-PLAT-306 */
 - (BOOL)setIconGeometry:(NSRect)rect forWindow:(GWWindowID)window;

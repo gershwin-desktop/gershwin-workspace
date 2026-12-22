@@ -912,6 +912,17 @@ static const long sourceApplication = 1;
   return [self sendMessage:@"_NET_CLOSE_WINDOW" forWindow:window values:values count:2 toRoot:YES];
 }
 
+- (BOOL)killClientOfWindow:(GWWindowID)window
+{
+  if (_display == NULL || window == 0) {
+    return NO;
+  }
+  [self beginTrap];
+  XKillClient(_display, window);
+  [self endTrap];
+  return YES;
+}
+
 - (BOOL)setIconGeometry:(NSRect)rect forWindow:(GWWindowID)window
 {
   NSRect rounded = GWRoundRectOutward(rect);
@@ -1392,15 +1403,21 @@ static const long sourceApplication = 1;
     if (taskbarOnly ? skips : !mapped) {
       continue;
     }
-    [windows addObject:[[GWClientWindow alloc]
-                             initWithID:window
-                                  title:[self titleOfWindow:window]
-                                  class:windowClass
-                               instance:instance
-                                    pid:[pid count] > 0 ? [[pid objectAtIndex:0] intValue] : 0
-                                 hidden:[states containsObject:@"_NET_WM_STATE_HIDDEN"]
-                           skipsTaskbar:skips
-                                 mapped:mapped]];
+    Window owner = None;
+    [self beginTrap];
+    XGetTransientForHint(_display, window, &owner);
+    [self endTrap];
+    GWClientWindow *client =
+        [[GWClientWindow alloc] initWithID:window
+                                     title:[self titleOfWindow:window]
+                                     class:windowClass
+                                  instance:instance
+                                       pid:[pid count] > 0 ? [[pid objectAtIndex:0] intValue] : 0
+                                    hidden:[states containsObject:@"_NET_WM_STATE_HIDDEN"]
+                              skipsTaskbar:skips
+                                    mapped:mapped];
+    client.secondary = owner != None || [types containsObject:@"_NET_WM_WINDOW_TYPE_DIALOG"];
+    [windows addObject:client];
   }
   return windows;
 }
@@ -1587,6 +1604,11 @@ static const long sourceApplication = 1;
 }
 
 - (BOOL)closeWindow:(GWWindowID)window
+{
+  return NO;
+}
+
+- (BOOL)killClientOfWindow:(GWWindowID)window
 {
   return NO;
 }

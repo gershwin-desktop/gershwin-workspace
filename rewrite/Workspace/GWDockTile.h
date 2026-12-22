@@ -17,7 +17,9 @@ typedef NS_ENUM(NSInteger, GWDockTileKind) {
   GWDockTileFolder,
   GWDockTileTrash,
   /* A minimized window shown live (S-DOCK-060); name is its title. */
-  GWDockTileMiniature
+  GWDockTileMiniature,
+  /* A plain X11 program, one for each window class (S-DOCK-068). */
+  GWDockTileProgram
 };
 
 /* S-DOCK-021: one value, changed only by the four events. */
@@ -115,6 +117,13 @@ CGFloat GWDockReflectionAlpha(CGFloat depth);
 
 /* The client window of a miniature tile; 0 for the other kinds. */
 @property (nonatomic) unsigned long windowID;
+/* A miniature's application icon (S-DOCK-069). */
+@property (nonatomic, strong) id badge; /* GWDockBadge */
+
+/* A program tile's window class, windows and published processes. */
+@property (nonatomic, copy) NSString *programKey;
+@property (nonatomic, copy) NSArray *windowIDs;
+@property (nonatomic, copy) NSSet *pids;
 
 /* Applies a launch event; answers whether the state changed. */
 - (BOOL)handleLaunchEvent:(GWLaunchEvent)event;

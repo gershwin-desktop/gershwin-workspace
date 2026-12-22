@@ -7,8 +7,10 @@
 #import "GWDesktopWindowController.h"
 #import "GWDockAdoption.h"
 #import "GWDockAppControl.h"
+#import "GWDockBadge.h"
 #import "GWDockLabel.h"
 #import "GWDockLiveness.h"
+#import "GWDockPrograms.h"
 #import "GWDockStack.h"
 #import "GWDockTile.h"
 #import "GWDockWindowMatch.h" /* (T-035) */
@@ -292,6 +294,9 @@ static BOOL IsPlainFolder(NSString *path)
   /* S-PLAT-504, S-PLAT-505: the start-up scans and which one is current. */
   GWScanSchedule *_adoptionSchedule;
   NSUInteger _adoptionScan;
+  /* One window worker runs at a time; a change meanwhile asks for another.
+   * A scan of the schedule, not one a change asked for, plans the next. */
+  BOOL _scanning, _scanAgain, _scheduledPending, _scheduledScan;
   /* The first scan was applied; until then the Dock waits to be shown
    * (S-DOCK-062). */
   BOOL _startupScanned;
@@ -532,6 +537,8 @@ static BOOL IsPlainFolder(NSString *path)
       NSString *name = GWDockTrashPictureName([[GWTrash defaultTrash] isEmpty], _trashShowsEject);
       return [name isEqualToString:GWPictureEject] ? GWOwnPicture(name) : [NSImage imageNamed:name];
     }
+    case GWDockTileProgram:
+      return tile.image;
     default:
       return tile.path != nil ? [[NSWorkspace sharedWorkspace] iconForFile:tile.path] : nil;
   }
@@ -669,7 +676,8 @@ static BOOL IsPlainFolder(NSString *path)
 {
   NSUInteger end = 1;
   for (NSUInteger i = 0; i < [_tiles count]; i++) {
-    if ([(GWDockTile *)[_tiles objectAtIndex:i] kind] == GWDockTileApplication) {
+    GWDockTileKind kind = [(GWDockTile *)[_tiles objectAtIndex:i] kind];
+    if (kind == GWDockTileApplication || kind == GWDockTileProgram) {
       end = i + 1;
     }
   }
@@ -895,30 +903,67 @@ static BOOL IsPlainFolder(NSString *path)
 }
 
 /* The windows are read on a connection of the worker's own and applied on
- * the main thread; the next scan is asked for only once this one has been
- * applied, so one worker runs at a time. */
+ * the main thread. */
 - (void)scanForRunningApplications
 {
-  [NSThread detachNewThreadSelector:@selector(readClientWindows:)
-                           toTarget:self
-                         withObject:@(++_adoptionScan)];
+  _scheduledPending = YES;
+  [self scanWindows];
 }
 
-- (void)readClientWindows:(NSNumber *)scan
+- (void)clientListDidChange
+{
+  [self scanWindows];
+}
+
+- (void)scanWindows
+{
+  if (_scanning) {
+    _scanAgain = YES;
+    return;
+  }
+  _scanning = YES;
+  _scheduledScan = _scheduledPending;
+  _scheduledPending = NO;
+  NSMutableDictionary *tiles = [NSMutableDictionary dictionary];
+  NSMutableSet *programs = [NSMutableSet set];
+  for (GWDockTile *tile in _tiles) {
+    if (tile.kind == GWDockTileApplication && tile.path != nil) {
+      [tiles setObject:@(tile.pid) forKey:tile.path];
+    }
+    else if (tile.kind == GWDockTileProgram) {
+      [programs addObject:tile.programKey];
+    }
+  }
+  [NSThread detachNewThreadSelector:@selector(readClientWindows:)
+                           toTarget:self
+                         withObject:@{
+                           @"scan" : @(++_adoptionScan),
+                           @"tiles" : tiles,
+                           @"programs" : programs
+                         }];
+}
+
+- (void)readClientWindows:(NSDictionary *)request
 {
   @autoreleasepool {
     GWWindowServer *server = [[GWWindowServer alloc] initWithDisplayName:nil];
-    NSArray *adoptions = GWAdoptionsForWindows([server clientWindowsForTaskbar:YES],
-                                               GWInstalledApplicationPaths());
+    NSArray *windows = [server clientWindowsForTaskbar:YES];
+    NSArray *adoptions = GWAdoptionsForWindows(windows, GWInstalledApplicationPaths());
+    NSArray *programs = GWDockReadPrograms(server, windows, [request objectForKey:@"tiles"],
+                                           adoptions, [request objectForKey:@"programs"]);
     [server close];
     [self performSelectorOnMainThread:@selector(applyAdoptions:)
-                           withObject:@[ scan, adoptions ]
+                           withObject:@[ [request objectForKey:@"scan"], adoptions, programs ]
                         waitUntilDone:NO];
   }
 }
 
 - (void)applyAdoptions:(NSArray *)result
 {
+  if ([[result objectAtIndex:0] unsignedIntegerValue] != _adoptionScan) {
+    return;
+  }
+  _scanning = NO;
   NSMutableDictionary *known = [NSMutableDictionary dictionary];
   for (GWDockTile *tile in _tiles) {
     if (tile.kind == GWDockTileApplication && tile.pid > 0 && tile.path != nil) {
@@ -933,16 +978,64 @@ static BOOL IsPlainFolder(NSString *path)
                   path:[adoption objectForKey:@"path"]
                    pid:[[adoption objectForKey:@"pid"] intValue]];
   }
-  if ([[result objectAtIndex:0] unsignedIntegerValue] != _adoptionScan) {
-    return;
+  if ([result count] > 2) {
+    [self updateProgramTiles:[result objectAtIndex:2]];
   }
   _startupScanned = YES;
   if (_showWaiting) {
     [self presentDock];
   }
-  NSTimeInterval delay = [_adoptionSchedule nextDelay];
-  if (delay >= 0) {
-    [self performSelector:@selector(scanForRunningApplications) withObject:nil afterDelay:delay];
+  if (_scheduledScan) {
+    _scheduledScan = NO;
+    NSTimeInterval delay = [_adoptionSchedule nextDelay];
+    if (delay >= 0) {
+      [self performSelector:@selector(scanForRunningApplications) withObject:nil afterDelay:delay];
+    }
+  }
+  if (_scanAgain) {
+    _scanAgain = NO;
+    [self scanWindows];
+  }
+}
+
+/* One tile for each program with a window, after the last application; it
+ * goes with its last window (S-DOCK-068). */
+- (void)updateProgramTiles:(NSArray *)programs
+{
+  NSMutableDictionary *old = [NSMutableDictionary dictionary];
+  for (GWDockTile *tile in _tiles) {
+    if (tile.kind == GWDockTileProgram) {
+      [old setObject:tile forKey:tile.programKey];
+    }
+  }
+  BOOL changed = NO;
+  for (NSDictionary *program in programs) {
+    NSString *key = [program objectForKey:GWProgramKey];
+    GWDockTile *tile = [old objectForKey:key];
+    [old removeObjectForKey:key];
+    if (tile == nil) {
+      if (![[program objectForKey:GWProgramHasMainWindow] boolValue]) {
+        continue;
+      }
+      tile = [[GWDockTile alloc] initWithKind:GWDockTileProgram
+                                         name:[program objectForKey:GWProgramName]
+                                         path:nil];
+      tile.programKey = key;
+      tile.image = GWDockProgramImage(program);
+      [tile handleLaunchEvent:GWLaunchEventDidLaunch];
+      [_tiles insertObject:tile atIndex:[self applicationSectionEnd]];
+      [self growIn:tile];
+      changed = YES;
+    }
+    tile.windowIDs = [program objectForKey:GWProgramWindows];
+    tile.pids = [program objectForKey:GWProgramPids];
+  }
+  for (GWDockTile *tile in [old allValues]) {
+    [self removeTileFromList:tile];
+    changed = YES;
+  }
+  if (changed) {
+    [self tilesChanged];
   }
 }
 
@@ -1095,6 +1188,9 @@ static BOOL IsPlainFolder(NSString *path)
        * of its tile. */
       [[GWWindowServer sharedServer] activateWindow:tile.windowID];
       return;
+    case GWDockTileProgram:
+      [self raiseWindowsOf:tile];
+      return;
     case GWDockTileApplication:
       break;
   }
@@ -1135,6 +1231,20 @@ static BOOL IsPlainFolder(NSString *path)
 {
   if (![self activateRunningTile:tile]) {
     [self launchApplicationOfTile:tile];
+  }
+}
+
+/* Bottom one first, so their order stays. */
+- (void)raiseWindowsOf:(GWDockTile *)tile
+{
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  NSArray *stacking = [server longsOfProperty:@"_NET_CLIENT_LIST_STACKING"
+                                       window:[server rootWindow]];
+  NSArray *ordered = [tile.windowIDs sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
+    return [@([stacking indexOfObject:a]) compare:@([stacking indexOfObject:b])];
+  }];
+  for (NSNumber *window in ordered) {
+    [server activateWindow:[window unsignedLongValue]];
   }
 }
 
@@ -1730,7 +1840,9 @@ static BOOL IsPlainFolder(NSString *path)
       GWDrawLinkArrow(art);
     }
     /* (T-039) Workspace's own tile shows it too (S-DOCK-011). */
-    if ((tile.kind == GWDockTileApplication || tile.kind == GWDockTileWorkspace) && tile.running) {
+    if ((tile.kind == GWDockTileApplication || tile.kind == GWDockTileWorkspace ||
+         tile.kind == GWDockTileProgram) &&
+        tile.running) {
       /* Centred under the whole tile (S-DOCK-059); (T-039) a small dot
        * close to the screen edge. */
       NSRect mark;
@@ -2060,11 +2172,19 @@ static BOOL IsPlainFolder(NSString *path)
       [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
       [self addItem:@"Remove from Dock" action:@selector(removeTile:) tile:tile to:menu];
       break;
+    case GWDockTileProgram:
+      [self addWindows:[self windowsOfProgram:tile] of:tile to:menu];
+      [self addItem:@"Quit" action:@selector(quitProgram:) tile:tile to:menu];
+      [self addItem:@"Force Quit" action:@selector(forceQuitTile:) tile:tile to:menu];
+      break;
     case GWDockTileMiniature:
       [self addItem:@"Restore" action:@selector(restoreMiniature:) tile:tile to:menu];
       [self addItem:@"Close" action:@selector(closeMiniature:) tile:tile to:menu];
       break;
     case GWDockTileApplication: {
+      if (tile.running) {
+        [self addWindows:[self windowsOfApplication:tile] of:tile to:menu];
+      }
       [self addItem:@"Show In File Viewer" action:@selector(revealTile:) tile:tile to:menu];
       if (tile.running) {
         NSRunningApplication *app =
@@ -2076,7 +2196,13 @@ static BOOL IsPlainFolder(NSString *path)
                  tile:tile
                    to:menu];
         [self addItem:@"Bring to Front" action:@selector(bringTileToFront:) tile:tile to:menu];
-        [self addItem:@"Quit" action:@selector(quitTile:) tile:tile to:menu];
+        /* Option turns Quit into Force Quit, the classic convention. */
+        if ([[GWWindowServer sharedServer] optionKeyIsDown]) {
+          [self addItem:@"Force Quit" action:@selector(forceQuitTile:) tile:tile to:menu];
+        }
+        else {
+          [self addItem:@"Quit" action:@selector(quitTile:) tile:tile to:menu];
+        }
       }
       [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
       if (tile.pinned) {
@@ -2089,6 +2215,102 @@ static BOOL IsPlainFolder(NSString *path)
     }
   }
   return menu;
+}
+
+/* The windows of a program tile still there, in the client list's order. */
+- (NSArray *)windowsOfProgram:(GWDockTile *)tile
+{
+  NSMutableArray *windows = [NSMutableArray array];
+  for (GWClientWindow *window in [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES]) {
+    if ([tile.windowIDs containsObject:@(window.windowID)]) {
+      [windows addObject:window];
+    }
+  }
+  return windows;
+}
+
+/* The windows of an application, leaving out the programs it started, which
+ * have tiles of their own. */
+- (NSArray *)windowsOfApplication:(GWDockTile *)tile
+{
+  NSMutableSet *theirs = [NSMutableSet set];
+  for (GWDockTile *each in _tiles) {
+    [theirs addObjectsFromArray:each.windowIDs];
+  }
+  NSSet *processes = [[GWProcessTree currentTree] processesStartedBy:tile.pid];
+  NSMutableArray *windows = [NSMutableArray array];
+  for (GWClientWindow *window in [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES]) {
+    if (window.pid > 0 && ![theirs containsObject:@(window.windowID)] &&
+        (window.pid == tile.pid || [processes containsObject:@(window.pid)])) {
+      [windows addObject:window];
+    }
+  }
+  return windows;
+}
+
+/* The window list heads the menu, the active window marked (S-DOCK-032). */
+- (void)addWindows:(NSArray *)windows of:(GWDockTile *)tile to:(NSMenu *)menu
+{
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  unsigned long active =
+      [[[server longsOfProperty:@"_NET_ACTIVE_WINDOW"
+                         window:[server rootWindow]] firstObject] unsignedLongValue];
+  BOOL added = NO;
+  for (GWClientWindow *window in windows) {
+    if ([window.title length] == 0) {
+      continue;
+    }
+    NSMenuItem *item = [self addItem:window.title
+                              action:@selector(chooseWindow:)
+                                tile:tile
+                                  to:menu];
+    [item setTag:(NSInteger)window.windowID];
+    [item setState:window.windowID == active ? NSOnState : NSOffState];
+    added = YES;
+  }
+  if (added) {
+    [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
+  }
+}
+
+- (void)chooseWindow:(NSMenuItem *)sender
+{
+  [[GWWindowServer sharedServer] activateWindow:(GWWindowID)[sender tag]];
+}
+
+/* Each window is asked to close; the program decides (S-DOCK-068). */
+- (void)quitProgram:(NSMenuItem *)sender
+{
+  GWDockTile *tile = [sender representedObject];
+  for (NSNumber *window in tile.windowIDs) {
+    [[GWWindowServer sharedServer] closeWindow:[window unsignedLongValue]];
+  }
+}
+
+- (void)forceQuitTile:(NSMenuItem *)sender
+{
+  GWDockTile *tile = [sender representedObject];
+  if ([_tiles indexOfObjectIdenticalTo:tile] == NSNotFound) {
+    return;
+  }
+  BOOL program = tile.kind == GWDockTileProgram;
+  NSArray *windows = program ? tile.windowIDs : [self windowIDsOfTile:tile];
+  NSSet *pids = program ? tile.pids : [NSSet setWithObject:@(tile.pid)];
+  for (NSNumber *pid in pids) {
+    if ([pid intValue] > 1 && [pid intValue] != (int)getpid()) {
+      kill([pid intValue], SIGKILL);
+    }
+  }
+  /* A program that publishes no process is ended through its connection. */
+  for (NSNumber *window in windows) {
+    [[GWWindowServer sharedServer] killClientOfWindow:[window unsignedLongValue]];
+  }
+}
+
+- (NSMenu *)protocolMenuAtScreenPoint:(NSPoint)point
+{
+  NSPoint local = [[self window] convertScreenToBase:point];
+  return [self menuAt:[_view convertPoint:local fromView:nil]];
 }
 
 /* The Dock settings, applied through the defaults like the preferences
@@ -2786,6 +3008,9 @@ static BOOL IsKeepable(NSString *path)
   NSMutableDictionary *kept = [NSMutableDictionary dictionary];
   for (GWDockTile *tile in [_tiles copy]) {
     if (tile.kind == GWDockTileMiniature) {
+      if (![show containsObject:@(tile.windowID)]) {
+        [(GWDockBadge *)tile.badge hide];
+      }
       [kept setObject:tile forKey:@(tile.windowID)];
       [_tiles removeObjectIdenticalTo:tile];
     }
@@ -2799,6 +3024,10 @@ static BOOL IsKeepable(NSString *path)
                                          name:[title length] > 0 ? title : @"Window"
                                          path:nil];
       tile.windowID = [window unsignedLongValue];
+      tile.badge = [[GWDockBadge alloc] init];
+      tile.pid =
+          [[[[GWWindowServer sharedServer] longsOfProperty:@"_NET_WM_PID"
+                                                    window:tile.windowID] firstObject] intValue];
       [self growIn:tile];
     }
     [_tiles insertObject:tile atIndex:index++];
@@ -2826,7 +3055,26 @@ static BOOL IsKeepable(NSString *path)
     NSRect icon = [self iconRectInCell:[[_frames objectAtIndex:i] rectValue]];
     NSRect root = [_monitors rootRectForScreenRect:NSOffsetRect(icon, NSMinX(frame), NSMinY(frame))];
     [_miniatures placeWindow:tile.windowID atRect:root aboveWindow:dock];
+    [self placeBadgeOfMiniature:tile onIcon:NSOffsetRect(icon, NSMinX(frame), NSMinY(frame))];
   }
+}
+
+/* The icon of the window's application on the miniature's lower right
+ * corner (S-DOCK-069); Workspace's own for a window of no other tile. */
+- (void)placeBadgeOfMiniature:(GWDockTile *)tile onIcon:(NSRect)icon
+{
+  GWDockTile *owner = nil;
+  for (GWDockTile *each in _tiles) {
+    if ([each.windowIDs containsObject:@(tile.windowID)]) {
+      owner = each;
+    }
+  }
+  if (owner == nil && tile.pid > 0 && tile.pid != (int)getpid()) {
+    owner = [self tileForProcess:tile.pid];
+  }
+  CGFloat side = round(NSWidth(icon) * 0.45);
+  [tile.badge showImage:owner != nil ? owner.image : [(GWDockTile *)[_tiles firstObject] image]
+                 inRect:NSMakeRect(NSMaxX(icon) - side + 3, NSMinY(icon) - 3, side, side)];
 }
 
 - (void)restoreMiniature:(NSMenuItem *)sender

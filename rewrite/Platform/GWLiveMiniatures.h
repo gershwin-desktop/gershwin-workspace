@@ -25,6 +25,9 @@
 @protocol GWLiveMiniaturesDelegate <NSObject>
 /* The listed windows or the window manager's support changed. */
 - (void)liveMiniaturesDidChange:(GWLiveMiniatures *)miniatures;
+@optional
+/* A window came or went: the window manager's client list changed. */
+- (void)clientListDidChange;
 @end
 
 @interface GWLiveMiniatures : NSObject

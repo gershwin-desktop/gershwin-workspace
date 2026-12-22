@@ -282,11 +282,13 @@ static NSString *ProgramPathList(NSDictionary *environment)
 
 @implementation GWDesktopEntry {
   NSString *_desktopID, *_filePath, *_name, *_exec, *_tryExec, *_icon, *_workingPath;
+  NSString *_startupWMClass;
   BOOL _terminal;
 }
 
 @synthesize desktopID = _desktopID, filePath = _filePath, name = _name, exec = _exec,
-            tryExec = _tryExec, icon = _icon, workingPath = _workingPath, terminal = _terminal;
+            tryExec = _tryExec, icon = _icon, startupWMClass = _startupWMClass,
+            workingPath = _workingPath, terminal = _terminal;
 
 + (GWDesktopEntry *)entryWithText:(NSString *)text
                          filePath:(NSString *)filePath
@@ -327,6 +329,9 @@ static NSString *ProgramPathList(NSDictionary *environment)
   entry->_tryExec = tryExec;
   entry->_icon =
       [keys objectForKey:@"Icon"] != nil ? GWDesktopUnescape([keys objectForKey:@"Icon"]) : nil;
+  entry->_startupWMClass = [keys objectForKey:@"StartupWMClass"] != nil
+                               ? GWDesktopUnescape([keys objectForKey:@"StartupWMClass"])
+                               : nil;
   entry->_workingPath =
       [keys objectForKey:@"Path"] != nil ? GWDesktopUnescape([keys objectForKey:@"Path"]) : nil;
   entry->_terminal = [terminal boolValue];

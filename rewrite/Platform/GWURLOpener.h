@@ -29,6 +29,7 @@ NSArray *GWXDGDataDirectories(NSDictionary *environment);   /* home first */
 @property (nonatomic, readonly, copy) NSString *exec;
 @property (nonatomic, readonly, copy) NSString *tryExec;     /* nil when absent */
 @property (nonatomic, readonly, copy) NSString *icon;        /* nil when absent */
+@property (nonatomic, readonly, copy) NSString *startupWMClass; /* nil when absent */
 @property (nonatomic, readonly, copy) NSString *workingPath; /* Path key, nil when absent */
 @property (nonatomic, readonly) BOOL terminal;
 

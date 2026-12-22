@@ -176,6 +176,7 @@ static void UseMemoryDefaults(void)
 - (void)defaultsChanged:(NSNotification *)note;
 - (void)checkLiveness:(NSTimeInterval)now;
 - (void)applyAdoptions:(NSArray *)result;
+- (void)updateProgramTiles:(NSArray *)programs;
 @end
 
 /* A drag of file names that rests at a point of the Dock's view. */
@@ -712,6 +713,36 @@ int main(void)
            alphaTile.pid == 0,
        "a choice for an application that ended while the menu was open does nothing");
   END_SET("S-DOCK-032 Q-B-0160 the menu of an application tile")
+
+  START_SET("S-DOCK-068 a plain X11 program's tile")
+  dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
+  NSDictionary *program = @{
+    @"key" : @"xclock",
+    @"name" : @"XClock",
+    @"windows" : @[ @1, @2 ],
+    @"main" : @YES,
+    @"pids" : [NSSet setWithObject:@77777]
+  };
+  [dock updateProgramTiles:@[ program ]];
+  GWDockTile *clock = TileNamed(dock, @"XClock");
+  PASS(clock != nil && clock.kind == GWDockTileProgram && clock.running && clock.image != nil,
+       "a running tile with a picture");
+  PASS([Tiles(dock) indexOfObjectIdenticalTo:clock] ==
+           [Tiles(dock) indexOfObjectIdenticalTo:TileNamed(dock, @"Alpha")] + 1,
+       "after the last application");
+  PASS_EQUAL(Titles([dock menuAt:CentreOf(dock, clock)]), (@[ @"Quit", @"Force Quit" ]),
+             "no windows to list, then Quit and Force Quit");
+  [dock updateProgramTiles:@[ program ]];
+  PASS(TileNamed(dock, @"XClock") == clock, "the same program keeps its tile");
+  NSMutableDictionary *dialog = [[program mutableCopy] autorelease];
+  [dialog setObject:@NO forKey:@"main"];
+  [dock updateProgramTiles:@[ dialog ]];
+  PASS(TileNamed(dock, @"XClock") == clock, "and keeps it while only a dialog is left");
+  [dock updateProgramTiles:@[]];
+  PASS(TileNamed(dock, @"XClock") == nil, "it goes with the last window");
+  [dock updateProgramTiles:@[ dialog ]];
+  PASS(TileNamed(dock, @"XClock") == nil, "a dialog alone makes none");
+  END_SET("S-DOCK-068 a plain X11 program's tile")
 
   START_SET("S-DOCK-033 the menu of a folder tile")
   dock = MakeDock(@{@"folders" : @[ docs ]});

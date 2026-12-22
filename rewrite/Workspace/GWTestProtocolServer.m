@@ -889,10 +889,19 @@ static BOOL ContextItemEnabled(NSMenuItem *item, id viewer)
   return [[viewer collection] contextMenuAt:local];
 }
 
+/* The window of the Dock has its menu from the Dock, not from a viewer. */
+- (NSMenu *)contextMenuAt:(NSString *)point ofWindow:(NSNumber *)window viewer:(id)viewer
+{
+  if ([NumberOf([[_delegate dock] window]) isEqual:window]) {
+    return [[_delegate dock] protocolMenuAtScreenPoint:NSPointFromString(point)];
+  }
+  return [self contextMenuAt:point inViewer:viewer];
+}
+
 - (NSArray *)contextMenuItemsAtPoint:(NSString *)point inWindow:(NSNumber *)window
 {
   id viewer = [self itemHostNumbered:Plain(window)];
-  NSMenu *menu = [self contextMenuAt:Plain(point) inViewer:viewer];
+  NSMenu *menu = [self contextMenuAt:Plain(point) ofWindow:Plain(window) viewer:viewer];
   NSMutableArray *result = [NSMutableArray array];
   for (NSMenuItem *item in [menu itemArray]) {
     if (![item isSeparatorItem]) {
@@ -909,7 +918,7 @@ static BOOL ContextItemEnabled(NSMenuItem *item, id viewer)
 {
   title = Plain(title);
   id viewer = [self itemHostNumbered:Plain(window)];
-  NSMenu *menu = [self contextMenuAt:Plain(point) inViewer:viewer];
+  NSMenu *menu = [self contextMenuAt:Plain(point) ofWindow:Plain(window) viewer:viewer];
   NSMutableArray *candidates = [NSMutableArray arrayWithArray:[menu itemArray]];
   for (NSMenuItem *item in [menu itemArray]) {
     [candidates addObjectsFromArray:[[item submenu] itemArray]];

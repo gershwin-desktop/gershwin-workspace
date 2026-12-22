@@ -55,6 +55,9 @@ static NSString *const AnswerProperty = @"_WINDOW_LIVE_MINIATURE";
   __weak GWLiveMiniatures *weakSelf = self;
   [_server watchPropertiesOfWindow:[_server rootWindow]
                            handler:^(GWWindowID window, NSString *property) {
+                             if ([property isEqualToString:@"_NET_CLIENT_LIST"]) {
+                               [weakSelf clientListChanged];
+                             }
                              /* The window manager that starts later also
                               * writes _NET_SUPPORTED. */
                              if ([property isEqualToString:ListProperty] ||
@@ -74,6 +77,13 @@ static NSString *const AnswerProperty = @"_WINDOW_LIVE_MINIATURE";
   _shownWindows = @[];
   _refused = @[];
   [_placed removeAllObjects];
+}
+
+- (void)clientListChanged
+{
+  if ([_delegate respondsToSelector:@selector(clientListDidChange)]) {
+    [_delegate clientListDidChange];
+  }
 }
 
 - (void)reread
