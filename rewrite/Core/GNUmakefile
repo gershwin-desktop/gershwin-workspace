@@ -41,6 +41,7 @@ GWCore_HEADER_FILES = \
 	GWDestination.h \
 	GWPreferencesDescriptions.h \
 	GWAlias.h \
+	GWAskWithin.h \
 	GWLocationFile.h \
 	GWCustomIcon.h \
 	GWSavedSearch.h \
