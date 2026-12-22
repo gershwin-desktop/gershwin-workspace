@@ -107,7 +107,7 @@ static BOOL OnSameVolume(NSString *a, NSString *b)
   return DeviceOf(a) == DeviceOf(b);
 }
 
-static BOOL OnReadOnlyVolume(NSString *path)
+BOOL GWPathIsOnReadOnlyVolume(NSString *path)
 {
   struct statvfs vfs;
   return statvfs([path fileSystemRepresentation], &vfs) == 0 && (vfs.f_flag & ST_RDONLY);
@@ -189,7 +189,7 @@ NSString *GWPathNeedingAdministrator(GWOperationRequest *request, GWTrash *trash
   NSString *blocked = ScanRequest(request, trash);
   /* Nobody could change a read-only volume: the operation runs as the user
    * and reports item by item. */
-  return (blocked != nil && !OnReadOnlyVolume(blocked)) ? blocked : nil;
+  return (blocked != nil && !GWPathIsOnReadOnlyVolume(blocked)) ? blocked : nil;
 }
 
 NSString *GWElevationToolPath(void)

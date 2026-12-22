@@ -258,6 +258,21 @@ int main(int argc, char **argv)
        "a caller that cannot ask runs it as the user")
   END_SET("the question (S-OPS-012)")
 
+  START_SET("a read-only volume (S-OPS-012)")
+  BOOL (^kept)(NSString *) = [[queue.readOnlyVolume copy] autorelease];
+  queue.readOnlyVolume = ^(NSString *path) {
+    return [path isEqual:src];
+  };
+  NSError *refused = nil;
+  PASS([queue addRequest:Req(GWOperationKindTrash, src, nil, @[ @"a.txt", @"b.txt" ])
+                delegate:delegate
+                   error:&refused] == nil &&
+           [refused code] == GWOperationErrorReadOnlyVolume &&
+           [[[refused userInfo] objectForKey:GWOperationErrorPathKey] isEqual:src],
+       "Move to Trash is refused once, up front, naming the volume")
+  queue.readOnlyVolume = kept;
+  END_SET("a read-only volume (S-OPS-012)")
+
   START_SET("who the password window names")
   NSArray *named = [command arrayByAddingObject:@"--ready-then-name-requester"];
   NSError *failure = nil;

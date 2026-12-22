@@ -121,6 +121,9 @@ static NSString *ConfirmKey(GWOperationKind kind)
     _defaults = [NSUserDefaults standardUserDefaults];
     _nextIdentifier = 1;
     _nextGroup = 1;
+    _readOnlyVolume = ^(NSString *path) {
+      return GWPathIsOnReadOnlyVolume(path);
+    };
   }
   return self;
 }
@@ -224,6 +227,11 @@ static BOOL IsFolder(NSString *path)
 
   BOOL takesAway = kind == GWOperationKindMove || kind == GWOperationKindTrash ||
                    kind == GWOperationKindDelete || kind == GWOperationKindRename;
+  /* Nobody can change a read-only volume: one refusal up front, rather than
+   * a progress row and an error for every item (S-OPS-012). */
+  if (takesAway && _readOnlyVolume(source)) {
+    return Refuse(error, GWOperationErrorReadOnlyVolume, source, @"the volume is read-only");
+  }
   for (NSString *name in request.names) {
     NSString *path = [source stringByAppendingPathComponent:name];
     if (takesAway && [self isProtected:path]) {

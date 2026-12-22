@@ -63,6 +63,8 @@ static NSString *RefusalText(NSError *error)
     case GWOperationErrorProtectedFolder:
       return [NSString
           stringWithFormat:@"%@ is a protected folder and cannot be changed.", Quoted(name)];
+    case GWOperationErrorReadOnlyVolume:
+      return [NSString stringWithFormat:@"You do not have write permission for %@.", Quoted(name)];
     case GWOperationErrorAlreadyInFolder:
       return @"The items are already in this folder.";
     case GWOperationErrorIntoItself:

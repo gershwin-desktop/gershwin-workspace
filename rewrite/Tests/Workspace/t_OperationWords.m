@@ -117,6 +117,9 @@ int main(void)
              @"The items are already in this folder.", "S-OPS-006 already in the folder")
   PASS_EQUAL(ShimRefusalText(Refusal(GWOperationErrorIntoItself, @"/a/box")),
              Q("box") @" cannot be put into itself.", "S-OPS-006 into itself")
+  PASS_EQUAL(ShimRefusalText(Refusal(GWOperationErrorReadOnlyVolume, @"/media/RODISK")),
+             @"You do not have write permission for " Q("RODISK") @".",
+             "S-OPS-012 a read-only volume is refused up front, by name")
   PASS_EQUAL(ShimRefusalText(Refusal(GWOperationErrorInUse, @"/a/f")),
              @"Some files are in use by another operation!", "S-OPS-007 in use")
   END_SET("S-OPS-004 to S-OPS-007 the refusals")

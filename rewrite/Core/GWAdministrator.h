@@ -26,6 +26,10 @@
  * read-only volume, where nobody could (S-OPS-012). */
 NSString *GWPathNeedingAdministrator(GWOperationRequest *request, GWTrash *trash);
 
+/* Whether path is on a volume mounted read-only, where nobody can change
+ * anything. */
+BOOL GWPathIsOnReadOnlyVolume(NSString *path);
+
 /* The flag that starts the application as the administrator side; defined
  * with the channel (GWPrivilegedChannel.h). */
 extern const char *const GWFileOperationHelperFlag;

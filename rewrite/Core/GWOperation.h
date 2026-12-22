@@ -111,7 +111,8 @@ typedef NS_ENUM(NSInteger, GWOperationErrorCode) {
    * recovery suggestion its text.  SourceChanged is the list of those
    * kept because they changed. */
   GWOperationErrorDeviceFlush,
-  GWOperationErrorSourceNotDeleted
+  GWOperationErrorSourceNotDeleted,
+  GWOperationErrorReadOnlyVolume /* S-OPS-012 */
 };
 
 /* The path an error is about, in the error's info. */

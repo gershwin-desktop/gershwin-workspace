@@ -42,6 +42,10 @@
  * administrator route, so nobody is asked (S-OPS-012). */
 @property (nonatomic, copy) NSArray *administratorCommand;
 
+/* Tells a read-only volume; GWPathIsOnReadOnlyVolume unless a test says
+ * otherwise (no test can mount one). */
+@property (nonatomic, copy) BOOL (^readOnlyVolume)(NSString *path);
+
 /* For tests: handle every move as one across volumes (copy, then remove). */
 @property (nonatomic) BOOL treatsMovesAsCrossVolume;
 
