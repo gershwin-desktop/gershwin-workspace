@@ -232,8 +232,9 @@ jobs:
         # (it has its own application and framework names): parity means
         # every check passes here (PLAN section 8, P8).
         run: |
-          pacman -S --noconfirm gdb
-          apt-get -y install gdb
+          # A hook of the package (loading kernel modules) fails in a
+          # container although gdb is installed.
+          pacman -S --noconfirm gdb || command -v gdb
           . /System/Library/Makefiles/GNUstep.sh
           make -C gershwin-workspace/rewrite install
           mkdir -p "$GITHUB_WORKSPACE/contract-logs-next"
@@ -379,6 +380,7 @@ jobs:
         # (it has its own application and framework names): parity means
         # every check passes here (PLAN section 8, P8).
         run: |
+          apt-get -y install gdb
           . /System/Library/Makefiles/GNUstep.sh
           make -C gershwin-workspace/rewrite install
           mkdir -p "$GITHUB_WORKSPACE/contract-logs-next"
