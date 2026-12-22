@@ -124,7 +124,6 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   GWSidebar *_sidebar;
   GWPreviewPane *_preview;
   GWCarouselView *_carousel;
-  NSString *_searchText;
   NSDate *_shownAt;
   BOOL _frameChanged;
   BOOL _positionsChanged;
@@ -645,17 +644,7 @@ static NSDictionary *SortKeyNames(void)
   if (arrangement >= 0) {
     items = GWSortedItems(items, (GWSortKey)arrangement, YES);
   }
-  if ([_searchText length] == 0) {
-    return items;
-  }
-  NSMutableArray *found = [NSMutableArray array];
-  for (GWItem *item in items) {
-    if ([item.displayName rangeOfString:_searchText options:NSCaseInsensitiveSearch].location !=
-        NSNotFound) {
-      [found addObject:item];
-    }
-  }
-  return found;
+  return items;
 }
 
 - (void)loadFolder:(NSString *)path selecting:(NSArray *)names
@@ -699,8 +688,6 @@ static NSDictionary *SortKeyNames(void)
                                         uniqueNumber:_state.uniqueNumber
                                             defaults:nil];
   _frameChanged = _positionsChanged = _listChanged = NO;
-  _searchText = nil;
-  [[_toolbar searchField] setStringValue:@""];
   [self loadFolder:path selecting:names];
   if (![[_history currentItem] isEqual:path]) {
     [_history addItem:path maxCount:20];
@@ -1372,21 +1359,32 @@ static NSDictionary *SortKeyNames(void)
 
 - (void)typeIntoSearchField:(NSString *)text
 {
-  [[_toolbar searchField] setStringValue:text];
+  NSTextField *field = [_toolbar searchField];
+  [field setStringValue:text];
+  /* As a user typing there, the field holds the keyboard. */
+  if ([field currentEditor] == nil) {
+    [[self window] makeFirstResponder:field];
+  }
   [self searchFieldChanged:text];
 }
 
+/* Typing in the field searches the folder, as File > Find does; it never
+ * filters the folder's own items in place (S-SRCH-001). */
 - (void)searchFieldChanged:(NSString *)text
 {
-  if ([_search isActive]) {
-    [_search fieldTextChanged:text];
-    return;
+  if (![_search isActive]) {
+    if ([text length] == 0) {
+      return;
+    }
+    [self beginSearch];
   }
-  _searchText = [text copy];
-  _collection.items = [self filteredItems];
-  [[self layout] reloadItems];
-  [self updateChrome];
-  [self touch];
+  [_search fieldTextChanged:text];
+}
+
+- (void)searchFieldCancelled
+{
+  [[_toolbar searchField] setStringValue:@""];
+  [self searchFieldChanged:@""];
 }
 
 #pragma mark - Collection owner
@@ -2259,6 +2257,15 @@ static NSDictionary *SortKeyNames(void)
 
 - (void)find:(id)sender
 {
+  NSTextField *field = [self beginSearch];
+  [field setStringValue:@""];
+  [[self window] makeFirstResponder:field];
+}
+
+/* A search of the shown folder, nothing to find yet; answers the field the
+ * user types into. */
+- (NSTextField *)beginSearch
+{
   if (_search == nil) {
     _search = [[GWSearchController alloc] initWithHost:self];
   }
@@ -2272,15 +2279,13 @@ static NSDictionary *SortKeyNames(void)
     [_search addBarField];
     field = _search.barField;
   }
-  [field setStringValue:@""];
-  _searchText = nil;
   /* Results show as a list with a Where column (S-SRCH-400). */
   NSMutableDictionary *columns = [_listLayout.columns mutableCopy] ?: [NSMutableDictionary dictionary];
   [columns setObject:@{ @"visible" : @YES, @"index" : @100 } forKey:@"where"];
   _listLayout.columns = columns;
   [self applyViewType:GWViewTypeList store:NO];
   [self searchDidChange];
-  [[self window] makeFirstResponder:field];
+  return field;
 }
 
 - (void)showSavedSearch:(GWSearchSpec *)spec title:(NSString *)title
@@ -2321,15 +2326,24 @@ static NSDictionary *SortKeyNames(void)
   if (![_search isActive]) {
     return;
   }
+  /* The keyboard goes back to the items from the search field, its cancel
+   * button or a toolbar button such as Back, so typing selects by name
+   * again (S-VIEW-318); a part of the window that holds it keeps it. */
+  NSView *content = [[self window] contentView];
+  id focus = [[self window] firstResponder];
+  BOOL refocus = [_search.barField currentEditor] != nil ||
+                 !([focus isKindOfClass:[NSView class]] && [focus isDescendantOf:content]);
   [_search end];
   _savedSearchPath = nil;
   [[_toolbar searchField] setStringValue:@""];
-  _searchText = nil;
   [[self window] setTitle:[self titleForPath:_path]];
   [self applyListOptions];
   _collection.items = [self filteredItems];
   [_collection selectItems:@[]];
   [self applyViewType:_viewTypeBeforeSearch ?: _viewType store:NO];
+  if (refocus && !_closing) {
+    [[self window] makeFirstResponder:[[self layout] documentView]];
+  }
   [self touch];
 }
 
@@ -2377,6 +2391,11 @@ static NSDictionary *SortKeyNames(void)
   }
   _closing = YES;
   [_toolbar endCustomizing];
+  /* The search field's editing ends while the field is there; the toolkit
+   * would end it while freeing the toolbar, after the field. */
+  if ([[_toolbar searchField] currentEditor] != nil) {
+    [[self window] makeFirstResponder:nil];
+  }
   /* While still mapped (S-VIEW-338). */
   [GWViewerEffects closeWindow:[self window] intoScreenRect:[self closeTarget]];
   [_effects stop];

@@ -33,3 +33,4 @@ t_SelectionPointer_OBJC_FILES += ../WTPClient.m
 t_FullScreen_OBJC_FILES += ../WTPClient.m
 t_HangingMount_OBJC_FILES += ../WTPClient.m
 t_ToolbarPaletteClose_OBJC_FILES += ../WTPClient.m
+t_SearchField_OBJC_FILES += ../WTPClient.m
