@@ -142,7 +142,23 @@ int main(void)
            ![[ShItemNamed(client, dn, @"wtp-clickdir") objectForKey:WTPItemSelected] boolValue],
        "S-DESK-004 the desktop still answers a click after the second window opened")
 
-  ShCloseViewersUnder(client, NSHomeDirectory());
+  /* Every folder window this file opened goes, whatever it shows: New
+   * Workspace Window shows the root of the system disk, not the home folder,
+   * and a window left behind would lie under the point a later file clicks
+   * on the Desktop. */
+  {
+    NSArray *now = ShWindowsOfKind(client, WTPKindViewer);
+    NSUInteger k;
+
+    for (k = 0; k < [now count]; k++) {
+      NSNumber *number = [[now objectAtIndex:k] objectForKey:WTPWindowNumber];
+
+      if (![before containsObject:number]) {
+        [client.app closeWindow:number];
+      }
+    }
+    [client waitUntilIdle:10.0];
+  }
   [fm removeItemAtPath:file error:NULL];
   [fm removeItemAtPath:dir error:NULL];
   END_SET("desktop icons answer clicks while a viewer is key")
