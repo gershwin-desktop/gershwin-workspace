@@ -452,7 +452,8 @@ Dock and the menu bar.
   in any menu, and closing the last window does not end Workspace: it runs
   for the whole session, as the old application does.  Test:
   Workspace/t_MainMenu.m (no Quit).
-  File: New Workspace Window (CN), New Folder (CSN) - Open (CO), Open With,
+  File: New Workspace Window (CN; it opens the root of the system disk in a
+  browsing icon window, as the old application does; Test: Keys/t_NewWindow.m), New Folder (CSN) - Open (CO), Open With,
   Open as Folder (CTO), Open in Terminal (CST), Print (CP), Close Window
   (CW) - Get Info (CI), Get Summary Info (CTI) - Compress, Duplicate (CD),
   Make Alias (CL), Show Original (CR), Look Inside (CY), Share - Move to

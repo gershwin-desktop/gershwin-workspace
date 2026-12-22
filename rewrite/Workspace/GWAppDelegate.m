@@ -461,7 +461,7 @@ static void CreateStandardFolders(void)
 
 - (void)newViewerWindow:(id)sender
 {
-  [self openFolderAtPath:NSHomeDirectory() newBrowser:YES];
+  [self openFolderAtPath:@"/" newBrowser:YES];
 }
 
 - (void)cycleWindows:(id)sender

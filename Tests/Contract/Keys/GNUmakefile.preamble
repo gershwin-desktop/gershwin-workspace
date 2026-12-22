@@ -10,3 +10,4 @@ ADDITIONAL_INCLUDE_DIRS += -I.. -I../Viewers -I../Shell
 t_KeyScript_OBJC_FILES += ../WTPClient.m
 t_KeyRules_OBJC_FILES += ../WTPClient.m
 t_KeyCommands_OBJC_FILES += ../WTPClient.m
+t_NewWindow_OBJC_FILES += ../WTPClient.m
