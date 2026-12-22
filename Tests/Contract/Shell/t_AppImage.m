@@ -101,6 +101,87 @@ static BOOL WaitWindow(NSString *search, BOOL present, NSTimeInterval timeout)
   return NO;
 }
 
+/* The application's modal question, if one is up (the test protocol
+ * answers inside a modal session); when gone is YES, waits instead for it
+ * to go, and answers nil once it has.  A press on a button happens after
+ * the answer to it is sent, so the panel goes a moment later. */
+static NSNumber *ModalWindow(WTPClient *c, BOOL gone, NSTimeInterval timeout)
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
+  NSNumber *found;
+
+  do
+    {
+      NSArray *all = WTPPlain([c.app windows]);
+      NSUInteger i;
+
+      found = nil;
+      for (i = 0; i < [all count] && found == nil; i++)
+        {
+          NSDictionary *d = [all objectAtIndex: i];
+
+          if ([[d objectForKey: WTPWindowModal] boolValue])
+            {
+              found = [d objectForKey: WTPWindowNumber];
+            }
+        }
+      if ((found == nil) == gone)
+        {
+          return found;
+        }
+      [NSThread sleepForTimeInterval: 0.2];
+    }
+  while ([deadline timeIntervalSinceNow] > 0);
+  return found;
+}
+
+/* The numbers of the panels the application shows. */
+static NSSet *PanelNumbers(WTPClient *c)
+{
+  NSArray *panels = ShWindowsOfKind(c, WTPKindPanel);
+  NSMutableSet *out = [NSMutableSet set];
+  NSUInteger i;
+
+  for (i = 0; i < [panels count]; i++)
+    {
+      [out addObject: [[panels objectAtIndex: i] objectForKey: WTPWindowNumber]];
+    }
+  return out;
+}
+
+/* Closes the panels that were not up before the test (the old application
+ * opens its View Options panel for a view option set through the protocol;
+ * left open, it would change the menus later tests read), and answers
+ * whether none is left. */
+static BOOL ClosePanelsNotIn(WTPClient *c, NSSet *before)
+{
+  NSMutableSet *left = [NSMutableSet set];
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 5.0];
+  NSEnumerator *e;
+  NSNumber *p;
+
+  [left setSet: PanelNumbers(c)];
+  [left minusSet: before];
+  e = [left objectEnumerator];
+  while ((p = [e nextObject]) != nil)
+    {
+      [c.app closeWindow: p];
+    }
+  [c waitUntilIdle: 10.0];
+  do
+    {
+      [left setSet: PanelNumbers(c)];
+      [left minusSet: before];
+      if ([left count] == 0)
+        {
+          return YES;
+        }
+      [NSThread sleepForTimeInterval: 0.2];
+    }
+  while ([deadline timeIntervalSinceNow] > 0);
+  return NO;
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -113,6 +194,9 @@ int main(void)
     NSData *image;
     NSNumber *n;
     double share;
+    NSNumber *question;
+    NSSet *panels;
+    NSString *viewType;
 
     client = [WTPClient connectWithTimeout: 3.0];
     if (client == nil)
@@ -120,6 +204,7 @@ int main(void)
         SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
       }
     [client waitUntilIdle: 20.0];
+    panels = PanelNumbers(client);
     height = [[[ShX(@"getdisplaygeometry") componentsSeparatedByString: @" "] lastObject] intValue];
     program = [ShSh(@"command -v xclock", NULL)
                  stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -151,16 +236,20 @@ int main(void)
     [client waitUntilIdle: 10.0];
     w = ShViewerFor(client, root, 5.0);
     n = [w objectForKey: WTPWindowNumber];
+    viewType = [w objectForKey: WTPWindowViewType];
     [client.app setViewType: WTPViewTypeIcon ofWindow: n];
     [client.app selectItems: [NSArray array] inWindow: n];
     [client waitUntilIdle: 10.0];
 
     share = MagentaShareWhenRead(client, n, @"wtpai-tool.AppImage", @"icon-tool");
-    PASS(share > 0.25,
-         "S-LOOK-411 the icon view shows the AppImage's own icon (%.2f of the icon is its colour)",
-         share)
+    /* The old application reads the icon with an outside tool that a
+     * system may lack, so for it these are hopes. */
+    WTP_PASS_FIXED(share > 0.25, "S-LOOK-411",
+                   "the icon view shows the AppImage's own icon (%.2f of the icon is its colour)",
+                   share);
     share = MagentaShareWhenRead(client, n, @"wtpai-bare.AppImage", @"icon-bare");
-    PASS(share > 0.25, "S-LOOK-411 without the executable bit it shows its icon too (%.2f)", share)
+    WTP_PASS_FIXED(share > 0.25, "S-LOOK-411",
+                   "without the executable bit it shows its icon too (%.2f)", share);
 
     [client.app setViewType: WTPViewTypeList ofWindow: n];
     [client waitUntilIdle: 10.0];
@@ -217,7 +306,8 @@ int main(void)
           [NSThread sleepForTimeInterval: 0.3];
         }
       share = dn != nil ? MagentaShareWhenRead(client, dn, @"wtpai-desk.AppImage", @"desk") : -1;
-      PASS(share > 0.25, "S-LOOK-411 the desktop shows the AppImage's own icon (%.2f)", share)
+      WTP_PASS_FIXED(share > 0.25, "S-LOOK-411",
+                     "the desktop shows the AppImage's own icon (%.2f)", share);
       [fm removeItemAtPath: desk error: NULL];
       [client.app openFolder: root newBrowser: YES];
       [client waitUntilIdle: 10.0];
@@ -245,13 +335,32 @@ int main(void)
     ShSetReplyTimeout(client, 60.0);
     PASS(ShViewerFor(client, bare, 1.0) == nil,
          "a double click on an AppImage without the executable bit opens no folder of it")
-    ShX(@"key Escape");
-    [NSThread sleepForTimeInterval: 1.0];
+    /* Either application may ask about the file; a question left open
+     * would hold the application for every later test, so it is answered
+     * with Cancel. */
+    question = ModalWindow(client, NO, 3.0);
+    if (question != nil)
+      {
+        NS_DURING
+          [client.app pressButton: @"Cancel" inWindow: question];
+        NS_HANDLER
+        NS_ENDHANDLER
+      }
+    PASS(ModalWindow(client, YES, 10.0) == nil, "a question about it is answered and closes (%s)",
+         question != nil ? "asked" : "none");
     PASS([client waitUntilIdle: 20.0] && [fm fileExistsAtPath: bare],
          "the application still answers after it and the file is still there")
     ShSh(@"pkill -u $(id -u) -f 'wtpai-bare[.]AppImage'", NULL);
 
+    /* The view the folder window had at first, so a view this test chose
+     * is not what the next window starts with. */
+    if (viewType != nil)
+      {
+        [client.app setViewType: viewType ofWindow: n];
+        [client waitUntilIdle: 10.0];
+      }
     ShCloseViewersUnder(client, root);
+    PASS(ClosePanelsNotIn(client, panels), "the panels the test opened are closed again")
     [fm removeItemAtPath: root error: NULL];
   END_SET("S-LOOK-411 an AppImage shows its own icon")
 
