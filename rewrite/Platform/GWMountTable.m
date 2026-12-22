@@ -206,6 +206,16 @@ BOOL GWIsPseudoFileSystem(NSString *type)
   return type == nil || [pseudo containsObject:type];
 }
 
+static BOOL IsNetworkFileSystemType(NSString *type)
+{
+  static NSSet *networkTypes;
+  if (networkTypes == nil) {
+    networkTypes = [NSSet setWithObjects:@"nfs", @"nfs4", @"cifs", @"smbfs", @"smb3", @"afpfs",
+                                         @"davfs", @"9p", @"ncpfs", nil];
+  }
+  return [networkTypes containsObject:type];
+}
+
 GWMountEntry *GWMountEntryOwningPath(NSString *path, NSArray *entries)
 {
   GWMountEntry *best = nil;
@@ -223,6 +233,32 @@ GWMountEntry *GWMountEntryOwningPath(NSString *path, NSArray *entries)
     }
   }
   return best;
+}
+
+NSString *GWStallingMountPointOfPath(NSString *path)
+{
+  static NSArray *entries;
+  static NSDate *readAt;
+  NSArray *table;
+
+  /* Asked before many file system calls, so the table is read at most once
+   * a second; a share mounted within that second is guarded a moment
+   * later. */
+  @synchronized([GWMountEntry class]) {
+    if (entries == nil || readAt == nil || [readAt timeIntervalSinceNow] < -1.0) {
+      entries = [GWMountEntry currentEntries];
+      readAt = [NSDate date];
+    }
+    table = entries;
+  }
+  GWMountEntry *entry = GWMountEntryOwningPath(path, table);
+  /* Any FUSE program can stop answering, whatever it serves; so can a
+   * network file system the kernel speaks itself. */
+  if (entry == nil || [[entry mountPoint] isEqual:@"/"] ||
+      ([entry fuseProgram] == nil && !IsNetworkFileSystemType([entry fileSystemType]))) {
+    return nil;
+  }
+  return [entry mountPoint];
 }
 
 NSString *GWFileSystemTypeOfPath(NSString *path)
@@ -647,14 +683,12 @@ static void readLabelDirectory(NSString *directory, NSMutableDictionary *labels)
 
 - (GWVolume *)volumeFromEntry:(GWMountEntry *)entry
 {
-  static NSSet *networkTypes, *imagePrograms;
+  static NSSet *imagePrograms;
   GWVolume *volume = [[GWVolume alloc] init];
   NSString *program = [entry fuseProgram];
   NSString *type = [entry fileSystemType];
 
-  if (networkTypes == nil) {
-    networkTypes = [NSSet setWithObjects:@"nfs", @"nfs4", @"cifs", @"smbfs", @"smb3", @"afpfs",
-                                         @"davfs", @"9p", @"ncpfs", nil];
+  if (imagePrograms == nil) {
     imagePrograms =
         [NSSet setWithObjects:@"fuseiso", @"darling-dmg", @"apfs-fuse", @"squashfuse", nil];
   }
@@ -670,7 +704,7 @@ static void readLabelDirectory(NSString *directory, NSMutableDictionary *labels)
     [volume setKind:GWVolumeKindImage];
     [volume setRemovable:YES];
   }
-  else if ([program length] > 0 || [networkTypes containsObject:type]) {
+  else if ([program length] > 0 || IsNetworkFileSystemType(type)) {
     /* A FUSE mount that names no program (ntfs-3g shows as plain fuseblk)
      * is a disk, not a share. */
     [volume setKind:GWVolumeKindNetwork];

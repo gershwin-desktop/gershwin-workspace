@@ -7,6 +7,7 @@
 #import "GWDSStore.h"
 #import "GWHiddenPolicy.h"
 #import "GWItemInfo.h"
+#import "GWStallGuard.h"
 
 #include <sys/mount.h>
 #include <sys/param.h>
@@ -241,12 +242,50 @@ static NSString *FileSystemTypeOfPath(NSString *path)
                   uniqueNumber:(NSUInteger)number
                       defaults:(NSUserDefaults *)defaults
 {
+  if (![GWStallGuard mayStallAtPath:path]) {
+    return [self initReadingFolder:path spatial:spatial uniqueNumber:number defaults:defaults];
+  }
+  /* Reading resolves the path and reads the folder's stores, which waits
+   * for a share that does not answer.  The state is read whole on the
+   * guard's thread, where nothing else sees it until it is done. */
+  GWFolderViewState *read = nil;
+  NSUserDefaults *chosen = defaults;
+  if ([GWStallGuard
+          performWork:^id {
+            return [[GWFolderViewState alloc] initReadingFolder:path
+                                                        spatial:spatial
+                                                   uniqueNumber:number
+                                                       defaults:chosen];
+          }
+              forPath:path
+               result:&read
+                 late:nil] &&
+      read != nil) {
+    return read;
+  }
+  self = [self initFolder:[path stringByStandardizingPath]
+                  spatial:spatial
+             uniqueNumber:number
+                 defaults:defaults];
+  if (self != nil) {
+    _folderUnread = YES;
+    [self readRemainder];
+  }
+  return self;
+}
+
+/* The defaults alone, before anything is read. */
+- (instancetype)initFolder:(NSString *)path
+                   spatial:(BOOL)spatial
+              uniqueNumber:(NSUInteger)number
+                  defaults:(NSUserDefaults *)defaults
+{
   self = [super init];
   if (self == nil) {
     return nil;
   }
   _uniqueNumber = number;
-  _path = [[[path stringByStandardizingPath] stringByResolvingSymlinksInPath] copy];
+  _path = [path copy];
   _spatial = spatial;
   _defaults = defaults ?: [NSUserDefaults standardUserDefaults];
   _values = [NSMutableDictionary dictionary];
@@ -256,6 +295,22 @@ static NSString *FileSystemTypeOfPath(NSString *path)
     [_values setObject:[DefaultRecord(code) mutableCopy] forKey:code];
     [_changedKeys setObject:[NSMutableSet set] forKey:code];
     [_storedKeys setObject:[NSMutableSet set] forKey:code];
+  }
+  _positions = [NSMutableDictionary dictionary];
+  return self;
+}
+
+- (instancetype)initReadingFolder:(NSString *)path
+                          spatial:(BOOL)spatial
+                     uniqueNumber:(NSUInteger)number
+                         defaults:(NSUserDefaults *)defaults
+{
+  self = [self initFolder:[[path stringByStandardizingPath] stringByResolvingSymlinksInPath]
+                  spatial:spatial
+             uniqueNumber:number
+                 defaults:defaults];
+  if (self == nil) {
+    return nil;
   }
   [self readRecords];
   [self readPositions];
@@ -727,7 +782,10 @@ static NSString *FileSystemTypeOfPath(NSString *path)
 
 - (void)saveWithBarSnapshot:(NSDictionary *)bars
 {
-  if ([self recordsChanged] && [self saveRecordsWithBars:bars ?: @{}]) {
+  /* A share that does not answer keeps what changed for a later save; one
+   * never read must not get the defaults written over what it stores. */
+  BOOL folderReachable = !_folderUnread && ![GWStallGuard isStalledAtPath:_path];
+  if (folderReachable && [self recordsChanged] && [self saveRecordsWithBars:bars ?: @{}]) {
     for (NSString *code in RecordCodes()) {
       [[_changedKeys objectForKey:code] removeAllObjects];
     }
@@ -735,7 +793,7 @@ static NSString *FileSystemTypeOfPath(NSString *path)
     _viewStyleChanged = NO;
     _dropViewStyle = NO;
   }
-  if (_positionsChanged) {
+  if (folderReachable && _positionsChanged) {
     [self savePositions];
     _positionsChanged = NO;
   }

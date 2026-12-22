@@ -33,6 +33,8 @@
 #import "GWTrashFlight.h"
 #import "GWViewerEffects.h"
 #import "GWViewerWindowRules.h"
+#import <GWCore/GWStallGuard.h>
+#import <GWPlatform/GWVolumes.h>
 #import <GWPlatform/GWWindowServer.h>
 
 #include <unistd.h>
@@ -89,6 +91,11 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 
 - (void)applicationWillFinishLaunching:(NSNotification *)note
 {
+  /* First of all: everything below may look at a folder on a share that
+   * has stopped answering, which must not freeze the application. */
+  [GWStallGuard setVolumeResolver:^NSString *(NSString *path) {
+    return GWStallingMountPointOfPath(path);
+  }];
   /* Trash requests of other processes (S-OPS-603).  Served before anything
    * asks NSWorkspace: until this process serves the workspace name,
    * NSWorkspace looks for another workspace application, starts one and

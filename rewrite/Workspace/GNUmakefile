@@ -98,6 +98,12 @@ ADDITIONAL_GUI_LIBS += -lGWCore -lGWCoreServices -lpng
 # The desktop and the Dock reach the window system through GWPlatform.
 ADDITIONAL_LIB_DIRS += -L../Platform/GWPlatform.framework/Versions/Current
 ADDITIONAL_GUI_LIBS += -lGWPlatform
+# The tree's frameworks must win over installed ones, whose directory
+# gnustep-make puts on the link line before ADDITIONAL_LIB_DIRS: a symbol
+# the tree added would not be found in an older install.
+ADDITIONAL_LDFLAGS += -L../Core/GWCore.framework/Versions/Current \
+	-L../CoreServices/GWCoreServices.framework/Versions/Current \
+	-L../Platform/GWPlatform.framework/Versions/Current
 
 include $(GNUSTEP_MAKEFILES)/application.make
 

@@ -66,6 +66,12 @@ BOOL GWMountPointIsOfAnotherUser(NSString *mountPoint, NSString *user);
  * of path, from one read of the table. */
 GWMountEntry *GWMountEntryOwningPath(NSString *path, NSArray *entries);
 
+/* The mount point of the volume holding path when that volume can stop
+ * answering (a FUSE mount, a network file system), else nil; for
+ * GWStallGuard.  Judged from the mount table alone, read at most once a
+ * second; path is taken as written, never examined. */
+NSString *GWStallingMountPointOfPath(NSString *path);
+
 /* S-PLAT-603: the file system type of path as the system names it (a name
  * on the BSDs, from the magic number on Linux); nil when unknown. */
 NSString *GWFileSystemTypeOfPath(NSString *path);

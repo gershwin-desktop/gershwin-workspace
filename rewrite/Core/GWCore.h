@@ -28,6 +28,7 @@
 #import <GWCore/GWSelection.h>
 #import <GWCore/GWSettings.h>
 #import <GWCore/GWSort.h>
+#import <GWCore/GWStallGuard.h>
 #import <GWCore/GWThumbnailStore.h>
 #import <GWCore/GWTrash.h>
 #import <GWCore/GWUndoStack.h>

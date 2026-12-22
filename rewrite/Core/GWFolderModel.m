@@ -12,6 +12,7 @@
 #import "GWItemPrivate.h"
 #import "GWPollingChangeSource.h"
 #import "GWSettings.h"
+#import "GWStallGuard.h"
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -78,6 +79,18 @@ static BOOL FolderIsWritable(NSString *path)
   return access([path fileSystemRepresentation], W_OK) == 0;
 }
 
+/* Everything a listing reads from the folder: the entries (NSNull when it
+ * cannot be read), the names it hides, whether it is writable and whether
+ * it takes items.  One unit, so it can be read on any thread. */
+static NSArray *ReadFolder(NSString *path)
+{
+  NSArray *entries = [GWFolderListing itemsInFolder:path];
+  return @[
+    entries ?: [NSNull null], [GWFolderListing hiddenNamesInFolder:path] ?: [NSSet set],
+    @(FolderIsWritable(path)), @(GWFolderTakesItems(path))
+  ];
+}
+
 @interface GWFolderModel ()
 - (void)folderUnreadable;
 @end
@@ -109,6 +122,9 @@ static BOOL FolderIsWritable(NSString *path)
    * yet: the first observer of a model just made needs no second listing
    * of what may be tens of thousands of entries. */
   BOOL _listedThisTurn;
+  /* The folder's volume did not answer (GWStallGuard): the model shows
+   * what it had, and lists and watches again once the volume answers. */
+  BOOL _awaitingVolume;
 }
 
 /* Listings still being read, and reports still waiting out their
@@ -207,6 +223,7 @@ static BOOL AgeingScheduled;
 
 - (void)dealloc
 {
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
   [self stopWatching];
 }
 
@@ -246,6 +263,14 @@ static BOOL AgeingScheduled;
 - (void)startWatching
 {
   if (_watchToken != nil || _vanished) {
+    return;
+  }
+  /* Registering a watch looks the folder up, which waits on a volume that
+   * does not answer; the watch starts once it does. */
+  BOOL known = YES;
+  GWGuardedFileExists(_path, NULL, &known);
+  if (!known) {
+    [self awaitVolume];
     return;
   }
   __weak GWFolderModel *weakSelf = self;
@@ -337,10 +362,10 @@ static BOOL AgeingScheduled;
   @autoreleasepool {
     NSString *path = [job objectAtIndex:0];
     NSDate *started = [NSDate date];
-    NSArray *entries = [GWFolderListing itemsInFolder:path];
+    NSArray *read = ReadFolder(path);
     NSArray *result = @[
-      [job objectAtIndex:1], entries ?: [NSNull null], [GWFolderListing hiddenNamesInFolder:path],
-      @(FolderIsWritable(path)), @(GWFolderTakesItems(path)), started
+      [job objectAtIndex:1], [read objectAtIndex:0], [read objectAtIndex:1], [read objectAtIndex:2],
+      [read objectAtIndex:3], started
     ];
     [self performSelectorOnMainThread:@selector(finishListing:) withObject:result waitUntilDone:NO];
   }
@@ -374,11 +399,16 @@ static BOOL AgeingScheduled;
 - (void)loadSilently
 {
   _listedAt = [NSDate date];
-  NSArray *entries = [GWFolderListing itemsInFolder:_path];
-  _folderHiddenNames = [GWFolderListing hiddenNamesInFolder:_path];
-  _entries = entries ?: @[];
-  _writable = FolderIsWritable(_path);
-  _takesItems = GWFolderTakesItems(_path);
+  NSArray *read = [self readFolder];
+  _entries = @[];
+  _folderHiddenNames = [NSSet set];
+  if (read != nil) {
+    id entries = [read objectAtIndex:0];
+    _entries = entries == [NSNull null] ? @[] : entries;
+    _folderHiddenNames = [read objectAtIndex:1];
+    _writable = [[read objectAtIndex:2] boolValue];
+    _takesItems = [[read objectAtIndex:3] boolValue];
+  }
   NSArray *sorted = GWSortedItems([self shownEntries], _sortKey, _ascending);
   [self installItems:sorted];
   _listedThisTurn = YES;
@@ -435,12 +465,61 @@ static BOOL AgeingScheduled;
   /* (T-036) A listing read now makes one still in flight stale. */
   _generation++;
   NSDate *started = [NSDate date];
-  NSArray *entries = [GWFolderListing itemsInFolder:_path];
-  _writable = FolderIsWritable(_path);
-  _takesItems = GWFolderTakesItems(_path);
-  [self applyEntries:entries ?: (id)[NSNull null]
-         hiddenNames:[GWFolderListing hiddenNamesInFolder:_path]
-            listedAt:started];
+  NSArray *read = [self readFolder];
+  if (read == nil) {
+    return;
+  }
+  _writable = [[read objectAtIndex:2] boolValue];
+  _takesItems = [[read objectAtIndex:3] boolValue];
+  [self applyEntries:[read objectAtIndex:0] hiddenNames:[read objectAtIndex:1] listedAt:started];
+}
+
+/* ReadFolder on the main thread, or nil when the folder's volume does not
+ * answer: then the model waits for it rather than the application. */
+- (NSArray *)readFolder
+{
+  NSString *path = _path;
+  NSArray *read = nil;
+  if (![GWStallGuard
+          performWork:^id {
+            return ReadFolder(path);
+          }
+              forPath:path
+               result:&read
+                 late:nil]) {
+    [self awaitVolume];
+    return nil;
+  }
+  return read;
+}
+
+- (void)awaitVolume
+{
+  if (_awaitingVolume) {
+    return;
+  }
+  _awaitingVolume = YES;
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(volumeRecovered:)
+                                               name:GWStallGuardVolumeDidRecoverNotification
+                                             object:nil];
+}
+
+/* The volume answers again: what was missed is listed off the main thread,
+ * as a watcher's report would be, and the watch starts. */
+- (void)volumeRecovered:(NSNotification *)note
+{
+  if (!_awaitingVolume || [GWStallGuard isStalledAtPath:_path]) {
+    return;
+  }
+  _awaitingVolume = NO;
+  [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                  name:GWStallGuardVolumeDidRecoverNotification
+                                                object:nil];
+  if ([[self liveObservers] count] > 0) {
+    [self startWatching];
+  }
+  [self sourceReported:nil];
 }
 
 /* entries is NSNull when the folder could not be read. */

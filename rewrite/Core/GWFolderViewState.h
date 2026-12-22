@@ -37,6 +37,12 @@ extern NSString *const GWViewRecordList;   /* lsvp */
                       defaults:(NSUserDefaults *)defaults;
 @property (nonatomic, readonly) NSUInteger uniqueNumber;
 
+/* YES when the folder is on a share that did not answer while the state
+ * was read (GWStallGuard): the state holds the defaults and what the user
+ * defaults keep, and saving never writes into the folder, which would
+ * replace what it stores with those defaults. */
+@property (nonatomic, readonly) BOOL folderUnread;
+
 @property (nonatomic, readonly, copy) NSString *path;
 @property (nonatomic, readonly) BOOL spatial;
 
