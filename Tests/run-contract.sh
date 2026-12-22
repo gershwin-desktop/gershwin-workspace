@@ -200,7 +200,7 @@ else
     xpid=$!
     # Ours only when its lock names our process: another run's server on
     # the same number would answer the connection check too.
-    mine() { [ "$(tr -d ' ' </tmp/.X$num-lock 2>/dev/null)" = "$xpid" ]; }
+    mine() { [ "$(tr -d ' ' 2>/dev/null </tmp/.X$num-lock)" = "$xpid" ]; }
     up() { kill -0 $xpid 2>/dev/null && mine && xrandr -d :$num >/dev/null 2>&1; }
     gone() { ! kill -0 $xpid 2>/dev/null; }
     started() { up || gone; }
