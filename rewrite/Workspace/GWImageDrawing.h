@@ -32,6 +32,27 @@ static inline void GWDrawImageUpright(NSImage *image, NSRect rect, CGFloat fract
   GWDrawImage(image, rect, NSZeroRect, NSCompositeSourceOver, fraction);
 }
 
+/* A disclosure triangle centred in rect, pointing right when closed and down when open: the
+ * one look of the list's and the column view's "there is more inside". */
+static inline void GWDrawDisclosureTriangle(BOOL open, NSRect rect, NSColor *color)
+{
+  CGFloat cx = NSMidX(rect), cy = NSMidY(rect);
+  NSBezierPath *triangle = [NSBezierPath bezierPath];
+  if (open) {
+    [triangle moveToPoint:NSMakePoint(cx - 4, cy - 2)];
+    [triangle lineToPoint:NSMakePoint(cx + 4, cy - 2)];
+    [triangle lineToPoint:NSMakePoint(cx, cy + 3)];
+  }
+  else {
+    [triangle moveToPoint:NSMakePoint(cx - 2, cy - 4)];
+    [triangle lineToPoint:NSMakePoint(cx + 3, cy)];
+    [triangle lineToPoint:NSMakePoint(cx - 2, cy + 4)];
+  }
+  [triangle closePath];
+  [color set];
+  [triangle fill];
+}
+
 /* The pixels of what draw puts into a transparent square or rectangle of size (in the
  * coordinates of a view that is not flipped), row 0 at the top.  A bitmap is drawn through an
  * image's focus: GNUstep's backend has no bitmap context, so a context made for a bitmap

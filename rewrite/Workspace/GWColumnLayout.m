@@ -362,7 +362,10 @@ static const CGFloat ListIconSize = 16;
                                               _columnWidth - iconSpace - 28, NSHeight(r))
                     withAttributes:attributes];
       if (item.kind == GWItemKindFolder) {
-        [@">" drawAtPoint:NSMakePoint(NSMaxX(r) - 12, NSMinY(r) + 2) withAttributes:plain];
+        GWDrawDisclosureTriangle(NO, NSMakeRect(NSMaxX(r) - 18, NSMinY(r), 12, NSHeight(r)),
+                                 highlighted && active && c == _current
+                                     ? [NSColor selectedTextColor]
+                                     : [NSColor darkGrayColor]);
       }
     }
   }

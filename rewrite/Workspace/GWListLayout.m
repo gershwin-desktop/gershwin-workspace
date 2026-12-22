@@ -906,22 +906,9 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
 /* A classic filled triangle: pointing right when folded, down when open. */
 - (void)drawTriangleOpen:(BOOL)open inRect:(NSRect)rect selected:(BOOL)selected
 {
-  CGFloat cx = NSMidX(rect), cy = NSMidY(rect);
-  NSBezierPath *triangle = [NSBezierPath bezierPath];
-  if (open) {
-    [triangle moveToPoint:NSMakePoint(cx - 4, cy - 2)];
-    [triangle lineToPoint:NSMakePoint(cx + 4, cy - 2)];
-    [triangle lineToPoint:NSMakePoint(cx, cy + 3)];
-  }
-  else {
-    [triangle moveToPoint:NSMakePoint(cx - 2, cy - 4)];
-    [triangle lineToPoint:NSMakePoint(cx + 3, cy)];
-    [triangle lineToPoint:NSMakePoint(cx - 2, cy + 4)];
-  }
-  [triangle closePath];
-  [(selected && [[self window] isKeyWindow] ? GWSelectionTextColor(YES) : [NSColor darkGrayColor])
-      set];
-  [triangle fill];
+  GWDrawDisclosureTriangle(open, rect,
+                           selected && [[self window] isKeyWindow] ? GWSelectionTextColor(YES)
+                                                                   : [NSColor darkGrayColor]);
 }
 
 /* Theme header cells, the sort column highlighted with its arrow, the

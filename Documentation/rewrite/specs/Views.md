@@ -738,6 +738,7 @@ global, not per folder (E30).
 - **S-VIEW-201** Each column shows one folder, selected item highlighted;
   selecting a folder opens its contents in the next column, selecting a single
   file shows its preview column, and several selected files show no preview.
+  A folder's row ends in a disclosure triangle, the same shape as the list's.
   Cards: Q-A-0213.  Test: Items/t_NeedsWTP.m (needs column query).
 - **S-VIEW-202** A column is 205 wide by default and widths are whole points,
   never below 100.  Columns do not stretch to fill the view; empty columns

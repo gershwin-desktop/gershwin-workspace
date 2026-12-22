@@ -337,6 +337,31 @@ int main(void)
            [browser itemInDirection:GWDirectionLeft from:nil] == nil,
        "S-CORE-066: with nothing selected Right and Down start at the top, Up at the end");
   PASS([browser escapeKeepsSelection], "S-VIEW-216 Escape leaves the selection of a column view");
+
+  {
+    /* The folder row ends in a filled disclosure triangle, not a ">" sign. */
+    NSRect row = [browser rectOfPart:GWItemPartWhole forItem:subItem];
+    NSWindow *host = [[NSWindow alloc] initWithContentRect:[browser frame]
+                                                 styleMask:NSBorderlessWindowMask
+                                                   backing:NSBackingStoreBuffered
+                                                     defer:NO];
+    [host setContentView:browser];
+    [host orderFront:nil];
+    [browser lockFocus];
+    [browser drawRect:[browser bounds]];
+    NSBitmapImageRep *rep =
+        [[[NSBitmapImageRep alloc] initWithFocusedViewRect:[browser bounds]] autorelease];
+    [browser unlockFocus];
+    NSColor *mid = [[rep colorAtX:(NSInteger)(browser.columnWidth - 13) y:(NSInteger)NSMidY(row)]
+        colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+    NSColor *back = [[rep colorAtX:(NSInteger)(browser.columnWidth - 40) y:(NSInteger)NSMidY(row)]
+        colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+    PASS(fabs([mid redComponent] - [back redComponent]) > 0.3,
+         "S-VIEW-201 a folder row ends in a filled triangle (%g against %g)",
+         (double)[mid redComponent], (double)[back redComponent]);
+    [host orderOut:nil];
+    [host setContentView:nil];
+  }
   END_SET("S-VIEW-214 a selected folder gets its own column, a file its preview")
 
   START_SET("S-LOOK-202 the preview column shows the content picture of a text, the icon otherwise")
