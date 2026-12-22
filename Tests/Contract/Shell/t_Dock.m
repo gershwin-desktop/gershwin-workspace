@@ -120,6 +120,32 @@ static BOOL WaitGone(WTPClient *c, NSString *prefix, NSTimeInterval timeout)
   return NO;
 }
 
+/* The saved settings once they have stopped changing.  The application
+ * writes changed settings at its own pace, some seconds after the step that
+ * changed them (the old one more than ten seconds later), so a write left
+ * over from earlier steps can land at any time unless the file has been
+ * quiet for a while first. */
+static NSData *SettledSettings(NSTimeInterval quiet, NSTimeInterval timeout)
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
+  NSData *last = [NSData dataWithContentsOfFile: PlistPath()];
+  NSDate *since = [NSDate date];
+
+  while ([since timeIntervalSinceNow] > -quiet && [deadline timeIntervalSinceNow] > 0)
+    {
+      NSData *now;
+
+      [NSThread sleepForTimeInterval: 0.25];
+      now = [NSData dataWithContentsOfFile: PlistPath()];
+      if (!((now == nil && last == nil) || [now isEqualToData: last]))
+        {
+          last = now;
+          since = [NSDate date];
+        }
+    }
+  return last;
+}
+
 /* Names in the saved list of kept applications, in saved order. */
 static NSArray *SavedApps(void)
 {
@@ -202,7 +228,7 @@ int main(void)
     /* Q-B-0135, Q-B-0136, Q-B-0137: settings earlier steps changed are on
      * disk once the application is idle. */
     [client waitUntilIdle: 10.0];
-    before = [NSData dataWithContentsOfFile: PlistPath()];
+    before = SettledSettings(20.0, 45.0);
     {
       NSDictionary *tile = [tiles objectAtIndex: 0];
       NSRect r = FrameOf(tile, WTPTileFrame);
