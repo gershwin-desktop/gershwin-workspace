@@ -663,7 +663,11 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   "Zero bytes" for none, like an empty count, bytes below 1000, then KB
   without a fraction, MB and larger with one decimal when below 10 and not
   .0 ("4 KB", "1 MB", "5.5 MB" with the language's decimal separator)
-  (E23).  Cards: none.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m`.
+  (E23).  KB are rounded, so one 4096 byte block reads "4 KB".  The list's
+  Size column and a folder's calculated size use the space taken (disk
+  blocks); sorting files by size uses their length, as the old app does.
+  Cards: none.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m`,
+  `t_ListSupport.m`; Viewers/t_ListParity.m, Items/t_FolderModel.m.
 - **S-VIEW-122** A folder's size is "--" until sizes are calculated, except
   packages, which are sized as one thing at once.  With Calculate All Sizes
   on, the size of a folder is the space of everything below it, symbolic

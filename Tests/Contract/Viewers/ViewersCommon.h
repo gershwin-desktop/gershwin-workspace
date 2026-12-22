@@ -211,6 +211,25 @@ static inline void VCloseAllUnder(WTPClient *c, NSString *root)
   [c waitUntilIdle: 20.0];
 }
 
+/* The Size column's text for the space files of the given paths take: their
+ * disk blocks in rounded KB, at least one block, under 1 MB (S-VIEW-121). */
+static inline NSString *VSpaceText(NSArray *paths)
+{
+  unsigned long long total = 0;
+  NSUInteger i;
+
+  for (i = 0; i < [paths count]; i++)
+    {
+      struct stat st;
+
+      if (lstat([[paths objectAtIndex: i] fileSystemRepresentation], &st) == 0)
+        {
+          total += (unsigned long long)st.st_blocks * 512;
+        }
+    }
+  return [NSString stringWithFormat: @"%.0f KB", (double)((total + 500) / 1000)];
+}
+
 static inline NSData *VRead(NSString *path)
 {
   return [NSData dataWithContentsOfFile: path];

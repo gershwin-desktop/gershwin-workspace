@@ -207,7 +207,7 @@ NSString *GWSizeText(unsigned long long bytes)
     return bytes == 1 ? @"1 byte" : [NSString stringWithFormat:@"%llu bytes", bytes];
   }
   if (bytes < 1000000) {
-    return [NSString stringWithFormat:@"%.0f KB", ceil(bytes / 1000.0)];
+    return [NSString stringWithFormat:@"%.0f KB", round(bytes / 1000.0)];
   }
   NSArray *units = @[ @"MB", @"GB", @"TB", @"PB" ];
   double value = bytes / 1e6;

@@ -433,7 +433,7 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   }
   if ([column isEqualToString:@"size"]) {
     if (item.kind != GWItemKindFolder) {
-      return GWSizeText(item.size);
+      return GWSizeText(item.spaceTaken);
     }
     /* "--" until calculated; packages are sized as one thing (S-VIEW-122). */
     NSNumber *size = [_folderSizes objectForKey:item.path];

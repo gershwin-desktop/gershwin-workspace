@@ -174,6 +174,12 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
   return (unsigned long long)_stat.st_size;
 }
 
+- (unsigned long long)spaceTaken
+{
+  [self loadAttributes];
+  return (unsigned long long)_stat.st_blocks * 512;
+}
+
 - (NSDate *)modificationDate
 {
   [self loadAttributes];

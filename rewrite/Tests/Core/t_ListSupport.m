@@ -16,6 +16,13 @@
 #include <sys/stat.h>
 #include <utime.h>
 
+static unsigned long long Space(NSString *path)
+{
+  struct stat st;
+  lstat([path fileSystemRepresentation], &st);
+  return (unsigned long long)st.st_blocks * 512;
+}
+
 static NSArray *Sorted(NSArray *names, NSString *folder, NSDictionary *sizes)
 {
   NSMutableArray *items = [NSMutableArray array];
@@ -42,7 +49,11 @@ int main(void)
             [[tree stringByAppendingPathComponent:@"link"] fileSystemRepresentation]);
     struct stat st;
     lstat([[tree stringByAppendingPathComponent:@"link"] fileSystemRepresentation], &st);
-    expected = 3500 + (unsigned long long)st.st_size;
+    /* The space the files take (S-VIEW-121), not their length. */
+    expected =
+        Space([tree stringByAppendingPathComponent:@"a"]) +
+        Space([[tree stringByAppendingPathComponent:@"sub"] stringByAppendingPathComponent:@"b"]) +
+        (unsigned long long)st.st_blocks * 512;
     PASS(GWFolderSpace([tree fileSystemRepresentation], NULL) == expected,
          "a folder's size is everything below it, a link counted as itself (%llu)",
          GWFolderSpace([tree fileSystemRepresentation], NULL))
@@ -54,8 +65,13 @@ int main(void)
          "a cancelled walk stops at once")
     PASS(
         GWFolderSpace([[folder stringByAppendingPathComponent:@"outside"] fileSystemRepresentation],
-                      NULL) == 50000,
-        "a file is its own size")
+                      NULL) == Space([folder stringByAppendingPathComponent:@"outside"]),
+        "a file is the space it takes")
+    PASS([GWItem itemAtPath:[tree stringByAppendingPathComponent:@"a"]].spaceTaken ==
+                 Space([tree stringByAppendingPathComponent:@"a"]) &&
+             [GWItem itemAtPath:[tree stringByAppendingPathComponent:@"a"]].spaceTaken >= 1000 &&
+             [GWItem itemAtPath:[tree stringByAppendingPathComponent:@"a"]].spaceTaken % 512 == 0,
+         "an item's space taken is its disk blocks, at least its length (S-VIEW-121)")
     PASS(GWFolderSpace("/nonexistent-gw-folder", NULL) == 0, "a missing folder is empty")
     END_SET("folder sizes (S-VIEW-122)")
 

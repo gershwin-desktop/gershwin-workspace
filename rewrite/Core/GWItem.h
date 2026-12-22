@@ -62,6 +62,8 @@ typedef NS_ENUM(NSInteger, GWLabel) {
 
 /* Read on first use and cached for the life of the item (S-CORE-004). */
 @property (nonatomic, readonly) unsigned long long size;
+/* The space the item takes on disk, which the Size column shows (S-VIEW-121). */
+@property (nonatomic, readonly) unsigned long long spaceTaken;
 @property (nonatomic, readonly, strong) NSDate *modificationDate;
 @property (nonatomic, readonly, strong) NSDate *creationDate;
 @property (nonatomic, readonly, copy) NSString *owner;

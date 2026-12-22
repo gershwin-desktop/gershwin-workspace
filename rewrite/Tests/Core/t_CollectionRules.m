@@ -97,6 +97,9 @@ int main(void)
     PASS([GWSizeText(0) isEqual:@"Zero bytes"], "S-VIEW-121 no bytes read Zero bytes")
     PASS([GWSizeText(999) isEqual:@"999 bytes"], "bytes below 1000")
     PASS([GWSizeText(4000) isEqual:@"4 KB"], "KB without a fraction")
+    PASS([GWSizeText(4096) isEqual:@"4 KB"] && [GWSizeText(1400) isEqual:@"1 KB"] &&
+             [GWSizeText(1600) isEqual:@"2 KB"],
+         "S-VIEW-121 KB are rounded, so a 4096 byte block is 4 KB")
     PASS([GWSizeText(1000000) isEqual:@"1 MB"], "no .0")
     PASS([GWSizeText(5500000) isEqual:@"5.5 MB"], "one decimal below 10")
     PASS([GWSizeText(55000000) isEqual:@"55 MB"], "no decimal from 10")

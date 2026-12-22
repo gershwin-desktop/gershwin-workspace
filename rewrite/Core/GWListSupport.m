@@ -47,7 +47,7 @@ static unsigned long long Walk(char *path, size_t length, dev_t device,
         }
       }
       else {
-        total += (unsigned long long)st.st_size;
+        total += (unsigned long long)st.st_blocks * 512;
       }
     }
     path[length] = '\0';
@@ -66,7 +66,7 @@ unsigned long long GWFolderSpace(const char *path, volatile const int *cancelled
     return 0;
   }
   if (!S_ISDIR(st.st_mode)) {
-    return (unsigned long long)st.st_size;
+    return (unsigned long long)st.st_blocks * 512;
   }
   length = strlen(path);
   if (length == 0 || length >= PATH_MAX) {

@@ -75,6 +75,7 @@ int main(void)
     NSArray *got, *want;
     NSUInteger i, j, under;
     NSDictionary *aRow;
+    NSString *bigSize;
 
     client = [WTPClient connectWithTimeout: 3.0];
     if (client == nil)
@@ -180,10 +181,14 @@ int main(void)
       PASS([WTPClient succeeded: [client.app pressButton: @"Calculate all sizes" inWindow: panel]],
            "S-PREF-302 the list pane has Calculate all sizes")
       [client waitUntilIdle: 20.0];
-      WTP_PASS_FIXED(VPOLL(10.0, [LCell(client, w, @"Big", @"size") isEqual: @"200 KB"]), "S-VIEW-122",
+      bigSize = VSpaceText([NSArray arrayWithObject:
+                              [root stringByAppendingPathComponent: @"Big/big.bin"]]);
+      WTP_PASS_FIXED(VPOLL(10.0, [LCell(client, w, @"Big", @"size") isEqual: bigSize]), "S-VIEW-122",
                      "S-VIEW-122 with Calculate All Sizes a folder shows the size of everything below it (%s)",
                      WTPStr(LCell(client, w, @"Big", @"size")));
-      want = [NSArray arrayWithObjects: @"Big", @"Huge", @"Small", @"A", @"y-large.txt",
+      /* By the space taken: 1200 one-byte files in Huge take more than
+       * Big's one file, and A's few blocks more than Small's one. */
+      want = [NSArray arrayWithObjects: @"Huge", @"Big", @"A", @"Small", @"y-large.txt",
                                         @"x-small.txt", nil];
       WTP_PASS_FIXED(VPOLL(10.0, [LNames(client, w) isEqual: want]), "S-VIEW-123",
                      "S-VIEW-123 once the walk ends the folders sort by their size (%s)",
