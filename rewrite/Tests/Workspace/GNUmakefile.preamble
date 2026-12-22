@@ -46,8 +46,9 @@ ADDITIONAL_LDFLAGS += -L$(CURDIR)/../../Core/GWCore.framework/Versions/1 \
   -L$(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1
 
 # (T-040) The sidebar is built in as it is, with ARC like the application.
-t_SidebarLook_OBJC_FILES += GWSidebar.m
+t_SidebarLook_OBJC_FILES += GWSidebar.m GWRecentFolders.m
 ../../Workspace/GWSidebar.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWRecentFolders.m_FILE_FLAGS += -fobjc-arc
 
 # (Q-C-0208, Q-C-0214) The folder preview is built in as it is, with ARC
 # like the application.

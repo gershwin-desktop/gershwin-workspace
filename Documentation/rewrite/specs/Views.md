@@ -881,8 +881,14 @@ is persisted; everything else is shared.
   over the folder it searches.  Cards: Q-C-0132, Q-C-0145, Q-B-0244.  Test:
   Viewers/t_Browsing.m (Q-C-0132); Viewers/t_NeedsWTP.m (others).
 - **S-VIEW-306** A window titled for the Trash is titled "Trash", never by
-  the hidden folder that holds it; a disk is titled by its own name.  Cards:
-  Q-C-0040.  Test: Misc/t_ViewOptionsPanel.m (Trash).
+  the hidden folder that holds it; a disk is titled by its own name.  Its
+  window has a "Trash" bar over the items with an Empty button, on while the
+  Trash holds anything, which asks the question of Empty Trash; its path bar
+  names the folder "Trash" with the Trash picture.  Open, Duplicate, Make
+  Alias and New Folder are dimmed there; Cut, Copy and Open as Folder (for a
+  folder) stay, and Delete Immediately too (S-OPS-405).  Cards: Q-C-0040.
+  Test: Misc/t_ViewOptionsPanel.m (Trash), Shell/t_ParityMenus.m, unit
+  `rewrite/Tests/Workspace/t_SidebarLook.m`.
 - **S-VIEW-307** Window commands (toolbar and menu) act on the front window
   only; Cycle Windows lists windows front to back without the Desktop and
   panels and raises the backmost.  Cards: Q-B-0099, Q-B-0246.  Test:
@@ -995,7 +1001,9 @@ is persisted; everything else is shared.
 - **S-VIEW-314** Path bar.  A compact bar shows the path components, each an
   icon plus its name at its natural width with a small gap, never in equal
   cells.  Visibility is a global setting of all windows ("Show Path Bar").
-  Cards: Q-C-0105.  Test: unit `rewrite/Tests/Workspace/t_SidebarLook.m`.
+  One selected item is appended after the folder with its picture and name
+  (none for several); it leads nowhere when clicked.  Cards: Q-C-0105.
+  Test: unit `rewrite/Tests/Workspace/t_SidebarLook.m`, Viewers/t_PathBarItem.m.
 - **S-VIEW-346** The path bar looks like the old app's: it starts at the
   "System Disk" with the theme's hard disk, each component a 20-point
   picture of its place and its name in the 12-point system font, a small

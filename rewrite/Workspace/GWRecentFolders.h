@@ -9,6 +9,10 @@
 
 #import <AppKit/AppKit.h>
 
+/* The name the menu shows for a folder: its display name, and "System Disk"
+ * for the root. */
+NSString *GWRecentFolderTitle(NSString *path);
+
 @interface GWRecentFolders : NSObject
 + (GWRecentFolders *)sharedRecentFolders;
 /* The submenu it keeps filled; its last item stays (Clear Menu). */

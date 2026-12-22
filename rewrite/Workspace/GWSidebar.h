@@ -27,6 +27,11 @@ extern NSString *const GWSidebarVolumesGoneKey;
 extern NSString *const GWSidebarEjectRequestNotification;
 extern NSString *const GWSidebarEjectPathKey;
 
+/* The root's name, "System Disk" in the user's language. */
+NSString *GWSystemDiskTitle(void);
+/* Whether path is the user's Trash folder itself. */
+BOOL GWIsTrashFolder(NSString *path);
+
 /* The picture of a place at a square size (S-VIEW-345): the system disk is
  * the theme's hard disk, the standard folders wear the theme's folder of
  * their role, everything else the picture of its item. */
@@ -54,7 +59,11 @@ NSArray *GWSidebarVolumeRows(NSArray *volumes);
  * S-VIEW-346). */
 @interface GWPathBar : NSView
 @property (nonatomic, weak) id<GWPathTarget> target;
-@property (nonatomic, copy) NSString *path;
-/* The components left to right: "title", "path" and "frame" (NSValue). */
+@property (nonatomic, copy, readonly) NSString *path;
+/* The folder, and after it the one selected item, if any, which shows its
+ * name and picture but leads nowhere. */
+- (void)setPath:(NSString *)path selectedItem:(GWItem *)item;
+/* The components left to right: "title", "path" and "frame" (NSValue), and
+ * "item" (YES) for the selected item's. */
 - (NSArray *)componentDescriptions;
 @end

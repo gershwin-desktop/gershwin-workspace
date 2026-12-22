@@ -22,3 +22,4 @@ t_FolderLook_OBJC_FILES += ../WTPClient.m
 t_WindowPlacement_OBJC_FILES += ../WTPClient.m
 t_ToolbarCustomize_OBJC_FILES += ../WTPClient.m
 t_LookInsideMenu_OBJC_FILES += ../WTPClient.m
+t_PathBarItem_OBJC_FILES += ../WTPClient.m

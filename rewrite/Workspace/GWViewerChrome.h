@@ -65,6 +65,13 @@ extern NSString *const GWToolbarBackForwardLabel;
                     folder:(NSString *)folder;
 @end
 
+/* The bar over the Trash's items: its name and the Empty button, which the
+ * window turns on while the Trash holds anything (S-VIEW-306). */
+extern const CGFloat GWTrashHeaderHeight;
+@interface GWTrashHeader : NSView
+- (void)setEmptyEnabled:(BOOL)enabled;
+@end
+
 /* The selected item, large, with its facts; never fails on odd items
  * (S-VIEW-317). */
 @interface GWPreviewPane : NSView

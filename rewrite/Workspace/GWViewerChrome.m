@@ -462,6 +462,59 @@ NSArray *GWToolbarAllowedIdentifiers(void)
 
 @end
 
+#pragma mark - Trash header
+
+/* Measured on the old application's Trash window. */
+const CGFloat GWTrashHeaderHeight = 29;
+static const CGFloat TrashTitleX = 8;
+static const CGFloat EmptyButtonWidth = 64;
+static const CGFloat EmptyButtonHeight = 22;
+static const CGFloat EmptyButtonRightInset = 9;
+
+@implementation GWTrashHeader {
+  NSButton *_empty;
+}
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+  self = [super initWithFrame:frame];
+  if (self != nil) {
+    _empty = [[NSButton alloc] initWithFrame:NSZeroRect];
+    [_empty setTitle:@"Empty"];
+    [_empty setBezelStyle:NSRoundedBezelStyle];
+    [_empty setFont:ChromeFont()];
+    [_empty setAction:@selector(emptyTrash:)];
+    [self addSubview:_empty];
+  }
+  return self;
+}
+
+- (void)setEmptyEnabled:(BOOL)enabled
+{
+  [_empty setEnabled:enabled];
+}
+
+- (void)setFrame:(NSRect)frame
+{
+  [super setFrame:frame];
+  [_empty setFrame:NSMakeRect(NSWidth(frame) - EmptyButtonRightInset - EmptyButtonWidth, 2,
+                              EmptyButtonWidth, EmptyButtonHeight)];
+}
+
+- (void)drawRect:(NSRect)dirty
+{
+  [[NSColor windowBackgroundColor] set];
+  NSRectFill(dirty);
+  [[NSColor colorWithCalibratedWhite:0.33 alpha:1] set];
+  NSRectFill(NSMakeRect(0, 0, NSWidth([self bounds]), 1));
+  NSDictionary *attributes = @{ NSFontAttributeName : [NSFont boldSystemFontOfSize:11] };
+  CGFloat height = [@"Trash" sizeWithAttributes:attributes].height;
+  [@"Trash" drawAtPoint:NSMakePoint(TrashTitleX, floor((NSHeight([self bounds]) - height) / 2))
+         withAttributes:attributes];
+}
+
+@end
+
 #pragma mark - Preview pane
 
 @implementation GWPreviewPane {

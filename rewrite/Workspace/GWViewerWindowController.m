@@ -86,6 +86,7 @@ static BOOL GlobalFlag(NSString *key)
   GWToolbar *_toolbar;
   GWPathBar *_pathBar;
   GWStatusBar *_statusBar;
+  GWTrashHeader *_trashHeader;
   GWSidebar *_sidebar;
   GWPreviewPane *_preview;
   GWCarouselView *_carousel;
@@ -418,6 +419,8 @@ static BOOL GlobalFlag(NSString *key)
   }
   _statusBar = [[GWStatusBar alloc] initWithFrame:NSMakeRect(0, 0, 100, StatusHeight)];
   [content addSubview:_statusBar];
+  _trashHeader = [[GWTrashHeader alloc] initWithFrame:NSMakeRect(0, 0, 100, GWTrashHeaderHeight)];
+  [content addSubview:_trashHeader];
   if (!_spatial) {
     _pathBar = [[GWPathBar alloc] initWithFrame:NSMakeRect(0, 0, 100, PathBarHeight)];
     _pathBar.target = self;
@@ -478,6 +481,13 @@ static BOOL GlobalFlag(NSString *key)
     area.origin.y += PathBarHeight;
     area.size.height -= PathBarHeight;
   }
+  BOOL trash = [self showsTrashFolder];
+  [_trashHeader setHidden:!trash];
+  if (trash) {
+    [_trashHeader setFrame:NSMakeRect(NSMinX(area), NSMaxY(area) - GWTrashHeaderHeight,
+                                      NSWidth(area), GWTrashHeaderHeight)];
+    area.size.height -= GWTrashHeaderHeight;
+  }
   [_preview setHidden:![self previewShown]];
   if ([self previewShown]) {
     [_preview setFrame:NSMakeRect(NSMaxX(area) - PreviewWidth, NSMinY(area), PreviewWidth,
@@ -511,7 +521,10 @@ static BOOL GlobalFlag(NSString *key)
   [_statusBar setText:[GWStatusBar textForCount:[_collection.items count]
                                        selected:[selected count]
                                          folder:_path]];
-  [_pathBar setPath:_path];
+  [_pathBar setPath:_path selectedItem:[selected count] == 1 ? [selected firstObject] : nil];
+  if ([self showsTrashFolder]) {
+    [_trashHeader setEmptyEnabled:[[GWOperations sharedOperations] trashHasItems]];
+  }
   /* Results highlight no place (S-SRCH-005). */
   [_sidebar setHighlightedPath:[_search isActive] ? nil : _path];
   [_preview setItems:selected]; /* (T-035) a count for several (S-LOOK-200) */
@@ -527,6 +540,11 @@ static BOOL GlobalFlag(NSString *key)
 }
 
 #pragma mark - Folder
+
+- (BOOL)showsTrashFolder
+{
+  return GWIsTrashFolder(_path);
+}
 
 - (NSString *)titleForPath:(NSString *)path
 {

@@ -39,16 +39,24 @@ static NSFont *PlaceFont(void)
   return [NSFont systemFontOfSize:12];
 }
 
-static NSString *SystemDiskTitle(void)
+NSString *GWSystemDiskTitle(void)
 {
   return [[NSBundle mainBundle] localizedStringForKey:@"System Disk"
                                                 value:@"System Disk"
                                                 table:nil];
 }
 
+BOOL GWIsTrashFolder(NSString *path)
+{
+  return [path isEqualToString:[[GWTrash defaultTrash] path]];
+}
+
 static NSString *PlaceTitle(NSString *path)
 {
-  return [path isEqualToString:@"/"] ? SystemDiskTitle() : [path lastPathComponent];
+  if (GWIsTrashFolder(path)) {
+    return @"Trash";
+  }
+  return [path isEqualToString:@"/"] ? GWSystemDiskTitle() : [path lastPathComponent];
 }
 
 /* The theme's picture of a standard folder; nil for any other path. */
@@ -81,6 +89,10 @@ NSImage *GWPlaceImage(NSString *path, CGFloat size)
   NSImage *image = nil;
   if ([path isEqualToString:@"/"]) {
     image = GWThemeHardDiskPicture();
+  }
+  else if (GWIsTrashFolder(path)) {
+    image =
+        [[NSImage imageNamed:GWDockTrashPictureName([[GWTrash defaultTrash] isEmpty], NO)] copy];
   }
   else {
     NSString *name = ThemeImageNameOfPath(path);
@@ -410,6 +422,7 @@ static NSMutableSet *FoldedSections(void)
 
 @implementation GWPathBar {
   NSArray *_components; /* {title, path, image, frame} */
+  GWItem *_selected;
 }
 
 - (BOOL)isFlipped
@@ -417,13 +430,14 @@ static NSMutableSet *FoldedSections(void)
   return YES;
 }
 
-- (void)setPath:(NSString *)path
+- (void)setPath:(NSString *)path selectedItem:(GWItem *)item
 {
-  /* Rebuilt only for another folder (S-VIEW-311). */
-  if ([path isEqualToString:_path]) {
+  /* Rebuilt only for another folder or item (S-VIEW-311). */
+  if ([path isEqualToString:_path] && (item == _selected || [item isEqual:_selected])) {
     return;
   }
   _path = [path copy];
+  _selected = item;
   NSMutableArray *chain = [NSMutableArray array];
   for (NSString *p = path;[p length] > 0;) {
     [chain insertObject:p atIndex:0];
@@ -455,6 +469,22 @@ static NSMutableSet *FoldedSections(void)
     [components addObject:component];
     x += width + PathSeparatorGap + PathSeparatorWidth + PathComponentGap;
   }
+  if (item != nil) {
+    NSString *title = item.displayName;
+    CGFloat width = PathIconSize + PathIconGap + ceil([title sizeWithAttributes:attributes].width);
+    NSMutableDictionary *component = [NSMutableDictionary dictionary];
+    [component setObject:title forKey:@"title"];
+    [component setObject:item.path forKey:@"path"];
+    [component setObject:@YES forKey:@"item"];
+    [component setObject:[NSValue valueWithRect:NSMakeRect(x, 0, width, NSHeight([self bounds]))]
+                  forKey:@"frame"];
+    NSImage *image = [GWIconForItem(item, PathIconSize) copy];
+    [image setSize:NSMakeSize(PathIconSize, PathIconSize)];
+    if (image != nil) {
+      [component setObject:image forKey:@"image"];
+    }
+    [components addObject:component];
+  }
   _components = components;
   [self setNeedsDisplay:YES];
 }
@@ -466,6 +496,7 @@ static NSMutableSet *FoldedSections(void)
     [descriptions addObject:@{
       @"title" : [component objectForKey:@"title"],
       @"path" : [component objectForKey:@"path"],
+      @"item" : [component objectForKey:@"item"] ?: @NO,
       @"frame" : [component objectForKey:@"frame"]
     }];
   }
@@ -476,7 +507,8 @@ static NSMutableSet *FoldedSections(void)
 {
   NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
   for (NSDictionary *component in _components) {
-    if (NSPointInRect(point, [[component objectForKey:@"frame"] rectValue])) {
+    if (NSPointInRect(point, [[component objectForKey:@"frame"] rectValue]) &&
+        [component objectForKey:@"item"] == nil) {
       [_target showFolderFromChrome:[component objectForKey:@"path"]];
       return;
     }

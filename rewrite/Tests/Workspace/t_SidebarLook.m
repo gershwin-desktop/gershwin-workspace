@@ -8,6 +8,7 @@
  * and the pixels of a section title, an entry and the bar's lines. */
 
 #import "../Platform/ApplicationTestSupport.h"
+#import "GWRecentFolders.h"
 #import "GWSidebar.h"
 #import "Testing.h"
 #import <GWPlatform/GWPlatform.h>
@@ -135,7 +136,7 @@ int main(void)
        "S-VIEW-345 an entry's name starts 40 points in");
 
   GWPathBar *bar = [[[GWPathBar alloc] initWithFrame:NSMakeRect(0, 0, 400, 30)] autorelease];
-  bar.path = @"/tmp";
+  [bar setPath:@"/tmp" selectedItem:nil];
   NSArray *components = [bar componentDescriptions];
   PASS([components count] == 2 &&
            [[[components objectAtIndex:0] objectForKey:@"title"] isEqual:@"System Disk"] &&
@@ -150,7 +151,7 @@ int main(void)
            Darkest(rep, NSMakeRect(separator, 18, 5, 4)) > 0.8,
        "S-VIEW-346 the separator sits two points above the middle");
   /* S-VIEW-314, Q-C-0105: each component is as wide as its own name needs. */
-  bar.path = @"/tmp/a/a-rather-long-folder-name";
+  [bar setPath:@"/tmp/a/a-rather-long-folder-name" selectedItem:nil];
   components = [bar componentDescriptions];
   CGFloat shortWidth = NSWidth([[[components objectAtIndex:2] objectForKey:@"frame"] rectValue]);
   CGFloat longWidth = NSWidth([[[components objectAtIndex:3] objectForKey:@"frame"] rectValue]);
@@ -164,11 +165,48 @@ int main(void)
   }
   PASS(gapped, "S-VIEW-314 a gap lies between every two components");
   /* S-NET-110: the Network window's bar holds the one place. */
-  bar.path = [GWNetworkFolder defaultPath];
+  [bar setPath:[GWNetworkFolder defaultPath] selectedItem:nil];
   components = [bar componentDescriptions];
   PASS([components count] == 1 &&
            [[[components objectAtIndex:0] objectForKey:@"title"] isEqual:@"Network"],
        "S-NET-110 the Network window's path bar shows only Network");
+  /* Parity: one selected item is appended to the path, after the folder. */
+  NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:@"pathbar-item-test"];
+  NSString *file = [folder stringByAppendingPathComponent:@"note.txt"];
+  [[NSFileManager defaultManager] createDirectoryAtPath:folder
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  [@"x" writeToFile:file atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+  GWItem *selected = [GWItem itemAtPath:file];
+  [bar setPath:folder selectedItem:nil];
+  NSUInteger folderOnly = [[bar componentDescriptions] count];
+  [bar setPath:folder selectedItem:selected];
+  components = [bar componentDescriptions];
+  NSDictionary *last = [components lastObject];
+  PASS([components count] == folderOnly + 1 &&
+           [[last objectForKey:@"title"] isEqual:selected.displayName] &&
+           [[last objectForKey:@"path"] isEqual:file] && [[last objectForKey:@"item"] boolValue],
+       "S-VIEW-314 a selected item is the last component of the path bar");
+  NSRect previous =
+      [[[components objectAtIndex:[components count] - 2] objectForKey:@"frame"] rectValue];
+  PASS(NSMinX([[last objectForKey:@"frame"] rectValue]) > NSMaxX(previous),
+       "S-VIEW-314 and lies after the folder's component");
+  [bar setPath:folder selectedItem:nil];
+  PASS([[bar componentDescriptions] count] == folderOnly,
+       "S-VIEW-314 it leaves again with the selection");
+  [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
+
+  /* Parity: the Trash is named and pictured as such, not as ".Trash". */
+  [bar setPath:[[GWTrash defaultTrash] path] selectedItem:nil];
+  components = [bar componentDescriptions];
+  PASS([[[components lastObject] objectForKey:@"title"] isEqual:@"Trash"],
+       "S-VIEW-306 the path bar names the Trash folder \"Trash\"");
+
+  /* Parity: Go > Recent Folders names the root as the System Disk does. */
+  PASS([GWRecentFolderTitle(@"/") isEqual:@"System Disk"] &&
+           [GWRecentFolderTitle(@"/tmp") isEqual:@"tmp"],
+       "S-DESK-047a Recent Folders names the root \"System Disk\"");
   END_SET("T-040 sidebar and path bar look")
 
   START_SET("S-VIEW-312, S-VIEW-372 volume rows with an eject button")

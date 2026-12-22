@@ -4,10 +4,17 @@
  */
 
 #import "GWRecentFolders.h"
+#import "GWSidebar.h"
 
 static NSString *const RecentFoldersKey = @"GWRecentFolders";
 /* As many as the classic Go menu offers. */
 static const NSUInteger RecentFoldersLimit = 10;
+
+NSString *GWRecentFolderTitle(NSString *path)
+{
+  return [path isEqualToString:@"/"] ? GWSystemDiskTitle()
+                                     : [[NSFileManager defaultManager] displayNameAtPath:path];
+}
 
 @implementation GWRecentFolders {
   __weak NSMenu *_menu;
@@ -98,7 +105,7 @@ static const NSUInteger RecentFoldersLimit = 10;
   }
   NSInteger index = 0;
   for (NSString *path in alive) {
-    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:[files displayNameAtPath:path]
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:GWRecentFolderTitle(path)
                                                   action:@selector(openRecentFolder:)
                                            keyEquivalent:@""];
     [item setRepresentedObject:path];
