@@ -714,11 +714,11 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
     _collection.shownItems = [rows count] > [_collection.items count] ? rows : nil;
   }
   CGFloat height = [_rows count] * [self rowHeight];
-  NSSize room = GWRoomForDocumentHeight(self, height, HeaderHeight);
   CGFloat width = 0;
   for (NSString *name in _shownColumns) {
     width += [self neededWidthOf:name];
   }
+  NSSize room = GWRoomForDocument(self, height, width, HeaderHeight);
   [self setFrameSize:NSMakeSize(GWDocumentExtent(width, room.width),
                                 GWDocumentExtent(height, room.height))];
   [_header setFrameSize:NSMakeSize(NSWidth([self frame]), HeaderHeight)];

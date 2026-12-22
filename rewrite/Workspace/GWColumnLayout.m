@@ -163,7 +163,7 @@ static const CGFloat ListIconSize = 16;
       rows = MAX(rows, [listing count]);
     }
   }
-  NSSize visible = GWRoomForDocumentHeight(self, rows * [self rowHeight], 0);
+  NSSize visible = GWRoomForDocument(self, rows * [self rowHeight], 0, 0);
   [self setFrameSize:NSMakeSize(GWDocumentExtent([_paths count] * _columnWidth, visible.width),
                                 GWDocumentExtent(rows * [self rowHeight], visible.height))];
   [self setNeedsDisplay:YES];

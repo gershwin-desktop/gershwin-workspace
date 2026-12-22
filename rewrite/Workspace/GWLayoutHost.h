@@ -140,11 +140,13 @@ static inline CGFloat GWDocumentExtent(CGFloat extent, CGFloat room)
   return extent - room < 1 ? room : extent;
 }
 
-/* The room a document of the given height gets in the scroll view around
- * view, below a header of headerHeight.  The vertical scroller takes its
- * width only when the height overflows, so a document sized to this never
- * shows a needless horizontal scroller once the vertical one appears. */
-static inline NSSize GWRoomForDocumentHeight(NSView *view, CGFloat height, CGFloat headerHeight)
+/* The room a document of the given height and needed width gets in the
+ * scroll view around view, below a header of headerHeight.  A scroller takes
+ * its thickness only when the document overflows, so a document sized to this
+ * never shows a needless scroller of the other direction, and a document
+ * that needs the horizontal scroller is not left taller than what remains. */
+static inline NSSize GWRoomForDocument(NSView *view, CGFloat height, CGFloat width,
+                                       CGFloat headerHeight)
 {
   NSScrollView *scroll = [view enclosingScrollView];
   if (scroll == nil) {
@@ -152,16 +154,27 @@ static inline NSSize GWRoomForDocumentHeight(NSView *view, CGFloat height, CGFlo
   }
   NSSize frame = [scroll frame].size;
   frame.height -= headerHeight;
-  NSSize room = [NSScrollView contentSizeForFrameSize:frame
-                                hasHorizontalScroller:NO
-                                  hasVerticalScroller:NO
-                                           borderType:[scroll borderType]];
-  if (height > room.height) {
-    room.width = [NSScrollView contentSizeForFrameSize:frame
-                                 hasHorizontalScroller:NO
-                                   hasVerticalScroller:YES
-                                            borderType:[scroll borderType]]
-                     .width;
+  NSBorderType border = [scroll borderType];
+  BOOL vertical = height > [NSScrollView contentSizeForFrameSize:frame
+                                           hasHorizontalScroller:NO
+                                             hasVerticalScroller:NO
+                                                      borderType:border]
+                               .height;
+  BOOL horizontal = width - [NSScrollView contentSizeForFrameSize:frame
+                                            hasHorizontalScroller:NO
+                                              hasVerticalScroller:vertical
+                                                       borderType:border]
+                                .width >=
+                    1;
+  if (horizontal && !vertical) {
+    vertical = height > [NSScrollView contentSizeForFrameSize:frame
+                                        hasHorizontalScroller:YES
+                                          hasVerticalScroller:NO
+                                                   borderType:border]
+                            .height;
   }
-  return room;
+  return [NSScrollView contentSizeForFrameSize:frame
+                         hasHorizontalScroller:horizontal
+                           hasVerticalScroller:vertical
+                                    borderType:border];
 }

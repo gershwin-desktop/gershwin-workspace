@@ -1300,7 +1300,9 @@ is persisted; everything else is shared.
   slack leaves a scroller visible with nothing to scroll.  Cards: none in
   this area (PLAN section 4.1).  `GWDocumentExtent` (GWLayoutHost.h) gives
   content that overshoots the room by under a point the room, in the icon,
-  list and column views.  Test: Workspace/t_ViewAbsent.m "S-VIEW-343".
+  list and column views.  A list wider than its window shows the horizontal
+  scroller alone when the rows fit above it (`GWRoomForDocument`).  Test:
+  Workspace/t_ViewAbsent.m "S-VIEW-343", Viewers/t_FindParity.m.
 
 ### 4.7 Item Flow
 
