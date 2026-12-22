@@ -106,7 +106,9 @@ int main(void)
   [collection releaseAt:[layout pointInItemAtIndex:0]];
   [panel toggleForCollection:collection];
   NSWindow *window = [panel window];
-  NSView *before = [panel valueForKey:@"_preview"];
+  /* Held, so the new preview cannot be allocated where the released one
+   * was and compare equal to it. */
+  NSView *before = [[panel valueForKey:@"_preview"] retain];
   PASS(before != nil, "the panel shows a preview of the selected text");
   NSSize content = [[window contentView] frame].size;
   [window setContentSize:NSMakeSize(content.width + 120, content.height + 80)];
@@ -114,6 +116,7 @@ int main(void)
   PASS(after != nil && after != before, "a size change builds the preview again");
   PASS(fabs(NSWidth([after frame]) - (NSWidth([[window contentView] frame]) - 24)) < 1.5,
        "and it fits the new size");
+  [before release];
   [window close];
   END_SET("Q-C-0200 Q-C-0202 Q-C-0213 S-LOOK-005 the panel follows the selection")
 
