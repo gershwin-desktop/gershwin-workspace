@@ -77,7 +77,8 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 
 - (void)goToRecents:(id)sender
 {
-  [[GWHistoryWindow sharedHistory] showForOwner:self];
+  /* The Back and Forward list of the window in front (S-DESK-047a). */
+  [[GWHistoryWindow sharedHistory] showHistoryOf:[self activeViewer]];
 }
 
 #pragma mark - File

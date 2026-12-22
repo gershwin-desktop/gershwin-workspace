@@ -582,7 +582,7 @@ t_DockLabel_OBJC_FILES += GWVolumePictures.m
 
 # The History window and the recent folders it lists are built in as they
 # are, with ARC like the application.
-t_HistoryWindow_OBJC_FILES += GWHistoryWindow.m GWRecentFolders.m
+t_HistoryWindow_OBJC_FILES += GWHistoryWindow.m GWRecentFolders.m GWVolumePictures.m
 ../../Workspace/GWHistoryWindow.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWRecentFolders.m_FILE_FLAGS += -fobjc-arc
 

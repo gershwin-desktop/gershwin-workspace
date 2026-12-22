@@ -9,6 +9,7 @@
  * layouts are interchangeable views over the same collection, so a view
  * change keeps the selection. */
 
+#import "GWHistoryWindow.h"
 #import "GWItemCollectionController.h"
 #import "GWViewerChrome.h"
 #import <AppKit/AppKit.h>
@@ -35,7 +36,8 @@ extern NSString *const GWViewTypeFlow;
 - (void)viewer:(GWViewerWindowController *)viewer ejectPaths:(NSArray *)paths;
 @end
 
-@interface GWViewerWindowController : NSWindowController <NSWindowDelegate>
+/* A window's Back and Forward list is what the History window lists. */
+@interface GWViewerWindowController : NSWindowController <NSWindowDelegate, GWHistorySource>
 @property (nonatomic, weak) id<GWViewerOwner> viewerOwner;
 @property (nonatomic, readonly, copy) NSString *path;
 @property (nonatomic, readonly) BOOL spatial;

@@ -692,6 +692,8 @@ static NSDictionary *SortKeyNames(void)
   if (![[_history currentItem] isEqual:path]) {
     [_history addItem:path maxCount:20];
   }
+  [[NSNotificationCenter defaultCenter] postNotificationName:GWHistoryDidChangeNotification
+                                                      object:self];
   /* A browsing window keeps its view while it moves from folder to folder,
    * whatever a folder has stored (S-VIEW-373). */
   [self applyViewType:_viewType store:NO];
@@ -2188,6 +2190,30 @@ static NSDictionary *SortKeyNames(void)
   }
   [_history setPosition:position];
   [self showFolder:[_history currentItem] selecting:nil];
+}
+
+#pragma mark - History window
+
+- (NSArray *)historyPaths
+{
+  return [[_history items] copy];
+}
+
+- (NSInteger)historyPosition
+{
+  return [_history position];
+}
+
+- (void)goToHistoryPosition:(NSInteger)position
+{
+  if (_spatial || position < 0 || position >= (NSInteger)[[_history items] count]) {
+    return;
+  }
+  [_history setPosition:position];
+  [self showFolder:[_history currentItem] selecting:nil];
+  /* The position moves even when the folder is the one shown already. */
+  [[NSNotificationCenter defaultCenter] postNotificationName:GWHistoryDidChangeNotification
+                                                      object:self];
 }
 
 - (void)goToEnclosingFolder:(id)sender
