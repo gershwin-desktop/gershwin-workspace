@@ -56,6 +56,8 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   GWFontWatcher *_fontWatcher;
   GWGlobalShortcuts *_shortcuts;
   GWTerminationSignal *_termination;
+  /* The windows that answer a click in context help mode while it lasts. */
+  NSMutableArray *_helpWindows;
 }
 
 @synthesize desktop = _desktop;
@@ -67,6 +69,16 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   if (self != nil) {
     _viewers = [NSMutableArray array];
     _focusOrder = [NSMutableArray array];
+    _helpWindows = [NSMutableArray array];
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center addObserver:self
+               selector:@selector(contextHelpModeDidActivate:)
+                   name:NSContextHelpModeDidActivateNotification
+                 object:nil];
+    [center addObserver:self
+               selector:@selector(contextHelpModeDidDeactivate:)
+                   name:NSContextHelpModeDidDeactivateNotification
+                 object:nil];
   }
   return self;
 }
@@ -753,6 +765,73 @@ static void CarrySelection(GWViewerWindowController *from, GWViewerWindowControl
   }
 }
 
+/* Help > Workspace Help.  The application ships no help book, so it says
+ * how to get help on a part of a window (S-DESK-048); after the menu has
+ * let go of its highlight, as Run... does. */
+- (void)showWorkspaceHelp:(id)sender
+{
+  [self performSelector:@selector(runWorkspaceHelpAlert) withObject:nil afterDelay:0];
+}
+
+- (void)runWorkspaceHelpAlert
+{
+  NSRunAlertPanel(@"Workspace Help",
+                  @"You can get help on any part of a window by holding down the Help key "
+                  @"(the Super key on most keyboards; the pointer becomes a question mark) "
+                  @"and clicking it.",
+                  @"OK", nil, nil);
+}
+
+/* The toolkit asks the clicked view and then its window for help, so each
+ * kind of window answers for everything in it.  The texts are held only
+ * while the mode lasts: the toolkit keeps the windows they belong to. */
+- (void)contextHelpModeDidActivate:(NSNotification *)note
+{
+  NSString *folder =
+      @"Shows the items in one folder.  Double-click an item to open it.  "
+      @"The toolbar goes back and forward, shows the items as icons, in a list, in columns or "
+      @"in Item Flow, and searches.  The sidebar lists the places you use often, and the path "
+      @"bar shows where the folder is.  Drag items to another folder, a sidebar place or the "
+      @"Trash to move them there.";
+  NSString *desktop = @"Shows your disks and the items in your Desktop folder.  Double-click an "
+                      @"item to open it; drag items here to move them to the Desktop folder.";
+  NSString *dock =
+      @"Holds the applications and folders you use often, and the Trash.  Click a "
+      @"tile to open it; drag a tile along the Dock to move it, and drag items onto the Trash "
+      @"to move them to the Trash.";
+  NSMutableArray *topics = [NSMutableArray array];
+  for (GWViewerWindowController *viewer in _viewers) {
+    [topics addObject:@[ [viewer window], @"Folder Window", folder ]];
+  }
+  if (_desktop != nil) {
+    [topics addObject:@[ [_desktop window], @"Desktop", desktop ]];
+  }
+  if (_dock != nil) {
+    [topics addObject:@[ [_dock window], @"Dock", dock ]];
+  }
+  NSHelpManager *help = [NSHelpManager sharedHelpManager];
+  NSDictionary *heading = @{ NSFontAttributeName : [NSFont boldSystemFontOfSize:16] };
+  NSDictionary *body = @{ NSFontAttributeName : [NSFont systemFontOfSize:12] };
+  for (NSArray *topic in topics) {
+    NSString *words = [@"\n\n" stringByAppendingString:[topic lastObject]];
+    NSMutableAttributedString *text =
+        [[NSMutableAttributedString alloc] initWithString:[topic objectAtIndex:1]
+                                               attributes:heading];
+    [text appendAttributedString:[[NSAttributedString alloc] initWithString:words attributes:body]];
+    [help setContextHelp:text forObject:[topic firstObject]];
+    [_helpWindows addObject:[topic firstObject]];
+  }
+}
+
+- (void)contextHelpModeDidDeactivate:(NSNotification *)note
+{
+  NSHelpManager *help = [NSHelpManager sharedHelpManager];
+  for (NSWindow *window in _helpWindows) {
+    [help removeContextHelpForObject:window];
+  }
+  [_helpWindows removeAllObjects];
+}
+
 #pragma mark - Window commands, forwarded to the active viewer
 
 - (BOOL)isApplicationCommand:(SEL)action
@@ -813,6 +892,7 @@ static void CarrySelection(GWViewerWindowController *from, GWViewerWindowControl
   }
   /* (T-039) Tools and Help need nothing in front. */
   if (sel_isEqual(action, @selector(runCommand:)) ||
+      sel_isEqual(action, @selector(showWorkspaceHelp:)) ||
       sel_isEqual(action, @selector(openHelpLink:))) {
     return YES;
   }
@@ -867,8 +947,8 @@ static void CarrySelection(GWViewerWindowController *from, GWViewerWindowControl
   if (target != nil && [target respondsToSelector:action]) {
     return [target validateMenuItem:item];
   }
-  /* Hide, Show All, Bring All to Front and Workspace Help are the
-   * toolkit's own commands: always on offer, as in the old application. */
+  /* Hide, Show All and Bring All to Front are the toolkit's own commands:
+   * always on offer, as in the old application. */
   return [NSApp respondsToSelector:action];
 }
 

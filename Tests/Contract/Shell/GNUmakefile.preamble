@@ -19,6 +19,7 @@ t_NeedsWTP_OBJC_FILES += ../WTPClient.m
 t_Extensions_OBJC_FILES += ../WTPClient.m
 t_OpenWith_OBJC_FILES += ../WTPClient.m
 t_Look_OBJC_FILES += ../WTPClient.m
+t_HelpMenu_OBJC_FILES += ../WTPClient.m
 t_PlaceCounterpart_OBJC_FILES += ../WTPClient.m
 t_DesktopClicks_OBJC_FILES += ../WTPClient.m
 t_MenuTree_OBJC_FILES += ../WTPClient.m

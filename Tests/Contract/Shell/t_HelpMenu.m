@@ -1,0 +1,55 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* t_HelpMenu.m - Help > Workspace Help (S-DESK-048).  The application ships
+ * no help book, so the item answers with a panel that says how to get help
+ * on a part of a window; OK closes it.  The panel is modal and the old
+ * application does not answer the protocol while it is up, so it is
+ * watched from the X side, as t_Opening.m watches its alert. */
+
+#import <Foundation/Foundation.h>
+#import "Testing.h"
+#import "WTPExpect.h"
+#import "ShellHelpers.h"
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  WTPClient *client;
+
+  START_SET("Shell: Help > Workspace Help")
+    NSUInteger before;
+    BOOL answers = NO;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    [client waitUntilIdle: 10.0];
+    before = ShXWindowCount();
+    ShSetReplyTimeout(client, 8.0);
+    NS_DURING
+      [client.app performMenuItem: @"Help > Workspace Help"];
+    NS_HANDLER
+    NS_ENDHANDLER
+    PASS(ShWaitXCountChange(before, 6.0) && ShXWindowCount() > before,
+         "S-DESK-048 Help > Workspace Help shows a panel (%lu windows, %lu before)",
+         (unsigned long)ShXWindowCount(), (unsigned long)before)
+    ShX(@"key Return");
+    PASS(ShWaitXCountChange(before + 1, 6.0) && ShXWindowCount() == before,
+         "S-DESK-048 its OK button closes it (%lu windows)", (unsigned long)ShXWindowCount())
+    ShSetReplyTimeout(client, 60.0);
+    NS_DURING
+      [client waitUntilIdle: 10.0];
+      answers = [client.app wtpVersion] == WTPProtocolVersion;
+    NS_HANDLER
+    NS_ENDHANDLER
+    PASS(answers, "the application answers again")
+  END_SET("Shell: Help > Workspace Help")
+
+  [pool release];
+  return 0;
+}

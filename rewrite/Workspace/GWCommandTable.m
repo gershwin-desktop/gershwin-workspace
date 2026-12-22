@@ -196,7 +196,7 @@
     { @"Window", @"Cycle Through Windows", @"`", cmd, "cycleWindows:", 0 },
     { @"Window", @"-", @"", 0, NULL, 0 },
     { @"Window", @"Bring All to Front", @"", 0, "arrangeInFront:", 0 },
-    { @"Help", @"Workspace Help", @"", 0, "showHelp:", 0 },
+    { @"Help", @"Workspace Help", @"", 0, "showWorkspaceHelp:", 0 },
     { @"Help", @"Gershwin Help", @"", 0, "openHelpLink:", GWHelpLinkGershwin },
     { @"Help", @"-", @"", 0, NULL, 0 },
     { @"Help", @"Feedback", @"", 0, "openHelpLink:", GWHelpLinkFeedback },
