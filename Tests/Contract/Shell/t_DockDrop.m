@@ -346,6 +346,12 @@ int main(void)
       }
     PASS(ShTileNamed(client, @"dd-folder") == nil,
          "S-DOCK-015 the tile of a removed folder leaves the Dock")
+    /* The old application opens the Trash on the way (the drop on its tile
+     * or the press on it); later tests need the desktop uncovered. */
+    if (trash != nil)
+      {
+        ShCloseViewersUnder(client, [trash stringByResolvingSymlinksInPath]);
+      }
 
   END_SET("files dragged onto the Dock")
 
