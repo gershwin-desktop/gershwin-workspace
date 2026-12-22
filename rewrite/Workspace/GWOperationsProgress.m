@@ -367,7 +367,7 @@ static NSImage *IconFor(GWOperation *operation)
   [[NSColor gridColor] set];
   NSUInteger count = [[self subviews] count];
   for (NSUInteger i = 1; i < count; i++) {
-    NSRectFill(NSMakeRect(0, (CGFloat)i * (RowHeight + 1) - 1, NSWidth([self bounds]), 1));
+    NSRectFill(GWProgressSeparatorRect(i, NSWidth([self bounds]), RowHeight));
   }
 }
 
@@ -521,26 +521,20 @@ static NSString *DestinationOf(GWOperation *operation)
 - (void)layoutRows
 {
   NSUInteger count = [_rows count];
-  CGFloat y = 0;
-  for (GWProgressRow *row in _rows) {
-    [row setFrame:NSMakeRect(0, y, PanelWidth, RowHeight)];
-    y += RowHeight + 1;
-  }
-  [_stack setFrame:NSMakeRect(0, 0, PanelWidth, MAX(RowHeight, y - 1))];
+  [_rows enumerateObjectsUsingBlock:^(GWProgressRow *row, NSUInteger i, BOOL *stop) {
+    [row setFrame:GWProgressRowFrame(i, PanelWidth, RowHeight)];
+  }];
+  NSSize all = GWProgressPanelContentSize(count, PanelWidth, RowHeight, count, 0);
+  [_stack setFrame:NSMakeRect(0, 0, PanelWidth, all.height)];
   [_stack setNeedsDisplay:YES];
 
   /* At most four rows; a fifth brings the scroller, and the top edge stays
    * where it is (S-OPS-203). */
-  NSUInteger shown = MIN(MAX(count, (NSUInteger)1), VisibleRows);
-  CGFloat height = (CGFloat)shown * RowHeight + (CGFloat)(shown - 1);
-  BOOL scrolls = count > VisibleRows;
-  [_scroll setHasVerticalScroller:scrolls];
-  NSRect content =
-      NSMakeRect(0, 0, PanelWidth + (scrolls ? [NSScroller scrollerWidth] : 0), height);
-  NSRect frame = [_window frameRectForContentRect:content];
-  NSRect old = [_window frame];
-  frame.origin.x = old.origin.x;
-  frame.origin.y = NSMaxY(old) - NSHeight(frame);
+  NSSize size = GWProgressPanelContentSize(count, PanelWidth, RowHeight, VisibleRows,
+                                           [NSScroller scrollerWidth]);
+  [_scroll setHasVerticalScroller:count > VisibleRows];
+  NSRect content = NSMakeRect(0, 0, size.width, size.height);
+  NSRect frame = GWFrameKeepingTop([_window frame], [_window frameRectForContentRect:content].size);
   _arranging = YES;
   [_window setFrame:frame display:[_window isVisible]];
   _arranging = NO;
@@ -563,7 +557,7 @@ static NSString *DestinationOf(GWOperation *operation)
 
 - (void)windowDidMove:(NSNotification *)note
 {
-  if (_arranging || ![_window isVisible]) {
+  if (!GWProgressPanelStoresMove(_arranging, [_window isVisible])) {
     return;
   }
   NSRect frame = [_window frame];

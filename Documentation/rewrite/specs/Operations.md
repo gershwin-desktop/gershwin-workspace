@@ -295,14 +295,14 @@ history.
   screen, below the menu bar, like the Go To and Run panels.  Only moves of a
   visible window are stored; the layout done before the first show is not the
   user's move.  Cards: none.  Test: unit
-  `rewrite/Tests/Workspace/t_WindowPlace.m` (the placement; the move storing
-  is not covered).
+  `rewrite/Tests/Workspace/t_WindowPlace.m` (the placement, and which moves
+  are stored).
 - **S-OPS-203** Geometry.  The window is 460 wide and as tall as its rows,
   at most four rows; a fifth row makes a vertical scroller appear.  When
   rows come and go the top edge stays where it is.  It is titled, closable
   and miniaturizable, does not float, stays visible when the application is
   deactivated and takes the key only if needed.  Rows are separated by a
-  one-point line.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_ProgressWindow.m` (the one-point line is not).
+  one-point line.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_ProgressWindow.m`, `rewrite/Tests/Workspace/t_WindowPlace.m` (the sizes, row frames and one-point lines as arithmetic).
 - **S-OPS-204** A row shows, left to right, the icon (32) of what the
   operation works on, a title line, a progress bar, a status line and a Stop
   button (14 square, tooltip "Stop").  The icon is the item's own icon for

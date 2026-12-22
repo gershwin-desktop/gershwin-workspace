@@ -46,6 +46,46 @@ static inline NSRect GWProgressPanelFrame(NSRect frame, BOOL hasStored, NSPoint 
   return frame;
 }
 
+/* Whether a move of the progress window is stored as the user's place
+ * (S-OPS-202): only a move of a visible window; the layout done before the
+ * first show, and the window's own resizing, are not the user's. */
+static inline BOOL GWProgressPanelStoresMove(BOOL arranging, BOOL visible)
+{
+  return visible && !arranging;
+}
+
+/* The content size of the progress window for count rows (S-OPS-203): as
+ * tall as its rows and the one-point lines between them, at most
+ * visibleRows; more rows keep that height and bring a scroller beside the
+ * rows.  With no rows it keeps the room of one, so it never collapses. */
+static inline NSSize GWProgressPanelContentSize(NSUInteger count, CGFloat width, CGFloat rowHeight,
+                                                NSUInteger visibleRows, CGFloat scrollerWidth)
+{
+  NSUInteger shown = MAX(MIN(count, visibleRows), (NSUInteger)1);
+  CGFloat height = (CGFloat)shown * rowHeight + (CGFloat)(shown - 1);
+  return NSMakeSize(width + (count > visibleRows ? scrollerWidth : 0), height);
+}
+
+/* The frame of row index in the progress window's flipped stack of rows
+ * (S-OPS-203): rows from the top, one point apart for the line. */
+static inline NSRect GWProgressRowFrame(NSUInteger index, CGFloat width, CGFloat rowHeight)
+{
+  return NSMakeRect(0, (CGFloat)index * (rowHeight + 1), width, rowHeight);
+}
+
+/* The one-point line in the gap above row index (index 1 and on). */
+static inline NSRect GWProgressSeparatorRect(NSUInteger index, CGFloat width, CGFloat rowHeight)
+{
+  return NSMakeRect(0, (CGFloat)index * (rowHeight + 1) - 1, width, 1);
+}
+
+/* frame given a new size with its left and top edges where they were, so a
+ * window that grows or shrinks with its rows keeps its top (S-OPS-203). */
+static inline NSRect GWFrameKeepingTop(NSRect frame, NSSize size)
+{
+  return NSMakeRect(NSMinX(frame), NSMaxY(frame) - size.height, size.width, size.height);
+}
+
 /* A stored content rectangle fitted to the screen's visible frame
  * (S-VIEW-330, Q-C-0104).  The title bar hangs above the content, so it
  * counts against the area: the rectangle is shrunk only when content plus

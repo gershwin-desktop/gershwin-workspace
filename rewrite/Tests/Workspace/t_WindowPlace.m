@@ -46,7 +46,33 @@ int main(void)
   r = GWProgressPanelFrame(frame, NO, NSZeroPoint, screens, visible);
   PASS(NSEqualRects(r, NSMakeRect(270, 620, 460, 100)),
        "with nothing stored it is centred near the top");
+  PASS(GWProgressPanelStoresMove(NO, YES), "a move of the visible window is the user's, stored");
+  PASS(!GWProgressPanelStoresMove(NO, NO), "a move before the first show is not");
+  PASS(!GWProgressPanelStoresMove(YES, YES), "nor is the window's own layout while it shows");
   END_SET("S-OPS-202 progress window placement")
+
+  START_SET("S-OPS-203 progress window geometry")
+  NSSize one = GWProgressPanelContentSize(1, 460, 64, 4, 15);
+  PASS(one.width == 460 && one.height == 64, "one row: 460 wide, one row tall");
+  NSSize none = GWProgressPanelContentSize(0, 460, 64, 4, 15);
+  PASS(NSEqualSizes(none, one), "with no rows it keeps the room of one");
+  NSSize two = GWProgressPanelContentSize(2, 460, 64, 4, 15);
+  PASS(two.width == 460 && two.height == 2 * 64 + 1, "two rows and the one-point line between");
+  NSSize four = GWProgressPanelContentSize(4, 460, 64, 4, 15);
+  PASS(four.width == 460 && four.height == 4 * 64 + 3, "four rows show whole, with no scroller");
+  NSSize five = GWProgressPanelContentSize(5, 460, 64, 4, 15);
+  PASS(five.height == four.height && five.width == 460 + 15,
+       "a fifth row keeps the height of four and brings the scroller beside them");
+  PASS(NSEqualRects(GWProgressRowFrame(0, 460, 64), NSMakeRect(0, 0, 460, 64)) &&
+           NSEqualRects(GWProgressRowFrame(2, 460, 64), NSMakeRect(0, 130, 460, 64)),
+       "rows from the top, each one row and one point below the last");
+  PASS(NSEqualRects(GWProgressSeparatorRect(1, 460, 64), NSMakeRect(0, 64, 460, 1)) &&
+           NSEqualRects(GWProgressSeparatorRect(3, 460, 64), NSMakeRect(0, 194, 460, 1)),
+       "a one-point line fills the gap above each row but the first");
+  NSRect kept = GWFrameKeepingTop(NSMakeRect(100, 300, 460, 100), NSMakeSize(460, 229));
+  PASS(NSEqualRects(kept, NSMakeRect(100, 171, 460, 229)),
+       "a new size keeps the left and top edges where they are");
+  END_SET("S-OPS-203 progress window geometry")
 
   START_SET("Q-C-0104 fitting to the screen")
   NSRect inside = NSMakeRect(100, 100, 400, 300);
