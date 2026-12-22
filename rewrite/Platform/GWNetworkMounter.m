@@ -234,7 +234,11 @@ static NSString *SMBServer(GWServerAddress *address)
 
 - (NSString *)remoteFor:(GWServerAddress *)address host:(NSString *)host
 {
-  NSString *remote = [NSString stringWithFormat:@"%@:%@", host, address.path];
+  /* ssh reads the colons of an IPv6 host as its own without brackets. */
+  NSString *name = [host rangeOfString:@":"].location != NSNotFound
+                       ? [NSString stringWithFormat:@"[%@]", host]
+                       : host;
+  NSString *remote = [NSString stringWithFormat:@"%@:%@", name, address.path];
 
   return address.user != nil ? [NSString stringWithFormat:@"%@@%@", address.user, remote] : remote;
 }

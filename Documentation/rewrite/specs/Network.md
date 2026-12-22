@@ -155,6 +155,37 @@ for discovery: the window opens at once and fills as servers are found.
   `smbclient -L` where installed, anonymously first) and asks which one to
   connect to; without the lister the share is asked for by name.  Cards:
   none.  Test: unit `rewrite/Tests/Platform/t_Network.m`.
+- **S-NET-205** An address of the form `sftp://[user@]host[:port][/path]`
+  from another program or a service browser is read with the same parser as
+  a typed one: the scheme in any case, spaces and a trailing newline around
+  it, a user name with escapes (`me%40corp` is `me@corp`, and is shown so), an IPv6 host in brackets (`[fe80::1]:2200`, handed to
+  sshfs in brackets too), a port of digits from 1 to 65535 (a colon with no
+  port names none), a bare slash is no path.  A password, no host, an empty
+  host or a bad port are refused.  Cards: none.  Test: unit
+  `rewrite/Tests/Platform/t_Network.m`.
+- **S-NET-206** The application declares the `sftp` URL scheme in its bundle
+  (`CFBundleURLTypes`).  An sftp link handed to it (the toolkit's
+  `application:openURL:`, also at launch with `-GSOpenURL`, and
+  `application:openURL:` sent to the `Workspace` service of S-PLAT-704) opens
+  Go > Connect to Server with the link's host, port, user and path filled
+  in, on a later turn so the caller does not wait on the modal dialog; the
+  password is typed into that dialog.  The field shows the address as read
+  (user decoded), a folder's trailing slash kept.  The call answers at once,
+  not when the dialog closes (the old application holds the caller, which
+  can then time out).  A string handed to the service's
+  `openFile:` that is an sftp link does the same.  A link the parser refuses
+  (S-NET-205, in particular one carrying a password) shows an alert with the
+  reason and opens nothing (title "Connect to Server" and the reason itself,
+  e.g. "Type the password when asked for it, not in the address.": it says
+  what was wrong and what to do, where the old application's "Error" alert
+  only said the link had no valid host or held a password).  The application's own URL opener
+  (`GWLauncher openURL:`) takes sftp links the same way and never looks for an
+  application for the scheme, so the application cannot hand its own link
+  back to itself.  Other schemes are not the dialog's.  Cards: none.  Tests:
+  unit `rewrite/Tests/Platform/t_Network.m` (the route),
+  `rewrite/Tests/Workspace/t_NetworkConnect.m` (the field starts with the
+  link), contract `Tests/Contract/Shell/t_SftpLink.m` (both applications, the field
+  read back by copying it).
 
 ## 1.4 Mounting and unmounting (3xx)
 

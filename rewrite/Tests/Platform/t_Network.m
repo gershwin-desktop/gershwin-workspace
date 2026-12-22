@@ -310,6 +310,52 @@ int main(void)
              [GWServerAddress addressWithString:@"smb://h/a\\b" error:NULL] == nil,
          "quotes, commas, a leading dash and backslashes are refused, not escaped");
     PASS([GWServerAddress addressWithString:@"smb://" error:NULL] == nil, "a host is required");
+    {
+      /* S-NET-205: the cases of an sftp link from another program. */
+      GWServerAddress *link = [GWServerAddress addressWithString:@"sftp://Android.local:2222"
+                                                           error:NULL];
+      PASS(link != nil && [link.host isEqual:@"Android.local"] && link.port == 2222 &&
+               link.user == nil && [link.path length] == 0,
+           "host and port are read, no user and no path");
+      link = [GWServerAddress addressWithString:@"sftp://simon@mini.local/Users/simon" error:NULL];
+      PASS([link.host isEqual:@"mini.local"] && [link.user isEqual:@"simon"] && link.port == 0 &&
+               [link.path isEqual:@"/Users/simon"] &&
+               [[link URLString] isEqual:@"sftp://simon@mini.local/Users/simon"],
+           "user, no port, path, and the text round trip");
+      link = [GWServerAddress addressWithString:@"  SFTP://box.local:22/\n" error:NULL];
+      PASS([link.host isEqual:@"box.local"] && [link.path length] == 0,
+           "scheme case and surrounding spaces and a bare slash are no path");
+      link = [GWServerAddress addressWithString:@"sftp://me%40corp@h.local" error:NULL];
+      PASS([link.user isEqual:@"me@corp"], "an escaped user is decoded");
+      PASS([[link URLString] isEqual:@"sftp://me@corp@h.local"] &&
+               [[GWServerAddress addressWithString:[link URLString]
+                                             error:NULL].user isEqual:@"me@corp"],
+           "and shown as it is, which reads back the same");
+      link = [GWServerAddress addressWithString:@"sftp://u@[fe80::1]:2200" error:NULL];
+      PASS([link.host isEqual:@"fe80::1"] && link.port == 2200 &&
+               [[link URLString] isEqual:@"sftp://u@[fe80::1]:2200"],
+           "an IPv6 host in brackets, its port, and the text");
+      link = [GWServerAddress addressWithString:@"sftp://[fe80::1]" error:NULL];
+      PASS([link.host isEqual:@"fe80::1"] && link.port == 0, "an IPv6 host without a port");
+      PASS([GWServerAddress addressWithString:@"sftp://u@[fe80::1" error:NULL] == nil &&
+               [GWServerAddress addressWithString:@"sftp://[]:22" error:NULL] == nil &&
+               [GWServerAddress addressWithString:@"sftp://[fe80::1]x" error:NULL] == nil,
+           "a bracket that does not close or leaves text behind is refused");
+      PASS([GWServerAddress addressWithString:@"sftp://u:secret@h.local" error:NULL] == nil &&
+               [GWServerAddress addressWithString:@"sftp://" error:NULL] == nil &&
+               [GWServerAddress addressWithString:@"sftp://:22" error:NULL] == nil &&
+               [GWServerAddress addressWithString:nil error:NULL] == nil,
+           "a password, no host, an empty host and nil are refused");
+      PASS([GWServerAddress addressWithString:@"sftp://h:0" error:NULL] == nil &&
+               [GWServerAddress addressWithString:@"sftp://h:70000" error:NULL] == nil &&
+               [GWServerAddress addressWithString:@"sftp://h:ab" error:NULL] == nil &&
+               [GWServerAddress addressWithString:@"sftp://h:22ab" error:NULL] == nil &&
+               [GWServerAddress addressWithString:@"sftp://h:65535" error:NULL].port == 65535 &&
+               [GWServerAddress addressWithString:@"sftp://h:1" error:NULL].port == 1,
+           "a port from 1 to 65535, digits only");
+      PASS([[[GWServerAddress addressWithString:@"sftp://h:" error:NULL] host] isEqual:@"h"],
+           "a colon with no port names none");
+    }
     GWServerAddress *found =
         [GWServerAddress addressWithService:Service(@"NAS", @"nas.local", @"10.0.0.9",
                                                     GWNetworkProtocolSMB, GWNetworkSourceMDNS)];
@@ -319,6 +365,33 @@ int main(void)
              [[[found addressWithShare:@"Music"] displayName] isEqual:@"Music"],
          "a chosen share is added");
     END_SET("S-NET-202, S-NET-203 server addresses")
+
+    START_SET("S-NET-206 sftp links handed to the application")
+    NSString *text = nil;
+    NSString *why = nil;
+    PASS(GWRouteOfLink(@"sftp://ada@pi.local:2222", &text, &why) == GWLinkRouteConnectDialog &&
+             [text isEqual:@"sftp://ada@pi.local:2222"],
+         "an sftp link goes to the dialog with host, port and user");
+    PASS(GWRouteOfLink(@" SFTP://pi.local/dir/ ", &text, NULL) == GWLinkRouteConnectDialog &&
+             [text isEqual:@"sftp://pi.local/dir/"],
+         "the scheme in any case, spaces around, a folder's slash kept");
+    PASS(GWRouteOfLink(@"sftp://pi.local/", &text, NULL) == GWLinkRouteConnectDialog &&
+             [text isEqual:@"sftp://pi.local"],
+         "a bare slash is no path");
+    why = nil;
+    PASS(GWRouteOfLink(@"sftp://ada:secret@pi.local", &text, &why) == GWLinkRouteRefused &&
+             text == nil &&
+             [why isEqual:@"Type the password when asked for it, not in the address."],
+         "a link with a password is refused, with the reason");
+    PASS(GWRouteOfLink(@"sftp://", &text, &why) == GWLinkRouteRefused &&
+             GWRouteOfLink(@"sftp://h:99999", &text, NULL) == GWLinkRouteRefused,
+         "an sftp link that cannot be read is refused, not handed on");
+    PASS(GWRouteOfLink(@"https://example.org", &text, NULL) == GWLinkRouteElsewhere &&
+             GWRouteOfLink(@"ssh://pi", &text, NULL) == GWLinkRouteElsewhere &&
+             GWRouteOfLink(@"/usr/bin", &text, NULL) == GWLinkRouteElsewhere &&
+             GWRouteOfLink(nil, &text, NULL) == GWLinkRouteElsewhere,
+         "other links and paths are not for the dialog");
+    END_SET("S-NET-206 sftp links handed to the application")
 
     START_SET("S-NET-101 to S-NET-104 the Network folder")
     NSString *networkPath = [root stringByAppendingPathComponent:@"Network"];
@@ -383,6 +456,10 @@ int main(void)
              [joined rangeOfString:@"password_stdin"].location != NSNotFound &&
              [joined rangeOfString:@"BatchMode"].location == NSNotFound,
          "a password goes only to a server whose key is recorded (S-NET-401)");
+    GWServerAddress *six = [GWServerAddress addressWithString:@"sftp://ada@[fe80::1]/srv"
+                                                        error:NULL];
+    PASS_EQUAL([[mounter sshfsArgumentsFor:six mountPoint:point withPassword:NO] firstObject],
+               @"ada@[fe80::1]:/srv", "an IPv6 host reaches sshfs in brackets (S-NET-205)");
     GWNetworkMounter *bsd = Mounter(GWSystemFreeBSD, root, @[]);
     GWServerAddress *discovered =
         [GWServerAddress addressWithService:Service(@"pi", @"pi.local", @"10.0.0.7",

@@ -7,6 +7,7 @@
 #import "GWAppDelegate.h"
 #import "GWInspector.h"
 #import "GWLauncher.h"
+#import "GWNetworkCommands.h"
 
 #include <sys/stat.h>
 
@@ -83,10 +84,21 @@ void GWBecomeWorkspaceApplication(void)
   return [self openFile:path withApplication:nil andDeactivate:YES];
 }
 
+/* What NSWorkspace sends to the application that declares the scheme of a
+ * link (S-NET-206). */
+- (BOOL)application:(id)sender openURL:(NSURL *)url
+{
+  return [url isKindOfClass:[NSURL class]] && [GWNetworkCommands openLink:[url absoluteString]];
+}
+
 - (BOOL)openFile:(NSString *)path
     withApplication:(NSString *)application
       andDeactivate:(BOOL)deactivate
 {
+  /* A link handed over as a string (S-NET-206). */
+  if ([path isKindOfClass:[NSString class]] && [GWNetworkCommands openLink:path]) {
+    return YES;
+  }
   NSString *checked = RequestPath(path);
   if (checked == nil) {
     return NO;

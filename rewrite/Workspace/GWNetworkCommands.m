@@ -106,6 +106,8 @@ static NSTextField *Caption(NSRect frame, NSString *text)
 
 @interface GWNetworkCommands ()
 + (void)connectTo:(GWServerAddress *)address;
++ (void)showRefusedLink:(NSString *)reason;
++ (void)showLinkDialog:(NSString *)text;
 @end
 
 @implementation GWNetworkCommands
@@ -130,7 +132,7 @@ static NSTextField *Caption(NSRect frame, NSString *text)
 }
 
 /* S-NET-201: the address typed, nil when cancelled. */
-+ (NSString *)askForAddress
++ (NSString *)askForAddressStartingWith:(NSString *)text
 {
   NSTextField *field = Field(NSMakeRect(20, 86, 380, 24), NO);
   NSPopUpButton *recent = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(20, 52, 220, 24)
@@ -138,7 +140,7 @@ static NSTextField *Caption(NSRect frame, NSString *text)
   GWRecentServerTarget *target = [[GWRecentServerTarget alloc] init];
   NSArray *servers = [self recentServers];
 
-  [field setStringValue:[servers firstObject] ?: @""];
+  [field setStringValue:text ?: [servers firstObject] ?: @""];
   [recent addItemWithTitle:@"Recent Servers"];
   for (NSString *url in servers) {
     [recent addItemWithTitle:url];
@@ -322,6 +324,46 @@ static NSTextField *Caption(NSRect frame, NSString *text)
   return NO;
 }
 
++ (BOOL)openLink:(NSString *)link
+{
+  NSString *text = nil;
+  NSString *reason = nil;
+  SEL show = @selector(showLinkDialog:);
+  NSString *shown = nil;
+
+  switch (GWRouteOfLink(link, &text, &reason)) {
+    case GWLinkRouteElsewhere:
+      return NO;
+    case GWLinkRouteRefused:
+      /* Not handed on: the URL opener would send it back here. */
+      show = @selector(showRefusedLink:);
+      shown = reason ?: @"";
+      break;
+    case GWLinkRouteConnectDialog:
+      shown = text;
+      break;
+  }
+  /* On a later turn, in the modes of a request: the dialog is modal and a
+   * caller of the Distributed Objects service must not wait on it. */
+  [[NSRunLoop mainRunLoop] performSelector:show
+                                    target:self
+                                  argument:shown
+                                     order:0
+                                     modes:@[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
+  return YES;
+}
+
++ (void)showRefusedLink:(NSString *)reason
+{
+  NSRunAlertPanel(@"Connect to Server", @"%@", @"OK", nil, nil, reason ?: @"");
+}
+
++ (void)showLinkDialog:(NSString *)text
+{
+  [NSApp activateIgnoringOtherApps:YES];
+  [(GWAppDelegate *)[NSApp delegate] connectToServerStartingWith:text];
+}
+
 @end
 
 #pragma mark Application commands
@@ -347,7 +389,12 @@ static NSTextField *Caption(NSRect frame, NSString *text)
 
 - (void)connectToServer:(id)sender
 {
-  NSString *typed = [GWNetworkCommands askForAddress];
+  [self connectToServerStartingWith:nil];
+}
+
+- (void)connectToServerStartingWith:(NSString *)text
+{
+  NSString *typed = [GWNetworkCommands askForAddressStartingWith:text];
   NSString *error = nil;
   GWServerAddress *address;
 
@@ -360,6 +407,12 @@ static NSTextField *Caption(NSRect frame, NSString *text)
     return;
   }
   [GWNetworkCommands connectTo:address];
+}
+
+- (BOOL)application:(NSApplication *)application openURL:(NSURL *)url
+{
+  /* Only the scheme the bundle declares arrives here. */
+  return [GWNetworkCommands openLink:[url absoluteString]];
 }
 
 - (NSArray *)selectedPathsOfCommandTargetUpTo:(NSUInteger)limit

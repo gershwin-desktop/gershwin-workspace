@@ -79,21 +79,21 @@ static void Collect(NSView *view, NSMutableArray *found)
     /* The Cancel button is not clicked: the answer it stands for is given
      * directly, so only what follows a cancelled panel is tested. */
     [NSApp stopModalWithCode:NSModalResponseAbort];
-    /* The modal loop looks at its state only when an event comes. */
-    [NSApp postEvent:[NSEvent otherEventWithType:NSApplicationDefined
-                                        location:NSZeroPoint
-                                   modifierFlags:0
-                                       timestamp:0
-                                    windowNumber:0
-                                         context:nil
-                                         subtype:0
-                                           data1:0
-                                           data2:0]
-             atStart:YES];
   }
   else {
     [connect performClick:nil];
   }
+  /* The modal loop looks at its state only when an event comes. */
+  [NSApp postEvent:[NSEvent otherEventWithType:NSApplicationDefined
+                                      location:NSZeroPoint
+                                 modifierFlags:0
+                                     timestamp:0
+                                  windowNumber:0
+                                       context:nil
+                                       subtype:0
+                                         data1:0
+                                         data2:0]
+           atStart:YES];
 }
 @end
 
@@ -199,7 +199,8 @@ int main(void)
   [Seen removeAllObjects];
   __block NSString *typed = nil;
   WithDriver(NO, [recent objectAtIndex:3], ^{
-    typed = [commands performSelector:NSSelectorFromString(@"askForAddress")];
+    typed = [commands performSelector:NSSelectorFromString(@"askForAddressStartingWith:")
+                           withObject:nil];
   });
   NSDictionary *panel = [Seen firstObject];
   PASS([[panel objectForKey:@"buttons"] containsObject:@"Cancel"] &&
@@ -220,9 +221,19 @@ int main(void)
   [Seen removeAllObjects];
   typed = @"unchanged";
   WithDriver(YES, nil, ^{
-    typed = [commands performSelector:NSSelectorFromString(@"askForAddress")];
+    typed = [commands performSelector:NSSelectorFromString(@"askForAddressStartingWith:")
+                           withObject:nil];
   });
   PASS(typed == nil, "Cancel answers no address");
+
+  /* S-NET-206: a link filled in the panel is the address Connect returns,
+   * not the last recent server. */
+  WithDriver(NO, nil, ^{
+    typed = [commands performSelector:NSSelectorFromString(@"askForAddressStartingWith:")
+                           withObject:@"sftp://ada@pi.local:2222"];
+  });
+  PASS([typed isEqual:@"sftp://ada@pi.local:2222"],
+       "the address field starts with the link's host, port and user");
   END_SET("S-NET-201 recent servers, the panel and its keys")
 
   START_SET("S-NET-403 Cancel in the credentials panel ends the attempt quietly")

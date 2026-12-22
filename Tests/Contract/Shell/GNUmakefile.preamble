@@ -24,3 +24,5 @@ t_MenuTree_OBJC_FILES += ../WTPClient.m
 t_DesktopMenus_OBJC_FILES += ../WTPClient.m
 t_ParityMenus_OBJC_FILES += ../WTPClient.m
 t_ParityMenus_TOOL_LIBS += -lgnustep-gui
+t_SftpLink_OBJC_FILES += ../WTPClient.m
+t_SftpLink_TOOL_LIBS += -lgnustep-gui

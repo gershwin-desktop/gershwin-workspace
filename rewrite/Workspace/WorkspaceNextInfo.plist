@@ -24,5 +24,12 @@
       NSUnixExtensions = (savedSearch);
     }
   );
+  /* sftp links open the Connect to Server dialog (S-NET-206). */
+  CFBundleURLTypes = (
+    {
+      CFBundleTypeRole = Viewer;
+      CFBundleURLSchemes = (sftp);
+    }
+  );
   URL = "https://github.com/gershwin-desktop/gershwin-workspace";
 }

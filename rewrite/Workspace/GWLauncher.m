@@ -23,6 +23,12 @@ static const NSTimeInterval StartingSeconds = 30.0;
 static void (^AlertHandler)(NSString *, NSString *) = nil;
 static NSDictionary *URLEnvironment = nil;
 
+/* What the application delegate answers for a link (S-NET-206); declared
+ * here so that the launcher does not link the network commands. */
+@protocol GWLinkOpening <NSObject>
+- (BOOL)application:(NSApplication *)application openURL:(NSURL *)url;
+@end
+
 /* One watched launch: the task, when it started and where its stderr goes. */
 @interface GWLaunchWatch : NSObject
 @property (nonatomic, strong) NSTask *task;
@@ -517,6 +523,14 @@ static NSDictionary *URLEnvironment = nil;
   }
   if ([scheme length] == 0) {
     return NO;
+  }
+  /* sftp links are the application's own (S-NET-206): its delegate shows
+   * the dialog, and the scheme it declares must never lead the lookup
+   * below back to this process. */
+  if ([scheme isEqual:@"sftp"]) {
+    id<GWLinkOpening> delegate = (id<GWLinkOpening>)[NSApp delegate];
+    return [delegate respondsToSelector:@selector(application:openURL:)] &&
+           [delegate application:NSApp openURL:url];
   }
   /* A GNUstep application that declares the scheme in its bundle wins
    * (S-SHELL-302).  The workspace's list of them is its own cache; the

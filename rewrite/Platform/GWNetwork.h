@@ -94,6 +94,16 @@ NSString *GWNetworkHostKey(NSString *name);
 @property (nonatomic, readonly) BOOL pending;
 @end
 
+/* S-NET-206: what the application does with a link another program hands
+ * it.  Only sftp links are its own; a link that cannot be used is refused
+ * and never handed on, so a refused link cannot come back to the
+ * application through the URL opener. */
+typedef NS_ENUM(NSInteger, GWLinkRoute) {
+  GWLinkRouteElsewhere,
+  GWLinkRouteConnectDialog,
+  GWLinkRouteRefused
+};
+
 /* S-NET-202, S-NET-203: an address typed into Connect to Server. */
 @interface GWServerAddress : NSObject
 + (instancetype)addressWithString:(NSString *)text error:(NSString **)error;
@@ -116,6 +126,10 @@ NSString *GWNetworkHostKey(NSString *name);
 /* What the user calls it: the share or folder, else the host. */
 - (NSString *)displayName;
 @end
+
+/* The route of link; for the dialog, text is what its address field shows,
+ * for a refused link, error is the reason. */
+GWLinkRoute GWRouteOfLink(NSString *link, NSString **text, NSString **error);
 
 /* S-NET-101 to S-NET-103: the folder the Network window shows. */
 @interface GWNetworkFolder : NSObject

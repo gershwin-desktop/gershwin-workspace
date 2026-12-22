@@ -1,0 +1,169 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* t_SftpLink.m - an sftp:// link handed to the application (as another
+ * program's NSWorkspace sends it to the name Workspace) opens the Connect to
+ * Server dialog with the address filled in (read back by copying the field);
+ * a link with a password does not. */
+
+#import <AppKit/AppKit.h>
+#import "Testing.h"
+#import "WTPExpect.h"
+#import "ShellHelpers.h"
+
+/* What NSWorkspace sends to the application that declares a scheme. */
+@protocol WtpLinkRequests
+- (BOOL)application:(id)sender openURL:(NSURL *)url;
+@end
+
+/* The window a modal session runs for (the dialog and the alert both are
+ * one), waited for; nil when none comes. */
+static NSNumber *ModalWindow(WTPClient *client, NSTimeInterval timeout)
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
+
+  do
+    {
+      NSArray *all = ShWindows(client);
+      NSUInteger i;
+
+      for (i = 0; i < [all count]; i++)
+        {
+          NSDictionary *w = [all objectAtIndex: i];
+
+          if ([[w objectForKey: WTPWindowModal] boolValue])
+            {
+              return [w objectForKey: WTPWindowNumber];
+            }
+        }
+      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.3]];
+    }
+  while ([deadline timeIntervalSinceNow] > 0);
+  return nil;
+}
+
+/* Whether the modal session has ended within timeout. */
+static BOOL ModalEnded(WTPClient *client, NSTimeInterval timeout)
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
+
+  while ([deadline timeIntervalSinceNow] > 0)
+    {
+      if (ModalWindow(client, 0.1) == nil)
+        {
+          return YES;
+        }
+      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.2]];
+    }
+  return NO;
+}
+
+/* What the focused field of the modal window holds, read as a user would:
+ * select all, copy. */
+static NSString *FieldText(WTPClient *client, NSNumber *window)
+{
+  NSPasteboard *board = [NSPasteboard generalPasteboard];
+  NSInteger before;
+
+  before = [board changeCount];
+  [client.app typeKeys: @"{cmd+a}{cmd+c}" inWindow: window];
+  [client waitUntilIdle: 20.0];
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 5.0];
+  while ([board changeCount] == before && [deadline timeIntervalSinceNow] > 0)
+    {
+      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.2]];
+    }
+  return [board stringForType: NSStringPboardType];
+}
+
+/* The call can wait for the dialog (the old application answers when it is
+ * closed), so it is made on a thread of its own with its own connection. */
+@interface LinkSender : NSObject
++ (void)send:(NSString *)link;
+@end
+
+@implementation LinkSender
++ (void)send:(NSString *)link
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  id remote = [NSConnection rootProxyForConnectionWithRegisteredName: @"Workspace" host: @""];
+
+  [remote setProtocolForProxy: @protocol(WtpLinkRequests)];
+  NS_DURING
+    {
+      [(id<WtpLinkRequests>)remote application: nil openURL: [NSURL URLWithString: link]];
+    }
+  NS_HANDLER
+    {
+    }
+  NS_ENDHANDLER
+  [pool release];
+}
+@end
+
+static void Send(NSString *link)
+{
+  [NSThread detachNewThreadSelector: @selector(send:) toTarget: [LinkSender class]
+                         withObject: link];
+}
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  WTPClient *client;
+
+  START_SET("S-NET-206 sftp links open the Connect to Server dialog")
+    NSNumber *window;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    [client waitUntilIdle: 20.0];
+
+    {
+      /* The link handed over and the address the dialog must hold. */
+      NSString *cases[][2] = {
+        { @"sftp://ada@pi.local:2222", @"sftp://ada@pi.local:2222" },
+        { @"sftp://me%40corp@h.local/srv", @"sftp://me@corp@h.local/srv" },
+        { @"sftp://u@[fe80::1]:2200", @"sftp://u@[fe80::1]:2200" },
+        { @"SFTP://box.local:22/dir/", @"sftp://box.local:22/dir/" },
+        { @"sftp://box.local/", @"sftp://box.local" }
+      };
+      NSUInteger i;
+
+      for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+        {
+          NSString *text = nil;
+
+          Send(cases[i][0]);
+          window = ModalWindow(client, 8.0);
+          if (window != nil)
+            {
+              text = FieldText(client, window);
+            }
+          /* Only the dialog has a Cancel button; the alert has OK. */
+          PASS(window != nil && [WTPClient succeeded: [client.app pressButton: @"Cancel"
+                                                                    inWindow: window]],
+               "S-NET-206 %s opens the Connect to Server dialog", [cases[i][0] UTF8String])
+          PASS_EQUAL(text, cases[i][1], "S-NET-206 with the address filled in")
+          PASS(ModalEnded(client, 5.0), "S-NET-206 Cancel closes it, nothing is mounted")
+        }
+    }
+
+    Send(@"sftp://ada:secret@pi.local");
+    window = ModalWindow(client, 8.0);
+    PASS(window != nil && ![WTPClient succeeded: [client.app pressButton: @"Cancel"
+                                                                inWindow: window]]
+             && [WTPClient succeeded: [client.app pressButton: @"OK" inWindow: window]],
+         "S-NET-206 a link carrying a password is refused with an alert, not the dialog")
+    [client waitUntilIdle: 20.0];
+    PASS(ModalEnded(client, 5.0), "S-NET-206 and OK closes that")
+  END_SET("S-NET-206 sftp links open the Connect to Server dialog")
+
+  [pool release];
+  return 0;
+}

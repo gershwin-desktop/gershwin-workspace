@@ -362,7 +362,8 @@ static void Fail(NSString **error, NSString *message)
 + (instancetype)addressWithString:(NSString *)text error:(NSString **)error
 {
   static NSDictionary *schemes;
-  NSString *rest = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+  NSString *rest =
+      [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
   NSString *scheme = @"smb";
   NSRange separator = [rest rangeOfString:@"://"];
   GWServerAddress *address = [[GWServerAddress alloc] init];
@@ -408,15 +409,35 @@ static void Fail(NSString **error, NSString *message)
     address->_user = [user stringByRemovingPercentEncoding] ?: user;
     authority = [authority substringFromIndex:NSMaxRange(at)];
   }
-  colon = [authority rangeOfString:@":" options:NSBackwardsSearch];
-  if (colon.location != NSNotFound) {
-    NSString *port = [authority substringFromIndex:NSMaxRange(colon)];
-    address->_port = [port integerValue];
-    authority = [authority substringToIndex:colon.location];
-    if (address->_port <= 0 || address->_port > 65535) {
+  NSString *port = nil;
+  if ([authority hasPrefix:@"["]) {
+    /* An IPv6 host: its colons are not the port's. */
+    NSRange close = [authority rangeOfString:@"]"];
+    NSString *after =
+        close.location == NSNotFound ? nil : [authority substringFromIndex:NSMaxRange(close)];
+    if (close.location == NSNotFound || ([after length] > 0 && ![after hasPrefix:@":"])) {
+      Fail(error, @"The address contains characters that cannot be used.");
+      return nil;
+    }
+    port = [after length] > 0 ? [after substringFromIndex:1] : nil;
+    authority = [authority substringWithRange:NSMakeRange(1, close.location - 1)];
+  }
+  else {
+    colon = [authority rangeOfString:@":" options:NSBackwardsSearch];
+    if (colon.location != NSNotFound) {
+      port = [authority substringFromIndex:NSMaxRange(colon)];
+      authority = [authority substringToIndex:colon.location];
+    }
+  }
+  if ([port length] > 0) {
+    NSScanner *scanner = [NSScanner scannerWithString:port];
+    NSInteger value = 0;
+    if (![scanner scanInteger:&value] || ![scanner isAtEnd] || value <= 0 || value > 65535 ||
+        [port hasPrefix:@"+"] || [port hasPrefix:@"-"]) {
       Fail(error, @"The port of the address is not valid.");
       return nil;
     }
+    address->_port = value;
   }
   address->_host = authority;
   if ([address->_host length] == 0) {
@@ -495,7 +516,9 @@ static void Fail(NSString **error, NSString *message)
   if (_user != nil) {
     [url appendFormat:@"%@@", _user];
   }
-  [url appendString:_host];
+  [url appendString:[_host rangeOfString:@":"].location != NSNotFound
+                        ? [NSString stringWithFormat:@"[%@]", _host]
+                        : _host];
   if (_port > 0) {
     [url appendFormat:@":%ld", (long)_port];
   }
@@ -512,6 +535,33 @@ static void Fail(NSString **error, NSString *message)
 }
 
 @end
+
+#pragma mark Links (S-NET-206)
+
+GWLinkRoute GWRouteOfLink(NSString *link, NSString **text, NSString **error)
+{
+  NSString *trimmed =
+      [link stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  GWServerAddress *address;
+
+  if (text != NULL) {
+    *text = nil;
+  }
+  if ([trimmed rangeOfString:@"sftp://" options:NSAnchoredSearch | NSCaseInsensitiveSearch]
+          .length == 0) {
+    return GWLinkRouteElsewhere;
+  }
+  address = [GWServerAddress addressWithString:trimmed error:error];
+  if (address == nil) {
+    return GWLinkRouteRefused;
+  }
+  if (text != NULL) {
+    /* A folder named with a slash after it is shown as the link has it. */
+    BOOL slash = [address.path length] > 0 && [trimmed hasSuffix:@"/"];
+    *text = slash ? [[address URLString] stringByAppendingString:@"/"] : [address URLString];
+  }
+  return GWLinkRouteConnectDialog;
+}
 
 #pragma mark The Network folder (S-NET-101 to S-NET-103)
 
