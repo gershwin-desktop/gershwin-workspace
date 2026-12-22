@@ -7,6 +7,8 @@
 #import "GWDSStore.h"
 #import "GWOperation.h"
 
+#include <dirent.h>
+#include <string.h>
 #include <sys/stat.h>
 
 static NSString *const GWStoreName = @".DS_Store";
@@ -87,9 +89,23 @@ static NSString *const GWOriginFolderCode = @"ptbL";
   return [visible sortedArrayUsingSelector:@selector(compare:)];
 }
 
+/* The same names -visibleNames lists, stopping at the first: menus ask on
+ * every event, and a full Trash must not be listed for that. */
 - (BOOL)isEmpty
 {
-  return [[self visibleNames] count] == 0;
+  DIR *directory = opendir([_path fileSystemRepresentation]);
+  if (directory == NULL) {
+    return YES;
+  }
+  BOOL empty = YES;
+  struct dirent *entry;
+  while (empty && (entry = readdir(directory)) != NULL) {
+    const char *name = entry->d_name;
+    empty = strcmp(name, ".") == 0 || strcmp(name, "..") == 0 ||
+            strcmp(name, [GWStoreName UTF8String]) == 0 || strncmp(name, "._", 2) == 0;
+  }
+  closedir(directory);
+  return empty;
 }
 
 - (NSString *)originalPathForName:(NSString *)name
