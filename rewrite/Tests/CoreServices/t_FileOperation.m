@@ -8,6 +8,8 @@
  * final report. */
 
 #import "FSFileOperation.h"
+#import "GWOperationQueue.h"
+#import "GWTrash.h"
 #import "Testing.h"
 #import <Foundation/Foundation.h>
 
@@ -125,6 +127,47 @@ int main(void)
       &start, NO);
   PASS(start == fnfErr, "fnfErr");
   END_SET("S-OPS-901 a missing source is refused at the start")
+
+  START_SET("S-OPS-902 a move takes the item away and gives it the new name")
+  NSString *moving = [root stringByAppendingPathComponent:@"moving.txt"];
+  [blob writeToFile:moving atomically:NO];
+  const char *cmoving = [moving fileSystemRepresentation];
+  Seen moved = RunOp(
+      ^OSStatus(FSFileOperationRef op, FSFileOperationClientContext *ctx) {
+        return FSPathMoveObjectAsync(op, cmoving, cdst, @"moved.txt",
+                                     kFSFileOperationDefaultOptions, Callback, 0.0, ctx);
+      },
+      &start, NO);
+  PASS(start == noErr && moved.finals == 1 && moved.finalError == noErr,
+       "started, and ended once without an error");
+  PASS(![files fileExistsAtPath:moving] &&
+           [files fileExistsAtPath:[dst stringByAppendingPathComponent:@"moved.txt"]],
+       "the item is in the destination under the new name, and gone from its folder");
+  END_SET("S-OPS-902 a move takes the item away and gives it the new name")
+
+  START_SET("S-OPS-902 moving to the Trash records where the item came from")
+  /* The calls use the user's Trash (S-OPS-401); a name of this run only, so
+   * nothing the user has there is touched, and it is taken out again. */
+  GWTrash *trash = [[GWOperationQueue sharedQueue] trash];
+  NSString *trashName = [NSString stringWithFormat:@"fsop-trash-%d.txt", getpid()];
+  NSString *trashed = [root stringByAppendingPathComponent:trashName];
+  [blob writeToFile:trashed atomically:NO];
+  const char *ctrashed = [trashed fileSystemRepresentation];
+  Seen binned = RunOp(
+      ^OSStatus(FSFileOperationRef op, FSFileOperationClientContext *ctx) {
+        return FSPathMoveObjectToTrashAsync(op, ctrashed, kFSFileOperationDefaultOptions, Callback,
+                                            0.0, ctx);
+      },
+      &start, NO);
+  PASS(start == noErr && binned.finals == 1 && binned.finalError == noErr,
+       "started, and ended once without an error");
+  PASS(![files fileExistsAtPath:trashed] &&
+           [files fileExistsAtPath:[trash.path stringByAppendingPathComponent:trashName]],
+       "the item is in the Trash under its own name");
+  PASS_EQUAL([trash originalPathForName:trashName], trashed, "and the Trash knows its origin")
+  [files removeItemAtPath:[trash.path stringByAppendingPathComponent:trashName] error:NULL];
+  [trash pruneOrigins];
+  END_SET("S-OPS-902 moving to the Trash records where the item came from")
 
   START_SET("S-OPS-901 a start without a scheduled run loop is refused")
   FSFileOperationRef bare = FSFileOperationCreate(NULL);

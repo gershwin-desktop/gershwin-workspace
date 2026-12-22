@@ -731,7 +731,7 @@ the source of each is cited in the header comment as the documentation page.
   not offered (GNUstep has no `FSRef`; section 4.2).  Moving to the
   Trash uses the Trash of S-OPS-401 and records origins (S-OPS-403).  Cards:
   none.  Test: unit `rewrite/Tests/CoreServices/t_FileOperation.m` (copy,
-  new name, missing source; the Trash call is not yet tested).
+  new name, missing source, move, and the Trash call with its origin).
 - **S-OPS-903** `FSFileOperationCancel` stops the operation as the Stop
   button does (S-OPS-209); the callback then gets a final report with the
   complete stage and a user-cancelled error.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsSpecPins.m` (the engine's Stop) and `rewrite/Tests/CoreServices/t_FileOperation.m` (`FSFileOperationCancel`).
