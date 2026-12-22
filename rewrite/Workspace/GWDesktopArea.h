@@ -43,4 +43,10 @@ BOOL GWDesktopEventActivates(NSEventType type, BOOL applicationActive);
  * first one that cannot be made, or nil (S-DESK-014). */
 NSString *GWDesktopEnsureFolders(NSString *home, NSArray *names);
 
+/* The names among names that a drop is still waiting for (S-DESK-022), taken
+ * out of awaited.  Their wanted positions are written when they arrive: the
+ * write scheduled at the drop runs before an operation slower than its
+ * delay brings them, and skips names that are not there yet. */
+NSArray *GWDesktopTakeArrivals(NSMutableSet *awaited, NSArray *names);
+
 #endif

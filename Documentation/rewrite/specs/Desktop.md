@@ -222,9 +222,12 @@ Dock and the menu bar.
   them go through one writer: a drag, Clean Up, or a dropped file's wanted
   position produces one coherent write, debounced by about 0.35 s, a later
   position for a file replacing an earlier one, to the folder's store and the
-  per-file attribute (or the per-volume cache).  Cards: Q-B-0079, Q-A-0178.
-  Test: not unit (the one writer, scheduleWrite and writePositions, lives in
-  the window controller and needs a window and a folder store).
+  per-file attribute (or the per-volume cache).  A dropped file that its
+  operation brings only after that write ran (an operation slower than the
+  delay) is written when it arrives.  Cards: Q-B-0079, Q-A-0178.
+  Test: unit `rewrite/Tests/Workspace/t_DesktopArea.m` (which arrivals a drop
+  still waits for); the one writer, scheduleWrite and writePositions, lives in
+  the window controller and needs a window and a folder store.
 - **S-DESK-023** The usable area also decides what is "off screen": a stored
   position under the Dock, under the menu bar or on another monitor is
   rescued onto a reachable place by the single position conversion of

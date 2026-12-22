@@ -103,3 +103,15 @@ NSString *GWDesktopEnsureFolders(NSString *home, NSArray *names)
   }
   return nil;
 }
+
+NSArray *GWDesktopTakeArrivals(NSMutableSet *awaited, NSArray *names)
+{
+  NSMutableArray *arrived = [NSMutableArray array];
+  for (NSString *name in names) {
+    if ([awaited containsObject:name]) {
+      [arrived addObject:name];
+      [awaited removeObject:name];
+    }
+  }
+  return arrived;
+}

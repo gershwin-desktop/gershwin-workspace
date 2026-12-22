@@ -29,6 +29,24 @@ int main(void)
   PASS(NSEqualRects(icons, NSMakeRect(126, 34, 974, 688)),
        "the icon area keeps a margin at the top, at the bottom and on the left")
   END_SET("S-DESK-011 the usable area of the primary monitor")
+
+  START_SET("S-DESK-022 a dropped file's position is written when it arrives")
+  NSMutableSet *awaited = [NSMutableSet setWithObjects:@"a.txt", @"b.txt", nil];
+  PASS([GWDesktopTakeArrivals(awaited, [NSArray arrayWithObjects:@"old.txt", nil]) count] == 0 &&
+           [awaited count] == 2,
+       "before the operation brings them nothing is written and both are awaited")
+  NSArray *arrived =
+      GWDesktopTakeArrivals(awaited, [NSArray arrayWithObjects:@"old.txt", @"a.txt", nil]);
+  PASS([arrived isEqual:[NSArray arrayWithObject:@"a.txt"]],
+       "the one that arrived is to be written")
+  PASS([awaited isEqual:[NSSet setWithObject:@"b.txt"]], "and is no longer awaited")
+  PASS([GWDesktopTakeArrivals(awaited, [NSArray arrayWithObjects:@"a.txt", nil]) count] == 0,
+       "a later change does not write it again")
+  PASS([GWDesktopTakeArrivals(awaited, [NSArray arrayWithObjects:@"a.txt", @"b.txt", nil])
+           isEqual:[NSArray arrayWithObject:@"b.txt"]] &&
+           [awaited count] == 0,
+       "the other is written when it comes")
+  END_SET("S-DESK-022 a dropped file's position is written when it arrives")
   [pool release];
   return 0;
 }

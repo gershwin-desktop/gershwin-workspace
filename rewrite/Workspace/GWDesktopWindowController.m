@@ -160,6 +160,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   NSMutableDictionary *_diskPlaces;
   /* Names whose grid place is held while the set of items changes. */
   NSMutableSet *_keptNames;
+  /* Names a drop placed that its operation has not brought yet. */
+  NSMutableSet *_awaitedNames;
   GWScreenEdge _dockEdge;
   CGFloat _dockThickness;
   NSDictionary *_backgroundInfo;
@@ -175,6 +177,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   _folder = [NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"];
   _diskPlaces = [NSMutableDictionary dictionary];
   _keptNames = [NSMutableSet set];
+  _awaitedNames = [NSMutableSet set];
   _dockEdge = GWScreenEdgeBottom;
   _volumeItems = @[];
   double scale = [[GWSettings sharedSettings] scaleFactor];
@@ -539,6 +542,11 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
                                              [items valueForKey:@"name"], _keptNames);
   _collection.items = items;
   [_layout reloadItems];
+  /* Dropped files that arrive after the write scheduled at the drop ran are
+   * written too (S-DESK-022). */
+  if ([GWDesktopTakeArrivals(_awaitedNames, [[self fileItems] valueForKey:@"name"]) count] > 0) {
+    [self scheduleWrite];
+  }
   [self touch];
 }
 
@@ -747,6 +755,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 - (void)collectionWillReceiveNames:(NSArray *)names atPoint:(NSPoint)point
 {
   [_layout expectNames:names atPoint:point];
+  [_awaitedNames addObjectsFromArray:names];
   [self scheduleWrite];
 }
 
