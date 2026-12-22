@@ -211,6 +211,11 @@ extern NSString *const GWOperationsActivityNotification;
 {
   return location;
 }
+/* What a drag from the desktop or a window offers. */
+- (NSDragOperation)draggingSourceOperationMask
+{
+  return NSDragOperationCopy | NSDragOperationMove | NSDragOperationLink;
+}
 - (NSInteger)draggingSequenceNumber
 {
   static NSInteger next = 1000;
@@ -932,8 +937,8 @@ int main(void)
            NSDragOperationMove,
        "the middle of a folder tile takes the items into that folder");
   PASS(OperationFor(dock, @[ note ], CentreOf(dock, TileNamed(dock, @"Trash"))) ==
-           NSDragOperationDelete,
-       "the middle of the Trash discards them");
+           NSDragOperationMove,
+       "the middle of the Trash discards them, answering with an operation the drag offers");
   [dock keepPaths:@[ more ] atAlong:AlongOf(dock, CentreOf(dock, TileNamed(dock, @"Alpha")))];
   NSUInteger firstFolder = [Tiles(dock) indexOfObjectIdenticalTo:TileNamed(dock, @"Docs")];
   PASS([Tiles(dock) indexOfObjectIdenticalTo:TileNamed(dock, @"My.Folder")] == firstFolder - 1,

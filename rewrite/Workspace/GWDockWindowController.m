@@ -2953,6 +2953,14 @@ static BOOL IsKeepable(NSString *path)
   return IsApplicationPath(path) || IsPlainFolder(path);
 }
 
+/* A drag from a window offers to move, copy or link, never to delete, and a
+ * drop answered with what was not offered never arrives: the Trash and an
+ * eject answer with a move then. */
+static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
+{
+  NSDragOperation offered = [info draggingSourceOperationMask];
+  return offered & NSDragOperationDelete ? NSDragOperationDelete : offered & NSDragOperationMove;
+}
 /* What a drop at the tile under the pointer would do (S-DOCK-038 to
  * S-DOCK-042). */
 - (NSDragOperation)dropOperation:(id<NSDraggingInfo>)info
@@ -3007,7 +3015,7 @@ static BOOL IsKeepable(NSString *path)
       }
       if (anyDisk) {
         return GWPathsAreAllMountPoints(paths, mounts) && ![paths containsObject:@"/"]
-                   ? NSDragOperationDelete
+                   ? DiscardOperation(info)
                    : NSDragOperationNone;
       }
       for (NSString *path in paths) {
@@ -3015,7 +3023,7 @@ static BOOL IsKeepable(NSString *path)
           return NSDragOperationNone;
         }
       }
-      return NSDragOperationDelete;
+      return DiscardOperation(info);
     }
     case GWDockTileFolder:
       /* A tile takes only what the user can put there themselves (S-DOCK-041). */

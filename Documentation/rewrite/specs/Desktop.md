@@ -942,6 +942,9 @@ not a separate process.
   Q-B-0197, Q-B-0101.  Test: Shell/t_Opening.m (an item dropped on the Trash
   tile is trashed); the picture of the tile: unit
   `rewrite/Tests/Workspace/t_VolumePictures.m`.
+  A drag from a window offers move, copy and link but not delete, and a drop
+  answered with an operation that was not offered is never delivered, so the
+  Trash (and an eject) answer with a move then.  Test: Shell/t_DockDrop.m.
 - **S-DOCK-041** Items dropped on a folder tile go into that folder, unless
   they are already there, the folder is one of them, or the folder is inside
   one of them, or the folder is not writable.  A move is the default when the
