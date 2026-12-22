@@ -797,7 +797,8 @@ the user browses on.
   with captions right-aligned in a column that ends at 94 and values from 104.
   The first window's top left is 150 right of the middle of the screen and 24
   below the menu bar.  It grows and shrinks with its open
-  sections and keeps its top edge fixed.  Cards: Q-B-0021.  Test: unit `rewrite/Tests/Workspace/t_InfoWindowOpen.m` (title, style, width; header and growth are not).
+  sections and keeps its top edge fixed, so the window never slides under the
+  menu bar and the header and triangles stay in reach.  Cards: Q-B-0021.  Test: unit `rewrite/Tests/Workspace/t_InfoWindowOpen.m` (title, style, width; header and growth are not).
 - **S-INSP-003** Windows opened together cascade: each steps down and to the
   right (22 each way) from the last one, also after that one was closed; a window taller than the screen still steps on
   while its upper half shows; the steps start over at the top when one would
