@@ -488,7 +488,7 @@ static BOOL IsPreferenceFile(NSString *path)
   }
   if (!GWNameIsUsable(name)) {
     if (error != NULL) {
-      *error = [NSString stringWithFormat:@"The name %@ can't be used.\nTry using a name with "
+      *error = [NSString stringWithFormat:@"The name %@ can\u2019t be used.\nTry using a name with "
                                           @"fewer characters or no punctuation marks.",
                                           Quoted(name)];
     }
@@ -546,7 +546,8 @@ static BOOL IsPreferenceFile(NSString *path)
 {
   NSError *failure = nil;
   if ([_queue undoWithDelegate:self error:&failure] == nil && failure != nil) {
-    [GWOperationsQuestion tellTitle:@"The operation can't be undone." text:RefusalText(failure)];
+    [GWOperationsQuestion tellTitle:@"The operation can\u2019t be undone."
+                               text:RefusalText(failure)];
   }
 }
 
@@ -554,7 +555,8 @@ static BOOL IsPreferenceFile(NSString *path)
 {
   NSError *failure = nil;
   if ([_queue redoWithDelegate:self error:&failure] == nil && failure != nil) {
-    [GWOperationsQuestion tellTitle:@"The operation can't be redone." text:RefusalText(failure)];
+    [GWOperationsQuestion tellTitle:@"The operation can\u2019t be redone."
+                               text:RefusalText(failure)];
   }
 }
 
@@ -755,18 +757,18 @@ static NSString *ProtocolState(GWOperationState state)
       if (count == 1) {
         title = [NSString stringWithFormat:@"Are you sure you want to delete %@?",
                                            Quoted([request.names firstObject])];
-        text = @"This item will be deleted immediately. You can't undo this action.";
+        text = @"This item will be deleted immediately. You can\u2019t undo this action.";
       }
       else {
         title = [NSString stringWithFormat:@"Are you sure you want to delete these %lu items?",
                                            (unsigned long)count];
-        text = @"These items will be deleted immediately. You can't undo this action.";
+        text = @"These items will be deleted immediately. You can\u2019t undo this action.";
       }
       buttons = @[ @"Delete", @"Cancel" ];
       break;
     case GWOperationKindEmptyTrash:
       title = @"Are you sure you want to permanently erase the items in the Trash?";
-      text = @"You can't undo this action.";
+      text = @"You can\u2019t undo this action.";
       buttons = @[ @"Empty Trash", @"Cancel" ];
       break;
     case GWOperationKindTrash:
@@ -806,14 +808,14 @@ static NSString *ProtocolState(GWOperationState state)
   /* S-OPS-102, whole sentences per case. */
   if (conflict.type == GWConflictTypeFolders) {
     title = [NSString stringWithFormat:@"A folder named %@ already exists in this location. Do "
-                                       @"you want to merge it with the one you're %@?",
+                                       @"you want to merge it with the one you\u2019re %@?",
                                        name, verb];
     text = @"Merge keeps the items in the existing folder and adds the new ones. Replace deletes "
            @"the existing folder and everything in it.";
   }
   else {
     title = [NSString stringWithFormat:@"An item named %@ already exists in this location. Do "
-                                       @"you want to replace it with the one you're %@?",
+                                       @"you want to replace it with the one you\u2019re %@?",
                                        name, verb];
     text = conflict.type == GWConflictTypeMixed
                ? @"Keep Both keeps the existing item and gives the new one another name. Replace "
@@ -879,9 +881,9 @@ static NSString *ProtocolState(GWOperationState state)
   }
   NSString *path = [[error userInfo] objectForKey:GWOperationErrorPathKey]
                        ?: [[error userInfo] objectForKey:NSFilePathErrorKey];
-  NSString *title =
-      [NSString stringWithFormat:@"The operation can't be completed because of a problem with %@.",
-                                 Quoted([path lastPathComponent])];
+  NSString *title = [NSString
+      stringWithFormat:@"The operation can\u2019t be completed because of a problem with %@.",
+                       Quoted([path lastPathComponent])];
   void (^answer)(GWErrorChoice) = [reply copy];
   [GWOperationsQuestion askTitle:title
                             text:GWErrorSentence([error localizedDescription])
@@ -901,7 +903,7 @@ static NSString *ProtocolState(GWOperationState state)
 {
   void (^answer)(BOOL) = [reply copy];
   [GWOperationsQuestion
-         askTitle:[NSString stringWithFormat:@"You don't have permission to change %@.",
+         askTitle:[NSString stringWithFormat:@"You don\u2019t have permission to change %@.",
                                              Quoted([path lastPathComponent])]
              text:@"To go on, authenticate as an administrator."
           buttons:@[ @"Authenticate", @"Cancel" ]
@@ -986,7 +988,7 @@ static BOOL ShowsProgress(GWOperationKind kind)
               ([error code] == GWOperationErrorUserCancelled ||
                [error code] == GWOperationErrorAdministratorRefused);
   if (operation.state == GWOperationStateFailed && error != nil && !said) {
-    [GWOperationsQuestion tellTitle:@"The operation can't be completed."
+    [GWOperationsQuestion tellTitle:@"The operation can\u2019t be completed."
                                text:GWErrorSentence([error localizedDescription])];
   }
   [self announceResultsOf:operation];

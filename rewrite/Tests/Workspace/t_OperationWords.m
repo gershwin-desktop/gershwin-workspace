@@ -150,11 +150,11 @@ int main(void)
              "with one sentence naming it")
   told = nil;
   PASS(![ops renamePath:P(fresh, @"x.txt") toName:@"a/b.txt" error:&told], "a slash is refused")
-  PASS_EQUAL(
-      told,
-      @"The name " Q("a/b.txt") @" can't be used.\nTry using a name with fewer characters or no "
-                                @"punctuation marks.",
-      "with the headline and the advice")
+  PASS_EQUAL(told,
+             @"The name " Q(
+                 "a/b.txt") @" can\u2019t be used.\nTry using a name with fewer characters or no "
+                            @"punctuation marks.",
+             "with the headline and the advice")
   END_SET("S-CORE-080 the refusals of a new name")
 
   START_SET("S-OPS-501 the undo menu titles")
@@ -222,7 +222,7 @@ int main(void)
   PASS_EQUAL([asked objectForKey:@"title"], @"Are you sure you want to delete " Q("100%s%d") @"?",
              "delete of one item; a name is never a format string")
   PASS_EQUAL([asked objectForKey:@"text"],
-             @"This item will be deleted immediately. You can't undo this action.",
+             @"This item will be deleted immediately. You can\u2019t undo this action.",
              "and its explanation")
   PASS_EQUAL([asked objectForKey:@"buttons"], (@[ @"Delete", @"Cancel" ]), "Delete is the default")
   PASS(proceed, "the first button goes on")
@@ -244,7 +244,7 @@ int main(void)
   PASS_EQUAL([asked objectForKey:@"title"], @"Are you sure you want to delete these 3 items?",
              "delete of several")
   PASS_EQUAL([asked objectForKey:@"text"],
-             @"These items will be deleted immediately. You can't undo this action.",
+             @"These items will be deleted immediately. You can\u2019t undo this action.",
              "and its explanation")
   GWOperation *empty = [queue addRequest:[GWOperationRequest requestWithKind:GWOperationKindEmptyTrash
                                                                       source:trash.path
@@ -257,7 +257,8 @@ int main(void)
   asked = LastAsked();
   PASS_EQUAL([asked objectForKey:@"title"],
              @"Are you sure you want to permanently erase the items in the Trash?", "Empty Trash")
-  PASS_EQUAL([asked objectForKey:@"text"], @"You can't undo this action.", "and its explanation")
+  PASS_EQUAL([asked objectForKey:@"text"], @"You can\u2019t undo this action.",
+             "and its explanation")
   PASS_EQUAL([asked objectForKey:@"buttons"], (@[ @"Empty Trash", @"Cancel" ]), "its buttons")
   GWOperation *move = [queue addRequest:[GWOperationRequest requestWithKind:GWOperationKindMove
                                                                      source:src
@@ -304,7 +305,7 @@ int main(void)
   asked = LastAsked();
   PASS_EQUAL([asked objectForKey:@"title"],
              @"A folder named " Q("dir") @" already exists in this location. Do you want to "
-             @"merge it with the one you're copying?",
+                                         @"merge it with the one you\u2019re copying?",
              "two folders")
   PASS_EQUAL([asked objectForKey:@"text"],
              @"Merge keeps the items in the existing folder and adds the new ones. Replace "
@@ -331,7 +332,7 @@ int main(void)
             }];
   asked = LastAsked();
   PASS_EQUAL([asked objectForKey:@"title"],
-             @"The operation can't be completed because of a problem with " Q("secret") @".",
+             @"The operation can\u2019t be completed because of a problem with " Q("secret") @".",
              "the item is named")
   PASS_EQUAL([asked objectForKey:@"text"], @"Permission denied.", "the reason is a sentence")
   PASS_EQUAL([asked objectForKey:@"buttons"], (@[ @"Skip", @"Skip All", @"Stop" ]),
@@ -355,8 +356,8 @@ int main(void)
                       authenticate = yes;
                     }];
   asked = LastAsked();
-  PASS_EQUAL([asked objectForKey:@"title"], @"You don't have permission to change " Q("locked") @".",
-             "the item is named")
+  PASS_EQUAL([asked objectForKey:@"title"],
+             @"You don\u2019t have permission to change " Q("locked") @".", "the item is named")
   PASS_EQUAL([asked objectForKey:@"text"], @"To go on, authenticate as an administrator.",
              "with the way on")
   PASS_EQUAL([asked objectForKey:@"buttons"], (@[ @"Authenticate", @"Cancel" ]), "its buttons")

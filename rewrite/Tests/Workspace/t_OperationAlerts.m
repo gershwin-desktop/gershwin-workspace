@@ -167,7 +167,7 @@ int main(void)
   [ops operationDidFinish:op];
   PASS(AlertsAsked() == 1, "exactly one alert")
   alert = [GWStubAsked() lastObject];
-  PASS_EQUAL([alert objectForKey:@"title"], @"The operation can't be completed.", "its title")
+  PASS_EQUAL([alert objectForKey:@"title"], @"The operation can\u2019t be completed.", "its title")
   PASS([[alert objectForKey:@"text"] length] > 0, "its text is the reason")
   PASS([alert objectForKey:@"tell"] != nil, "it is an alert with one OK button")
   END_SET("S-OPS-113 an error that is not about one item shows one alert")

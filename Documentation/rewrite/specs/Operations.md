@@ -110,17 +110,18 @@ history.
   preferences) turns the question on or off for any operation.  Rename,
   new folder and new file never ask and never show progress.  Cards:
   Q-A-0111.  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`, `rewrite/Tests/Core/t_OpsRefusals.m`.
-- **S-OPS-009** The questions are whole sentences, each one a single
+- **S-OPS-009** The alerts write the typographic apostrophe.  The questions
+  are whole sentences, each one a single
   localizable string with its placeholders, never assembled from fragments
   (word order and the place of paths differ between languages).  In
   English:
   - Delete one item: title "Are you sure you want to delete "name"?",
-    text "This item will be deleted immediately. You can't undo this
+    text "This item will be deleted immediately. You can’t undo this
     action.", buttons Delete (default) and Cancel.  For several: "Are you
     sure you want to delete these N items?" with "These items will be
-    deleted immediately. You can't undo this action."
+    deleted immediately. You can’t undo this action."
   - Empty Trash: "Are you sure you want to permanently erase the items in
-    the Trash?" with "You can't undo this action.", buttons Empty Trash
+    the Trash?" with "You can’t undo this action.", buttons Empty Trash
     (default) and Cancel.
   - Any other operation when its confirmation is turned on: one sentence
     naming the count, the source folder and the destination ("Move one
@@ -162,7 +163,7 @@ history.
   wrong one three times) the operation ends silently, because the password
   prompt has already said so.  When the administrator side ends early for
   another reason, the text it wrote is shown in the alert "The operation
-  can't be completed."; if it wrote nothing, the alert says "The operation
+  can’t be completed."; if it wrote nothing, the alert says "The operation
   as administrator ended unexpectedly."  Either way the progress row goes
   and the operation is reported finished (S-OPS-801).  Cards: Q-A-0109,
   Q-A-0338.  Test: unit `rewrite/Tests/Core/t_OpsAdministrator.m`.
@@ -236,7 +237,7 @@ history.
   choices offered, ends the operation at once.  What was already done stays
   done and is on the undo list.  A stop pressed while a question is up is
   taken as Stop.  Cards: Q-A-0339.  Test: unit `rewrite/Tests/Core/t_OpsConflicts.m`.
-- **S-OPS-109** An error with one item asks "The operation can't be
+- **S-OPS-109** An error with one item asks "The operation can’t be
   completed because of a problem with "name"." with the reason as a
   sentence (first letter capitalized, trailing exclamation marks dropped,
   a full stop added) and the buttons Skip (default), Skip All and Stop.
@@ -262,7 +263,7 @@ history.
   `Items/t_FileAlerts.m`.
 - **S-OPS-113** An error that is not about one item (the administrator route
   failed, the executor could not start) shows one alert titled "The
-  operation can't be completed." with the reason and an OK button, then ends
+  operation can’t be completed." with the reason and an OK button, then ends
   the operation.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_OperationAlerts.m`.
 
 ## 1.3 Progress window and rows (2xx)
