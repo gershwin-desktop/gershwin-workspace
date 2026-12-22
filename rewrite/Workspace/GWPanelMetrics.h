@@ -16,7 +16,7 @@ static const CGFloat GWPanelButtonHeight = 24;
 static const CGFloat GWPanelMinimumButtonWidth = 72;
 
 /* A small question panel opens centred near the top of the screen, under the menu bar, where the
- * progress window also opens (S-OPS-202). */
+ * progress window also opens (S-DESK-048, S-NET-201, S-OPS-202). */
 static const CGFloat GWPanelBelowMenuBar = 14;
 static const CGFloat GWPanelMenuBarHeight = 22;
 

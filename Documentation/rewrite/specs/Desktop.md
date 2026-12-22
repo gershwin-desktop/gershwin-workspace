@@ -520,7 +520,8 @@ Dock and the menu bar.
   the root "System Disk"), unit `rewrite/Tests/Workspace/t_SidebarLook.m`.
 - **S-DESK-048** Tools has one item, "Run..." on Command-Shift-R.  It opens a
   dialog with no title text, 500 points wide, centred horizontally just
-  below the menu bar: the line "Type the command to execute:", a text field,
+  below the menu bar (Go to Folder and Connect to Server open there too,
+  Shell/t_PanelPlace.m): the line "Type the command to execute:", a text field,
   and the buttons Cancel and Run (the default).  Run splits the line into
   words at spaces, double quotes keeping spaces inside one word, and starts
   the program the first word names (a path, or a name looked up in `PATH`)

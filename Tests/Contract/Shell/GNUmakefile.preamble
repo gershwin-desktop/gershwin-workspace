@@ -7,6 +7,7 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 # The client and the protocol header sit one directory up.
 ADDITIONAL_INCLUDE_DIRS += -I..
 t_Completion_OBJC_FILES += ../WTPClient.m
+t_PanelPlace_OBJC_FILES += ../WTPClient.m
 t_AppData_OBJC_FILES += ../WTPClient.m
 t_Services_OBJC_FILES += ../WTPClient.m
 t_Menus_OBJC_FILES += ../WTPClient.m

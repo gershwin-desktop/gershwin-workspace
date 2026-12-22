@@ -6,6 +6,7 @@
 #import "GWNetworkCommands.h"
 #import "GWImageWriteOperation.h"
 #import "GWItemCollectionController.h"
+#import "GWPanelMetrics.h"
 
 #import <GWPlatform/GWPlatform.h>
 
@@ -55,7 +56,7 @@ static BOOL RunPanel(NSString *title, NSString *prompt, NSArray *controls, NSStr
   [go setTarget:NSApp];
   [go setAction:@selector(stopModal)];
   [content addSubview:go];
-  [panel center];
+  GWPlacePanelBelowMenuBar(panel);
   [panel makeKeyAndOrderFront:nil];
   for (NSView *control in controls) {
     if ([control isKindOfClass:[NSTextField class]] && [(NSTextField *)control isEditable]) {
