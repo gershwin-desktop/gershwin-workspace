@@ -5,15 +5,15 @@
 
 #import "DADisk.h"
 
-CFStringRef const kDADiskDescriptionVolumeNameKey = @"DAVolumeName";
-CFStringRef const kDADiskDescriptionVolumePathKey = @"DAVolumePath";
-CFStringRef const kDADiskDescriptionVolumeKindKey = @"DAVolumeKind";
-CFStringRef const kDADiskDescriptionMediaBSDNameKey = @"DAMediaBSDName";
-CFStringRef const kDADiskDescriptionMediaRemovableKey = @"DAMediaRemovable";
-CFStringRef const kDADiskDescriptionMediaEjectableKey = @"DAMediaEjectable";
-CFStringRef const kDADiskDescriptionMediaWholeKey = @"DAMediaWhole";
-CFStringRef const kDADiskDescriptionDeviceModelKey = @"DADeviceModel";
-CFStringRef const kDADiskDescriptionDeviceInternalKey = @"DADeviceInternal";
+CFStringRef const kDADiskDescriptionVolumeNameKey = GW_CF_STRING(@"DAVolumeName");
+CFStringRef const kDADiskDescriptionVolumePathKey = GW_CF_STRING(@"DAVolumePath");
+CFStringRef const kDADiskDescriptionVolumeKindKey = GW_CF_STRING(@"DAVolumeKind");
+CFStringRef const kDADiskDescriptionMediaBSDNameKey = GW_CF_STRING(@"DAMediaBSDName");
+CFStringRef const kDADiskDescriptionMediaRemovableKey = GW_CF_STRING(@"DAMediaRemovable");
+CFStringRef const kDADiskDescriptionMediaEjectableKey = GW_CF_STRING(@"DAMediaEjectable");
+CFStringRef const kDADiskDescriptionMediaWholeKey = GW_CF_STRING(@"DAMediaWhole");
+CFStringRef const kDADiskDescriptionDeviceModelKey = GW_CF_STRING(@"DADeviceModel");
+CFStringRef const kDADiskDescriptionDeviceInternalKey = GW_CF_STRING(@"DADeviceInternal");
 
 @interface GWDADissenter : NSObject
 @property (nonatomic) DAReturn status;
@@ -67,13 +67,13 @@ static DADissenterRef Dissent(DAReturn status, NSString *string)
   _bsdName = [bsdName copy];
   NSMutableDictionary *info = [NSMutableDictionary dictionary];
   if (volume != nil) {
-    info[kDADiskDescriptionVolumeNameKey] = volume.name;
-    info[kDADiskDescriptionVolumePathKey] = [NSURL fileURLWithPath:volume.mountPoint];
-    info[kDADiskDescriptionVolumeKindKey] = volume.fileSystemType;
+    info[GW_NS_STRING(kDADiskDescriptionVolumeNameKey)] = volume.name;
+    info[GW_NS_STRING(kDADiskDescriptionVolumePathKey)] = [NSURL fileURLWithPath:volume.mountPoint];
+    info[GW_NS_STRING(kDADiskDescriptionVolumeKindKey)] = volume.fileSystemType;
   }
   if (bsdName != nil) {
-    info[kDADiskDescriptionMediaBSDNameKey] = bsdName;
-    info[kDADiskDescriptionMediaWholeKey] =
+    info[GW_NS_STRING(kDADiskDescriptionMediaBSDNameKey)] = bsdName;
+    info[GW_NS_STRING(kDADiskDescriptionMediaWholeKey)] =
         @([[_anchor.wholeDisk lastPathComponent] isEqual:bsdName]);
     /* Only Linux publishes the model here; elsewhere the key stays out. */
     NSString *model = [NSString
@@ -84,13 +84,13 @@ static DADissenterRef Dissent(DAReturn status, NSString *string)
     model =
         [model stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if ([model length] > 0) {
-      info[kDADiskDescriptionDeviceModelKey] = model;
+      info[GW_NS_STRING(kDADiskDescriptionDeviceModelKey)] = model;
     }
   }
   if (_anchor != nil) {
-    info[kDADiskDescriptionMediaRemovableKey] = @(_anchor.removable);
-    info[kDADiskDescriptionMediaEjectableKey] = @(_anchor.ejectable);
-    info[kDADiskDescriptionDeviceInternalKey] = @(!_anchor.removable);
+    info[GW_NS_STRING(kDADiskDescriptionMediaRemovableKey)] = @(_anchor.removable);
+    info[GW_NS_STRING(kDADiskDescriptionMediaEjectableKey)] = @(_anchor.ejectable);
+    info[GW_NS_STRING(kDADiskDescriptionDeviceInternalKey)] = @(!_anchor.removable);
   }
   _info = info;
   return self;
@@ -193,7 +193,7 @@ static NSHashTable *LiveSessions; /* weak: every session answers approval questi
   void *context = registration.context;
   [self post:^{
     if (registration.kind == RegChanged) {
-      ((DADiskDescriptionChangedCallback)callback)((__bridge DADiskRef)disk, keys, context);
+      ((DADiskDescriptionChangedCallback)callback)((__bridge DADiskRef)disk, GW_CF_ARRAY(keys), context);
     }
     else {
       ((DADiskAppearedCallback)callback)((__bridge DADiskRef)disk, context);
@@ -391,13 +391,13 @@ void DARelease(const void *object)
 void DASessionScheduleWithRunLoop(DASessionRef session, CFRunLoopRef runLoop,
                                   CFStringRef runLoopMode)
 {
-  [SessionOf(session) schedule:runLoop mode:runLoopMode add:YES];
+  [SessionOf(session) schedule:GW_NS_RUNLOOP(runLoop) mode:GW_NS_STRING(runLoopMode) add:YES];
 }
 
 void DASessionUnscheduleFromRunLoop(DASessionRef session, CFRunLoopRef runLoop,
                                     CFStringRef runLoopMode)
 {
-  [SessionOf(session) schedule:runLoop mode:runLoopMode add:NO];
+  [SessionOf(session) schedule:GW_NS_RUNLOOP(runLoop) mode:GW_NS_STRING(runLoopMode) add:NO];
 }
 
 DADiskRef DADiskCreateFromBSDName(CFAllocatorRef allocator, DASessionRef session, const char *name)
@@ -435,7 +435,8 @@ DADiskRef DADiskCreateFromBSDName(CFAllocatorRef allocator, DASessionRef session
 DADiskRef DADiskCreateFromVolumePath(CFAllocatorRef allocator, DASessionRef session, CFURLRef path)
 {
   GWDASession *owner = SessionOf(session);
-  GWVolume *volume = [path isFileURL] ? [owner.volumes volumeAtPath:[path path]] : nil;
+  NSURL *url = GW_NS_URL(path);
+  GWVolume *volume = [url isFileURL] ? [owner.volumes volumeAtPath:[url path]] : nil;
   return volume == nil ? NULL : (__bridge_retained DADiskRef)[owner diskForVolume:volume];
 }
 
@@ -446,7 +447,7 @@ const char *DADiskGetBSDName(DADiskRef disk)
 
 CFDictionaryRef DADiskCopyDescription(DADiskRef disk)
 {
-  return DiskOf(disk).info;
+  return GW_CF_DICT(DiskOf(disk).info);
 }
 
 static void Register(DASessionRef session, int kind, CFDictionaryRef match, CFArrayRef watch,
@@ -454,8 +455,8 @@ static void Register(DASessionRef session, int kind, CFDictionaryRef match, CFAr
 {
   GWDARegistration *registration = [[GWDARegistration alloc] init];
   registration.kind = kind;
-  registration.match = match;
-  registration.watch = watch;
+  registration.match = GW_NS_DICT(match);
+  registration.watch = GW_NS_ARRAY(watch);
   registration.callback = callback;
   registration.context = context;
   [SessionOf(session) add:registration];
@@ -580,7 +581,7 @@ void DADiskEject(DADiskRef disk, uint32_t options, DADiskEjectCallback callback,
 
 DADissenterRef DADissenterCreate(CFAllocatorRef allocator, DAReturn status, CFStringRef string)
 {
-  return Dissent(status, string);
+  return Dissent(status, GW_NS_STRING(string));
 }
 
 DAReturn DADissenterGetStatus(DADissenterRef dissenter)
@@ -590,5 +591,5 @@ DAReturn DADissenterGetStatus(DADissenterRef dissenter)
 
 CFStringRef DADissenterGetStatusString(DADissenterRef dissenter)
 {
-  return ((__bridge GWDADissenter *)dissenter).string;
+  return GW_CF_STRING(((__bridge GWDADissenter *)dissenter).string);
 }

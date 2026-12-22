@@ -264,7 +264,7 @@ static NSDictionary *StrictKeys(NSString *text)
 }
 
 /* @(YES), @(NO) or nil for any other text. */
-static NSNumber *Boolean(NSString *value)
+static NSNumber *DesktopBoolean(NSString *value)
 {
   if ([value isEqualToString:@"true"]) {
     return @YES;
@@ -306,8 +306,8 @@ static NSString *ProgramPathList(NSDictionary *environment)
   }
   NSString *hiddenText = [keys objectForKey:@"Hidden"];
   NSString *terminalText = [keys objectForKey:@"Terminal"];
-  NSNumber *hidden = hiddenText != nil ? Boolean(hiddenText) : @NO;
-  NSNumber *terminal = terminalText != nil ? Boolean(terminalText) : @NO;
+  NSNumber *hidden = hiddenText != nil ? DesktopBoolean(hiddenText) : @NO;
+  NSNumber *terminal = terminalText != nil ? DesktopBoolean(terminalText) : @NO;
   if (hidden == nil || terminal == nil || [hidden boolValue]) {
     return nil;
   }

@@ -156,7 +156,7 @@ static void GWFontEvents(ConstFSEventStreamRef stream, void *info, size_t count,
   NSArray *context = @[ self, folder, @(!present) ];
   FSEventStreamContext streamContext = { 0, (__bridge void *)context, NULL, NULL, NULL };
   FSEventStreamRef stream =
-      FSEventStreamCreate(kCFAllocatorDefault, GWFontEvents, &streamContext, @[ target ],
+      FSEventStreamCreate(GW_ALLOCATOR_DEFAULT, GWFontEvents, &streamContext, GW_CF_ARRAY(@[ target ]),
                           kFSEventStreamEventIdSinceNow, 0.2, kFSEventStreamCreateFlagNoDefer);
   if (stream == NULL) {
     return NO;
@@ -164,7 +164,8 @@ static void GWFontEvents(ConstFSEventStreamRef stream, void *info, size_t count,
   if (!present) {
     GWEventStreamSetRecursive(stream, false);
   }
-  FSEventStreamScheduleWithRunLoop(stream, [NSRunLoop mainRunLoop], kCFRunLoopDefaultMode);
+  FSEventStreamScheduleWithRunLoop(stream, GW_CF_RUNLOOP([NSRunLoop mainRunLoop]),
+                                   GW_RUNLOOP_DEFAULT_MODE);
   if (!FSEventStreamStart(stream)) {
     FSEventStreamInvalidate(stream);
     FSEventStreamRelease(stream);
