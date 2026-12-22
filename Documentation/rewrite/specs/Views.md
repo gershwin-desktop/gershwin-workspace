@@ -995,9 +995,12 @@ is persisted; everything else is shared.
   ejects the disk exactly as Eject on the disk's desktop icon does
   (S-DESK-035).  Cards: none (old application's A/B shots).  Test: unit
   `rewrite/Tests/Workspace/t_SidebarLook.m`, `rewrite/Tests/Platform/t_Volumes.m`.
-- **S-VIEW-373** In a browsing window Command-Left and Command-Right are
-  Back and Forward, as Command-[ and Command-] are.  Test:
-  Keys/t_KeyCommands.m, unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
+- **S-VIEW-373** A browsing window keeps its view (icons, list, columns) while
+  it moves from folder to folder: entering a folder, Enclosing Folder, Back,
+  Forward and the Go commands, whatever view a folder has stored.
+  Command-Left and Command-Right are Back and Forward, as Command-[ and
+  Command-] are.  Test: Keys/t_KeyCommands.m, unit
+  `rewrite/Tests/Workspace/t_ItemCollection.m`.
 - **S-VIEW-313** The sidebar changes when disks mount or unmount, when a
   listed folder or an ancestor moves or is removed, and when items change
   inside a mount root; other file operations do not refresh it.  Rows carry

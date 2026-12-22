@@ -656,8 +656,9 @@ static NSString *StoreStamp(NSString *folder)
   if (![[_history currentItem] isEqual:path]) {
     [_history addItem:path maxCount:20];
   }
-  /* A folder's own stored view wins; otherwise the window keeps its view. */
-  [self applyViewType:_state.viewType ?: _viewType store:NO];
+  /* A browsing window keeps its view while it moves from folder to folder,
+   * whatever a folder has stored (S-VIEW-373). */
+  [self applyViewType:_viewType store:NO];
   [self restoreScroll];
   [self touch];
 }

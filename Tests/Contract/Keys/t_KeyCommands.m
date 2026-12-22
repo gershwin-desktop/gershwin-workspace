@@ -140,6 +140,9 @@ int main(void)
     NSString *root, *folder, *child, *file;
     NSNumber *w, *panel;
     NSSet *before;
+    NSString *view;
+    NSString *steps[] = {@"alt+Up", @"alt+bracketleft"};
+    NSUInteger i;
 
     client = [WTPClient connectWithTimeout: 3.0];
     if (client == nil)
@@ -195,6 +198,29 @@ int main(void)
     Key(@"alt+Right");
     PASS(VPOLL(3.0, [Path(w) isEqual: VCanon(child)]), "S-VIEW-373 Command-Right goes forward")
 
+    /* S-VIEW-373: going up or back keeps the view the user chose, though
+     * the folder reached has another one stored. */
+    for (i = 0; i < 2; i++)
+      {
+        VClose(client, w);
+        w = VOpen(client, folder, YES);
+        VFocus(client, w);
+        Key(@"alt+3");
+        Key(@"alt+1");
+        Select(w, @"child");
+        Key(@"alt+Down");
+        VPOLL(5.0, [Path(w) isEqual: VCanon(child)]);
+        Key(@"alt+2");
+        view = VProp(client, w, WTPWindowViewType);
+        PASS([view isEqual: WTPViewTypeList], "the child shows as a list")
+        Key(steps[i]);
+        PASS(VPOLL(3.0, [Path(w) isEqual: VCanon(folder)]), "%s reaches the parent",
+             [steps[i] UTF8String])
+        view = VProp(client, w, WTPWindowViewType);
+        PASS([view isEqual: WTPViewTypeList], "S-VIEW-373 %s keeps the list view (got %s)",
+             [steps[i] UTF8String], [view UTF8String])
+      }
+
     /* S-VIEW-373: the list view walks the history by the same keys. */
     VClose(client, w);
     w = VOpen(client, folder, YES);
@@ -209,6 +235,24 @@ int main(void)
     Key(@"alt+Right");
     PASS(VPOLL(3.0, [Path(w) isEqual: VCanon(child)]),
          "S-VIEW-373 Command-Right goes forward in a list")
+
+    /* S-VIEW-373: entering a folder keeps the view too, whatever it has
+     * stored. */
+    VClose(client, w);
+    w = VOpen(client, child, YES);
+    VFocus(client, w);
+    Key(@"alt+2");
+    VClose(client, w);
+    w = VOpen(client, folder, YES);
+    VFocus(client, w);
+    Key(@"alt+3");
+    Key(@"alt+1");
+    Select(w, @"child");
+    Key(@"alt+Down");
+    PASS(VPOLL(5.0, [Path(w) isEqual: VCanon(child)]), "Command-Down enters the folder")
+    view = VProp(client, w, WTPWindowViewType);
+    PASS([view isEqual: WTPViewTypeIcon],
+         "S-VIEW-373 entering a folder stored as a list keeps icons (got %s)", [view UTF8String])
 
     VClose(client, w);
     VCloseAllUnder(client, root);
