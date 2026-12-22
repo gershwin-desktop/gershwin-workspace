@@ -253,7 +253,9 @@ them.
   the FinderInfo of each moved file.  (b) A drop that starts a file operation
   records the wanted positions before the operation runs, because the icons
   are created later when the file system change arrives, and they land where
-  they were dropped.  (c) On window close the positions written are those the
+  they were dropped; a rename does the same for the new name at the old
+  icon's place, so a renamed icon stays where it was (Keys/t_RenamePlace.m,
+  unit `rewrite/Tests/Workspace/t_RenameSession.m`).  (c) On window close the positions written are those the
   layout shows, replacing all stored per-file positions.  (d) A real removal
   forgets the transient position, so a file of the same name created later is
   Items/t_StoreCarry.m (carry), unit `rewrite/Tests/Core/t_IconPositionPriority.m` (a, store then FinderInfo), missing for the drop case (needs WTP).

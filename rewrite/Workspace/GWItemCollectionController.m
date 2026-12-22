@@ -709,9 +709,24 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 - (void)renamePath:(NSString *)path toName:(NSString *)name
 {
+  GWItem *renamed = nil;
+  for (GWItem *item in [self allShownItems]) {
+    if ([item.path isEqualToString:path]) {
+      renamed = item;
+    }
+  }
+  NSRect icon = renamed != nil ? [_layout rectOfPart:GWItemPartIcon forItem:renamed] : NSZeroRect;
   NSString *error = nil;
-  if (![[GWOperations sharedOperations] renamePath:path toName:name error:&error] && error != nil) {
-    [self reportRenameRefusal:error];
+  if (![[GWOperations sharedOperations] renamePath:path toName:name error:&error]) {
+    if (error != nil) {
+      [self reportRenameRefusal:error];
+    }
+    return;
+  }
+  /* The icon keeps its place under the new name instead of falling into the
+   * grid's name order (S-VIEW-035 b). */
+  if (!NSIsEmptyRect(icon)) {
+    [_owner collectionWillReceiveNames:@[ name ] atPoint:NSMakePoint(NSMidX(icon), NSMidY(icon))];
   }
 }
 

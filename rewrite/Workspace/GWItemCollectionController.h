@@ -76,6 +76,8 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
 - (void)beginRenameOfItem:(GWItem *)item;
 - (BOOL)isRenaming;
 - (void)endRename:(BOOL)commit;
+/* Renames the item at path; its icon keeps its place under the new name. */
+- (void)renamePath:(NSString *)path toName:(NSString *)name;
 /* Tells the user why a rename was refused. */
 - (void)reportRenameRefusal:(NSString *)text;
 

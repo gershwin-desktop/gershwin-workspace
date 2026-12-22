@@ -334,6 +334,18 @@ int main(void)
        "a refused drop is told why and starts nothing");
   END_SET("S-CORE-091 a drop does not create icons itself")
 
+  START_SET("S-VIEW-035 a renamed icon keeps its place")
+  [requests removeAllObjects];
+  owner.receivedCount = 0;
+  GWItem *moved = [items objectAtIndex:1];
+  NSRect icon = [layout rectOfPart:GWItemPartIcon forItem:moved];
+  [collection renamePath:moved.path toName:@"new.txt"];
+  PASS([requests count] == 1, "the rename is made");
+  PASS(owner.receivedCount == 1 && [owner.receivedNames isEqual:@[ @"new.txt" ]] &&
+           NSEqualPoints(owner.receivedPoint, NSMakePoint(NSMidX(icon), NSMidY(icon))),
+       "the new name is expected at the middle of the old icon");
+  END_SET("S-VIEW-035 a renamed icon keeps its place")
+
   [pool drain];
   return 0;
 }
