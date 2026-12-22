@@ -420,9 +420,13 @@ and the Shift range are cleared and the selected items are carried over by
 identity.
 Cards: Q-A-0189, Q-A-0190.  Test: unit `rewrite/Tests/Core/t_Selection.m`.
 
-**S-CORE-054** An inactive window keeps its selection and draws it in the
-inactive (grey) colour while another window has the focus.
-Cards: Q-A-0290.  Test: unit `rewrite/Tests/Workspace/t_InactiveSelection.m` (list view; the theme draws its active selection in the same grey, so only the inactive pixel is checked).
+**S-CORE-054** The window with the focus draws its selection in the theme's
+colour of a selected row (black where a theme has none) with light text; an
+icon view draws one rounded pill behind each line of the name.  An inactive
+window keeps its selection in light grey with the normal text colour.
+Cards: Q-A-0290.  Test: unit `rewrite/Tests/Workspace/t_InactiveSelection.m`
+(list, column and icon view); contract `Shell/t_DesktopLook.m` (pixels after
+real clicks on the Desktop and in a folder window).
 
 **S-CORE-055** Select All selects every item the model shows; there are no
 reserved names beyond those of S-CORE-006, which are never shown.

@@ -24,6 +24,12 @@ typedef NS_ENUM(NSInteger, GWDirection) {
   GWDirectionDown
 };
 
+/* The fill and the text of a selected name (S-CORE-054): in the window with
+ * the key the theme's colour of a selected row with light text, black where a
+ * theme has none; light grey otherwise. */
+NSColor *GWSelectionColor(BOOL active);
+NSColor *GWSelectionTextColor(BOOL active);
+
 /* A layout is the decoration queue's client: it redraws when items are read. */
 @protocol GWLayoutView <GWDecorationClient>
 @property (nonatomic, weak) GWItemCollectionController *collection;

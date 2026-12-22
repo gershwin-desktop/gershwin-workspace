@@ -862,9 +862,9 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
     BOOL selected = [_collection isSelected:item];
     NSColor *text = [NSColor textColor];
     if (selected) {
-      [(active ? [NSColor selectedTextBackgroundColor] : [NSColor lightGrayColor]) set];
+      [GWSelectionColor(active) set];
       NSRectFill(whole);
-      text = active ? [NSColor selectedTextColor] : [NSColor textColor];
+      text = GWSelectionTextColor(active);
     }
     if (item.cut) {
       text = [text colorWithAlphaComponent:0.4];
@@ -919,7 +919,8 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
     [triangle lineToPoint:NSMakePoint(cx - 2, cy + 4)];
   }
   [triangle closePath];
-  [(selected ? [NSColor selectedTextColor] : [NSColor darkGrayColor]) set];
+  [(selected && [[self window] isKeyWindow] ? GWSelectionTextColor(YES) : [NSColor darkGrayColor])
+      set];
   [triangle fill];
 }
 

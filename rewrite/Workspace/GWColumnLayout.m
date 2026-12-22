@@ -341,13 +341,12 @@ static const CGFloat ListIconSize = 16;
                                        : (c < _current && [item.path isEqualToString:next]);
       NSDictionary *attributes = plain;
       if (highlighted) {
-        [(active && c == _current ? [NSColor selectedTextBackgroundColor]
-                                  : [NSColor lightGrayColor]) set];
+        [GWSelectionColor(active && c == _current) set];
         NSRectFill(r);
         if (active && c == _current) {
           attributes = @{
             NSFontAttributeName : [NSFont systemFontOfSize:_textSize],
-            NSForegroundColorAttributeName : [NSColor selectedTextColor]
+            NSForegroundColorAttributeName : GWSelectionTextColor(YES)
           };
         }
       }

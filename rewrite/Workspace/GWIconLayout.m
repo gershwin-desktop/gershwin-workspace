@@ -11,6 +11,7 @@
 #import "GWItemCollectionController.h"
 #import "GWLabelDot.h"
 #import "GWThumbnails.h"
+#import <GNUstepGUI/GSTheme.h>
 #import <GWCore/GWSettings.h>
 
 static const CGFloat Margin = 8;
@@ -21,6 +22,24 @@ static const CGFloat WideCellIndent = 16;
 static const CGFloat WideCellTop = 8;
 static const CGFloat WidePlateGap = 5;
 static const CGFloat DragThreshold = 3;
+
+/* A selected name's pill reaches this far past its text on each side. */
+static const CGFloat PillPadding = 8;
+
+NSColor *GWSelectionColor(BOOL active)
+{
+  if (!active) {
+    return [NSColor colorWithCalibratedWhite:212.0 / 255 alpha:1];
+  }
+  NSColor *themed = [[GSTheme theme] colorNamed:@"highlightedTableRowBackgroundColor"
+                                          state:GSThemeNormalState];
+  return themed ?: [NSColor blackColor];
+}
+
+NSColor *GWSelectionTextColor(BOOL active)
+{
+  return active ? [NSColor whiteColor] : [NSColor textColor];
+}
 
 NSImage *GWIconForItem(GWItem *item, CGFloat size)
 {
@@ -936,10 +955,7 @@ static int CompareIndexes(const void *a, const void *b)
     NSRect plate = _geometry[indexes[n]].label;
     NSColor *text = _lightNames ? [NSColor whiteColor] : [NSColor textColor];
     if (selected) {
-      /* An inactive window keeps its selection in grey (S-CORE-054). */
-      [(active ? [NSColor selectedTextBackgroundColor] : [NSColor lightGrayColor]) set];
-      [[NSBezierPath bezierPathWithRoundedRect:plate xRadius:4 yRadius:4] fill];
-      text = active ? [NSColor selectedTextColor] : [NSColor textColor];
+      text = GWSelectionTextColor(active);
     }
     if (item.cut) {
       text = [text colorWithAlphaComponent:0.4];
@@ -955,7 +971,9 @@ static int CompareIndexes(const void *a, const void *b)
     if (info != nil) {
       [lines addObject:info];
     }
-    [NSGraphicsContext saveGraphicsState];
+    if (selected) {
+      [self drawPillsBehind:lines in:plate active:active];
+    }
     if (_lightNames && !selected) {
       [nameShadow set];
     }
@@ -964,13 +982,27 @@ static int CompareIndexes(const void *a, const void *b)
       [line drawInRect:GWPlateTitleRect(row) withAttributes:attributes];
       y += [self lineHeight];
     }
-    [NSGraphicsContext restoreGraphicsState];
   }
   if (!NSIsEmptyRect(_band)) {
     [[NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.9 alpha:0.2] set];
     NSRectFillUsingOperation(_band, NSCompositeSourceOver);
     [[NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.9 alpha:0.8] set];
     NSFrameRect(_band);
+  }
+}
+
+/* One pill per line of the name, each as wide as its own text. */
+- (void)drawPillsBehind:(NSArray *)lines in:(NSRect)plate active:(BOOL)active
+{
+  [GWSelectionColor(active) set];
+  CGFloat height = [self lineHeight] + 2;
+  CGFloat y = NSMinY(plate) - 1;
+  for (NSString *line in lines) {
+    CGFloat width = ceil([line sizeWithAttributes:[self textAttributes]].width);
+    CGFloat x = _labelOnRight ? NSMinX(GWPlateTitleRect(plate)) : NSMidX(plate) - width / 2;
+    NSRect pill = NSMakeRect(x - PillPadding, y, width + 2 * PillPadding, height);
+    [[NSBezierPath bezierPathWithRoundedRect:pill xRadius:height / 2 yRadius:height / 2] fill];
+    y += [self lineHeight];
   }
 }
 
