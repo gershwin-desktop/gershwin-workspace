@@ -8,8 +8,11 @@
 #import "GWOperation.h"
 
 #include <dirent.h>
+#include <fcntl.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 static NSString *const GWStoreName = @".DS_Store";
 static NSString *const GWOriginNameCode = @"ptbN";
@@ -146,11 +149,37 @@ static NSString *const GWOriginFolderCode = @"ptbL";
   return [store writeToPath:[self storePath]];
 }
 
+/* Runs a read-modify-write of the store while holding a lock on the Trash
+ * folder itself, so programs trashing at the same time do not drop each
+ * other's origins (Q-A-0142).  The folder is locked rather than a lock file
+ * made, so nothing extra shows in the Trash; the lock goes with the
+ * program if it dies. */
+- (BOOL)changeStoreLocked:(BOOL (^)(void))change
+{
+  int folder = open([_path fileSystemRepresentation], O_RDONLY);
+  if (folder >= 0) {
+    flock(folder, LOCK_EX);
+  }
+  BOOL changed = change();
+  if (folder >= 0) {
+    flock(folder, LOCK_UN);
+    close(folder);
+  }
+  return changed;
+}
+
 - (BOOL)recordOrigins:(NSDictionary *)originalPathsByName
 {
   if (_keepsOriginsUnchanged) {
     return YES;
   }
+  return [self changeStoreLocked:^BOOL {
+    return [self writeOrigins:originalPathsByName];
+  }];
+}
+
+- (BOOL)writeOrigins:(NSDictionary *)originalPathsByName
+{
   /* A store that exists but cannot be read is never replaced: it may hold
    * what another program put there (S-OPS-403). */
   GWDSStore *store = [GWDSStore storeAtPath:[self storePath]];
@@ -182,12 +211,14 @@ static NSString *const GWOriginFolderCode = @"ptbL";
   if (lstat([[self storePath] fileSystemRepresentation], &st) != 0) {
     return YES;
   }
-  GWDSStore *store = [GWDSStore storeAtPath:[self storePath]];
-  if (store == nil) {
-    return NO;
-  }
-  [self pruneStore:store];
-  return [self saveStore:store];
+  return [self changeStoreLocked:^BOOL {
+    GWDSStore *store = [GWDSStore storeAtPath:[self storePath]];
+    if (store == nil) {
+      return NO;
+    }
+    [self pruneStore:store];
+    return [self saveStore:store];
+  }];
 }
 
 - (BOOL)canPutBackNames:(NSArray *)names

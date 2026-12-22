@@ -9,6 +9,7 @@
 #import "GWDSStore.h"
 #import "OpsTestSupport.h"
 #import "Testing.h"
+#include <sys/wait.h>
 #include <unistd.h>
 
 static NSString *StoreString(NSString *trash, NSString *name, NSString *code)
@@ -229,6 +230,50 @@ int main(void)
   PASS(ops == nil && [error code] == GWOperationErrorMissingItem,
        "a refused request refuses the whole action")
   END_SET("one action on items of several folders")
+
+  START_SET("Q-A-0142 programs trashing at the same time keep every origin")
+  /* Each program records origins of its own names in the same Trash at
+   * the same time; a read-modify-write of the store without a lock lets
+   * one program's write drop what another just wrote. */
+  NSString *shared = P(root, @"sharedTrash");
+  [[NSFileManager defaultManager] createDirectoryAtPath:shared
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  const int programs = 6, rounds = 15;
+  pid_t children[6];
+  for (int p = 0; p < programs; p++) {
+    children[p] = fork();
+    if (children[p] == 0) {
+      NSAutoreleasePool *inner = [NSAutoreleasePool new];
+      GWTrash *mine = [[GWTrash alloc] initWithPath:shared];
+      for (int r = 0; r < rounds; r++) {
+        NSString *name = [NSString stringWithFormat:@"p%d-%d.txt", p, r];
+        [[NSData data] writeToFile:P(shared, name) atomically:NO];
+        [mine recordOrigins:@{ name : P(docs, name) }];
+      }
+      [inner release];
+      _exit(0);
+    }
+  }
+  for (int p = 0; p < programs; p++) {
+    int status = 0;
+    if (children[p] > 0) {
+      waitpid(children[p], &status, 0);
+    }
+  }
+  GWTrash *sharedTrash = [[GWTrash alloc] initWithPath:shared];
+  int kept = 0;
+  for (int p = 0; p < programs; p++) {
+    for (int r = 0; r < rounds; r++) {
+      NSString *name = [NSString stringWithFormat:@"p%d-%d.txt", p, r];
+      if ([[sharedTrash originalPathForName:name] isEqual:P(docs, name)]) {
+        kept++;
+      }
+    }
+  }
+  PASS(kept == programs * rounds, "every origin is kept (%d of %d)", kept, programs * rounds)
+  END_SET("Q-A-0142 programs trashing at the same time keep every origin")
 
   RemoveFolder(root);
   [pool release];
