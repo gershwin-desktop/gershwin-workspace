@@ -245,3 +245,7 @@ t_GWMenuCommands_OBJCFLAGS += -fblocks
 # GWListenerModes.m finds NSApp's listener connection.
 t_GWListenerModes_TOOL_LIBS += -lgnustep-gui
 t_GWListenerModes_OBJC_FILES += ../../Workspace/GWListenerModes.m
+
+# GWOpenFileQueue.m: files for an application that has not connected yet
+# wait for it, in order, and are given up when it ends or never connects.
+t_GWOpenFileQueue_OBJC_FILES += ../../Workspace/GWOpenFileQueue.m

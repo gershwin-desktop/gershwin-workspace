@@ -1,0 +1,10 @@
+{
+  NSExecutable = SlowOpen;
+  NSTypes = (
+    {
+      NSName = "SlowOpen document";
+      NSUnixExtensions = ( slowopen );
+      NSRole = Editor;
+    }
+  );
+}
