@@ -144,16 +144,17 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   launch.  QUIT is counted as deliberate because a user can send it from a
   terminal.  Card: Q-B-0066.  Test: Platform/t_LaunchEnvironment.m, Workspace
   /t_Launcher.m.
-- **S-SHELL-123** Alert text (shown as a non-modal panel, S-SHELL-124).  The title is "<name> could not be opened".
-  The message says "It quit with status N right after it started." or "It
-  was stopped by signal N right after it started.", then a blank line and
+- **S-SHELL-123** Alert text (shown as a non-modal panel, S-SHELL-124).  The title is "Application Error".
+  The message says 'The application "<name>" exited with status N.' or 'The
+  application "<name>" was ended by signal N.', then a blank line and
   the tail of the stderr: the last 20 lines, at most 4000 bytes, starting
   at a line start (or at the end of one very long line), never inside a
   UTF-8 sequence, without trailing blank lines; "It printed no error
   message." when nothing is left.  Decision (differs from the card, which
   shows all of the stderr): the user asked for the tail; the log has the
-  rest.  Test: Platform/t_LaunchEnvironment.m ("stderr tail", "alert
-  texts").
+  rest.  A program that was never started (S-SHELL-114) is titled "<name>
+  could not be opened".  Test: Platform/t_LaunchEnvironment.m ("stderr tail",
+  "alert texts"), Contract Shell/t_Opening.m.
 - **S-SHELL-124** The alert is scheduled from a timer in the default mode
   on the main thread, not sent as a performer.  Card: Q-B-0067.  Decision
   (differs from the card): the alert is not modal.  It is an ordinary panel

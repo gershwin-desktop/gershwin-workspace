@@ -404,18 +404,19 @@ BOOL GWLaunchFailureWanted(NSTimeInterval elapsed, int status, BOOL signalled)
   return signalled ? IsCrashSignal(status) : status != 0;
 }
 
+NSString *const GWLaunchCrashTitle = @"Application Error";
+
 NSString *GWLaunchFailureTitle(NSString *name)
 {
   return [NSString stringWithFormat:@"%@ could not be opened", name];
 }
 
-NSString *GWLaunchFailureMessage(int status, BOOL signalled, NSString *tail)
+NSString *GWLaunchFailureMessage(NSString *name, int status, BOOL signalled, NSString *tail)
 {
   NSString *how =
-      signalled
-          ? [NSString
-                stringWithFormat:@"It was stopped by signal %d right after it started.", status]
-          : [NSString stringWithFormat:@"It quit with status %d right after it started.", status];
+      [NSString stringWithFormat:signalled ? @"The application \"%@\" was ended by signal %d."
+                                           : @"The application \"%@\" exited with status %d.",
+                                 name, status];
   if ([tail length] == 0) {
     return [how stringByAppendingString:@"\n\nIt printed no error message."];
   }

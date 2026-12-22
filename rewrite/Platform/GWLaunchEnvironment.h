@@ -97,9 +97,12 @@ NSString *GWStderrTail(NSData *captured, NSUInteger maxLines, NSUInteger maxByte
  * interrupted, hung up or quit is a deliberate stop and gets none. */
 BOOL GWLaunchFailureWanted(NSTimeInterval elapsed, int status, BOOL signalled);
 
-/* The text of the alert: title and message.  tail may be nil. */
+/* The text of the alert of a program that ended badly, in the classic
+ * wording: the title is GWLaunchCrashTitle; tail may be nil. */
+extern NSString *const GWLaunchCrashTitle;
+NSString *GWLaunchFailureMessage(NSString *name, int status, BOOL signalled, NSString *tail);
+/* The title of the alert of a program that was never started. */
 NSString *GWLaunchFailureTitle(NSString *name);
-NSString *GWLaunchFailureMessage(int status, BOOL signalled, NSString *tail);
 
 /* The alert of a refused foreign binary. */
 NSString *GWForeignBinaryMessage(NSString *name, NSString *what);

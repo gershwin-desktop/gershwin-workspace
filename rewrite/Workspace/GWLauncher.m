@@ -325,8 +325,8 @@ static NSDictionary *URLEnvironment = nil;
   if (GWLaunchFailureWanted(elapsed, status, signalled)) {
     NSData *captured = [self logDataOfWatch:watch];
     NSString *tail = GWStderrTail(captured, TailLines, TailBytes);
-    [self scheduleAlertWithTitle:GWLaunchFailureTitle(watch.name)
-                         message:GWLaunchFailureMessage(status, signalled, tail)];
+    [self scheduleAlertWithTitle:GWLaunchCrashTitle
+                         message:GWLaunchFailureMessage(watch.name, status, signalled, tail)];
     [self endWatch:watch keepLog:YES];
     return;
   }

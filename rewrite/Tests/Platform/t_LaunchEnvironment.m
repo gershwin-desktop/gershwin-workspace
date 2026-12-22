@@ -258,13 +258,15 @@ int main(void)
 
     START_SET("alert texts (S-SHELL-123, S-SHELL-114)")
     PASS([GWLaunchFailureTitle(@"Foo") rangeOfString:@"Foo"].location != NSNotFound,
-         "the title names the program");
-    NSString *m = GWLaunchFailureMessage(1, NO, @"bad thing");
-    PASS([m rangeOfString:@"bad thing"].location != NSNotFound, "the message holds the tail");
-    PASS([GWLaunchFailureMessage(1, NO, nil) rangeOfString:@"no error"].location != NSNotFound,
-         "a placeholder when stderr was empty");
-    PASS([GWLaunchFailureMessage(11, YES, nil) rangeOfString:@"signal 11"].location != NSNotFound,
-         "a crash names the signal");
+         "the title of a refusal names the program");
+    PASS([GWLaunchCrashTitle isEqualToString:@"Application Error"],
+         "a program that failed gets the classic title");
+    PASS_EQUAL(GWLaunchFailureMessage(@"Foo", 3, NO, @"bad thing"),
+               @"The application \"Foo\" exited with status 3.\n\nbad thing",
+               "an exit status is named, then the tail");
+    PASS_EQUAL(GWLaunchFailureMessage(@"Foo", 11, YES, nil),
+               @"The application \"Foo\" was ended by signal 11.\n\nIt printed no error message.",
+               "a signal is named, with a placeholder when stderr was empty");
     NSString *f = GWForeignBinaryMessage(@"Foo", @"a Linux program");
     PASS([f rangeOfString:@"a Linux program"].location != NSNotFound &&
              [f rangeOfString:@"Foo"].location != NSNotFound,
