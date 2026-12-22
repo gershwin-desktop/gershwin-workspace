@@ -180,6 +180,18 @@ int main(void)
            "Q-C-0147 asking for a browsing window creates one instead of reusing the spatial window")
       PASS(VWin(client, w1) != nil && VFlag(client, w1, WTPWindowSpatial),
            "Q-C-0147 the spatial window stays spatial")
+      /* S-VIEW-302: switching one window leaves the default kind alone; only
+       * Set Spatial as Default changes it. */
+      {
+        NSString *pg = VMkdir(root, @"G");
+        NSNumber *w3;
+
+        VTouch(pg, @"g.txt");
+        w3 = VOpen(client, pg, NO);
+        PASS(w3 != nil && !VFlag(client, w3, WTPWindowSpatial),
+             "S-VIEW-302 a folder without a stored kind still opens browsing after the switch")
+        VClose(client, w3);
+      }
       VClose(client, w2);
       VClose(client, w1);
     }

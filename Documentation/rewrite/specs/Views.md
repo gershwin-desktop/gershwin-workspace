@@ -867,9 +867,11 @@ is persisted; everything else is shared.
   `ShowToolbar`: 0 opens spatial, 1 browsing; a folder with no flag uses the
   default kind.  The flag is always written, so a spatial window does not
   reopen as browsing.  View > View Behavior switches a window's kind
-  (Command-B browsing, Command-S spatial) and sets the default.  Cards:
+  (Command-B browsing, Command-S spatial) and leaves the default alone, so a
+  folder without a stored flag still opens in the default kind; only Set
+  Browsing as Default and Set Spatial as Default change it.  Cards:
   Q-C-0045, Q-C-0050, Q-C-0143.  Test: Misc/t_DSStoreState.m (Q-C-0045),
-  `Tests/views.uitest`.
+  Viewers/t_FrontWindow.m (the switch keeps the default), `Tests/views.uitest`.
 - **S-VIEW-303** An existing window is reused for a folder only when it is of
   the requested kind.  Cards: Q-C-0147.  Test: Viewers/t_FrontWindow.m.
 - **S-VIEW-304** A replacement window (kind change) inherits the old frame

@@ -399,8 +399,8 @@ static void CarrySelection(GWViewerWindowController *from, GWViewerWindowControl
 - (void)viewer:(GWViewerWindowController *)viewer switchToSpatial:(BOOL)spatial
 {
   /* The replacement takes the frame before it shows, and the old window
-   * closes last (S-VIEW-304); the choice becomes the default (S-VIEW-302). */
-  [[NSUserDefaults standardUserDefaults] setBool:spatial forKey:DefaultSpatialKey];
+   * closes last (S-VIEW-304).  The default kind stays: only Set Spatial or
+   * Browsing as Default changes it (S-VIEW-302). */
   [viewer saveState];
   GWViewerWindowController *replacement =
       [self addViewerFor:viewer.path
@@ -415,7 +415,7 @@ static void CarrySelection(GWViewerWindowController *from, GWViewerWindowControl
 
 - (void)viewer:(GWViewerWindowController *)viewer setToolbarShown:(BOOL)shown
 {
-  /* Unlike View Behavior this leaves the default kind alone.  The new window
+  /* Like View Behavior this leaves the default kind alone.  The new window
    * opens where the folder's record puts it, read before this window writes
    * its own place, and this one closes last (S-VIEW-304). */
   GWFolderViewState *state = [[GWFolderViewState alloc] initWithFolder:viewer.path
