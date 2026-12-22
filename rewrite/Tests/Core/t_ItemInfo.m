@@ -12,6 +12,8 @@
 #import "Testing.h"
 #import <Foundation/Foundation.h>
 
+#include <errno.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -205,7 +207,8 @@ int main(void)
     SpinRunLoop(0.3);
     PASS(!called, "a cancelled count tells nobody")
 
-    linkPath = [stuff stringByAppendingPathComponent:@"root"];
+    /* Kept for the writing set: END_SET drains the set's pool. */
+    linkPath = [[stuff stringByAppendingPathComponent:@"root"] retain];
     GWItemInfo *linkInfo = [GWItemInfo infoForPath:linkPath];
     PASS(linkInfo.isSymbolicLink && linkInfo.isAlias, "a symbolic link is an alias")
     PASS([linkInfo.kindDescription isEqualToString:@"Alias"], "its kind is Alias")
@@ -232,6 +235,14 @@ int main(void)
     PASS([GWItemInfo setMode:0640 ofPath:file error:&error], "the mode is written")
     PASS([GWItemInfo infoForPath:file].mode == 0640, "and read back (S-INSP-201)")
     PASS(![GWItemInfo setMode:0644 ofPath:linkPath error:&error], "a link's mode is never changed")
+    PASS([error isEqualToString:@"The permissions of a symbolic link cannot be changed."],
+         "and the reason says why, not a stale system error")
+    error = nil;
+    PASS(![GWItemInfo setMode:0644
+                       ofPath:[folder stringByAppendingPathComponent:@"gone"]
+                        error:&error] &&
+             [error isEqualToString:[NSString stringWithUTF8String:strerror(ENOENT)]],
+         "a missing item fails with the system's reason")
 #if defined(__linux__) || defined(__FreeBSD__)
     if (WriteLabel(file, GWLabelNone)) {
       PASS([GWItemInfo setFinderFlag:GWFinderFlagStationery on:YES ofPath:file error:&error],
@@ -257,6 +268,15 @@ int main(void)
       PASS([[GWItemInfo infoForPath:file].comment length] == 0 &&
                [store recordForName:@"report.txt" code:@"cmmt"] == nil,
            "from the attribute and the store")
+      /* Root writes into a read-only folder, so only an ordinary user
+       * can see the store refuse the record. */
+      if (geteuid() != 0) {
+        chmod([folder fileSystemRepresentation], 0555);
+        PASS(![GWItemInfo setComment:@"Draft" ofPath:file error:NULL],
+             "a comment the folder's store refuses fails also when no reason is asked for")
+        chmod([folder fileSystemRepresentation], 0755);
+        [GWItemInfo setComment:@"" ofPath:file error:NULL];
+      }
     }
 #endif
     GWItemInfo *plain = [GWItemInfo infoForPath:file];
@@ -285,6 +305,7 @@ int main(void)
          "the helper refuses an item of another user")
     END_SET("writing")
 
+    [linkPath release];
     RemoveFolder(folder);
   }
   return 0;

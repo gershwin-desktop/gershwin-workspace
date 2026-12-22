@@ -809,8 +809,10 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
   else {
     [store setString:comment forName:name code:CommentRecordCode];
   }
-  if (![store writeToPath:storePath] && error != NULL) {
-    *error = @"The comment could not be stored in the folder.";
+  if (![store writeToPath:storePath]) {
+    if (error != NULL) {
+      *error = @"The comment could not be stored in the folder.";
+    }
     return NO;
   }
   return YES;
@@ -888,9 +890,17 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
 + (BOOL)setMode:(unsigned)mode ofPath:(NSString *)path error:(NSString **)error
 {
   struct stat st;
-  if (lstat([path fileSystemRepresentation], &st) != 0 || S_ISLNK(st.st_mode)) {
+  if (lstat([path fileSystemRepresentation], &st) != 0) {
     if (error != NULL) {
-      *error = ErrorText(errno != 0 ? errno : EINVAL);
+      *error = ErrorText(errno);
+    }
+    return NO;
+  }
+  /* chmod would follow the link and change its target; a link has no
+   * permissions of its own, and lstat succeeded, so errno says nothing. */
+  if (S_ISLNK(st.st_mode)) {
+    if (error != NULL) {
+      *error = @"The permissions of a symbolic link cannot be changed.";
     }
     return NO;
   }
