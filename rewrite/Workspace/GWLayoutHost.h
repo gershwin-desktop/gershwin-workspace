@@ -132,11 +132,19 @@ static inline NSString *GWIconCacheToken(NSString *path, BOOL folder)
   if ([extension isEqualToString:@"app"]) {
     return path;
   }
+  if (!folder) {
+    return extension;
+  }
   /* So do the root, the home folder and the folders in them, which the
-   * system may draw as a disk or a special folder rather than a plain one. */
-  NSArray *places = @[ @"/", NSHomeDirectory() ];
-  if (folder && ([places containsObject:path] ||
-                 [places containsObject:[path stringByDeletingLastPathComponent]])) {
+   * system may draw as a disk or a special folder rather than a plain one.
+   * Every drawn icon asks, and the home folder is a user database lookup,
+   * so it is looked up once: it does not change while the process runs. */
+  static NSArray *places;
+  if (places == nil) {
+    places = [[NSArray alloc] initWithObjects:@"/", NSHomeDirectory(), nil];
+  }
+  if ([places containsObject:path] ||
+      [places containsObject:[path stringByDeletingLastPathComponent]]) {
     return path;
   }
   return extension;
