@@ -24,9 +24,11 @@ int main(void)
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 
   START_SET("S-LOOK-400 thumbnails follow the use_thumbnails setting")
+  GWSettingDescription *setting = [GWPreferencesDescriptions descriptionForKey:@"use_thumbnails"];
   PASS([GWThumbnails enabled], "thumbnails are on by default");
-  /* The defaults file is under the private home folder made above. */
-  [defaults setObject:@NO forKey:@"use_thumbnails"];
+  /* The defaults file is under the private home folder made above.  The
+   * setting is changed as the Preferences window changes it. */
+  [GWPreferencesDescriptions setValue:@NO of:setting in:defaults];
   PASS(![GWThumbnails enabled], "the setting off turns them off");
   NSString *folder = [NSTemporaryDirectory()
       stringByAppendingPathComponent:[NSString stringWithFormat:@"gw-thumbset-%d-%lu", getpid(),
@@ -39,8 +41,14 @@ int main(void)
   [[NSData dataWithBytes:"x" length:1] writeToFile:picture atomically:NO];
   PASS(GWThumbnailForItem([GWItem itemAtPath:picture], 64) == nil,
        "with the setting off a picture file shows its type icon");
-  [defaults setObject:@YES forKey:@"use_thumbnails"];
+  [GWPreferencesDescriptions setValue:@YES of:setting in:defaults];
   PASS([GWThumbnails enabled], "and on again");
+  /* Another program's change arrives as the defaults' own notice. */
+  [defaults setObject:@NO forKey:@"use_thumbnails"];
+  [[NSNotificationCenter defaultCenter] postNotificationName:NSUserDefaultsDidChangeNotification
+                                                      object:defaults];
+  PASS(![GWThumbnails enabled], "a change made by another program is followed");
+  [GWPreferencesDescriptions setValue:@YES of:setting in:defaults];
   [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
   END_SET("S-LOOK-400 thumbnails follow the use_thumbnails setting")
 

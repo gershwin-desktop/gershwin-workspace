@@ -48,6 +48,16 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
 + (void)initialize
 {
   if (self == [GWThumbnails class]) {
+    /* A change of the setting, through the Preferences or by another
+     * program, is read again on the next ask (+enabled). */
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(defaultsChanged:)
+                                                 name:GWSettingsDidChangeNotification
+                                               object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(defaultsChanged:)
+                                                 name:NSUserDefaultsDidChangeNotification
+                                               object:nil];
     /* Only the application writes the store; tools and tests read it. */
     [[GWThumbnailStore sharedStore] setWritable:YES];
     /* (T-035) Pictures an earlier build left in the freedesktop layout
@@ -87,11 +97,27 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
   return shared;
 }
 
+/* The setting as last read, or -1 when it must be read again: every icon
+ * drawn asks, and the defaults are read only after they changed. */
+static volatile int EnabledSetting = -1;
+
++ (void)defaultsChanged:(NSNotification *)note
+{
+  EnabledSetting = -1;
+}
+
 + (BOOL)enabled
 {
-  GWSettingDescription *setting = [GWPreferencesDescriptions descriptionForKey:@"use_thumbnails"];
-  return [[GWPreferencesDescriptions valueOf:setting
-                                          in:[NSUserDefaults standardUserDefaults]] boolValue];
+  int enabled = EnabledSetting;
+  if (enabled < 0) {
+    GWSettingDescription *setting = [GWPreferencesDescriptions descriptionForKey:@"use_thumbnails"];
+    enabled = [[GWPreferencesDescriptions valueOf:setting
+                                               in:[NSUserDefaults standardUserDefaults]] boolValue]
+                  ? 1
+                  : 0;
+    EnabledSetting = enabled;
+  }
+  return enabled == 1;
 }
 
 - (instancetype)init

@@ -28,6 +28,25 @@ BOOL GWSampleIsText(NSData *sample)
   return YES;
 }
 
+/* The sound and film extensions, built once: every icon drawn asks for
+ * its kind.  +initialize runs once and before any other thread can use
+ * them, as the runtime guarantees, so workers may ask as well. */
+@interface GWPreviewExtensions : NSObject
+@end
+
+static NSSet *AudioExtensions;
+static NSSet *VideoExtensions;
+
+@implementation GWPreviewExtensions
++ (void)initialize
+{
+  if (self == [GWPreviewExtensions class]) {
+    AudioExtensions = Extensions(@"mp3 m4a aac wav aif aiff flac ogg oga opus wma mid midi");
+    VideoExtensions = Extensions(@"mov mp4 m4v avi mkv mpg mpeg webm ogv wmv flv 3gp");
+  }
+}
+@end
+
 GWPreviewKind GWPreviewKindOfExtension(NSString *extension)
 {
   if ([extension isEqualToString:@"rtf"] || [extension isEqualToString:@"rtfd"]) {
@@ -36,11 +55,11 @@ GWPreviewKind GWPreviewKindOfExtension(NSString *extension)
   if ([extension isEqualToString:@"pdf"]) {
     return GWPreviewKindPDF;
   }
-  if ([Extensions(@"mp3 m4a aac wav aif aiff flac ogg oga opus wma mid midi")
-          containsObject:extension]) {
+  [GWPreviewExtensions class];
+  if ([AudioExtensions containsObject:extension]) {
     return GWPreviewKindAudio;
   }
-  if ([Extensions(@"mov mp4 m4v avi mkv mpg mpeg webm ogv wmv flv 3gp") containsObject:extension]) {
+  if ([VideoExtensions containsObject:extension]) {
     return GWPreviewKindVideo;
   }
   return GWPreviewKindNone;
