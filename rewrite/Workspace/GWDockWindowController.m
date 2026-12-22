@@ -2909,6 +2909,45 @@ static BOOL IsOpenableFile(NSString *path)
   return !IsPlainFolder(path) && !IsApplicationPath(path);
 }
 
+/* Whether the application at app says it opens the file at path: one that
+ * declares no kinds takes no files, and a file without an extension is
+ * plain text. */
+static BOOL ApplicationTakes(NSString *app, NSString *path)
+{
+  NSDictionary *info = [[NSBundle bundleWithPath:app] infoDictionary];
+  NSString *extension = [[path pathExtension] lowercaseString];
+  if ([extension length] == 0) {
+    extension = @"txt";
+  }
+  NSMutableArray *kinds = [NSMutableArray array];
+  for (NSString *key in @[ @"NSTypes", @"CFBundleDocumentTypes" ]) {
+    for (NSDictionary *type in [info objectForKey:key]) {
+      [kinds addObjectsFromArray:[type objectForKey:@"NSUnixExtensions"]];
+      [kinds addObjectsFromArray:[type objectForKey:@"CFBundleTypeExtensions"]];
+    }
+  }
+  for (NSString *kind in kinds) {
+    if ([kind isEqualToString:@"*"] || [[kind lowercaseString] isEqualToString:extension]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+- (BOOL)tile:(GWDockTile *)tile takes:(NSArray *)paths
+{
+  /* Command and Option together try it anyway. */
+  NSUInteger both = NSCommandKeyMask | NSAlternateKeyMask;
+  BOOL forced = ([[NSApp currentEvent] modifierFlags] & both) == both;
+  for (NSString *path in paths) {
+    if (!IsOpenableFile(path) ||
+        !(forced || (tile.path != nil && ApplicationTakes(tile.path, path)))) {
+      return NO;
+    }
+  }
+  return [paths count] > 0;
+}
+
 static BOOL IsKeepable(NSString *path)
 {
   return IsApplicationPath(path) || IsPlainFolder(path);
@@ -2985,7 +3024,7 @@ static BOOL IsKeepable(NSString *path)
                                          GWMountsOfDragSession([info draggingSequenceNumber]))
                  : NSDragOperationNone;
     case GWDockTileApplication:
-      return [self allPaths:paths pass:IsOpenableFile] ? NSDragOperationCopy : NSDragOperationNone;
+      return [self tile:tile takes:paths] ? NSDragOperationCopy : NSDragOperationNone;
     default:
       return NSDragOperationNone;
   }

@@ -954,7 +954,10 @@ not a separate process.
   not writable is not tested, since the tests run with rights that ignore it;
   a source on another volume is).
 - **S-DOCK-042** Plain files, and packages that are not applications, dropped
-  on an application tile are opened with that application.  Folders are refused by an
+  on an application tile are opened with that application if it declares
+  their extension in its document types (a file without one counts as plain
+  text); otherwise the tile refuses them, so that no program is started with a
+  file it cannot read.  Command and Option together force the drop.  Folders are refused by an
   application tile; applications are kept after it (S-DOCK-038).  A file that the
   application cannot open shows the cannot-open alert.  Cards: Q-A-0279.
   Test: unit `rewrite/Tests/Workspace/t_DockController.m` (offer rules; the cannot-open alert is not in the rewrite).

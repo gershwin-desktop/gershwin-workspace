@@ -979,6 +979,13 @@ int main(void)
   END_SET("S-DOCK-041 Q-A-0146 items dropped on a folder tile")
 
   START_SET("S-DOCK-042 Q-A-0279 files dropped on an application tile")
+  MakeFolder(P(alpha, @"Resources"));
+  [@{
+    @"NSTypes" : @[
+      @{@"NSUnixExtensions" : @[ @"txt", @"bundle" ]}
+    ]
+  } writeToFile:P(alpha, @"Resources/Info-gnustep.plist")
+      atomically:YES];
   dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
   NSPoint onAlpha = CentreOf(dock, TileNamed(dock, @"Alpha"));
   PASS(OperationFor(dock, @[ note ], onAlpha) == NSDragOperationCopy,
@@ -986,6 +993,14 @@ int main(void)
   PASS(OperationFor(dock, @[ bundle ], onAlpha) == NSDragOperationCopy,
        "so is a package that is not an application");
   PASS(OperationFor(dock, @[ docs ], onAlpha) == NSDragOperationNone, "a folder is refused");
+  PASS(OperationFor(dock, @[ P(root, @"files/picture.png") ], onAlpha) == NSDragOperationNone,
+       "a kind the application does not declare is refused");
+  PASS(OperationFor(dock, @[ P(root, @"files/README") ], onAlpha) == NSDragOperationCopy,
+       "a file without an extension is taken as plain text");
+  dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Beta", beta) }});
+  PASS(OperationFor(dock, @[ note ], CentreOf(dock, TileNamed(dock, @"Beta"))) ==
+           NSDragOperationNone,
+       "an application that declares no kinds takes no files");
   END_SET("S-DOCK-042 Q-A-0279 files dropped on an application tile")
 
   START_SET("S-DOCK-038 an application dropped on a tile is kept after it")
