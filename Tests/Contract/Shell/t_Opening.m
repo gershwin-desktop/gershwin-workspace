@@ -46,11 +46,15 @@ static void ShDoubleClick(WTPClient *client, NSNumber *window, NSString *name)
 }
 
 /* Moves onto the tile's centre and clicks; the tile grows under the
- * pointer, so it is aimed at again after a pause. */
+ * pointer, so it is aimed at again after a pause.  The pointer leaves the
+ * Dock first: tiles magnified around where it was are not where they are
+ * once it comes back. */
 static void ShClickTile(WTPClient *client, NSString *name)
 {
   int round;
 
+  ShX(@"mousemove 500 300");
+  [NSThread sleepForTimeInterval: 1.0];
   for (round = 0; round < 3; round++)
     {
       NSRect r = NSRectFromString([ShTileNamed(client, name) objectForKey: WTPTileFrame]);
@@ -65,23 +69,38 @@ static void ShClickTile(WTPClient *client, NSString *name)
  * the protocol's own drag only reaches viewers and folders. */
 static void ShDragOntoTile(WTPClient *client, NSNumber *window, NSString *item, NSString *name)
 {
-  NSRect from = NSRectFromString([ShItemNamed(client, window, item) objectForKey: WTPItemIconFrame]);
-  NSRect to = NSRectFromString([ShTileNamed(client, name) objectForKey: WTPTileFrame]);
-  int x = (int)NSMidX(from), y = 600 - (int)NSMidY(from);
-  int tx = (int)NSMidX(to), ty = 600 - (int)(NSHeight(to) / 2);
-  int step;
+  NSRect from, to;
+  int x, y, tx, ty;
+  int step, round;
 
   /* The window of the item must be the key one (a terminal may have just
-   * had the focus), or the press only brings it forward. */
+   * had the focus), or the press only brings it forward.  Moving there
+   * also takes the pointer off the Dock, so the frames below are read with
+   * the Dock at rest and not magnified under the last drop. */
   [client.app selectItems: [NSArray arrayWithObject: item] inWindow: window];
   ShX([NSString stringWithFormat: @"mousemove %d %d click 1", 500, 35]);
   [NSThread sleepForTimeInterval: 1.0];
+  from = NSRectFromString([ShItemNamed(client, window, item) objectForKey: WTPItemIconFrame]);
+  to = NSRectFromString([ShTileNamed(client, name) objectForKey: WTPTileFrame]);
+  x = (int)NSMidX(from);
+  y = 600 - (int)NSMidY(from);
+  tx = (int)NSMidX(to);
+  ty = 600 - (int)(NSHeight(to) / 2);
   ShX([NSString stringWithFormat: @"mousemove %d %d mousedown 1", x, y]);
   for (step = 1; step <= 10; step++)
     {
       ShX([NSString stringWithFormat: @"mousemove %d %d", x + (tx - x) * step / 10,
                                      y + (ty - y) * step / 10]);
       [NSThread sleepForTimeInterval: 0.1];
+    }
+  /* The tiles grow and move apart under the dragged item, so the tile is
+   * aimed at again where it is now. */
+  for (round = 0; round < 2; round++)
+    {
+      [NSThread sleepForTimeInterval: 0.5];
+      to = NSRectFromString([ShTileNamed(client, name) objectForKey: WTPTileFrame]);
+      ShX([NSString stringWithFormat: @"mousemove %d %d", (int)NSMidX(to),
+                                     600 - (int)(NSHeight(to) / 2)]);
     }
   [NSThread sleepForTimeInterval: 0.5];
   ShX(@"mouseup 1");
