@@ -12,10 +12,16 @@
 static const NSUInteger FanLimit = 15;
 static const NSUInteger ListLimit = 60;
 static const NSUInteger AutomaticFanLimit = 12;
-/* Cells in points: a fan row, a grid cell and the icons in them. */
-static const CGFloat FanRow = 46;
-static const CGFloat FanIcon = 40;
-static const CGFloat FanWidth = 280;
+/* Cells in points: a fan row, a grid cell and the icons in them; a fan
+ * name stands in a pill left of its icon. */
+static const CGFloat FanRow = 56;
+static const CGFloat FanIcon = 48;
+static const CGFloat FanMargin = 6;
+static const CGFloat FanEdge = 4;
+static const CGFloat FanGap = 7;
+static const CGFloat PillPad = 8;
+static const CGFloat PillHeight = 20;
+static const CGFloat PillWidest = 220;
 static const CGFloat GridCellWidth = 92;
 static const CGFloat GridCellHeight = 84;
 static const CGFloat GridIcon = 48;
@@ -159,6 +165,35 @@ NSSize GWDockMenuSize(NSMenu *menu)
 
 @end
 
+/* How far right of the row at the tile the row fromTile rows above it
+ * stands: the fan bends as it rises. */
+static CGFloat FanShift(NSUInteger fromTile)
+{
+  return round(1.44 * fromTile * fromTile);
+}
+
+/* One thing a stack shows. */
+static NSDictionary *Entry(NSString *path, NSString *name)
+{
+  return @{ @"path" : path, @"name" : name };
+}
+
+static NSDictionary *PillAttributes(BOOL highlighted)
+{
+  NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
+  [style setLineBreakMode:NSLineBreakByTruncatingMiddle];
+  return @{
+    NSFontAttributeName : [NSFont boldSystemFontOfSize:12],
+    NSForegroundColorAttributeName : highlighted ? [NSColor blackColor] : [NSColor whiteColor],
+    NSParagraphStyleAttributeName : style
+  };
+}
+
+static CGFloat PillWidth(NSString *name)
+{
+  return MIN(ceil([name sizeWithAttributes:PillAttributes(NO)].width) + 2 * PillPad, PillWidest);
+}
+
 /* The cells of a fan or a grid; a click opens an item, a drag carries it
  * out of the stack (S-DOCK-046). */
 @interface GWDockStackCells : NSView
@@ -170,7 +205,17 @@ NSSize GWDockMenuSize(NSMenu *menu)
 
 @implementation GWDockStackCells {
   NSInteger _pressed;
+  NSInteger _under; /* the fan row under the pointer */
   NSPoint _pressPoint;
+}
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+  self = [super initWithFrame:frame];
+  if (self != nil) {
+    _under = -1;
+  }
+  return self;
 }
 
 - (BOOL)isFlipped
@@ -186,11 +231,10 @@ NSSize GWDockMenuSize(NSMenu *menu)
 - (NSRect)cellAtIndex:(NSUInteger)index
 {
   if (_fan) {
-    /* Rows from the tile upwards, bending away from the edge as they
-     * rise. */
-    NSUInteger fromTile = [_items count] - 1 - index;
-    CGFloat shift = round(fromTile * fromTile * 0.6);
-    return NSMakeRect(0, index * FanRow, NSWidth([self bounds]) - shift, FanRow);
+    /* Rows from the tile upwards. */
+    NSUInteger last = [_items count] - 1;
+    CGFloat right = NSWidth([self bounds]) - FanShift(last) + FanShift(last - index);
+    return NSMakeRect(0, index * FanRow, right, FanRow);
   }
   NSUInteger column = index % _columns, row = index / _columns;
   return NSMakeRect(Margin + column * GridCellWidth, Margin + row * GridCellHeight, GridCellWidth,
@@ -200,16 +244,34 @@ NSSize GWDockMenuSize(NSMenu *menu)
 - (NSRect)iconRectInCell:(NSRect)cell
 {
   if (_fan) {
-    return NSMakeRect(NSMaxX(cell) - FanIcon - 6, NSMinY(cell) + (FanRow - FanIcon) / 2, FanIcon,
-                      FanIcon);
+    return NSMakeRect(NSMaxX(cell) - FanIcon - FanEdge, NSMinY(cell) + (FanRow - FanIcon) / 2,
+                      FanIcon, FanIcon);
   }
   return NSMakeRect(NSMidX(cell) - GridIcon / 2, NSMinY(cell) + 4, GridIcon, GridIcon);
+}
+
+/* The name in a pill, so it reads over whatever is behind; the row under
+ * the pointer has a lit one. */
+- (void)drawFanName:(NSString *)name besideIcon:(NSRect)icon lit:(BOOL)lit
+{
+  CGFloat width = PillWidth(name);
+  NSRect pill =
+      NSMakeRect(NSMinX(icon) - FanGap - width, NSMidY(icon) - PillHeight / 2, width, PillHeight);
+  [(lit ? [NSColor colorWithCalibratedRed:72.0 / 255 green:148.0 / 255 blue:230.0 / 255 alpha:1]
+        : [NSColor colorWithCalibratedWhite:0.2 alpha:1]) set];
+  CGFloat radius = PillHeight / 2;
+  [[NSBezierPath bezierPathWithRoundedRect:pill xRadius:radius yRadius:radius] fill];
+  NSDictionary *attributes = PillAttributes(lit);
+  CGFloat line = ceil([name sizeWithAttributes:attributes].height);
+  [name drawInRect:NSMakeRect(NSMinX(pill) + PillPad, NSMidY(pill) - line / 2, width - 2 * PillPad,
+                              line)
+      withAttributes:attributes];
 }
 
 - (void)drawRect:(NSRect)dirty
 {
   NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
-  [style setAlignment:_fan ? NSRightTextAlignment : NSCenterTextAlignment];
+  [style setAlignment:NSCenterTextAlignment];
   [style setLineBreakMode:NSLineBreakByTruncatingMiddle];
   NSDictionary *attributes = @{
     NSFontAttributeName : [NSFont systemFontOfSize:11],
@@ -221,23 +283,28 @@ NSSize GWDockMenuSize(NSMenu *menu)
     if (!NSIntersectsRect(cell, dirty)) {
       continue;
     }
-    GWItem *item = [_items objectAtIndex:i];
+    NSDictionary *item = [_items objectAtIndex:i];
     NSRect icon = [self iconRectInCell:cell];
     /* Not by flipping the shared picture, which other views draw too. */
-    GWDrawImageUpright([[NSWorkspace sharedWorkspace] iconForFile:item.path], icon, 1.0);
-    NSRect label =
-        _fan ? NSMakeRect(NSMinX(cell) + 4, NSMidY(cell) - 8, NSMinX(icon) - NSMinX(cell) - 12, 16)
-             : NSMakeRect(NSMinX(cell) + 2, NSMaxY(icon) + 2, NSWidth(cell) - 4, 28);
+    GWDrawImageUpright([[NSWorkspace sharedWorkspace] iconForFile:[item objectForKey:@"path"]],
+                       icon, 1.0);
     if (_fan) {
-      /* The name in a dark box, so it reads over whatever is behind. */
-      NSSize size = [item.displayName sizeWithAttributes:attributes];
-      CGFloat width = MIN(size.width + 12, NSWidth(label));
-      NSRect box = NSMakeRect(NSMaxX(label) - width, NSMinY(label) - 1, width, 18);
-      [[NSColor colorWithCalibratedWhite:0.1 alpha:0.8] set];
-      [[NSBezierPath bezierPathWithRoundedRect:box xRadius:9 yRadius:9] fill];
-      label = NSInsetRect(box, 6, 1);
+      [self drawFanName:[item objectForKey:@"name"] besideIcon:icon lit:(NSInteger)i == _under];
     }
-    [item.displayName drawInRect:label withAttributes:attributes];
+    else {
+      [[item objectForKey:@"name"]
+              drawInRect:NSMakeRect(NSMinX(cell) + 2, NSMaxY(icon) + 2, NSWidth(cell) - 4, 28)
+          withAttributes:attributes];
+    }
+  }
+}
+
+- (void)mouseMoved:(NSEvent *)event
+{
+  NSInteger under = [self indexAt:[self convertPoint:[event locationInWindow] fromView:nil]];
+  if (_fan && under != _under) {
+    _under = under;
+    [self setNeedsDisplay:YES];
   }
 }
 
@@ -263,12 +330,12 @@ NSSize GWDockMenuSize(NSMenu *menu)
   if (_pressed < 0 || hypot(point.x - _pressPoint.x, point.y - _pressPoint.y) <= DragThreshold) {
     return;
   }
-  GWItem *item = [_items objectAtIndex:(NSUInteger)_pressed];
+  NSString *path = [[_items objectAtIndex:(NSUInteger)_pressed] objectForKey:@"path"];
   _pressed = -1;
   NSPasteboard *board = [NSPasteboard pasteboardWithName:NSDragPboard];
   [board declareTypes:@[ NSFilenamesPboardType ] owner:nil];
-  [board setPropertyList:@[ item.path ] forType:NSFilenamesPboardType];
-  NSImage *image = [[[NSWorkspace sharedWorkspace] iconForFile:item.path] copy];
+  [board setPropertyList:@[ path ] forType:NSFilenamesPboardType];
+  NSImage *image = [[[NSWorkspace sharedWorkspace] iconForFile:path] copy];
   [image setSize:NSMakeSize(GridIcon, GridIcon)];
   [self dragImage:image
                at:NSMakePoint(point.x - GridIcon / 2, point.y + GridIcon / 2)
@@ -288,7 +355,7 @@ NSSize GWDockMenuSize(NSMenu *menu)
 {
   NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
   if (_pressed >= 0 && [self indexAt:point] == _pressed) {
-    [_stack openPath:[[_items objectAtIndex:(NSUInteger)_pressed] path]];
+    [_stack openPath:[[_items objectAtIndex:(NSUInteger)_pressed] objectForKey:@"path"]];
   }
   _pressed = -1;
 }
@@ -373,6 +440,36 @@ static NSImage *SmallIcon(NSString *path)
   [_owner stackDidClose:self];
 }
 
+/* The entries of the shown view.  A fan ends, farthest from the tile,
+ * with the way into the folder, and stays on the screen. */
+- (NSArray *)entriesForFan:(BOOL)fan screen:(NSRect)screen
+{
+  NSUInteger count = [_items count];
+  if (fan) {
+    CGFloat rows = floor((NSMaxY(screen) - NSMaxY(_tileRect) - 4) / FanRow) - 1;
+    count = MIN(count, (NSUInteger)MAX(rows, 1));
+  }
+  NSMutableArray *entries = [NSMutableArray array];
+  for (GWItem *item in [_items subarrayWithRange:NSMakeRange(0, count)]) {
+    [entries addObject:Entry(item.path, item.displayName)];
+  }
+  if (!fan) {
+    return entries;
+  }
+  /* A fan grows from the tile: its first item is the one nearest it. */
+  NSMutableArray *rows =
+      [NSMutableArray arrayWithObject:Entry(_folder, [self openTitleShowing:count])];
+  [rows addObjectsFromArray:[[entries reverseObjectEnumerator] allObjects]];
+  return rows;
+}
+
+- (NSString *)openTitleShowing:(NSUInteger)count
+{
+  return _total > count
+             ? [NSString stringWithFormat:@"%lu More in Workspace", (unsigned long)(_total - count)]
+             : @"Open in Workspace";
+}
+
 - (void)showFromView:(NSView *)view
 {
   if (_shownView == GWDockStackList) {
@@ -380,22 +477,35 @@ static NSImage *SmallIcon(NSString *path)
     return;
   }
   BOOL fan = _shownView == GWDockStackFan;
-  NSUInteger count = [_items count];
   NSRect screen = [[NSScreen mainScreen] frame];
+  NSArray *entries = [self entriesForFan:fan screen:screen];
+  NSUInteger count = [entries count];
   NSUInteger columns = MAX(1, MIN(6, (NSUInteger)ceil(sqrt((double)MAX(count, 1)))));
+  CGFloat widest = 0;
+  for (NSDictionary *entry in entries) {
+    widest = MAX(widest, PillWidth([entry objectForKey:@"name"]));
+  }
   NSSize content =
-      fan ? NSMakeSize(FanWidth, MAX(count, 1) * FanRow)
+      fan ? NSMakeSize(FanMargin + widest + FanGap + FanIcon + FanEdge + FanShift(count - 1),
+                       count * FanRow)
           : NSMakeSize(columns * GridCellWidth + 2 * Margin,
                        ((count + columns - 1) / columns) * GridCellHeight + 2 * Margin);
+  CGFloat footer = fan ? 0 : FooterHeight;
   /* A grid taller than most of the screen scrolls, with its scroller
    * always shown (S-DOCK-046). */
   CGFloat most = floor(NSHeight(screen) * 0.7) - FooterHeight;
   BOOL scrolls = !fan && content.height > most;
   CGFloat scrollerWidth = scrolls ? [NSScroller scrollerWidth] : 0;
   NSSize size = NSMakeSize(content.width + scrollerWidth,
-                           MIN(content.height, scrolls ? most : content.height) + FooterHeight);
+                           MIN(content.height, scrolls ? most : content.height) + footer);
+  NSRect frame = [self frameForSize:size screen:screen];
+  if (fan) {
+    /* The row at the tile has its icon over the tile. */
+    CGFloat x = NSMidX(_tileRect) - (size.width - FanShift(count - 1) - FanEdge - FanIcon / 2);
+    frame.origin.x = MAX(NSMinX(screen), MIN(x, NSMaxX(screen) - size.width));
+  }
 
-  _panel = [[GWDockStackPanel alloc] initWithContentRect:[self frameForSize:size screen:screen]
+  _panel = [[GWDockStackPanel alloc] initWithContentRect:frame
                                                styleMask:NSBorderlessWindowMask
                                                  backing:NSBackingStoreBuffered
                                                    defer:NO];
@@ -416,34 +526,27 @@ static NSImage *SmallIcon(NSString *path)
   cells.stack = self;
   cells.fan = fan;
   cells.columns = columns;
-  /* A fan grows from the tile: its first item is the one nearest it. */
-  cells.items = fan ? [[_items reverseObjectEnumerator] allObjects] : _items;
+  cells.items = entries;
   NSView *root = [_panel contentView];
-  NSRect area = NSMakeRect(0, fan ? 0 : FooterHeight, size.width, size.height - FooterHeight);
   if (fan) {
-    area.origin.y = 0;
-    [cells setFrameOrigin:NSMakePoint(0, 0)];
     [root addSubview:cells];
   }
   else {
-    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:area];
+    NSScrollView *scroll = [[NSScrollView alloc]
+        initWithFrame:NSMakeRect(0, FooterHeight, size.width, size.height - FooterHeight)];
     [scroll setHasVerticalScroller:scrolls];
     [scroll setAutohidesScrollers:NO];
     [scroll setDrawsBackground:NO];
     [scroll setDocumentView:cells];
     [root addSubview:scroll];
+    NSButton *open =
+        [[NSButton alloc] initWithFrame:NSMakeRect(6, 2, size.width - 12, FooterHeight - 4)];
+    [open setTitle:[self openTitleShowing:count]];
+    [open setTarget:self];
+    [open setAction:@selector(openFolderItself:)];
+    [root addSubview:open];
   }
-  NSString *title = _total > [_items count]
-                        ? [NSString stringWithFormat:@"%lu More in Workspace",
-                                                     (unsigned long)(_total - [_items count])]
-                        : @"Open in Workspace";
-  NSButton *open = [[NSButton alloc]
-      initWithFrame:NSMakeRect(fan ? FanWidth - 160 : 6, fan ? size.height - FooterHeight + 2 : 2,
-                               fan ? 154 : size.width - 12, FooterHeight - 4)];
-  [open setTitle:title];
-  [open setTarget:self];
-  [open setAction:@selector(openFolderItself:)];
-  [root addSubview:open];
+  [_panel setAcceptsMouseMovedEvents:YES];
 
   [NSApp activateIgnoringOtherApps:YES];
   [_panel makeKeyAndOrderFront:nil];
@@ -463,9 +566,7 @@ static NSImage *SmallIcon(NSString *path)
           NSMakePoint(NSMinX(_tileRect) - 4 - size.width, NSMidY(_tileRect) - size.height / 2);
       break;
     default:
-      frame.origin = NSMakePoint(_shownView == GWDockStackFan ? NSMaxX(_tileRect) - size.width
-                                                              : NSMidX(_tileRect) - size.width / 2,
-                                 NSMaxY(_tileRect) + 4);
+      frame.origin = NSMakePoint(NSMidX(_tileRect) - size.width / 2, NSMaxY(_tileRect) + 4);
       break;
   }
   frame.origin.x = MAX(NSMinX(screen), MIN(NSMinX(frame), NSMaxX(screen) - size.width));

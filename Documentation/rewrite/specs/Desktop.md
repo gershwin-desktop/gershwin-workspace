@@ -976,6 +976,13 @@ not a separate process.
   Added (1), Date Modified (2), Kind (3), stored as `sort`; both are chosen
   in the folder tile's menu ("View Content as", "Sort Content by").  Cards:
   Q-B-0168, Q-B-0189.  Test: unit `rewrite/Tests/Workspace/t_DockStack.m`.
+  A fan has rows of 56 points with icons of 48, the row at the tile having its
+  icon over the tile and each row above standing further right
+  (1.44 n squared points for row n).  Each name is white bold on a dark pill
+  left of its icon; the pill under the pointer is light blue with black text.
+  The row farthest from the tile is the folder itself, "Open in Workspace" (or
+  "N More in Workspace"), and no more rows are shown than the screen holds.
+  Test: Shell/t_DockDrop.m.
 - **S-DOCK-046** Items in a stack are ordered by the same rule as a folder
   window (numbers by value, case ignored), not by the code point order of
   the C locale.  An item opens with a click and can be dragged out of the
