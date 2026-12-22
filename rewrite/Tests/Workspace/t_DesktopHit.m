@@ -70,7 +70,31 @@ int main(void)
   NSRect secondIcon = [layout rectOfPart:GWItemPartIcon forItem:second];
   PASS([layout itemAtPoint:NSMakePoint(NSMidX(secondIcon), NSMidY(secondIcon))] == second,
        "another icon is hit on its own image");
-  PASS(layout.lightNames, "names on the desktop are drawn light, with a shadow (S-DESK-025)");
+  /* Drawn over a middle grey, a light name shows both light text and the
+   * dark copy under it; without the copy nothing is darker than the ground. */
+  layout.backgroundColor = [NSColor colorWithCalibratedWhite:0.5 alpha:1];
+  NSWindow *window = [[[NSWindow alloc] initWithContentRect:[layout frame]
+                                                  styleMask:NSBorderlessWindowMask
+                                                    backing:NSBackingStoreBuffered
+                                                      defer:NO] autorelease];
+  [window setContentView:layout];
+  [window orderFront:nil];
+  [layout lockFocus];
+  [layout drawRect:[layout bounds]];
+  NSBitmapImageRep *rep =
+      [[[NSBitmapImageRep alloc] initWithFocusedViewRect:[layout bounds]] autorelease];
+  [layout unlockFocus];
+  NSUInteger light = 0, dark = 0;
+  for (NSInteger x = (NSInteger)NSMinX(label); x < (NSInteger)NSMaxX(label); x++) {
+    for (NSInteger y = (NSInteger)NSMinY(label); y < (NSInteger)NSMaxY(label); y++) {
+      NSUInteger pixel[5] = { 0 };
+      [rep getPixel:pixel atX:x y:y];
+      light += pixel[0] > 220 && pixel[1] > 220;
+      dark += pixel[0] < 100 && pixel[1] < 100;
+    }
+  }
+  PASS(light > 5 && dark > 5, "S-DESK-025 a desktop name is light with a shadow (%lu %lu)",
+       (unsigned long)light, (unsigned long)dark);
   /* The desktop window is never key while a folder window is, and AppKit hands a press on a
    * window that is not key to the view only when the view takes the first mouse event. */
   PASS([layout acceptsFirstMouse:nil],

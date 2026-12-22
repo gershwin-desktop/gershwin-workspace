@@ -242,12 +242,15 @@ Dock and the menu bar.
   store only when it really changes, so a same-value apply does not touch
   the folder or wake the watcher.  Cards: none.  Test: Shell/t_Look.m
   (48-point icons without stored options).
-- **S-DESK-025** Names on the desktop are drawn light, each with a shadow,
+- **S-DESK-025** Names on the desktop are drawn light, each with a dark copy
+  one point lower as its shadow,
   so they read over any picture; hit testing and renaming use the same cell
   as in a folder window and the point is converted to the icon's own
   coordinates before it is tested.  Note: the old label test used the window
   point and started a rename on any icon when the click was near the window
-  origin.  Cards: Q-A-0196, Q-B-0203.  Test: unit `rewrite/Tests/Workspace/t_DesktopHit.m` (old unit: Tests/Desktop/t_GWDesktopIconLabel.m).
+  origin.  Cards: Q-A-0196, Q-B-0203.  Test: unit `rewrite/Tests/Workspace/t_DesktopHit.m` (pixels of the name and
+  its shadow; old unit: Tests/Desktop/t_GWDesktopIconLabel.m), contract
+  `Shell/t_DesktopLook.m`.
 - **S-DESK-026** Clean Up and Clean Up By on the desktop follow S-VIEW-019 to
   S-VIEW-021 with the desktop's grid (S-DESK-019, S-DESK-020): the root first,
   then the other volumes, then the rest in the chosen order.  Both are in the

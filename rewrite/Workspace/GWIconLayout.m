@@ -924,13 +924,6 @@ static int CompareIndexes(const void *a, const void *b)
   NSMutableParagraphStyle *centred = [[NSMutableParagraphStyle alloc] init];
   [centred setAlignment:_labelOnRight ? NSLeftTextAlignment : NSCenterTextAlignment];
   BOOL active = [[self window] isKeyWindow];
-  NSShadow *nameShadow = nil;
-  if (_lightNames) {
-    nameShadow = [[NSShadow alloc] init];
-    [nameShadow setShadowColor:[NSColor colorWithCalibratedWhite:0 alpha:0.8]];
-    [nameShadow setShadowOffset:NSMakeSize(1, -1)];
-    [nameShadow setShadowBlurRadius:2];
-  }
   /* Only the items near the dirty rect are looked at, not all of a big folder (S-VIEW-371). */
   NSData *near = [self indexesMeeting:dirty mode:GWMeetingWhole];
   const NSUInteger *indexes = [near bytes];
@@ -974,12 +967,21 @@ static int CompareIndexes(const void *a, const void *b)
     if (selected) {
       [self drawPillsBehind:lines in:plate active:active];
     }
+    /* A light name is drawn over a dark copy one point lower: the toolkit
+     * draws no shadow under text (S-DESK-025). */
+    NSMutableDictionary *shadow = nil;
     if (_lightNames && !selected) {
-      [nameShadow set];
+      shadow = [attributes mutableCopy];
+      [shadow setObject:[NSColor colorWithCalibratedWhite:0 alpha:item.cut ? 0.2 : 0.5]
+                 forKey:NSForegroundColorAttributeName];
     }
     for (NSString *line in lines) {
-      NSRect row = NSMakeRect(NSMinX(plate), y, NSWidth(plate), [self lineHeight]);
-      [line drawInRect:GWPlateTitleRect(row) withAttributes:attributes];
+      NSRect row =
+          GWPlateTitleRect(NSMakeRect(NSMinX(plate), y, NSWidth(plate), [self lineHeight]));
+      if (shadow != nil) {
+        [line drawInRect:NSOffsetRect(row, 0, 1) withAttributes:shadow];
+      }
+      [line drawInRect:row withAttributes:attributes];
       y += [self lineHeight];
     }
   }
