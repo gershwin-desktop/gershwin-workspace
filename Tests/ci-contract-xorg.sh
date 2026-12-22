@@ -9,8 +9,8 @@
 # its only output with a 1280x1024 mode on an 800x600 screen and can be
 # given no other, and the toolkit lays out for that monitor.  Run as root
 # (Xorg needs it); hand the display to run-contract.sh as CONTRACT_DISPLAY.
-# The server runs until the job ends.  Needs Xorg, its dummy driver and
-# xrandr.
+# The server runs until the job ends.  Needs Xorg, its dummy driver,
+# xrandr and setxkbmap.
 #
 #   CONTRACT_DISPLAY=$(sh Tests/ci-contract-xorg.sh "$logdir")
 
@@ -69,6 +69,14 @@ DISPLAY=:$num xrandr --listmonitors | grep -q ' 800/[0-9]*x600/[0-9]*+0+0 ' || {
   echo "FATAL: the dummy Xorg on :$num is not one 800x600 monitor:" >&2
   DISPLAY=:$num xrandr >&2
   tail -n 30 "$logs/xorg-contract.log" >&2
+  exit 1
+}
+# With no keyboard device the server compiles its keymap with the old
+# xfree86 key codes (108 is KP_Enter, the right Alt 113).  Xvfb and a
+# keyboard on evdev use the evdev codes the suites name (64 the left Alt,
+# 108 the right one, 37 the left Control), so load that keymap.
+DISPLAY=:$num setxkbmap -rules evdev -model pc105 -layout us || {
+  echo "FATAL: setxkbmap could not load the evdev keymap on :$num" >&2
   exit 1
 }
 echo ":$num"
