@@ -12,6 +12,93 @@
 #import "WTPExpect.h"
 #import "ShellHelpers.h"
 
+/* Whether a mapped X window of a program answers to the search. */
+static BOOL ShWaitWindow(NSString *search, BOOL present, NSTimeInterval timeout)
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
+
+  do
+    {
+      NSString *out = ShX([@"search --onlyvisible " stringByAppendingString: search]);
+
+      if (([out length] > 0) == present)
+        {
+          return YES;
+        }
+      [NSThread sleepForTimeInterval: 0.2];
+    }
+  while ([deadline timeIntervalSinceNow] > 0);
+  return NO;
+}
+
+#define ShWaitWindowNamed(search, t) ShWaitWindow(search, YES, t)
+#define ShWaitNoWindowNamed(search, t) ShWaitWindow(search, NO, t)
+
+static void ShDoubleClick(WTPClient *client, NSNumber *window, NSString *name)
+{
+  NSRect frame = NSRectFromString([ShItemNamed(client, window, name) objectForKey: WTPItemIconFrame]);
+
+  [client.app mouse: [NSDictionary dictionaryWithObjectsAndKeys:
+                         @"click", WTPMouseKind,
+                         NSStringFromPoint(NSMakePoint(NSMidX(frame), NSMidY(frame))), WTPMousePoint,
+                         [NSNumber numberWithInt: 2], WTPMouseClicks, nil]
+           inWindow: window];
+}
+
+/* Moves onto the tile's centre and clicks; the tile grows under the
+ * pointer, so it is aimed at again after a pause. */
+static void ShClickTile(WTPClient *client, NSString *name)
+{
+  int round;
+
+  for (round = 0; round < 3; round++)
+    {
+      NSRect r = NSRectFromString([ShTileNamed(client, name) objectForKey: WTPTileFrame]);
+
+      ShX([NSString stringWithFormat: @"mousemove %d %d", (int)NSMidX(r), 600 - (int)(NSHeight(r) / 2)]);
+      [NSThread sleepForTimeInterval: 0.5];
+    }
+  ShX(@"click 1");
+}
+
+/* A real drag and drop from the viewer's item onto the middle of a tile;
+ * the protocol's own drag only reaches viewers and folders. */
+static void ShDragOntoTile(WTPClient *client, NSNumber *window, NSString *item, NSString *name)
+{
+  NSRect from = NSRectFromString([ShItemNamed(client, window, item) objectForKey: WTPItemIconFrame]);
+  NSRect to = NSRectFromString([ShTileNamed(client, name) objectForKey: WTPTileFrame]);
+  int x = (int)NSMidX(from), y = 600 - (int)NSMidY(from);
+  int tx = (int)NSMidX(to), ty = 600 - (int)(NSHeight(to) / 2);
+  int step;
+
+  /* The window of the item must be the key one (a terminal may have just
+   * had the focus), or the press only brings it forward. */
+  [client.app selectItems: [NSArray arrayWithObject: item] inWindow: window];
+  ShX([NSString stringWithFormat: @"mousemove %d %d click 1", 500, 35]);
+  [NSThread sleepForTimeInterval: 1.0];
+  ShX([NSString stringWithFormat: @"mousemove %d %d mousedown 1", x, y]);
+  for (step = 1; step <= 10; step++)
+    {
+      ShX([NSString stringWithFormat: @"mousemove %d %d", x + (tx - x) * step / 10,
+                                     y + (ty - y) * step / 10]);
+      [NSThread sleepForTimeInterval: 0.1];
+    }
+  [NSThread sleepForTimeInterval: 0.5];
+  ShX(@"mouseup 1");
+  [client waitUntilIdle: 20.0];
+}
+
+static BOOL ShWaitTile(WTPClient *client, NSString *name)
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 8.0];
+
+  while (ShTileNamed(client, name) == nil && [deadline timeIntervalSinceNow] > 0)
+    {
+      [NSThread sleepForTimeInterval: 0.2];
+    }
+  return ShTileNamed(client, name) != nil;
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -81,6 +168,242 @@ int main(void)
     ShCloseViewersUnder(client, root);
     [fm removeItemAtPath: root error: NULL];
   END_SET("opening")
+
+  START_SET("programs")
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *root, *binary, *marker, *script, *bare, *plain;
+    NSDictionary *w;
+    NSNumber *n;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    [client waitUntilIdle: 20.0];
+    root = ShFixture(@"programs");
+    binary = [root stringByAppendingPathComponent: @"wtpbin"];
+    marker = [root stringByAppendingPathComponent: @"ran"];
+    script = [root stringByAppendingPathComponent: @"wtpscript.sh"];
+    bare = [root stringByAppendingPathComponent: @"wtpshell"];
+    plain = [root stringByAppendingPathComponent: @"wtpplain.sh"];
+    /* A real program under a name of its own, so that its window is told
+     * apart by the class name it takes from its file name. */
+    ShSh([NSString stringWithFormat: @"cp \"$(command -v xclock)\" '%@' && chmod +x '%@'",
+                                     binary, binary], NULL);
+    ShWrite(script, [NSString stringWithFormat: @"#!/bin/sh\ntouch '%@'\n", marker]);
+    ShWrite(bare, [NSString stringWithFormat: @"#!/bin/sh\ntouch '%@.bare'\n", marker]);
+    ShWrite(plain, [NSString stringWithFormat: @"#!/bin/sh\ntouch '%@.plain'\n", marker]);
+    ShSh([NSString stringWithFormat: @"chmod +x '%@' '%@'", script, bare], NULL);
+
+    [client.app openFolder: root newBrowser: YES];
+    [client waitUntilIdle: 10.0];
+    w = ShViewerFor(client, root, 5.0);
+    n = [w objectForKey: WTPWindowNumber];
+
+    [client.app selectItems: [NSArray arrayWithObject: @"wtpbin"] inWindow: n];
+    [client waitUntilIdle: 10.0];
+    [client.app performMenuItem: @"File > Open"];
+    PASS(ShWaitWindowNamed(@"--classname wtpbin", 15.0),
+         "S-SHELL-108 File > Open on a program runs it and its window maps")
+    ShSh(@"pkill -u $(id -u) -x wtpbin", NULL);
+    ShWaitNoWindowNamed(@"--classname wtpbin", 10.0);
+
+    ShDoubleClick(client, n, @"wtpbin");
+    PASS(ShWaitWindowNamed(@"--classname wtpbin", 15.0),
+         "S-SHELL-108 a double click on a program runs it")
+    ShSh(@"pkill -u $(id -u) -x wtpbin", NULL);
+    ShWaitNoWindowNamed(@"--classname wtpbin", 10.0);
+
+    for (NSString *name in [NSArray arrayWithObjects: @"wtpscript.sh", @"wtpshell", @"wtpplain.sh", nil])
+      {
+        NSString *suffix = [name isEqualToString: @"wtpshell"] ? @".bare"
+                             : [name isEqualToString: @"wtpplain.sh"] ? @".plain" : @"";
+        NSString *search = [NSString stringWithFormat: @"--name '%@'", name];
+
+        [client.app selectItems: [NSArray arrayWithObject: name] inWindow: n];
+        [client waitUntilIdle: 10.0];
+        [client.app performMenuItem: @"File > Open"];
+        PASS(ShWaitWindowNamed(search, 30.0),
+             "S-SHELL-109 Open on the script %s shows it in the text editor", [name UTF8String])
+        PASS(![fm fileExistsAtPath: [marker stringByAppendingString: suffix]],
+             "S-SHELL-109 and does not run %s", [name UTF8String])
+        ShSh(@"pkill -9 -u $(id -u) -x TextEdit; while pgrep -u $(id -u) -x TextEdit >/dev/null; do sleep 0.2; done", NULL);
+        [NSThread sleepForTimeInterval: 2.0];
+        ShWaitNoWindowNamed(search, 10.0);
+        [client waitUntilIdle: 10.0];
+      }
+
+    ShCloseViewersUnder(client, root);
+    [fm removeItemAtPath: root error: NULL];
+  END_SET("programs")
+
+  START_SET("launchers")
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *root, *binary, *entry, *terminal, *marker;
+    NSDictionary *w;
+    NSNumber *n;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    [client waitUntilIdle: 20.0];
+    root = ShFixture(@"launchers");
+    binary = [root stringByAppendingPathComponent: @"wtpentry"];
+    entry = [root stringByAppendingPathComponent: @"wtpentry-launch.desktop"];
+    terminal = [root stringByAppendingPathComponent: @"wtpterm.desktop"];
+    marker = [root stringByAppendingPathComponent: @"term-ran"];
+    ShSh([NSString stringWithFormat: @"cp \"$(command -v xclock)\" '%@' && chmod +x '%@'",
+                                     binary, binary], NULL);
+    ShWrite(entry, [NSString stringWithFormat: @"[Desktop Entry]\nType=Application\n"
+                                               @"Name=Wtp Launcher\nTryExec=%@\nExec=%@ %%U\n",
+                                               binary, binary]);
+    ShWrite(terminal, [NSString stringWithFormat: @"[Desktop Entry]\nType=Application\n"
+                                                  @"Name=Wtp Terminal\nTerminal=true\n"
+                                                  @"Exec=sh -c \"tty > %@; sleep 2\"\n",
+                                                  marker]);
+
+    /* Only the executable bit makes a launcher of a desktop file. */
+    ShSh([NSString stringWithFormat: @"chmod +x '%@' '%@'", entry, terminal], NULL);
+    ShWrite([root stringByAppendingPathComponent: @"wtpnotrun.desktop"],
+            [NSString stringWithFormat: @"[Desktop Entry]\nType=Application\n"
+                                        @"Name=Wtp Not Run\nExec=%@\n", binary]);
+
+    [client.app openFolder: root newBrowser: YES];
+    [client waitUntilIdle: 10.0];
+    w = ShViewerFor(client, root, 5.0);
+    n = [w objectForKey: WTPWindowNumber];
+
+    [client.app selectItems: [NSArray arrayWithObject: @"wtpnotrun.desktop"] inWindow: n];
+    [client waitUntilIdle: 10.0];
+    ShSetReplyTimeout(client, 8.0);
+    NS_DURING
+      [client.app performMenuItem: @"File > Open"];
+    NS_HANDLER
+    NS_ENDHANDLER
+    ShSetReplyTimeout(client, 60.0);
+    WTP_PASS_FIXED(ShWaitWindowNamed(@"--name wtpnotrun.desktop", 30.0),
+                   "S-SHELL-140", "a desktop file without the executable bit opens as text");
+    PASS(!ShWaitWindowNamed(@"--classname wtpentry", 2.0),
+         "S-SHELL-140 and runs nothing");
+    if (WTPTargetIsOldApp())
+      {
+        ShX(@"key Escape"); /* it asks which program to use */
+      }
+    ShSh(@"pkill -9 -u $(id -u) -x TextEdit; while pgrep -u $(id -u) -x TextEdit >/dev/null; do sleep 0.2; done", NULL);
+    [NSThread sleepForTimeInterval: 2.0];
+    [client waitUntilIdle: 10.0];
+
+    [client.app selectItems: [NSArray arrayWithObject: @"wtpentry-launch.desktop"] inWindow: n];
+    [client waitUntilIdle: 10.0];
+    ShSetReplyTimeout(client, 8.0);
+    NS_DURING
+      [client.app performMenuItem: @"File > Open"];
+    NS_HANDLER
+    NS_ENDHANDLER
+    ShSetReplyTimeout(client, 60.0);
+    WTP_PASS_FIXED(ShWaitWindowNamed(@"--classname wtpentry", 15.0), "S-SHELL-140",
+                   "opening a desktop entry runs its command");
+    ShSh(@"pkill -u $(id -u) -x wtpentry", NULL);
+    ShWaitNoWindowNamed(@"--classname wtpentry", 10.0);
+    ShX(@"key Return"); /* the old application asks which program to use */
+    [client waitUntilIdle: 10.0];
+
+    [client.app selectItems: [NSArray arrayWithObject: @"wtpterm.desktop"] inWindow: n];
+    [client waitUntilIdle: 10.0];
+    ShSetReplyTimeout(client, 8.0);
+    NS_DURING
+      [client.app performMenuItem: @"File > Open"];
+    NS_HANDLER
+    NS_ENDHANDLER
+    ShSetReplyTimeout(client, 60.0);
+    {
+      NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 15.0];
+
+      while ([[NSString stringWithContentsOfFile: marker] rangeOfString: @"/dev/"].length == 0
+             && [deadline timeIntervalSinceNow] > 0)
+        {
+          [NSThread sleepForTimeInterval: 0.2];
+        }
+    }
+    WTP_PASS_FIXED([[NSString stringWithContentsOfFile: marker] hasPrefix: @"/dev/"], "S-SHELL-140",
+                   "a terminal entry runs in a terminal window");
+    ShX(@"key Return");
+    [client waitUntilIdle: 10.0];
+
+    /* Kept in the Dock by a drag onto the Workspace tile, under its name,
+     * and launched from there. */
+    ShDragOntoTile(client, n, @"wtpentry-launch.desktop", @"Workspace");
+    WTP_PASS_FIXED(ShWaitTile(client, @"Wtp Launcher"), "S-DOCK-070",
+                   "a desktop entry can be kept in the Dock under its name");
+    ShDragOntoTile(client, n, @"wtpentry", @"Workspace");
+    WTP_PASS_FIXED(ShWaitTile(client, @"wtpentry"), "S-DOCK-070",
+                   "a plain program can be kept in the Dock");
+    if (ShTileNamed(client, @"Wtp Launcher") != nil)
+      {
+        ShClickTile(client, @"Wtp Launcher");
+        PASS(ShWaitWindowNamed(@"--classname wtpentry", 15.0),
+             "S-DOCK-070 a click on the kept launcher runs its command")
+        PASS([[ShTileNamed(client, @"Wtp Launcher") objectForKey: WTPTileRunning] boolValue],
+             "S-DOCK-070 and its tile shows it running")
+        ShSh(@"pkill -u $(id -u) -x wtpentry", NULL);
+        ShWaitNoWindowNamed(@"--classname wtpentry", 10.0);
+      }
+
+    ShCloseViewersUnder(client, root);
+    [fm removeItemAtPath: root error: NULL];
+  END_SET("launchers")
+
+  START_SET("failed applications")
+    NSString *root, *app;
+    NSDictionary *w;
+    NSNumber *n;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    [client waitUntilIdle: 20.0];
+    root = ShFixture(@"failing");
+    app = [root stringByAppendingPathComponent: @"WtpCrash.app"];
+    ShWrite([app stringByAppendingPathComponent: @"Resources/Info-gnustep.plist"],
+            @"{NSExecutable = WtpCrash;}");
+    ShWrite([app stringByAppendingPathComponent: @"WtpCrash"],
+            @"#!/bin/sh\necho oops >&2\nsleep 3\nkill -SEGV $$\n");
+    ShSh([NSString stringWithFormat: @"chmod +x '%@/WtpCrash'", app], NULL);
+    [client.app openFolder: root newBrowser: YES];
+    [client waitUntilIdle: 10.0];
+    w = ShViewerFor(client, root, 5.0);
+    n = [w objectForKey: WTPWindowNumber];
+    [client.app selectItems: [NSArray arrayWithObject: @"WtpCrash.app"] inWindow: n];
+    [client waitUntilIdle: 10.0];
+    {
+      NSUInteger before = ShXWindowCount();
+
+      ShSetReplyTimeout(client, 8.0);
+      NS_DURING
+        [client.app performMenuItem: @"File > Open"];
+      NS_HANDLER
+      NS_ENDHANDLER
+      [NSThread sleepForTimeInterval: 6.0];
+      PASS(ShXWindowCount() > before, "S-SHELL-123 an application that crashes raises an alert")
+      /* The old alert window has no title to read. */
+      if (!WTPTargetIsOldApp())
+        {
+          PASS([ShX(@"search --onlyvisible --name '^Application Error$'") length] > 0,
+               "S-SHELL-123 titled as the classic one")
+        }
+      ShX(@"key Return");
+      [NSThread sleepForTimeInterval: 1.0];
+      ShSetReplyTimeout(client, 60.0);
+      [client waitUntilIdle: 10.0];
+    }
+    ShCloseViewersUnder(client, root);
+    [[NSFileManager defaultManager] removeItemAtPath: root error: NULL];
+  END_SET("failed applications")
 
   [pool release];
   return 0;
