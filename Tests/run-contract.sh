@@ -175,12 +175,25 @@ if [ -n "${CONTRACT_DISPLAY:-}" ]; then
   export DISPLAY=$CONTRACT_DISPLAY
   server="the X server $DISPLAY"
 else
-  dfile=$work/display
-  Xvfb -displayfd 3 -screen 0 800x600x24 -nolisten tcp 3>"$dfile" 2>"$logs/xvfb.log" &
-  xpid=$!
-  reported() { [ -s "$dfile" ]; }
-  wait_for 20 reported || { echo "FATAL: Xvfb did not report a display" >&2; exit 1; }
-  export DISPLAY=:$(head -n 1 "$dfile")
+  # Displays below :70 belong to people and their sessions; a private
+  # server takes the first free number from :70 on.  Xvfb leaves at once
+  # when the number is in use, so the next one is tried.
+  num=70
+  xpid=
+  while [ $num -lt 200 ]; do
+    Xvfb :$num -screen 0 800x600x24 -nolisten tcp 2>>"$logs/xvfb.log" &
+    xpid=$!
+    up() { kill -0 $xpid 2>/dev/null && xrandr -d :$num >/dev/null 2>&1; }
+    gone() { ! kill -0 $xpid 2>/dev/null; }
+    started() { up || gone; }
+    wait_for 20 started
+    up && break
+    kill $xpid 2>/dev/null; wait $xpid 2>/dev/null
+    xpid=
+    num=$((num + 1))
+  done
+  [ -n "$xpid" ] || { echo "FATAL: no free display from :70 to :199 for Xvfb" >&2; exit 1; }
+  export DISPLAY=:$num
   server="Xvfb $DISPLAY"
 fi
 xrandr --listmonitors | grep -q ' 800/[0-9]*x600/[0-9]*+0+0 ' || {
