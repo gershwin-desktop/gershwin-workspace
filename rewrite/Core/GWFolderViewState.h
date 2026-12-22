@@ -89,6 +89,9 @@ extern NSString *const GWViewRecordList;   /* lsvp */
 /* Whether the value of key came from a store or was set, not from the
  * default record Finder writes. */
 - (BOOL)hasStoredOption:(NSString *)key ofRecord:(NSString *)code;
+/* The icon size a window of the folder draws, and the options panel shows: the stored one (16 at
+ * least), else the application's appSize (S-VIEW-349). */
+- (double)iconSizeWithDefault:(double)appSize;
 
 /* Icon positions: name -> NSValue of the icon centre in store
  * coordinates (origin top left, y down). */

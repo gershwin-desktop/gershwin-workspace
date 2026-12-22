@@ -158,8 +158,8 @@ int main(void)
     [client waitUntilIdle: 20.0];
     panel = PPanel(client);
     title = [[client windowNumbered: panel] objectForKey: WTPWindowTitle];
-    PASS(panel != nil && [title rangeOfString: @"Options Folder"].location != NSNotFound,
-         "S-PREF-300 View Options is titled with the folder's name (%s)", WTPStr(title))
+    PASS([title isEqual: @"Options Folder View Options"],
+         "S-PREF-300 View Options is titled with the folder's name first (%s)", WTPStr(title))
 
     /* S-PREF-301: the icon pane. */
     PASS(PPress(client, @"Show icon preview"), "S-PREF-301 the icon pane has Show icon preview")

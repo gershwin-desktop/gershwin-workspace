@@ -689,12 +689,33 @@ static NSUInteger ModifierMask(NSString *list)
   return nil;
 }
 
+/* The pop-up button that offers an item titled title; pressing the title chooses it. */
+- (NSPopUpButton *)popUpOffering:(NSString *)title inView:(NSView *)view
+{
+  if ([view isKindOfClass:[NSPopUpButton class]] &&
+      [(NSPopUpButton *)view indexOfItemWithTitle:title] >= 0) {
+    return (NSPopUpButton *)view;
+  }
+  for (NSView *sub in [view subviews]) {
+    NSPopUpButton *found = [self popUpOffering:title inView:sub];
+    if (found != nil) {
+      return found;
+    }
+  }
+  return nil;
+}
+
 - (NSDictionary *)pressButton:(NSString *)title inWindow:(NSNumber *)window
 {
   title = Plain(title);
   window = Plain(window);
   NSWindow *target = [self windowNumbered:window];
   NSButton *button = [self buttonTitled:title inView:[target contentView]];
+  if (button == nil) {
+    NSPopUpButton *popUp = [self popUpOffering:title inView:[target contentView]];
+    [popUp selectItemWithTitle:title];
+    button = popUp;
+  }
   if (button == nil) {
     return WTPFail([NSString stringWithFormat:@"no button titled %@", title]);
   }
@@ -711,7 +732,13 @@ static NSUInteger ModifierMask(NSString *list)
  * a click made here brings none, so an empty one follows it. */
 - (void)clickButton:(NSButton *)button
 {
-  [button performClick:nil];
+  if ([button isKindOfClass:[NSPopUpButton class]]) {
+    /* The item was chosen when the press was answered; performing a click would open the menu. */
+    [button sendAction:[button action] to:[button target]];
+  }
+  else {
+    [button performClick:nil];
+  }
   NSEvent *wake = [NSEvent otherEventWithType:NSApplicationDefined
                                      location:NSZeroPoint
                                 modifierFlags:0

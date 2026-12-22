@@ -584,5 +584,7 @@ t_HistoryWindow_OBJC_FILES += GWHistoryWindow.m GWRecentFolders.m
 # The Go to Folder dialog and the View Options panel are built in as they are, with ARC like the
 # application.
 t_GoToFolderPanel_OBJC_FILES += GWGoToFolderPanel.m GWCompletionEditor.m
+t_ViewOptionsPanel_OBJC_FILES += GWViewOptionsPanel.m
 ../../Workspace/GWGoToFolderPanel.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWCompletionEditor.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWViewOptionsPanel.m_FILE_FLAGS += -fobjc-arc

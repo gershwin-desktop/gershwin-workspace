@@ -55,7 +55,7 @@ them.
 - **S-VIEW-349** A folder whose icon record holds no icon size shows the
   app's (`iconsize`, 48 points), not the size of Finder's default record.
   The first change to the folder's icon options writes the size it shows,
-  so the look is kept.  Cards: T-040.  Test: Viewers/t_FolderLook.m, unit
+  so the look is kept.  The options panel shows the same size.  Cards: T-040.  Test: Viewers/t_FolderLook.m, unit
   `rewrite/Tests/Core/t_FolderViewState.m`, `rewrite/Tests/Core/t_Settings.m`.
 - **S-VIEW-002** A cell is tall enough for the name plate (up to two lines)
   plus the item info line at every text size from 10 to 16, so that a name

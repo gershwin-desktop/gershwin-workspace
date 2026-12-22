@@ -130,7 +130,6 @@ void GWSetColumnViewDefault(NSString *key, id value)
 @implementation GWViewOptionsPanel {
   __weak GWViewerWindowController *_pendingViewer;
   GWViewOptionsContent *_content;
-  NSTextField *_status;
   NSMutableDictionary *_controls; /* name -> control */
   CGFloat _y;
   BOOL _placing;
@@ -346,10 +345,12 @@ void GWSetColumnViewDefault(NSString *key, id value)
               action:(SEL)action
                 name:(NSString *)name
 {
-  [self labelAt:Margin width:LabelWidth text:label];
+  /* The label carries the value, as "Icon size: 48 x 48". */
+  NSTextField *title = [self labelAt:Margin width:LabelWidth text:label];
+  [_controls setObject:title forKey:[name stringByAppendingString:@".label"]];
   NSSlider *slider = [[NSSlider alloc]
       initWithFrame:NSMakeRect(Margin + LabelWidth, _y,
-                               [self contentWidth] - 2 * Margin - LabelWidth - 90, 22)];
+                               [self contentWidth] - 2 * Margin - LabelWidth, 22)];
   [slider setMinValue:min];
   [slider setMaxValue:max];
   [slider setTarget:self];
@@ -357,9 +358,6 @@ void GWSetColumnViewDefault(NSString *key, id value)
   [slider setAutoresizingMask:NSViewWidthSizable];
   [_content addSubview:slider];
   [_controls setObject:slider forKey:name];
-  NSTextField *value = [self labelAt:[self contentWidth] - Margin - 84 width:84 text:@""];
-  [value setAutoresizingMask:NSViewMinXMargin];
-  [_controls setObject:value forKey:[name stringByAppendingString:@".value"]];
   _y += 28;
   return slider;
 }
@@ -415,7 +413,7 @@ void GWSetColumnViewDefault(NSString *key, id value)
     [self fitHeight:_y];
     return;
   }
-  [self setTitle:[NSString stringWithFormat:@"View Options: %@", [[viewer window] title]]];
+  [self setTitle:[NSString stringWithFormat:@"%@ View Options", [[viewer window] title]]];
   [self checkbox:[NSString stringWithFormat:@"Always open in %@", [self viewName]]
           action:@selector(alwaysOpenChanged:)
             name:@"always"];
@@ -430,8 +428,7 @@ void GWSetColumnViewDefault(NSString *key, id value)
   else {
     [self buildListPane];
   }
-  _status = [self labelAt:Margin width:[self contentWidth] - 2 * Margin text:@""];
-  _y += 24;
+  _y += 12;
   [self fitHeight:_y];
   [_content setFrame:[[self contentView] bounds]];
   [self syncControls];
@@ -449,20 +446,25 @@ void GWSetColumnViewDefault(NSString *key, id value)
         label:@"Text size:"
        action:@selector(textSizeChanged:)
          name:@"textSize"];
-  [self radios:@[ @"Bottom", @"Right" ]
-         label:@"Label position:"
-        action:@selector(labelPositionChanged:)
-          name:@"label"];
+  [self popUp:@[ @"Bottom", @"Right" ]
+        label:@"Label position:"
+       action:@selector(labelPositionChanged:)
+         name:@"label"];
   [self checkbox:@"Show item info" action:@selector(itemInfoChanged:) name:@"itemInfo"];
   [self checkbox:@"Show icon preview" action:@selector(iconPreviewChanged:) name:@"iconPreview"];
   [self popUp:Column(Arrangements(YES), 1)
         label:@"Arrange by:"
        action:@selector(arrangeChanged:)
          name:@"arrange"];
-  [self radios:@[ @"White", @"Color", @"Picture" ]
-         label:@"Background:"
-        action:@selector(backgroundChanged:)
-          name:@"background"];
+  [self popUp:@[ @"White", @"Color", @"Picture" ]
+        label:@"Background:"
+       action:@selector(backgroundChanged:)
+         name:@"background"];
+  /* The colour and the picture are offered once the background is not white, so the panel of a
+   * plain folder is as small as it can be. */
+  if ([[self icon:@"backgroundType"] integerValue] == 0) {
+    return;
+  }
   CGFloat x = Margin + LabelWidth;
   NSColorWell *well = [[NSColorWell alloc] initWithFrame:NSMakeRect(x, _y, 52, 26)];
   [well setTarget:self];
@@ -575,23 +577,18 @@ void GWSetColumnViewDefault(NSString *key, id value)
   if ([type isEqualToString:@"icon"]) {
     double iconSize = MIN(512, MAX(16, [[self icon:@"iconSize"] doubleValue]));
     [[self control:@"iconSize"] setDoubleValue:iconSize];
-    [[self control:@"iconSize.value"]
-        setStringValue:[NSString stringWithFormat:@"%d x %d", (int)iconSize, (int)iconSize]];
+    [[self control:@"iconSize.label"]
+        setStringValue:[NSString
+                           stringWithFormat:@"Icon size: %d x %d", (int)iconSize, (int)iconSize]];
     double spacing = MIN(100, MAX(54, [[self icon:@"gridSpacing"] doubleValue]));
     [[self control:@"gridSpacing"] setDoubleValue:spacing];
-    [[self control:@"gridSpacing.value"]
-        setStringValue:[NSString stringWithFormat:@"%d", (int)spacing]];
     [self selectTextSize:[[self icon:@"textSize"] doubleValue]];
-    BOOL bottom = [[self icon:@"labelOnBottom"] boolValue];
-    [self setState:bottom of:@"label.0"];
-    [self setState:!bottom of:@"label.1"];
+    [[self control:@"label"] selectItemAtIndex:[[self icon:@"labelOnBottom"] boolValue] ? 0 : 1];
     [self setState:[[self icon:@"showItemInfo"] boolValue] of:@"itemInfo"];
     [self setState:[[self icon:@"showIconPreview"] boolValue] of:@"iconPreview"];
     [self selectArrangement:[self icon:@"arrangeBy"] grid:YES];
     NSInteger background = [[self icon:@"backgroundType"] integerValue];
-    for (NSInteger i = 0; i < 3; i++) {
-      [self setState:background == i of:[NSString stringWithFormat:@"background.%ld", (long)i]];
-    }
+    [[self control:@"background"] selectItemAtIndex:background];
     [[self control:@"color"]
         setColor:[NSColor colorWithCalibratedRed:[[self icon:@"backgroundColorRed"] doubleValue]
                                            green:[[self icon:@"backgroundColorGreen"] doubleValue]
@@ -626,14 +623,6 @@ void GWSetColumnViewDefault(NSString *key, id value)
     [self setState:[[self list:@"useRelativeDates"] boolValue] of:@"relative"];
     [self setState:[[self list:@"calculateAllSizes"] boolValue] of:@"sizes"];
   }
-  [self showStatus];
-}
-
-/* Whether the folder's records hold what the panel shows (S-PREF-305). */
-- (void)showStatus
-{
-  BOOL saved = _pendingViewer == nil && [_viewer viewOptionsSaved];
-  [_status setStringValue:saved ? @"Saved" : @"Unsaved"];
 }
 
 #pragma mark - Writing
@@ -656,7 +645,6 @@ void GWSetColumnViewDefault(NSString *key, id value)
   GWViewerWindowController *viewer = _pendingViewer;
   _pendingViewer = nil;
   [viewer saveState];
-  [self showStatus];
 }
 
 - (void)setIcon:(id)value forKey:(NSString *)key
@@ -706,9 +694,9 @@ void GWSetColumnViewDefault(NSString *key, id value)
   }
 }
 
-- (void)labelPositionChanged:(NSButton *)sender
+- (void)labelPositionChanged:(NSPopUpButton *)sender
 {
-  [self setIcon:@([sender tag] == 0) forKey:@"labelOnBottom"];
+  [self setIcon:@([sender indexOfSelectedItem] == 0) forKey:@"labelOnBottom"];
 }
 
 - (void)itemInfoChanged:(NSButton *)sender
@@ -728,13 +716,22 @@ void GWSetColumnViewDefault(NSString *key, id value)
          forKey:@"arrangeBy"];
 }
 
-- (void)backgroundChanged:(NSButton *)sender
+- (void)backgroundChanged:(NSPopUpButton *)sender
 {
-  if ([sender tag] == 2 && [[_viewer backgroundPicture] length] == 0) {
+  NSInteger type = [sender indexOfSelectedItem];
+  if (type == 2 && [[_viewer backgroundPicture] length] == 0) {
     [self choosePicture:sender];
-    return;
   }
-  [self setIcon:@([sender tag]) forKey:@"backgroundType"];
+  else {
+    [self setIcon:@(type) forKey:@"backgroundType"];
+  }
+  /* The colour and picture controls come and go with the type, after this action returns. */
+  [self performSelector:@selector(rebuild) withObject:nil afterDelay:0];
+}
+
+- (void)rebuild
+{
+  [self followViewer:_viewer];
 }
 
 - (void)colorChanged:(NSColorWell *)sender

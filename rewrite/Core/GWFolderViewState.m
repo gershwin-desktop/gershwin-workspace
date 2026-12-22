@@ -512,6 +512,14 @@ static NSString *FileSystemTypeOfPath(NSString *path)
          [[_changedKeys objectForKey:code] containsObject:key];
 }
 
+- (double)iconSizeWithDefault:(double)appSize
+{
+  if (![self hasStoredOption:@"iconSize" ofRecord:GWViewRecordIcons]) {
+    return appSize;
+  }
+  return MAX(16, [[self option:@"iconSize" ofRecord:GWViewRecordIcons] doubleValue]);
+}
+
 - (void)setOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code
 {
   NSMutableDictionary *values = [_values objectForKey:code];

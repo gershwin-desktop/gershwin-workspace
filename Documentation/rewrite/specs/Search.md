@@ -1100,7 +1100,7 @@ The panel is the generated editor of one folder's view settings.  Its
 behaviour as a window is S-VIEW-308; its content is here.
 
 - **S-PREF-300** View > Show View Options (Command-J) opens one panel for the
-  front viewer window; the title is "View Options" with the folder's name; it
+  front viewer window; the title is the folder's name and "View Options" ("Pictures View Options"); it
   has one pane for the kind of view the window shows (icons, list, columns),
   and it follows the front window, showing "nothing to edit" when no viewer
   is front.  The panel is not hidden when the application is deactivated and
@@ -1108,19 +1108,23 @@ behaviour as a window is S-VIEW-308; its content is here.
   (which deactivates it): the window it acts on is the one that was main last.
   Cards: Q-C-0247, Q-C-0250 (isolate-external, Menu draft M1).  Test:
   Viewers/t_FrontWindow.m (follows the front window), Misc/t_ViewOptionsPanel.m
-  (the title, "View Options: " and the folder's name).
-- **S-PREF-301** Icon view pane: Icon size slider 16 to 512 (the current
-  value shown), Grid spacing slider 54 to 100, Text size pop-up 10 to 16,
-  Label position (Bottom or Right), Show item info, Show icon preview,
-  Arrange By (None, Snap to Grid, Name, Kind, Date Modified, Date Created,
-  Size, Label), Background (White, Color with a color well, Picture with a
-  chooser and a picture well).  Ranges are clamped to the nearest value; an
+  (the title).
+- **S-PREF-301** Icon view pane: Icon size slider 16 to 512 (the size the
+  window draws, 48 by default, shown in its label: "Icon size: 48 x 48"),
+  Grid spacing slider 54 to 100, Text size pop-up 10 to 16, Label position
+  pop-up (Bottom or Right), Show item info, Show icon preview, Arrange By
+  (None, Snap to Grid, Name, Kind, Date Modified, Date Created, Size, Label),
+  Background pop-up (White, Color, Picture; the color well, or the picture
+  well and its chooser, appear below it once the background is not white).  Ranges are clamped to
+  the nearest value; an
   arrangement the pop-up does not offer shows as None.  The stored record
   keeps the alias of a background picture that is not on this system, so
   saving the folder does not lose a picture another system set.  The
   arrangement pop-up and View > Sort By set the same stored arrangement
   (S-VIEW-016).  Cards: Q-C-0245, Q-A-0169.  Test: Misc/t_ViewOptionsPanel.m
-  (label position, item info, icon preview, background); ranges missing.
+  (label position, item info, icon preview, background), unit
+  `rewrite/Tests/Workspace/t_ViewOptionsPanel.m` (icon size, pop-ups,
+  background controls); ranges missing.
 - **S-PREF-302** List view pane: Text size pop-up 10 to 16, Icon size (Small
   16, Large 32), the columns that can be ticked in Finder's order (Date
   Modified, Date Created, Date Last Opened, Size, Kind, Label, Version,
@@ -1152,8 +1156,7 @@ behaviour as a window is S-VIEW-308; its content is here.
   Misc/t_DSStoreState.m (Q-C-0044, related).
 - **S-PREF-305** Changes apply to the window at once and are written to the
   folder's record 0.4 seconds after the last change, so a slider drag writes
-  once.  The panel shows "Saved" or "Unsaved" for whether the record holds what
-  the panel shows.  Moving to another window first writes a pending change to
+  once.  The panel shows no saved state.  Moving to another window first writes a pending change to
   the window it was made in; before this, moving on only cancelled the pending
   write and a change made just before was lost.  Closing the panel writes a
   pending change too.  Cards: Q-C-0248, Q-C-0249.  Test:

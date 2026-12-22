@@ -706,9 +706,7 @@ static NSString *StoreStamp(NSString *folder)
 {
   NSString *icons = GWViewRecordIcons;
   /* A folder with no icon size of its own takes the app's (S-VIEW-349). */
-  _iconLayout.iconSize = [_state hasStoredOption:@"iconSize" ofRecord:icons]
-                             ? MAX(16, [[_state option:@"iconSize" ofRecord:icons] doubleValue])
-                             : [[GWSettings sharedSettings] iconSize];
+  _iconLayout.iconSize = [_state iconSizeWithDefault:[[GWSettings sharedSettings] iconSize]];
   _iconLayout.textSize = MAX(8, [[_state option:@"textSize" ofRecord:icons] doubleValue]);
   _iconLayout.gridSpacing = [[_state option:@"gridSpacing" ofRecord:icons] doubleValue];
   _iconLayout.labelOnRight = ![[_state option:@"labelOnBottom" ofRecord:icons] boolValue];
@@ -762,6 +760,10 @@ static NSString *StoreStamp(NSString *folder)
 
 - (id)viewOption:(NSString *)key ofRecord:(NSString *)code
 {
+  /* The panel shows the size the window draws, not the record's default (S-VIEW-349). */
+  if ([code isEqualToString:GWViewRecordIcons] && [key isEqualToString:@"iconSize"]) {
+    return @([_state iconSizeWithDefault:[[GWSettings sharedSettings] iconSize]]);
+  }
   return [_state option:key ofRecord:code];
 }
 
@@ -973,11 +975,6 @@ static NSString *StoreStamp(NSString *folder)
   }
   _state.alwaysOpensInViewType = always;
   [self touch];
-}
-
-- (BOOL)viewOptionsSaved
-{
-  return !_state.dirty && _state.hasStoredState;
 }
 
 - (NSArray *)visibleListColumns

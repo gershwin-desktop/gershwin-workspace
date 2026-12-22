@@ -101,10 +101,8 @@ extern NSString *const GWViewTypeFlow;
 - (void)setListSortColumn:(NSString *)column;
 - (NSInteger)listLevelOfItem:(GWItem *)item;
 - (NSDictionary *)listCellsOfItem:(GWItem *)item;
-/* "Always open in" for the view shown, and whether the folder's records
- * hold what the view options panel shows (S-PREF-304, S-PREF-305). */
+/* "Always open in" for the view shown (S-PREF-304). */
 @property (nonatomic) BOOL alwaysOpensInViewType;
-- (BOOL)viewOptionsSaved;
 
 /* The frame was set as the user would set it (the test protocol). */
 - (void)noteUserFrameChange;

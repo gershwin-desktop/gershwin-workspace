@@ -251,9 +251,12 @@ int main(void)
     PASS([s option:@"iconSize" ofRecord:GWViewRecordIcons] != nil &&
              ![s hasStoredOption:@"iconSize" ofRecord:GWViewRecordIcons],
          "a folder without records has the default value but no stored one")
+    PASS([s iconSizeWithDefault:48] == 48,
+         "and shows the application's icon size, as the options panel does")
     [s setWindowFrame:NSMakeRect(10, 10, 300, 200)];
     [s setOption:@96 forKey:@"iconSize" ofRecord:GWViewRecordIcons];
     PASS([s hasStoredOption:@"iconSize" ofRecord:GWViewRecordIcons], "a value set counts as stored")
+    PASS([s iconSizeWithDefault:48] == 96, "a stored size wins over the application's")
     [s saveWithBarSnapshot:nil];
     GWFolderViewState *again = [[[GWFolderViewState alloc] initWithFolder:folder
                                                                   spatial:NO
