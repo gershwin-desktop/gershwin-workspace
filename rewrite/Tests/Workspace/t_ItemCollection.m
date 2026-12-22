@@ -328,8 +328,10 @@ int main(void)
   PASS_EQUAL(Names([list selectedItems]), (@[ @"b.txt", @"c.txt" ]), "moving back gives rows up");
   END_SET("S-CORE-067 Shift with an arrow")
 
-  START_SET("S-OPS-402 command keys besides the menu's")
+  START_SET("S-OPS-402, S-VIEW-373 command keys besides the menu's")
   NSString *del = [NSString stringWithFormat:@"%C", (unichar)NSDeleteFunctionKey];
+  NSString *left = [NSString stringWithFormat:@"%C", (unichar)NSLeftArrowFunctionKey];
+  NSString *right = [NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey];
   PASS_EQUAL(NSStringFromSelector([collection commandOfKey:del modifiers:NSCommandKeyMask]),
              @"moveToTrash:", "Command with forward Delete trashes");
   PASS_EQUAL(NSStringFromSelector([collection commandOfKey:del
@@ -339,7 +341,14 @@ int main(void)
                                                  modifiers:NSCommandKeyMask | NSShiftKeyMask]),
              @"emptyTrash:", "with Shift it empties the Trash");
   PASS([collection commandOfKey:del modifiers:0] == NULL, "a bare Delete does nothing");
-  END_SET("S-OPS-402 command keys besides the menu's")
+  PASS_EQUAL(NSStringFromSelector([collection commandOfKey:left modifiers:NSCommandKeyMask]),
+             @"goBack:", "Command-Left goes back");
+  PASS_EQUAL(NSStringFromSelector([collection commandOfKey:right modifiers:NSCommandKeyMask]),
+             @"goForward:", "Command-Right goes forward");
+  PASS([collection commandOfKey:left modifiers:NSCommandKeyMask | NSShiftKeyMask] == NULL &&
+           [collection commandOfKey:right modifiers:0] == NULL,
+       "other arrows stay with the items");
+  END_SET("S-OPS-402, S-VIEW-373 command keys besides the menu's")
 
   START_SET("S-CORE-068 Tab")
   [collection selectItems:@[ [items objectAtIndex:1] ]];

@@ -438,7 +438,7 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 /* Command keys that do what a menu item does but that the menu, with one key
  * per item, cannot take: the forward Delete key besides Backspace
- * (S-OPS-402). */
+ * (S-OPS-402), and Left and Right besides the brackets (S-VIEW-373). */
 - (SEL)commandOfKey:(NSString *)characters modifiers:(NSUInteger)modifiers
 {
   if ((modifiers & NSCommandKeyMask) == 0 || (modifiers & NSControlKeyMask) != 0 ||
@@ -451,6 +451,10 @@ static __weak GWItemCollectionController *RenamingCollection;
     case NSDeleteFunctionKey:
       return shift ? NSSelectorFromString(@"emptyTrash:")
                    : NSSelectorFromString(option ? @"deleteImmediately:" : @"moveToTrash:");
+    case NSLeftArrowFunctionKey:
+      return shift || option ? NULL : NSSelectorFromString(@"goBack:");
+    case NSRightArrowFunctionKey:
+      return shift || option ? NULL : NSSelectorFromString(@"goForward:");
     default:
       return NULL;
   }

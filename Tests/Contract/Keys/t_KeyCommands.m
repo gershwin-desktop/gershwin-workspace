@@ -184,6 +184,32 @@ int main(void)
     PASS(VPOLL(5.0, ![fm fileExistsAtPath: file]),
          "S-OPS-402 Command-BackSpace moves the file to the Trash")
 
+    /* S-VIEW-373: Command-Left and -Right are Back and Forward in icons. */
+    VFocus(client, w);
+    Key(@"alt+1");
+    Select(w, @"child");
+    Key(@"alt+Down");
+    PASS(VPOLL(5.0, [Path(w) isEqual: VCanon(child)]), "Command-Down enters the folder")
+    Key(@"alt+Left");
+    PASS(VPOLL(3.0, [Path(w) isEqual: VCanon(folder)]), "S-VIEW-373 Command-Left goes back")
+    Key(@"alt+Right");
+    PASS(VPOLL(3.0, [Path(w) isEqual: VCanon(child)]), "S-VIEW-373 Command-Right goes forward")
+
+    /* S-VIEW-373: the list view walks the history by the same keys. */
+    VClose(client, w);
+    w = VOpen(client, folder, YES);
+    VFocus(client, w);
+    Key(@"alt+2");
+    Select(w, @"child");
+    Key(@"alt+Down");
+    PASS(VPOLL(5.0, [Path(w) isEqual: VCanon(child)]), "Command-Down enters the folder of a list")
+    Key(@"alt+Left");
+    PASS(VPOLL(3.0, [Path(w) isEqual: VCanon(folder)]),
+         "S-VIEW-373 Command-Left goes back in a list")
+    Key(@"alt+Right");
+    PASS(VPOLL(3.0, [Path(w) isEqual: VCanon(child)]),
+         "S-VIEW-373 Command-Right goes forward in a list")
+
     VClose(client, w);
     VCloseAllUnder(client, root);
     VRemove(root);
