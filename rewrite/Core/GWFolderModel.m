@@ -13,7 +13,9 @@
 #import "GWPollingChangeSource.h"
 #import "GWSettings.h"
 
+#include <dirent.h>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 /* A burst of file operations lands in one batch (S-CORE-035). */
@@ -42,6 +44,17 @@ static void Register(GWFolderModel *model, NSString *path)
   GWModelBox *box = [[GWModelBox alloc] init];
   box.model = model;
   [LiveModels setObject:box forKey:path];
+}
+
+/* Whether a descriptor held on a folder of this device keeps a volume from
+ * being unmounted.  The system disk and the home folder's disk cannot go. */
+static BOOL CanBeUnmounted(dev_t device)
+{
+  struct stat other;
+  if (stat("/", &other) == 0 && other.st_dev == device) {
+    return NO;
+  }
+  return stat([NSHomeDirectory() fileSystemRepresentation], &other) != 0 || other.st_dev != device;
 }
 
 /* Every model still alive; boxes of models that are gone are dropped. */
@@ -75,6 +88,8 @@ static BOOL FolderIsWritable(NSString *path)
   GWFolderModel *_keepAlive; /* a model lives while somebody observes it */
   id _watchToken;
   int _folderDescriptor;
+  dev_t _device; /* the watched folder's identity */
+  ino_t _inode;
   NSMutableSet *_pendingNames;
   BOOL _flushScheduled;
   BOOL _vanished;
@@ -231,8 +246,18 @@ static BOOL AgeingScheduled;
                                                 handler:^(NSSet *names) {
                                                   [weakSelf sourceReported:names];
                                                 }];
-  /* An open descriptor follows the folder when it moves (S-CORE-043). */
-  _folderDescriptor = open([_path fileSystemRepresentation], O_RDONLY);
+  struct stat info;
+  if (stat([_path fileSystemRepresentation], &info) != 0) {
+    _inode = 0;
+    return;
+  }
+  _device = info.st_dev;
+  _inode = info.st_ino;
+  /* An open descriptor follows the folder when it moves (S-CORE-043), but
+   * never on a volume, which it would keep busy. */
+  if (!CanBeUnmounted(info.st_dev)) {
+    _folderDescriptor = open([_path fileSystemRepresentation], O_RDONLY | O_CLOEXEC);
+  }
 }
 
 - (void)stopWatching
@@ -523,15 +548,16 @@ static BOOL AgeingScheduled;
   }
 }
 
-/* Where the folder is now, from the descriptor opened while watching.
- * Only where the system can name a descriptor's path; elsewhere a folder
- * that cannot be listed counts as gone. */
+/* Where the folder is now: from the descriptor opened while watching, only
+ * where the system can name a descriptor's path; on a volume, where no
+ * descriptor is held, by its identity among its former neighbours.  A
+ * folder not found counts as gone. */
 - (NSString *)pathOfOpenFolder
 {
-#if defined(__linux__)
   if (_folderDescriptor < 0) {
-    return nil;
+    return [self pathOfRenamedFolder];
   }
+#if defined(__linux__)
   char buffer[4096];
   NSString *link = [NSString stringWithFormat:@"/proc/self/fd/%d", _folderDescriptor];
   ssize_t length = readlink([link fileSystemRepresentation], buffer, sizeof(buffer) - 1);
@@ -544,6 +570,35 @@ static BOOL AgeingScheduled;
 #else
   return nil;
 #endif
+}
+
+- (NSString *)pathOfRenamedFolder
+{
+  if (_inode == 0) {
+    return nil;
+  }
+  NSString *parent = [[_path stringByDeletingLastPathComponent] stringByResolvingSymlinksInPath];
+  DIR *directory = opendir([parent fileSystemRepresentation]);
+  if (directory == NULL) {
+    return nil;
+  }
+  NSString *found = nil;
+  struct dirent *entry;
+  while (found == nil && (entry = readdir(directory)) != NULL) {
+    struct stat info;
+    if (entry->d_ino == _inode &&
+        fstatat(dirfd(directory), entry->d_name, &info, AT_SYMLINK_NOFOLLOW) == 0 &&
+        info.st_dev == _device && S_ISDIR(info.st_mode)) {
+      found = [parent
+          stringByAppendingPathComponent:[[NSFileManager defaultManager]
+                                             stringWithFileSystemRepresentation:entry->d_name
+                                                                         length:strlen(
+                                                                                    entry
+                                                                                        ->d_name)]];
+    }
+  }
+  closedir(directory);
+  return found;
 }
 
 - (BOOL)isMoveTarget:(NSString *)now

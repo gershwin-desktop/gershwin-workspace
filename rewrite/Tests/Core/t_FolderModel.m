@@ -13,6 +13,7 @@
 #import <Foundation/Foundation.h>
 #import <fcntl.h>
 #import <objc/runtime.h>
+#include <sys/stat.h>
 #import <unistd.h>
 
 static FakeChangeSource *source;
@@ -47,6 +48,22 @@ static void SetListingGateClosed(BOOL closed)
   [listingGate broadcast];
   [listingGate unlock];
 }
+
+#if defined(__linux__)
+/* Whether this process holds a descriptor on folder, as fuser would see it. */
+static BOOL HoldsDescriptorOn(NSString *folder)
+{
+  NSFileManager *files = [NSFileManager defaultManager];
+  for (NSString *fd in [files contentsOfDirectoryAtPath:@"/proc/self/fd" error:NULL]) {
+    NSString *target = [files
+        pathContentOfSymbolicLinkAtPath:[@"/proc/self/fd" stringByAppendingPathComponent:fd]];
+    if ([target hasPrefix:folder]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+#endif
 
 static void Flush(void)
 {
@@ -331,6 +348,34 @@ int main(void)
 #endif
     [model removeObserver:observer];
     END_SET("a folder that moves or vanishes")
+
+    START_SET("a folder on a volume")
+#if defined(__linux__)
+    struct stat root, shared;
+    if (stat("/", &root) != 0 || stat("/dev/shm", &shared) != 0 || root.st_dev == shared.st_dev) {
+      SKIP("no second file system to stand for a volume")
+    }
+    NSString *onVolume = [NSString stringWithFormat:@"/dev/shm/gw-model-%d", (int)getpid()];
+    NSString *renamed = [onVolume stringByAppendingString:@"-renamed"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:onVolume
+                              withIntermediateDirectories:NO
+                                               attributes:nil
+                                                    error:NULL];
+    GWFolderModel *volumeModel = [GWFolderModel modelForPath:onVolume];
+    RecordingObserver *volumeObserver = [[RecordingObserver alloc] init];
+    [volumeModel addObserver:volumeObserver];
+    PASS(!HoldsDescriptorOn(onVolume), "S-CORE-043 a shown folder does not keep its volume busy");
+    [[NSFileManager defaultManager] moveItemAtPath:onVolume toPath:renamed error:NULL];
+    Fire(onVolume, nil);
+    Flush();
+    PASS([volumeModel.path isEqualToString:renamed] && volumeObserver.vanishCount == 0,
+         "S-CORE-043 and is still followed when renamed");
+    [volumeModel removeObserver:volumeObserver];
+    [[NSFileManager defaultManager] removeItemAtPath:renamed error:NULL];
+#else
+    SKIP("descriptors are only listed on Linux")
+#endif
+    END_SET("a folder on a volume")
 
     START_SET("large folders")
     NSString *big = MakeTempFolder();

@@ -309,10 +309,15 @@ Cards: Q-A-0178.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
 **S-CORE-043** When the folder shown by a window is removed or its volume is
 unmounted, the window closes.  No window is left showing a folder that no longer
 exists, and the application keeps running.  When the folder is renamed or moved,
-the window follows it and shows it under its new path.
+the window follows it and shows it under its new path.  A shown folder never
+keeps its volume busy: a descriptor is held only on the system disk and the
+home folder's disk, which cannot be unmounted; on any other volume a renamed
+folder is found again beside its old name, and one moved elsewhere counts as
+gone.
 Cards: Q-A-0316, Q-A-0153, Q-C-0146 (volumes, dup of Q-B-0219).  Test:
 Items/t_FolderModel.m (window of a removed folder closes); Misc/t_Navigation.m
-(no window left showing the removed folder).
+(no window left showing the removed folder); Shell/t_SystemVolumes.m and unit
+`rewrite/Tests/Core/t_FolderModel.m` (the volume is not kept busy).
 
 **S-CORE-044** The model announces "folder gone" once.  Every observer decides
 for itself: a window whose own folder is gone closes; a presentation showing a
