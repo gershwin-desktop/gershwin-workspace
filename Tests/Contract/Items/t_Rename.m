@@ -71,6 +71,33 @@ static NSNumber *RModal(WTPClient *c, NSTimeInterval timeout)
   return nil;
 }
 
+/* What the application had when a question did not come: whether the
+ * name is still being edited (the keys never reached the editor), the
+ * name on disk and which window held the keyboard.  A rename that fails
+ * once in a long parallel run is then explained by its own report. */
+static const char *RWhy(WTPClient *c, NSNumber *w, NSString *name, NSString *root)
+{
+  NSDictionary *item = ItemsItem(c, name, w);
+  NSArray *all = [NSArray arrayWithArray: [c.app windows]];
+  NSMutableArray *windows = [NSMutableArray array];
+  NSUInteger i;
+
+  for (i = 0; i < [all count]; i++)
+    {
+      NSDictionary *d = [NSDictionary dictionaryWithDictionary: [all objectAtIndex: i]];
+
+      [windows addObject: [NSString stringWithFormat: @"%@ %@%@%@",
+        [d objectForKey: WTPWindowTitle], [d objectForKey: WTPWindowKind],
+        [[d objectForKey: WTPWindowKey] boolValue] ? @" key" : @"",
+        [[d objectForKey: WTPWindowModal] boolValue] ? @" modal" : @""]];
+    }
+  return [[NSString stringWithFormat: @"%@ editing %d selected %d, on disk %@, windows %@",
+    name, [[item objectForKey: WTPItemEditing] boolValue],
+    [[item objectForKey: WTPItemSelected] boolValue],
+    [[NSFileManager defaultManager] contentsOfDirectoryAtPath: root error: NULL],
+    windows] UTF8String];
+}
+
 /* Starts the name editor of the only selected item and types a new name. */
 static void RRename(WTPClient *c, NSNumber *w, NSString *name, NSString *newName)
 {
@@ -167,7 +194,8 @@ int main(void)
     /* A name with a dot in front hides the item: asked, Cancel keeps it. */
     RRename(client, w, @"b.txt", @".b.txt");
     modal = RModal(client, 5.0);
-    WTP_PASS_FIXED(modal != nil, "S-CORE-081", "a name that starts with a dot asks first");
+    WTP_PASS_FIXED(modal != nil, "S-CORE-081", "a name that starts with a dot asks first (%s)",
+                   modal != nil ? "" : RWhy(client, w, @"b.txt", root));
     if (modal != nil)
       {
         [client.app pressButton: @"Cancel" inWindow: modal];
@@ -180,7 +208,8 @@ int main(void)
     /* A changed extension: keeping the old one is the default button. */
     RRename(client, w, @"e.txt", @"f.md");
     modal = RModal(client, 5.0);
-    PASS(modal != nil, "S-CORE-081 a changed extension asks which to keep")
+    PASS(modal != nil, "S-CORE-081 a changed extension asks which to keep (%s)",
+         modal != nil ? "" : RWhy(client, w, @"e.txt", root))
     if (modal != nil)
       {
         [client.app pressButton: @"Keep .txt" inWindow: modal];
@@ -194,7 +223,8 @@ int main(void)
     /* A plain folder given an extension may turn into one file. */
     RRename(client, w, @"plain", @"plain.bundle");
     modal = RModal(client, 5.0);
-    WTP_PASS_FIXED(modal != nil, "S-CORE-081", "a plain folder given an extension asks first");
+    WTP_PASS_FIXED(modal != nil, "S-CORE-081", "a plain folder given an extension asks first (%s)",
+                   modal != nil ? "" : RWhy(client, w, @"plain", root));
     if (modal != nil)
       {
         [client.app pressButton: @"Cancel" inWindow: modal];
