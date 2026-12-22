@@ -232,25 +232,30 @@ int main(void)
   PASS(ContextEnabled(client, dn, @"System Disk", @"Look Inside") == 1,
        "S-DESK-034 and for a disk")
 
-  /* The pointer rests on the folder for less than the spring delay. */
+  /* The pointer rests on the folder for less than the spring delay.  The
+   * whole drag is one xdotool run: a run per step costs a process start
+   * each, which under load stretched the rest past the delay and the
+   * flash, and the folder then rightly sprang open. */
   [client.app selectItems:[NSArray array] inWindow:dn];
   Settle(client);
   {
     NSUInteger before = Viewers(client);
     NSRect from = Frame(client, dn, @"wtp-look.txt", WTPItemIconFrame);
     NSRect to = Frame(client, dn, @"wtp-empty", WTPItemIconFrame);
+    NSMutableString *drag = [NSMutableString
+        stringWithFormat:@"mousemove %d %d mousedown 1 sleep 0.3", (int)NSMidX(from),
+                         screenHeight - (int)NSMidY(from)];
     int k;
 
-    Point(from);
-    ShX(@"mousedown 1");
-    [NSThread sleepForTimeInterval:0.3];
     for (k = 1; k <= 6; k++) {
-      Point(NSOffsetRect(from, (NSMinX(to) - NSMinX(from)) * k / 6,
-                         (NSMinY(to) - NSMinY(from)) * k / 6));
-      [NSThread sleepForTimeInterval:0.03];
+      NSRect step = NSOffsetRect(from, (NSMinX(to) - NSMinX(from)) * k / 6,
+                                 (NSMinY(to) - NSMinY(from)) * k / 6);
+
+      [drag appendFormat:@" mousemove %d %d sleep 0.03", (int)NSMidX(step),
+                         screenHeight - (int)NSMidY(step)];
     }
-    [NSThread sleepForTimeInterval:0.1];
-    ShX(@"mouseup 1");
+    [drag appendString:@" sleep 0.1 mouseup 1"];
+    ShX(drag);
     [NSThread sleepForTimeInterval:2.5];
     [client waitUntilIdle:10.0];
     PASS([fm fileExistsAtPath:[empty stringByAppendingPathComponent:@"wtp-look.txt"]],
