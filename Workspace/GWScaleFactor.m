@@ -46,6 +46,10 @@ NSDictionary *GWEnvironmentWithScaleFactor(NSDictionary *environment)
 
   env = [environment mutableCopy];
   [env setObject:GWScaleFactorString() forKey:@"QT_SCALE_FACTOR"];
+  /* GSScaleFactor too, so a GNUstep application, or a tool it starts, sees
+     the desktop's factor even where its defaults domain is not the one the
+     factor was written to. */
+  [env setObject:GWScaleFactorString() forKey:@"GSScaleFactor"];
 
   return [env autorelease];
 }
