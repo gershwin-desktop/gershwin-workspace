@@ -1126,9 +1126,12 @@ is persisted; everything else is shared.
   a browsing window of the bottom of the free area (the screen without the
   menu bar and the Dock), as far as the room allows; a window larger than the
   free area is shrunk to it.  A window already at that corner is stepped past
-  (Q-C-0088).  Cards: Q-C-0088, Q-C-0159.  Test: unit
+  (Q-C-0088): a spatial one by another 100 points right and down, kept on the
+  free area, sharing the corner when it can step no further; a browsing
+  window, or one with a stored place, by 24.  Cards: Q-C-0088, Q-C-0159.  Test: unit
   `rewrite/Tests/Workspace/t_WindowPlace.m` (the arithmetic) and
-  Viewers/t_WindowPlacement.m, Viewers/t_FrontWindow.m.
+  Viewers/t_WindowPlacement.m, Viewers/t_WindowParity.m,
+  Viewers/t_FrontWindow.m.
 - **S-VIEW-348** The first browsing window of a folder with no stored place
   is as large as S-VIEW-323 says, and fills the screen's free area where
   that is smaller: the window manager's work area, which leaves out the menu

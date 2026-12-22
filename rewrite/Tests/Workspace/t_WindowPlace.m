@@ -116,6 +116,22 @@ int main(void)
        "a spatial window may touch the bottom of the free area but stays 50 from the right edge");
   END_SET("S-VIEW-323 where a new viewer window opens")
 
+  START_SET("S-VIEW-323 past a taken corner")
+  NSRect area = NSMakeRect(0, 64, 1024, 682);
+  NSRect taken = NSMakeRect(200, 280, 516, 322);
+  NSArray *others = @[ [NSValue valueWithRect:taken] ];
+  PASS(NSEqualRects(GWFramePastTakenCorners(taken, others, 100, area),
+                    NSMakeRect(300, 180, 516, 322)),
+       "a spatial window steps 100 past a taken corner")
+  NSArray *two =
+      @[ [NSValue valueWithRect:taken], [NSValue valueWithRect:NSMakeRect(300, 180, 516, 322)] ];
+  PASS(NSEqualRects(GWFramePastTakenCorners(taken, two, 100, area), NSMakeRect(400, 80, 516, 322)),
+       "and on past the next one")
+  NSRect low = NSMakeRect(458, 64, 516, 322);
+  PASS(NSEqualRects(GWFramePastTakenCorners(low, @[ [NSValue valueWithRect:low] ], 100, area), low),
+       "where it can step no further it shares the corner")
+  END_SET("S-VIEW-323 past a taken corner")
+
   [pool release];
   return 0;
 }

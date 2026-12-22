@@ -91,6 +91,35 @@ static inline NSRect GWNewViewerFrame(NSSize size, BOOL spatial, NSRect last, BO
   return frame;
 }
 
+/* A new window's frame stepped right and down until no window of `taken`
+ * has its top left (S-VIEW-323, Q-C-0088).  It stays 50 points clear of the
+ * right edge and on the free area; where it cannot step further it shares
+ * the corner. */
+static inline NSRect GWFramePastTakenCorners(NSRect frame, NSArray *taken, CGFloat step,
+                                             NSRect free)
+{
+  for (NSUInteger tries = 0; tries < 20; tries++) {
+    BOOL occupied = NO;
+    for (NSValue *value in taken) {
+      NSRect other = [value rectValue];
+      if (fabs(NSMinX(other) - NSMinX(frame)) < 2 && fabs(NSMaxY(other) - NSMaxY(frame)) < 2) {
+        occupied = YES;
+      }
+    }
+    if (!occupied) {
+      break;
+    }
+    NSRect next = NSOffsetRect(frame, step, -step);
+    next.origin.x = MAX(NSMinX(free), MIN(NSMinX(next), NSMaxX(free) - 50 - NSWidth(next)));
+    next.origin.y = MAX(NSMinY(next), NSMinY(free));
+    if (NSEqualRects(next, frame)) {
+      break;
+    }
+    frame = next;
+  }
+  return frame;
+}
+
 /* A content rectangle measured in device pixels as the toolkit wants it at a
  * scale factor (S-LOOK-009, Q-C-0203): the toolkit multiplies the size by
  * the factor, so the size is divided by it; the origin is passed on as is. */

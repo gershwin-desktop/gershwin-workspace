@@ -59,6 +59,7 @@ static const CGFloat SidebarWidth = 166;
 static const CGFloat PreviewWidth = 288; /* (T-035) S-LOOK-200 */
 static const CGFloat CarouselHeight = 150;
 static const CGFloat CascadeStep = 24;
+static const CGFloat SpatialCascadeStep = 100;
 /* The content size of a window with no stored place (S-VIEW-323). */
 static const NSSize BrowsingContentSize = { 860, 600 };
 static const NSSize SpatialContentSize = { 516, 300 };
@@ -148,11 +149,12 @@ static NSString *StoreStamp(NSString *folder)
   if (frame != nil) {
     rect = [frame rectValue];
   }
-  else if (![self getStoredFrame:&rect]) {
-    rect = [self cascadedFrameFrom:cascadeFrom];
+  else if ([self getStoredFrame:&rect]) {
+    rect = [self frameClearOfOtherWindows:rect step:CascadeStep];
   }
-  if (frame == nil) {
-    rect = [self frameClearOfOtherWindows:rect];
+  else {
+    rect = [self frameClearOfOtherWindows:[self cascadedFrameFrom:cascadeFrom]
+                                     step:_spatial ? SpatialCascadeStep : CascadeStep];
   }
   NSWindow *window =
       [[GWViewerWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 300)
@@ -351,24 +353,15 @@ static NSString *StoreStamp(NSString *folder)
 }
 
 /* Past any viewer already at that corner (S-VIEW-323, Q-C-0088). */
-- (NSRect)frameClearOfOtherWindows:(NSRect)rect
+- (NSRect)frameClearOfOtherWindows:(NSRect)rect step:(CGFloat)step
 {
-  for (NSUInteger tries = 0; tries < 20; tries++) {
-    BOOL taken = NO;
-    for (NSWindow *other in [NSApp windows]) {
-      if ([other isVisible] && [[other delegate] isKindOfClass:[GWViewerWindowController class]] &&
-          fabs(NSMinX([other frame]) - NSMinX(rect)) < 2 &&
-          fabs(NSMaxY([other frame]) - NSMaxY(rect)) < 2) {
-        taken = YES;
-      }
+  NSMutableArray *taken = [NSMutableArray array];
+  for (NSWindow *other in [NSApp windows]) {
+    if ([other isVisible] && [[other delegate] isKindOfClass:[GWViewerWindowController class]]) {
+      [taken addObject:[NSValue valueWithRect:[other frame]]];
     }
-    if (!taken) {
-      break;
-    }
-    rect.origin.x += CascadeStep;
-    rect.origin.y -= CascadeStep;
   }
-  return rect;
+  return GWFramePastTakenCorners(rect, taken, step, [self freeArea]);
 }
 
 /* Where the window that takes this one's place when the toolbar goes or
