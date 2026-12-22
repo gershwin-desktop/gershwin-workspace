@@ -39,3 +39,14 @@ ADDITIONAL_INCLUDE_DIRS += -ISupport
 
 # (Q-A-0011) The server spellings are split by the reused rclone client.
 t_CloudServerForms_OBJC_FILES += CloudRCClient.m
+
+# (S-EXT-025) The Git extension is built in as it is, with ARC like the
+# extension, against the tree's CoreServices for its file events.
+vpath %.m ../../Extensions/Git
+t_GitBadge_OBJC_FILES += GWGitExtension.m GWGitRules.m
+../../Extensions/Git/GWGitExtension.m_FILE_FLAGS += -fobjc-arc
+../../Extensions/Git/GWGitRules.m_FILE_FLAGS += -fobjc-arc
+ADDITIONAL_LIB_DIRS += -L../../CoreServices/GWCoreServices.framework/Versions/1
+ADDITIONAL_TOOL_LIBS += -lGWCoreServices
+ADDITIONAL_LDFLAGS += -Wl,-rpath,$(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1 \
+  -Wl,--disable-new-dtags

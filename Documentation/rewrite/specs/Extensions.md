@@ -107,8 +107,11 @@ it finds the bundles, starts each once, and hands them the selection.
 - **S-EXT-025** A badge is a picture, a count or both, asked of each
   extension in load order; the first picture and the first count above
   zero are drawn.  Both are asked each time an icon is drawn, so an
-  extension answers from what it already knows.  Cards: none.  Test:
-  white-box `rewrite/Tests/Workspace/t_Extensions.m`.
+  extension answers from what it already knows; what needs the disk is read
+  off the main thread and the icons are drawn again, so a disk that stopped
+  answering leaves the window usable.  Cards: none.  Test: white-box
+  `rewrite/Tests/Workspace/t_Extensions.m`, unit
+  `rewrite/Tests/Extensions/t_GitBadge.m`.
 - **S-EXT-026** The picture is drawn over the lower right of the icon at
   four tenths of its side (at least 10 points), where the alias arrow
   (lower left) leaves room; the count is a red pill with a white bold

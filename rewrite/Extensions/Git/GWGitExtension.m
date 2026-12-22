@@ -234,6 +234,10 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
   /* Tree -> @[ count, date read ]. */
   NSMutableDictionary *_counts;
   NSMutableSet *_counting;
+  /* Path -> @[ is a tree's top, date looked ]. */
+  NSMutableDictionary *_tops;
+  /* Parent folder -> paths still to look at, while its thread runs. */
+  NSMutableDictionary *_looking;
   /* Tree -> GWGitWatch, the most recently counted last in _watchOrder. */
   NSMutableDictionary *_watches;
   NSMutableArray *_watchOrder;
@@ -249,6 +253,8 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
     _git = GWGitFindExecutable(@"git", search ?: @"/usr/local/bin:/usr/bin:/bin");
     _counts = [NSMutableDictionary dictionary];
     _counting = [NSMutableSet set];
+    _tops = [NSMutableDictionary dictionary];
+    _looking = [NSMutableDictionary dictionary];
     _watches = [NSMutableDictionary dictionary];
     _watchOrder = [NSMutableArray array];
     _windows = [NSMutableArray array];
@@ -581,6 +587,11 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
  * meanwhile instead of a blank badge. */
 - (void)markCountStaleInTree:(NSString *)root
 {
+  /* Init or clone may just have made it a tree. */
+  NSArray *top = [_tops objectForKey:root];
+  if (top != nil) {
+    [_tops setObject:@[ [top objectAtIndex:0], [NSDate distantPast] ] forKey:root];
+  }
   NSArray *entry = [_counts objectForKey:root];
   if (entry != nil) {
     [_counts setObject:@[ [entry objectAtIndex:0], [NSDate distantPast] ] forKey:root];
@@ -765,9 +776,65 @@ static NSTextField *PanelLabel(NSString *text, NSRect frame)
 
 #pragma mark Badges
 
+/* Whether path is a tree's top, as far as known.  Badges are asked for
+ * while icons are drawn, and looking reads inside path, which waits as long
+ * as a disk that stopped answering does: so it happens on a thread per
+ * parent folder, and such a disk holds up only its neighbours' badges. */
+- (BOOL)knowsTreeTop:(NSString *)path
+{
+  NSArray *entry = [_tops objectForKey:path];
+  if (entry == nil || -[[entry objectAtIndex:1] timeIntervalSinceNow] > CountLifetime) {
+    NSString *parent = [path stringByDeletingLastPathComponent];
+    NSMutableSet *waiting = [_looking objectForKey:parent];
+    if (waiting == nil) {
+      [_looking setObject:[NSMutableSet set] forKey:parent];
+      [NSThread detachNewThreadSelector:@selector(lookAtPaths:) toTarget:self withObject:@[ path ]];
+    }
+    else {
+      [waiting addObject:path];
+    }
+  }
+  return [[entry firstObject] boolValue];
+}
+
+- (void)lookAtPaths:(NSArray *)paths
+{
+  @autoreleasepool {
+    NSMutableDictionary *found = [NSMutableDictionary dictionary];
+    for (NSString *path in paths) {
+      [found setObject:@(GWGitIsWorkTreeRoot(path)) forKey:path];
+    }
+    [self performSelectorOnMainThread:@selector(lookedAt:) withObject:found waitUntilDone:NO];
+  }
+}
+
+- (void)lookedAt:(NSDictionary *)found
+{
+  BOOL changed = NO;
+  for (NSString *path in found) {
+    NSNumber *top = [found objectForKey:path];
+    changed = changed || [top boolValue] != [[[_tops objectForKey:path] firstObject] boolValue];
+    [_tops setObject:@[ top, [NSDate date] ] forKey:path];
+  }
+  NSString *parent = [[[found allKeys] firstObject] stringByDeletingLastPathComponent];
+  NSMutableSet *waiting = [_looking objectForKey:parent];
+  [waiting minusSet:[NSSet setWithArray:[found allKeys]]];
+  if ([waiting count] > 0) {
+    NSArray *next = [waiting allObjects];
+    [waiting removeAllObjects];
+    [NSThread detachNewThreadSelector:@selector(lookAtPaths:) toTarget:self withObject:next];
+  }
+  else {
+    [_looking removeObjectForKey:parent];
+  }
+  if (changed) {
+    [_host extensionBadgesDidChange];
+  }
+}
+
 - (NSImage *)extensionBadgeImageForPath:(NSString *)path
 {
-  if (!GWGitIsWorkTreeRoot(path)) {
+  if (![self knowsTreeTop:path]) {
     return nil;
   }
   if (_badge == nil) {
@@ -806,7 +873,7 @@ static NSTextField *PanelLabel(NSString *text, NSRect frame)
 
 - (NSInteger)extensionBadgeCountForPath:(NSString *)path
 {
-  if (_git == nil || !GWGitIsWorkTreeRoot(path)) {
+  if (_git == nil || ![self knowsTreeTop:path]) {
     return 0;
   }
   NSArray *entry = [_counts objectForKey:path];
