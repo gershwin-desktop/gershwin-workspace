@@ -10,6 +10,9 @@
 #import "GWLookInsidePreview.h"
 
 static const CGFloat ListIconSize = 16;
+/* As far as the pointer goes with the button down before a press on an item
+ * becomes a drag, as in the icon and list views. */
+static const CGFloat DragThreshold = 3;
 
 @implementation GWColumnLayout {
   /* Per column: path, items (nil for a preview), the previewed item. */
@@ -22,6 +25,9 @@ static const CGFloat ListIconSize = 16;
   NSView *_previewView;
   NSUInteger _current; /* index of the collection's column */
   NSRect _band;
+  NSPoint _pressPoint;
+  BOOL _pressOnItem;
+  BOOL _dragStarted;
 }
 
 @synthesize collection = _collection;
@@ -459,6 +465,9 @@ static const CGFloat ListIconSize = 16;
       [NSMenu popUpContextMenu:[self menuForEvent:event] withEvent:event forView:self];
       return;
     }
+    _pressPoint = point;
+    _pressOnItem = [self itemAtPoint:point] != nil;
+    _dragStarted = NO;
     [_collection pressAt:point clickCount:[event clickCount] modifiers:[event modifierFlags]];
     return;
   }
@@ -478,12 +487,31 @@ static const CGFloat ListIconSize = 16;
 
 - (void)mouseDragged:(NSEvent *)event
 {
-  [_collection dragTo:[self localPoint:event]];
+  NSPoint point = [self localPoint:event];
+  /* A press on an item drags the selection out, as in the icon and list
+   * views (S-CORE-084); elsewhere the press draws a band. */
+  if (_pressOnItem) {
+    if (!_dragStarted && hypot(point.x - _pressPoint.x, point.y - _pressPoint.y) > DragThreshold) {
+      _dragStarted = YES;
+      [_collection beginDragFromView:self event:event imageAt:_pressPoint];
+    }
+    return;
+  }
+  [_collection dragTo:point];
 }
 
 - (void)mouseUp:(NSEvent *)event
 {
-  [_collection releaseAt:[self localPoint:event]];
+  if (!_dragStarted) {
+    [_collection releaseAt:[self localPoint:event]];
+  }
+  _pressOnItem = NO;
+}
+
+- (NSDragOperation)draggingSourceOperationMaskForLocal:(BOOL)local
+{
+  /* Generic is what the toolkit leaves of the offer while Command is held. */
+  return NSDragOperationMove | NSDragOperationCopy | NSDragOperationLink | NSDragOperationGeneric;
 }
 
 - (NSMenu *)menuForEvent:(NSEvent *)event

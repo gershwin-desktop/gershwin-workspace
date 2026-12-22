@@ -657,10 +657,15 @@ Cards: Q-A-0199, Q-A-0200, Q-A-0201.  Test: unit `rewrite/Tests/Core/t_CoreSpecP
 selection; dragging an unselected item drags that item (and makes it the
 selection).  The drag offers a list of file paths, and permits move, copy, link and
 generic (what the toolkit leaves of the offer while Command is held).  Dropped on
-a terminal it arrives as the quoted path and nothing is moved.
-Cards: Q-A-0144.  Test: unit `rewrite/Tests/Workspace/t_DragSource.m` (what the drag carries) and `rewrite/Tests/Workspace/t_DragMask.m` (the offer); Misc/t_TerminalDrop.m.
+a terminal it arrives as the quoted path and nothing is moved.  Items are dragged
+out of the icon, list and column views alike (in a column view from the column of
+the selection), as in the old application.
+Cards: Q-A-0144.  Test: unit `rewrite/Tests/Workspace/t_DragSource.m` (what the drag carries) and `rewrite/Tests/Workspace/t_DragMask.m` (the offer); Misc/t_TerminalDrop.m, Misc/t_ColumnDrag.m (out of a column view).
 
-**S-CORE-085** The drag picture shows the dragged icons.  It keeps a clear margin so
+**S-CORE-085** The drag picture shows the dragged icons; out of the icon view each
+with its name under it, opaque, as the view shows it selected (the name in its
+selection pill), out of the list and the column view the small icons alone, as
+measured on the old application.  It keeps a clear margin so
 that a compositor does not draw a shadow around the whole square.  It is hidden
 before a drop begins running, so that it never floats over a confirmation panel
 that the drop may raise; a press that becomes a drag keeps its window in front.
@@ -668,7 +673,7 @@ The picture holds at most 32 icons, drawn at three quarters opacity where they
 sit in the view, inside a clear margin of 4 points.  A drop answers the drag at
 once and starts its file operation after the drag has ended.  The picture is held
 where the items were grabbed, although the drag starts a few points later.
-Cards: Q-A-0158, Q-A-0161.  Test: unit `rewrite/Tests/Workspace/t_DragPicture.m`; Misc/t_DragGestures.m (the picture under a real pointer).
+Cards: Q-A-0158, Q-A-0161.  Test: unit `rewrite/Tests/Workspace/t_DragPicture.m`; Misc/t_DragGestures.m (the picture under a real pointer), Misc/t_ColumnDrag.m (the names, per view).
 
 **S-CORE-086** The pointer shows the operation: a plus badge for copy, a bent arrow
 for link, no badge for move (the plain arrow), nothing for a refused drop.  The badge follows the
