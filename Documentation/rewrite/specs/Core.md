@@ -605,7 +605,7 @@ Cards: Q-A-0198.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m` (Escape
 rename it.  A disk is renamed through its label, with no extension logic.  An item
 inside the Trash cannot be renamed and the user is told so.  Without permission the
 user is told the item cannot be renamed.
-Cards: Q-A-0271, Q-A-0199.  Test: unit `rewrite/Tests/Core/t_Trash.m` (the Trash's refusal), `rewrite/Tests/Workspace/t_RenameSession.m` (the name field never opens in the Trash), `rewrite/Tests/Workspace/t_OperationAlerts.m` (GWOperations refuses the queued rename with the same text); name-locked in `t_ItemCollection.m`, disk and permission in `t_InspectorModel.m`.
+Cards: Q-A-0271, Q-A-0199.  Test: unit `rewrite/Tests/Core/t_Trash.m` (the Trash's refusal, and the queue's for any client), `rewrite/Tests/Workspace/t_RenameSession.m` (the name field never opens in the Trash), `rewrite/Tests/Workspace/t_OperationAlerts.m` (GWOperations refuses the queued rename with the same text); name-locked in `t_ItemCollection.m`, disk and permission in `t_InspectorModel.m`.
 
 **S-CORE-114** After Duplicate, a Paste that copies and an Undo or Redo, the items the
 operation made or brought back are the selection in the windows showing their folder

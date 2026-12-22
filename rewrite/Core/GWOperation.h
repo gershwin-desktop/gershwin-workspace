@@ -112,7 +112,8 @@ typedef NS_ENUM(NSInteger, GWOperationErrorCode) {
    * kept because they changed. */
   GWOperationErrorDeviceFlush,
   GWOperationErrorSourceNotDeleted,
-  GWOperationErrorReadOnlyVolume /* S-OPS-012 */
+  GWOperationErrorReadOnlyVolume, /* S-OPS-012 */
+  GWOperationErrorInTrash         /* S-CORE-079: nothing inside the Trash is renamed */
 };
 
 /* The path an error is about, in the error's info. */

@@ -63,6 +63,27 @@ int main(void)
   PASS([[trash renameRefusalForPath:P(trashPath, @"a.txt")] rangeOfString:@"Trash"].length > 0,
        "and the reason names the Trash")
   PASS([trash renameRefusalForPath:P(docs, @"a.txt")] == nil, "an item elsewhere has none")
+  /* A client of the queue other than the window (the bus, a C caller) is
+   * refused as well, before anything is renamed. */
+  [[NSFileManager defaultManager] createDirectoryAtPath:trashPath
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  WriteText(P(trashPath, @"kept.txt"), @"kept");
+  GWOperationRequest *renameInTrash = [GWOperationRequest requestWithKind:GWOperationKindRename
+                                                                   source:trashPath
+                                                              destination:trashPath
+                                                                    names:@[ @"kept.txt" ]];
+  renameInTrash.targetNames = @[ @"other.txt" ];
+  NSError *refusal = nil;
+  PASS([queue addRequest:renameInTrash delegate:nil error:&refusal] == nil &&
+           [refusal code] == GWOperationErrorInTrash,
+       "the queue refuses a rename inside the Trash")
+  PASS_EQUAL([refusal localizedDescription], [trash renameRefusalForPath:P(trashPath, @"kept.txt")],
+             "with the reason the user is told")
+  PASS(Exists(P(trashPath, @"kept.txt")) && !Exists(P(trashPath, @"other.txt")),
+       "and the item keeps its name")
+  [[NSFileManager defaultManager] removeItemAtPath:P(trashPath, @"kept.txt") error:NULL];
   END_SET("S-CORE-079 nothing inside the Trash is renamed")
 
   START_SET("move to Trash")

@@ -237,6 +237,12 @@ static BOOL IsFolder(NSString *path)
     if (takesAway && [self isProtected:path]) {
       return Refuse(error, GWOperationErrorProtectedFolder, path, @"the folder is protected");
     }
+    /* Every client of the queue is refused, not only the window that
+     * keeps the name field closed (S-CORE-079). */
+    NSString *inTrash = kind == GWOperationKindRename ? [_trash renameRefusalForPath:path] : nil;
+    if (inTrash != nil) {
+      return Refuse(error, GWOperationErrorInTrash, path, inTrash);
+    }
     /* Volumes are ejected, not trashed (S-OPS-407). */
     if (kind == GWOperationKindTrash && IsMountPoint(path)) {
       return Refuse(error, GWOperationErrorIsVolume, path, @"the item is a volume");
