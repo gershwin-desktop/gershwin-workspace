@@ -1245,11 +1245,11 @@ is persisted; everything else is shared.
   asked of the window manager through `_NET_WM_STATE_FULLSCREEN`; the app
   never resizes the window itself.  Leaving restores the earlier frame
   (the window manager does).  Without a window manager nothing changes.
-  Cards: none in this area (PLAN section 4.1, an inventory example).  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` (the _NET_WM_STATE request only; the viewer's use of it needs a window).
+  Cards: none in this area (PLAN section 4.1, an inventory example).  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` (the _NET_WM_STATE request only), Viewers/t_FullScreen.m (the window covers the screen and gets its frame back, against both applications).
 - **S-VIEW-336** Revealing a window another application asked for activates
   it through the window manager (`_NET_ACTIVE_WINDOW`), which also restores a
   minimized window; ordering front alone does not raise it above another
-  application's windows.  Cards: Q-C-0139.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` (the _NET_ACTIVE_WINDOW request only; the viewer's use of it, from opening a folder that is already shown, needs a window).
+  application's windows.  Cards: Q-C-0139.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` (the _NET_ACTIVE_WINDOW request only), Viewers/t_FullScreen.m (a folder asked for again brings its window, key, also from minimized).
 - **S-VIEW-337** A window taking the keyboard from the closing key window
   keeps a handover in force until the window manager has left focus alone
   for a while; during it a window refuses the manager's focus offers, so a
@@ -1701,5 +1701,6 @@ Open:
    main artifacts were computed but never changed a position.
 3. Full screen (S-VIEW-335) and scroller fractional-scale autohide
    (S-VIEW-343) have no cards yet; they need cards from the PLAN items.
+   Full screen is checked against both applications by Viewers/t_FullScreen.m.
 4. Many rules here wait for WTP calls (scroll, mouse events, list columns,
    column query); they are tested once WTP has them.

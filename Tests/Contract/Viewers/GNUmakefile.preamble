@@ -30,3 +30,4 @@ t_FindParity_OBJC_FILES += ../WTPClient.m
 t_ViewSwitchParity_OBJC_FILES += ../WTPClient.m
 t_ListSweep_OBJC_FILES += ../WTPClient.m
 t_SelectionPointer_OBJC_FILES += ../WTPClient.m
+t_FullScreen_OBJC_FILES += ../WTPClient.m
