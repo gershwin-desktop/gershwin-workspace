@@ -287,6 +287,8 @@ static BOOL IsPlainFolder(NSString *path)
   /* A file drag resting on a tile (S-DOCK-043). */
   GWDockTile *_springTile;
   GWDockTile *_flashTile;
+  /* The window a resting drag opened. */
+  NSWindow *_sprungWindow;
   /* The press began on the tile of the open stack. */
   BOOL _pressOnStack;
   /* Minimized windows shown live (S-DOCK-060, S-DOCK-061). */
@@ -2817,6 +2819,20 @@ static BOOL IsPlainFolder(NSString *path)
                 inModes:@[ NSDefaultRunLoopMode, NSEventTrackingRunLoopMode ]];
 }
 
+/* A window that was not there before is the drag's own, to be closed by
+ * its drop; one already open stays. */
+- (void)springOpenFolder:(NSString *)path
+{
+  NSArray *before = [[NSApp windows] copy];
+  [_dockOwner dockOpenFolder:path];
+  for (NSWindow *window in [NSApp windows]) {
+    if (![before containsObject:window] && [window isVisible] &&
+        [[window windowController] respondsToSelector:@selector(selectedPaths)]) {
+      _sprungWindow = window;
+    }
+  }
+}
+
 - (void)springOpen
 {
   GWDockTile *tile = _flashTile;
@@ -2828,10 +2844,10 @@ static BOOL IsPlainFolder(NSString *path)
   }
   switch (tile.kind) {
     case GWDockTileWorkspace:
-      [_dockOwner dockOpenFolder:@"/"];
+      [self springOpenFolder:@"/"];
       break;
     case GWDockTileFolder:
-      [_dockOwner dockOpenFolder:tile.path];
+      [self springOpenFolder:tile.path];
       break;
     case GWDockTileApplication:
       [self bringToFront:tile];
@@ -2980,6 +2996,8 @@ static BOOL IsKeepable(NSString *path)
   NSArray *paths = [self draggedPaths:info];
   GWDockTile *tile = [self tileForDrop:info];
   NSDragOperation operation = [self dropOperation:info];
+  [_sprungWindow performClose:nil];
+  _sprungWindow = nil;
   if (operation == NSDragOperationNone) {
     return NO;
   }

@@ -963,7 +963,8 @@ not a separate process.
   Workspace tile opens the root disk, a folder opens.  While the tile flashes
   before opening, the flash owns the highlight and drag updates are
   suspended so the two do not fight.  The drag keeps working while the
-  window opens.  Cards: Q-B-0157.  Test: unit `rewrite/Tests/Workspace/t_InteractionRules.m`.
+  window opens.  A window the drag opened this way closes when the files are
+  dropped on the Dock.  Cards: Q-B-0157.  Test: Shell/t_DockDrop.m, unit `rewrite/Tests/Workspace/t_InteractionRules.m`.
 - **S-DOCK-044** A newly added tile grows in: its cell opens from nothing
   over 0.3 seconds with a fast start and a gentle end, the items beside it
   slide apart instead of jumping, and the Dock window takes its whole new
