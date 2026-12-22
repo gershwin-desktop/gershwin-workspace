@@ -11,5 +11,7 @@ t_KeyScript_OBJC_FILES += ../WTPClient.m
 t_KeyRules_OBJC_FILES += ../WTPClient.m
 t_KeyCommands_OBJC_FILES += ../WTPClient.m
 t_NewWindow_OBJC_FILES += ../WTPClient.m
+t_SpatialArrows_OBJC_FILES += ../WTPClient.m
+t_DesktopKeys_OBJC_FILES += ../WTPClient.m
 t_RenamePlace_OBJC_FILES += ../WTPClient.m
 t_DesktopArrange_OBJC_FILES += ../WTPClient.m

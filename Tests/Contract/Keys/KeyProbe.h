@@ -11,6 +11,9 @@
 #import "ViewersCommon.h"
 #import "ShellHelpers.h"
 
+/* Each test uses only some of the helpers below. */
+#pragma clang diagnostic ignored "-Wunused-function"
+
 static WTPClient *client;
 
 static NSString *Snap(NSNumber *w)

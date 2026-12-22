@@ -313,7 +313,7 @@ Dock and the menu bar.
 - **S-DESK-032** A press hits an icon only on its image or its name, the same
   test a click goes through.  Double click opens (S-VIEW-305); the opening
   entry point is the one used everywhere.  Return renames, Space and the arrow keys act as in folder windows, and a space typed while a name is edited is part of the name.  Cards:
-  Q-B-0203.  Test: unit `rewrite/Tests/Workspace/t_DesktopHit.m`.
+  Q-B-0203.  Test: unit `rewrite/Tests/Workspace/t_DesktopHit.m`; the keys (arrows through the grid, Tab, typing, Return and Enter, Command-Delete, Command-O, Command-Down, Command-` between folder windows only) are measured on the old application in Keys/t_DesktopKeys.m.  A renamed icon keeps its place on the Desktop and in folder windows (S-VIEW-035 b; Keys/t_RenamePlace.m).
 - **S-DESK-033** The desktop reports its selection like a viewer window does,
   so Look Inside, the menus and WTP use one query, and an arrow key typed in
   the Look Inside panel moves the desktop selection.  Cards: Q-C-0207.  Test:
