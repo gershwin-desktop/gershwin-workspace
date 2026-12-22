@@ -2185,11 +2185,10 @@ static BOOL IsPlainFolder(NSString *path)
                   to:menu] setEnabled:![[GWTrash defaultTrash] isEmpty]];
       break;
     case GWDockTileFolder:
-      [self addItem:@"Open" action:@selector(openTile:) tile:tile to:menu];
-      [self addItem:@"Show In File Viewer" action:@selector(revealTile:) tile:tile to:menu];
-      [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
       [self addStackChoicesFor:tile to:menu];
       [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
+      [self addItem:@"Open" action:@selector(openTile:) tile:tile to:menu];
+      [self addItem:@"Show In File Viewer" action:@selector(revealTile:) tile:tile to:menu];
       [self addItem:@"Remove from Dock" action:@selector(removeTile:) tile:tile to:menu];
       break;
     case GWDockTileProgram:

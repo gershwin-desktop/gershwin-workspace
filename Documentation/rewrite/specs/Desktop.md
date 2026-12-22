@@ -876,8 +876,9 @@ not a separate process.
   was open does nothing.  Cards: Q-B-0160.  Test: unit
   `rewrite/Tests/Workspace/t_DockController.m` and Shell/t_DockPrograms.m
   (the window list).
-- **S-DOCK-033** The menu of a folder tile has "Open", "Show In File Viewer",
-  "Remove from Dock" and the two stack choices of S-DOCK-045.  Cards: none.
+- **S-DOCK-033** The menu of a folder tile has, in this order, the two stack choices of
+  S-DOCK-045, a separator, "Open", "Show In File Viewer" and "Remove from
+  Dock".  Cards: none.
   Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-034** The divider has a menu of the Dock settings: "Position on
   Screen" with Left, Bottom and Right (the current one checked), "Style"

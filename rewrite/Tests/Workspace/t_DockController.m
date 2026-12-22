@@ -753,9 +753,9 @@ int main(void)
   menu = [dock menuAt:CentreOf(dock, TileNamed(dock, @"Docs"))];
   PASS_EQUAL(
       Titles(menu), (@[
-        @"Open", @"Show In File Viewer", @"View Content as", @"Sort Content by", @"Remove from Dock"
+        @"View Content as", @"Sort Content by", @"Open", @"Show In File Viewer", @"Remove from Dock"
       ]),
-      "open, show, the two stack choices and remove");
+      "the two stack choices, then open, show and remove, in this order");
   PASS([[[ItemTitled(menu, @"View Content as") submenu] itemArray] count] == 4 &&
            [[[ItemTitled(menu, @"Sort Content by") submenu] itemArray] count] == 4,
        "each stack choice offers its four ways");
