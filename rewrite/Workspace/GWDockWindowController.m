@@ -1851,6 +1851,10 @@ static BOOL IsPlainFolder(NSString *path)
     if (!NSIntersectsRect(cell, dirty)) {
       continue;
     }
+    if (tile == _pressed && !_dragging) {
+      [[NSColor colorWithCalibratedWhite:0.68 alpha:0.57] set];
+      NSRectFillUsingOperation(cell, NSCompositeSourceOver);
+    }
     NSRect icon = [self iconRectInCell:cell];
     if (shelf) {
       /* The icons stand on the shelf, not on the screen edge. */
@@ -1881,8 +1885,7 @@ static BOOL IsPlainFolder(NSString *path)
     if (style == 2 && _edge == GWScreenEdgeBottom) {
       [self drawReflectionOfTile:tile art:art floor:ShelfFront pixels:pixels];
     }
-    GWDrawImage(image, art, from, NSCompositeSourceOver,
-                (tile == _pressed && _dragging) ? 0.5 : 1.0);
+    GWDrawImage(image, art, from, NSCompositeSourceOver, 1.0);
     if (tile.isLink) {
       GWDrawLinkArrow(art);
     }
@@ -2087,11 +2090,17 @@ static BOOL IsPlainFolder(NSString *path)
   _pressOnStack = _pressed != nil && _pressed == _stackTile;
   _pressPoint = point;
   _dragging = NO;
+  [_view setNeedsDisplay:YES];
 }
 
 - (void)dragTo:(NSPoint)point
 {
-  if (_pressed == nil || _dragging) {
+  if (_pressed == nil) {
+    return;
+  }
+  if (_dragging) {
+    /* The tiles make room where the dragged one would land. */
+    [self moveTile:_pressed toAlong:[self alongOfPoint:point]];
     return;
   }
   /* A press that moves is a drag, never a click (S-DOCK-031); the
@@ -2113,6 +2122,7 @@ static BOOL IsPlainFolder(NSString *path)
   BOOL dragged = _dragging;
   _pressed = nil;
   _dragging = NO;
+  [_view setNeedsDisplay:YES];
   if (tile == nil) {
     return;
   }

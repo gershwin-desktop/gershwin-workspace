@@ -869,6 +869,8 @@ not a separate process.
   one click is enough or two are needed.  A press that moves is a drag
   (S-DOCK-036), never a click.  Cards: Q-B-0237.  Test: Shell/t_Dock.m (one
   click on a dead pinned tile launches it).  Open question 1.
+  The square of a held tile is shaded until the button is released or the
+  press becomes a drag.  Test: Shell/t_DockDrop.m.
 - **S-DOCK-032** The menu of a running application tile starts with its
   windows by title, the active one marked; a choice brings that window to the
   front.  It then has "Show In File Viewer"; for a running application "Hide"
