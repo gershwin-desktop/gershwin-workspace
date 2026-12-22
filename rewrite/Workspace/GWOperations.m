@@ -786,13 +786,13 @@ static NSString *ProtocolState(GWOperationState state)
     }
   }
   void (^answer)(BOOL) = [reply copy];
-  [GWOperationsQuestion askTitle:title
-                            text:text
-                         buttons:buttons
-                     cancelIndex:1
-                           reply:^(NSUInteger index) {
-                             answer(index == 0);
-                           }];
+  [GWOperationsQuestion confirmTitle:title
+                                text:text
+                             buttons:buttons
+                         cancelIndex:1
+                               reply:^(NSUInteger index) {
+                                 answer(index == 0);
+                               }];
 }
 
 - (void)operation:(GWOperation *)operation

@@ -533,6 +533,12 @@ Dock and the menu bar.
   (the line), rewrite/Tests/Workspace/t_RunCompletion.m (completion, cache,
   targets).  The 50 ms pause and the caret rules (Q-C-0007 to Q-C-0009) are
   GUI-only and not covered.
+- **S-DESK-048a** Go > Go to Folder... (Command-Shift-G) opens a dialog made
+  like the Run dialog: no title text, 500 points wide and 120 high, centred
+  just below the menu bar, with the line "Go to Folder:", a text field, and
+  the buttons Cancel and OK (the default).  Cards: Q-C-0009.  Test:
+  Misc/t_QuestionPlacement.m (size and place), Shell/t_Completion.m, unit
+  `rewrite/Tests/Workspace/t_GoToFolderPanel.m` (words and buttons).
 
 ### 1.11 Design notes (Desktop)
 

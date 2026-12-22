@@ -13,9 +13,6 @@
 static const CGFloat PanelWidth = 500;
 static const CGFloat LabelHeight = 18;
 static const CGFloat ButtonWidth = 100;
-/* The panel's top keeps this far below the menu bar. */
-static const CGFloat BelowMenuBar = 14;
-static const CGFloat MenuBarHeight = 22;
 
 @interface GWRunPanel () <NSWindowDelegate>
 @end
@@ -114,13 +111,7 @@ static const CGFloat MenuBarHeight = 22;
 
 - (void)runModal
 {
-  /* Centred near the top of the screen, under the menu bar, where the
-   * progress window also opens (S-OPS-202). */
-  NSRect screen = [[NSScreen mainScreen] frame];
-  NSRect frame = [_panel frame];
-  [_panel
-      setFrameOrigin:NSMakePoint(floor(NSMidX(screen) - NSWidth(frame) / 2),
-                                 NSMaxY(screen) - MenuBarHeight - BelowMenuBar - NSHeight(frame))];
+  GWPlacePanelBelowMenuBar(_panel);
   [_panel makeKeyAndOrderFront:nil];
   [_panel makeFirstResponder:_field];
   _running = YES;

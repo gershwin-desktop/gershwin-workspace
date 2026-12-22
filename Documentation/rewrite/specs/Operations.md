@@ -126,8 +126,14 @@ history.
     naming the count, the source folder and the destination ("Move one
     item from: A to: B?"), buttons OK and Cancel.  Trash moves name the
     Trash instead of a destination.
-  Paths and names in the text are never used as a format string.  Cards:
-  Q-A-0112, Q-A-0005.  Test: unit `rewrite/Tests/Workspace/t_OperationWords.m`.
+  Paths and names in the text are never used as a format string.  Every
+  question panel is 500 wide with no title text.  A confirmation before the
+  work starts (the three kinds above) opens centred just below the menu bar,
+  like the small dialogs; a question during the work (S-OPS-101, S-OPS-109)
+  opens in the middle of the screen, and the Progress window does not show
+  behind it while the operation waits for the answer (S-OPS-201).  Cards:
+  Q-A-0112, Q-A-0005.  Test: unit `rewrite/Tests/Workspace/t_OperationWords.m`,
+  Misc/t_QuestionPlacement.m (width and place, no Progress window).
 - **S-OPS-010** A caller that has already asked the user (the data-trash
   dialog of S-OPS-408, an external Trash request with its confirmed flag,
   Undo) passes that fact with the request and the operation does not ask
@@ -263,8 +269,9 @@ history.
 
 - **S-OPS-201** One shared window titled "Progress" holds one row for each
   running operation that shows progress.  The row exists at once; the
-  window itself appears only if the operation is still running 0.5 s later,
-  so quick operations never flash a window.  The window is created at
+  window itself appears only if the operation is still running 0.5 s later
+  (an operation waiting for an answer is not running; the window is put off
+  until it is), so quick operations never flash a window.  The window is created at
   start-up of the first row, not deferred: its frame changes as rows come
   and go and a window not yet on screen is placed by the window manager on
   its own terms.  It goes away with its last row.  Whether it is used at all

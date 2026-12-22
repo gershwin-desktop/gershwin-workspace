@@ -64,6 +64,15 @@ void GWStubAnswer(NSUInteger index, BOOL checked)
            }];
 }
 
++ (void)confirmTitle:(NSString *)title
+                text:(NSString *)text
+             buttons:(NSArray *)buttons
+         cancelIndex:(NSInteger)cancelIndex
+               reply:(void (^)(NSUInteger index))reply
+{
+  [self askTitle:title text:text buttons:buttons cancelIndex:cancelIndex reply:reply];
+}
+
 + (void)tellTitle:(NSString *)title text:(NSString *)text
 {
   [GWStubAsked() addObject:@{ @"title" : title ?: @"", @"text" : text ?: @"", @"tell" : @YES }];

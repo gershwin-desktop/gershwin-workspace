@@ -574,3 +574,9 @@ t_InfoWindowOpen_OBJC_FILES += GWVolumePictures.m
 t_DockController_OBJC_FILES += GWVolumePictures.m
 t_DockLabel_OBJC_FILES += GWVolumePictures.m
 ../../Workspace/GWVolumePictures.m_FILE_FLAGS += -fobjc-arc
+
+# The Go to Folder dialog and the View Options panel are built in as they are, with ARC like the
+# application.
+t_GoToFolderPanel_OBJC_FILES += GWGoToFolderPanel.m GWCompletionEditor.m
+../../Workspace/GWGoToFolderPanel.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWCompletionEditor.m_FILE_FLAGS += -fobjc-arc

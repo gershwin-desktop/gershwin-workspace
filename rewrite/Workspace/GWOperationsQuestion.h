@@ -35,6 +35,15 @@
      cancelIndex:(NSInteger)cancelIndex
            reply:(void (^)(NSUInteger index))reply;
 
+/* A confirmation before the work starts (S-OPS-009): as the question above, but opened under
+ * the menu bar like the small dialogs, where a question during the work opens in the middle of
+ * the screen. */
++ (void)confirmTitle:(NSString *)title
+                text:(NSString *)text
+             buttons:(NSArray *)buttons
+         cancelIndex:(NSInteger)cancelIndex
+               reply:(void (^)(NSUInteger index))reply;
+
 /* An alert with one OK button (S-OPS-004 to S-OPS-007, S-OPS-113). */
 + (void)tellTitle:(NSString *)title text:(NSString *)text;
 

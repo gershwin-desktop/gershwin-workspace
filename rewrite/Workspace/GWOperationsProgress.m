@@ -471,6 +471,15 @@ static NSString *DestinationOf(GWOperation *operation)
   if ([self rowFor:operation] == nil || [_window isVisible]) {
     return;
   }
+  if (operation.state == GWOperationStateWaiting) {
+    /* An operation with a question up is not running: the window would show up behind the
+     * question, and shows only after the answer if the work then takes long. */
+    [self performSelector:@selector(showIfStillRunning:)
+               withObject:operation
+               afterDelay:ShowDelay
+                  inModes:@[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
+    return;
+  }
   [self placeWindow];
   _arranging = YES;
   [_window orderFront:nil];

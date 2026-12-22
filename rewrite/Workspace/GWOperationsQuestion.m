@@ -7,7 +7,7 @@
 #import "GWPanelMetrics.h"
 
 static const CGFloat IconSide = 48;
-static const CGFloat MinimumWidth = 420;
+static const CGFloat MinimumWidth = 500;
 
 /* The modes a panel may be started in: a question can arrive while another
  * application panel or a test protocol request runs the loop. */
@@ -26,6 +26,9 @@ static NSArray *QuestionModes(void)
 @property (nonatomic, copy) void (^reply)(NSUInteger index, NSArray *checked);
 /* Shown beside the text; the application's icon when nil. */
 @property (nonatomic, strong) NSImage *picture;
+/* A confirmation before the work starts opens under the menu bar, like the small dialogs; a
+ * question during the work opens in the middle of the screen. */
+@property (nonatomic) BOOL atTop;
 @end
 
 @implementation GWQuestion
@@ -90,7 +93,27 @@ static BOOL Showing;
           states:(NSArray *)states
            reply:(void (^)(NSUInteger index, NSArray *checked))reply
 {
+  [self askTitle:title
+             text:text
+          buttons:buttons
+      cancelIndex:cancelIndex
+       checkboxes:checkboxes
+           states:states
+            atTop:NO
+            reply:reply];
+}
+
++ (void)askTitle:(NSString *)title
+            text:(NSString *)text
+         buttons:(NSArray *)buttons
+     cancelIndex:(NSInteger)cancelIndex
+      checkboxes:(NSArray *)checkboxes
+          states:(NSArray *)states
+           atTop:(BOOL)atTop
+           reply:(void (^)(NSUInteger index, NSArray *checked))reply
+{
   GWQuestion *question = [[GWQuestion alloc] init];
+  question.atTop = atTop;
   question.title = title;
   question.text = text;
   question.buttons = [buttons count] > 0 ? buttons : @[ @"OK" ];
@@ -111,6 +134,25 @@ static BOOL Showing;
      cancelIndex:(NSInteger)cancelIndex
            reply:(void (^)(NSUInteger index))reply
 {
+  [self askTitle:title text:text buttons:buttons cancelIndex:cancelIndex atTop:NO reply:reply];
+}
+
++ (void)confirmTitle:(NSString *)title
+                text:(NSString *)text
+             buttons:(NSArray *)buttons
+         cancelIndex:(NSInteger)cancelIndex
+               reply:(void (^)(NSUInteger index))reply
+{
+  [self askTitle:title text:text buttons:buttons cancelIndex:cancelIndex atTop:YES reply:reply];
+}
+
++ (void)askTitle:(NSString *)title
+            text:(NSString *)text
+         buttons:(NSArray *)buttons
+     cancelIndex:(NSInteger)cancelIndex
+           atTop:(BOOL)atTop
+           reply:(void (^)(NSUInteger index))reply
+{
   void (^done)(NSUInteger) = [reply copy];
   [self askTitle:title
              text:text
@@ -118,6 +160,7 @@ static BOOL Showing;
       cancelIndex:cancelIndex
        checkboxes:nil
            states:nil
+            atTop:atTop
             reply:^(NSUInteger index, NSArray *checked) {
               if (done != nil) {
                 done(index);
@@ -309,7 +352,14 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
   GWQuestionTarget *target = [[GWQuestionTarget alloc] init];
   NSMutableArray *boxes = [NSMutableArray array];
   NSPanel *panel = [self panelFor:question target:target checkboxes:boxes];
-  [panel center];
+  if (question.atTop) {
+    GWPlacePanelBelowMenuBar(panel);
+    /* Shown before the modal session, which would centre a panel that is not on screen. */
+    [panel orderFront:nil];
+  }
+  else {
+    [panel center];
+  }
   NSInteger answer = [NSApp runModalForWindow:panel];
   NSMutableArray *checked = [NSMutableArray array];
   for (NSButton *box in boxes) {

@@ -10,8 +10,12 @@
 
 #import <GWPlatform/GWShellPaths.h>
 
-static const CGFloat PanelWidth = 460;
-static const CGFloat ButtonWidth = 80;
+static const CGFloat PanelWidth = 500;
+static const CGFloat PanelHeight = 120;
+static const CGFloat ButtonWidth = 100;
+static const CGFloat TopMargin = 12;
+static const CGFloat LabelHeight = 18;
+static const CGFloat FieldTop = 45;
 
 @interface GWGoToFolderPanel () <NSWindowDelegate>
 @end
@@ -43,28 +47,28 @@ static const CGFloat ButtonWidth = 80;
 
 - (void)buildPanel
 {
-  CGFloat height = GWPanelMargin + 18 + 8 + GWPanelFieldHeight + GWPanelMargin +
-                   GWPanelButtonHeight + GWPanelMargin;
+  CGFloat height = PanelHeight;
   _panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, PanelWidth, height)
                                       styleMask:NSTitledWindowMask
                                         backing:NSBackingStoreBuffered
                                           defer:NO];
-  [_panel setTitle:@"Go to Folder"];
+  /* The question says what it is; the title bar carries no text. */
+  [_panel setTitle:@""];
   [_panel setReleasedWhenClosed:NO];
   [_panel setDelegate:self];
   NSView *content = [_panel contentView];
 
-  CGFloat y = height - GWPanelMargin - 18;
+  CGFloat y = height - TopMargin - LabelHeight;
   NSTextField *label = [[NSTextField alloc]
-      initWithFrame:NSMakeRect(GWPanelMargin, y, PanelWidth - 2 * GWPanelMargin, 18)];
-  [label setStringValue:@"Go to the folder:"];
+      initWithFrame:NSMakeRect(GWPanelMargin, y, PanelWidth - 2 * GWPanelMargin, LabelHeight)];
+  [label setStringValue:@"Go to Folder:"];
   [label setEditable:NO];
   [label setSelectable:NO];
   [label setBezeled:NO];
   [label setDrawsBackground:NO];
   [content addSubview:label];
 
-  y -= 8 + GWPanelFieldHeight;
+  y = height - FieldTop - GWPanelFieldHeight;
   _field = [[NSTextField alloc]
       initWithFrame:NSMakeRect(GWPanelMargin, y, PanelWidth - 2 * GWPanelMargin,
                                GWPanelFieldHeight)];
@@ -76,9 +80,10 @@ static const CGFloat ButtonWidth = 80;
   NSButton *go =
       [[NSButton alloc] initWithFrame:NSMakeRect(PanelWidth - GWPanelMargin - ButtonWidth,
                                                  GWPanelMargin, ButtonWidth, GWPanelButtonHeight)];
-  [go setTitle:@"Go"];
+  [go setTitle:@"OK"];
   [go setTarget:self];
   [go setAction:@selector(confirm:)];
+  [go setKeyEquivalent:@"\r"];
   [content addSubview:go];
 
   NSButton *cancel = [[NSButton alloc]
@@ -105,7 +110,7 @@ static const CGFloat ButtonWidth = 80;
 
 - (NSString *)run
 {
-  [_panel center];
+  GWPlacePanelBelowMenuBar(_panel);
   [_panel makeKeyAndOrderFront:nil];
   [_panel makeFirstResponder:_field];
   _running = YES;
