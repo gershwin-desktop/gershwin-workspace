@@ -70,7 +70,12 @@ static NSImage *TypeIconForItem(GWItem *item, CGFloat size)
     cache = GWThemedIconCache(1024);
   }
   NSString *token = GWIconCacheToken(item.path, item.kind == GWItemKindFolder);
-  NSString *key = [NSString stringWithFormat:@"%d:%@:%d", (int)item.kind, token, (int)size];
+  /* A program is told by its header, not its name (S-SHELL-116), so it
+   * has a key apart from documents with the same extension.  The header
+   * is read with the decoration, never while drawing. */
+  BOOL program = item.decorationLoaded && item.executableRole == GWExecutableRoleProgram;
+  NSString *key = [NSString stringWithFormat:@"%d:%@:%d%@", (int)item.kind, token, (int)size,
+                                             program ? @":program" : @""];
   if ([item conformsToProtocol:@protocol(GWItemPicture)]) {
     key = [NSString stringWithFormat:@"picture:%@:%d", item.path, (int)size];
   }
@@ -78,6 +83,7 @@ static NSImage *TypeIconForItem(GWItem *item, CGFloat size)
   if (image == nil) {
     image = [item conformsToProtocol:@protocol(GWItemPicture)]
                 ? [[(id<GWItemPicture>)item itemPicture] copy]
+            : program ? [[NSImage imageNamed:@"common_UnknownTool"] copy]
             : [GWStallGuard mayStallAtPath:item.path]
                 ? [TypeIconWithoutFile(item) copy]
                 : [[[NSWorkspace sharedWorkspace] iconForFile:item.path] copy];
@@ -135,6 +141,8 @@ NSImage *GWIconForItemInLayout(id<GWLayoutView> layout, GWItem *item, CGFloat si
 
 NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
 {
+  /* The decoration first: the picture depends on it (S-SHELL-116). */
+  [item loadDecoration];
   NSImage *bare = BareIconForItem(item, size, preview);
   if (item.label == GWLabelNone || bare == nil) {
     return bare;

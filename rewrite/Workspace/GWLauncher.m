@@ -22,6 +22,7 @@ static const NSUInteger TailBytes = 4000;
 static const NSTimeInterval StartingSeconds = 30.0;
 
 static void (^AlertHandler)(NSString *, NSString *) = nil;
+static BOOL (^QuestionHandler)(NSString *, NSString *, NSString *) = nil;
 static NSDictionary *URLEnvironment = nil;
 
 /* What the application delegate answers for a link (S-NET-206); declared
@@ -168,6 +169,11 @@ static NSDictionary *URLEnvironment = nil;
   AlertHandler = [handler copy];
 }
 
++ (void)setQuestionHandler:(BOOL (^)(NSString *, NSString *, NSString *))handler
+{
+  QuestionHandler = [handler copy];
+}
+
 + (NSArray *)toolkitTable
 {
   static NSArray *table;
@@ -214,6 +220,105 @@ static NSDictionary *URLEnvironment = nil;
     return;
   }
   [GWLaunchAlert showTitle:[info objectForKey:@"title"] message:[info objectForKey:@"message"]];
+}
+
+#pragma mark - Programs without their bit
+
+/* The question of a program that is not marked as executable
+ * (S-SHELL-117), from a timer like every alert of the launcher
+ * (S-SHELL-124).  Nothing changes unless the user agrees. */
++ (void)scheduleMarkQuestionForProgram:(NSString *)path
+{
+  [NSTimer scheduledTimerWithTimeInterval:0
+                                   target:self
+                                 selector:@selector(askToMark:)
+                                 userInfo:path
+                                  repeats:NO];
+}
+
++ (void)askToMark:(NSTimer *)timer
+{
+  NSString *path = [timer userInfo];
+  NSString *name = [path lastPathComponent];
+  NSString *title = GWLaunchFailureTitle(name);
+  NSString *message =
+      GWExecutableOpeningMessage(GWExecutableOpeningAskToMark, name, GWExecutableRoleProgram);
+  BOOL agreed;
+  if (QuestionHandler != nil) {
+    agreed = QuestionHandler(title, message, GWMarkExecutableButton);
+  }
+  else {
+    NSAlert *alert = [[NSAlert alloc] init];
+    [alert setAlertStyle:NSWarningAlertStyle];
+    [alert setMessageText:title];
+    [alert setInformativeText:message];
+    /* Cancel comes first, so it is the default: the safe answer is the
+     * one Return gives. */
+    [alert addButtonWithTitle:@"Cancel"];
+    [alert addButtonWithTitle:GWMarkExecutableButton];
+    agreed = [alert runModal] == NSAlertSecondButtonReturn;
+  }
+  if (!agreed) {
+    return;
+  }
+  /* The file is read again: it may have changed while the user decided,
+   * and only a program of this system is marked (S-SHELL-111, S-SHELL-119). */
+  if (GWExecutableRoleOfFile(path) != GWExecutableRoleProgram ||
+      GWClassifyExecutableAtPath(path, NULL) == GWBinaryKindForeign) {
+    return;
+  }
+  NSString *error = nil;
+  if (!GWMarkOwnerExecutable(path, &error)) {
+    [self scheduleAlertWithTitle:title message:GWMarkExecutableFailedMessage(name, error)];
+    return;
+  }
+  [self runProgramFile:path];
+}
+
+/* What opening an ELF file that is not run as it is does (S-SHELL-117,
+ * S-SHELL-118).  YES when it was handled here (asked, told, or opened in
+ * the application that claims it); NO for a file that is no ELF file. */
++ (BOOL)openExecutableFile:(NSString *)path handled:(BOOL *)opened
+{
+  GWExecutableRole role =
+      [self isRegularFile:path] ? GWExecutableRoleOfFile(path) : GWExecutableRoleNone;
+  if (role == GWExecutableRoleNone) {
+    return NO;
+  }
+  NSString *claimed = nil, *type = nil;
+  [[NSWorkspace sharedWorkspace] getInfoForFile:path application:&claimed type:&type];
+  GWExecutableFacts facts = GWExecutableFactsOfFile(path, role);
+  facts.claimed = claimed != nil;
+  NSString *what = nil;
+  facts.foreign = GWClassifyExecutableAtPath(path, &what) == GWBinaryKindForeign;
+  GWExecutableOpening opening = GWDecideExecutableOpening(facts);
+  NSString *name = [path lastPathComponent];
+  *opened = NO;
+  switch (opening) {
+    case GWExecutableOpeningAsDocument:
+      return NO;
+    case GWExecutableOpeningRun:
+      *opened = [self runProgramFile:path] > 0;
+      break;
+    case GWExecutableOpeningInApplication:
+      *opened = [self openFile:path withApplication:claimed];
+      break;
+    case GWExecutableOpeningRefuseForeign:
+      [self scheduleAlertWithTitle:GWLaunchFailureTitle(name)
+                           message:GWForeignBinaryMessage(name, what)];
+      break;
+    case GWExecutableOpeningAskToMark:
+      [self scheduleMarkQuestionForProgram:path];
+      break;
+    case GWExecutableOpeningNotOwner:
+    case GWExecutableOpeningReadOnly:
+    case GWExecutableOpeningNotAllowed:
+    case GWExecutableOpeningNotAProgram:
+      [self scheduleAlertWithTitle:GWLaunchFailureTitle(name)
+                           message:GWExecutableOpeningMessage(opening, name, role)];
+      break;
+  }
+  return YES;
 }
 
 #pragma mark - Programs
@@ -411,7 +516,7 @@ static NSDictionary *URLEnvironment = nil;
     return GWDesktopLaunchCommand(entry, [[NSProcessInfo processInfo] environment]) != nil;
   }
   return [[NSFileManager defaultManager] isExecutableFileAtPath:path] &&
-         GWClassifyExecutableAtPath(path, NULL) != GWBinaryKindOther;
+         GWExecutableRoleOfFile(path) == GWExecutableRoleProgram;
 }
 
 + (BOOL)opensAsText:(NSString *)path
@@ -594,6 +699,10 @@ static NSDictionary *URLEnvironment = nil;
   if (application == nil) {
     if ([self isProgramFile:path]) {
       return [self runProgramFile:path] > 0;
+    }
+    BOOL opened = NO;
+    if ([self openExecutableFile:path handled:&opened]) {
+      return opened;
     }
     NSString *claimed = nil, *type = nil;
     [workspace getInfoForFile:path application:&claimed type:&type];

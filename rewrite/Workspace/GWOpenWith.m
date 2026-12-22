@@ -244,7 +244,10 @@ static BOOL IsDocument(NSString *path)
   }
   NSString *application = nil, *type = nil;
   [Workspace() getInfoForFile:path application:&application type:&type];
-  BOOL runsOrReads = [GWLauncher isProgramFile:path] || [GWLauncher opensAsText:path];
+  /* An ELF file is the launcher's to explain, never a document to choose
+   * an application for (S-SHELL-117, S-SHELL-118). */
+  BOOL runsOrReads = [GWLauncher isProgramFile:path] || [GWLauncher opensAsText:path] ||
+                     GWExecutableRoleOfFile(path) != GWExecutableRoleNone;
   if ([[path pathExtension] isEqualToString:@"app"]) {
     [self noteApplication:path];
   }

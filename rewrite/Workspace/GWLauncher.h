@@ -45,8 +45,10 @@ typedef NS_ENUM(NSInteger, GWLaunchOutcome) {
                              directory:(NSString *)directory;
 
 /* YES for a file that opening runs rather than shows (S-SHELL-108,
- * S-SHELL-140): a program of this or another system, or a desktop entry
- * whose program exists.  Scripts are text and are not. */
+ * S-SHELL-140): a program of this or another system that has its
+ * executable bit, or a desktop entry whose program exists.  Scripts are
+ * text and are not; neither are libraries, object files and core dumps,
+ * whatever their bits (S-SHELL-118). */
 + (BOOL)isProgramFile:(NSString *)path;
 
 /* YES for a script ("#!") and for a .desktop file: read in the text editor
@@ -95,5 +97,10 @@ typedef NS_ENUM(NSInteger, GWLaunchOutcome) {
 /* The seam of the tests: when set, an alert goes to this block (title,
  * message) instead of a panel. */
 + (void)setAlertHandler:(void (^)(NSString *title, NSString *message))handler;
+
+/* The seam of the tests: when set, a question goes to this block (title,
+ * message, the button that agrees), which answers YES to agree, instead of
+ * an alert panel. */
++ (void)setQuestionHandler:(BOOL (^)(NSString *title, NSString *message, NSString *action))handler;
 
 @end

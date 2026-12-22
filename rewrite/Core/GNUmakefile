@@ -16,6 +16,7 @@ GWCore_CURRENT_VERSION_NAME = 1
 GWCore_HEADER_FILES = \
 	GWCore.h \
 	GWItem.h \
+	GWExecutableRole.h \
 	GWSort.h \
 	GWHiddenPolicy.h \
 	GWFolderModel.h \

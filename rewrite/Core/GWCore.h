@@ -11,6 +11,7 @@
 #import <GWCore/GWDSStore.h>
 #import <GWCore/GWDecorationQueue.h>
 #import <GWCore/GWEventsChangeSource.h>
+#import <GWCore/GWExecutableRole.h>
 #import <GWCore/GWFolderModel.h>
 #import <GWCore/GWFolderViewState.h>
 #import <GWCore/GWHiddenPolicy.h>

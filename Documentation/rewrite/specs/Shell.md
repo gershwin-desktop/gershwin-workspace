@@ -88,9 +88,11 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
 - **S-SHELL-107** Applications opened as files.  Opening an application
   bundle (double click, Open) starts it through this launcher, with its
   watch and alert.  Test: Workspace/t_Launcher.m.
-- **S-SHELL-108** Programs.  Opening a file that is an ELF executable runs
-  it (a foreign one is refused, S-SHELL-111).  Test: Workspace/t_Launcher.m,
-  Contract Shell/t_Opening.m.
+- **S-SHELL-108** Programs.  Opening a file that is an ELF program
+  (S-SHELL-115) and has its executable bit runs it (a foreign one is
+  refused, S-SHELL-111).  One without the bit is S-SHELL-117; a library,
+  object file or core dump is never run (S-SHELL-118).  Test:
+  Workspace/t_Launcher.m, Contract Shell/t_Opening.m.
 - **S-SHELL-109** Scripts.  A file starting with "#!" is never run by
   opening it: the application that claims it opens it, else the text
   editor, whether or not it is executable (classic convention; Run or a
@@ -133,6 +135,79 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   system (ABI <number>)".  The wording is English; localisation belongs to
   the resources spec.  Test: Platform/t_LaunchEnvironment.m ("alert
   texts").
+
+## 1.2.1 ELF files and the executable bit (115 to 119)
+
+- **S-SHELL-115** Roles.  An ELF file is known by its header, never by its
+  name or permissions, as one of: a program, a shared library, an object
+  file or a core dump.  The header's type decides: a fixed-address
+  executable is a program, a relocatable file an object file, a core file
+  a core dump.  A shared object is a program when its dynamic section
+  flags it a position-independent executable (static ones included), or
+  when it asks for an interpreter and does not name itself (no SONAME);
+  any other shared object is a library, so a library that can also run
+  (the C library, which has an interpreter and a name) is a library.
+  Any other type, a damaged class or byte order, a short or unreadable
+  file is no ELF file.  Only the header, the program headers (at most
+  256) and the dynamic section (at most 64 KiB) are read.  Test:
+  Core/t_ExecutableRole.m ("roles by header", "not ELF or damaged").
+- **S-SHELL-116** Kind and picture.  A file whose name gives no kind is
+  read for its role (with the decoration, S-CORE-027; not on a share that
+  can stall).  Its kind is "Executable", "Shared Library", "Object File" or
+  "Core Dump"; any other file keeps the kind of S-CORE-018's descriptions
+  (a script with a bit is "Executable", a plain file "Document").  A
+  program wears the program picture of the theme whether or not it has its
+  bit, and the picture cache keeps programs apart from documents of the
+  same extension (an empty one included).  Decision (differs from the old
+  application, which shows every ELF file as a document): the user asked
+  for programs to be recognized by their header.  Test:
+  Core/t_ExecutableRole.m ("files and kinds"), Workspace/t_ProgramIcon.m,
+  Contract Shell/t_ProgramBit.m.
+- **S-SHELL-117** Opening a program without its bit, in a window, on the
+  Desktop or in a Dock stack, never runs it as it is and never
+  offers it to an application or the text editor.  What happens is
+  decided from the role, whether it is foreign, whether the system lets
+  the user run it, whether the user owns it (the administrator counts as
+  owner), its bits and whether its volume is read-only:
+  1. Foreign (S-SHELL-110): refused with the alert of S-SHELL-114, with
+     or without bits; no mark is offered, as it could not run anyway.
+  2. The system lets the user run it: it runs (S-SHELL-108).
+  3. Owned, without the owner's bit, on a writable volume: a modal alert
+     titled "<name> could not be opened" says "\"<name>\" is a program, but
+     it cannot be opened because it is not marked as executable." and asks
+     "Do you want to mark it as executable for its owner and open it? Only
+     open programs that come from a source you trust."  Buttons: "Cancel"
+     (the default, Return) and "Mark as Executable and Open".
+     Cancel changes nothing.
+  4. Owned, without the bit, on a read-only volume: the same first
+     sentence ending ", and the volume it is on is read-only."
+  5. Not owned and without any bit: ending ", and only its owner can change
+     that."
+  6. Carrying a bit the system does not let the user use (another user's
+     bit, a volume mounted without programs): "\"<name>\" is a program,
+     but you are not allowed to run it, or the volume it is on does not
+     allow programs to run."
+  Cases 4 to 6 use the non-modal alert of S-SHELL-123 with the title of
+  case 3.  Decision (differs from the old application, which asked "Trust
+  This Application?" for every ELF file, libraries, core dumps and
+  foreign programs included, and gave every user the bit): the user asked
+  for the classic handling.  Test: Core/t_ExecutableRole.m ("what opening
+  does", "texts"), Workspace/t_Launcher.m ("programs without the
+  executable bit"), Contract Shell/t_ProgramBit.m.
+- **S-SHELL-118** Not programs.  A shared library, an object file or a core
+  dump is never run and never offered a mark, whatever its bits.  When an
+  application claims it, it opens there; otherwise the non-modal alert says
+  "\"<name>\" is a shared library, not a program, and cannot be opened."
+  (or "an object file", "a core dump").  They are not "programs" for the
+  Dock either (S-DOCK-070).  Test: as S-SHELL-117.
+- **S-SHELL-119** Marking.  After the user agreed, the file is read again;
+  when it is still a program, the owner's executable bit is added to the
+  mode it has then, and nothing else changes (no group or other bit).  When
+  that fails the non-modal alert says "\"<name>\" could not be marked as
+  executable: <reason>." and nothing runs.  Then it is run as any program
+  (S-SHELL-100), foreign check included.  The bit is never set without the
+  question.  Test: Core/t_ExecutableRole.m ("facts and marking"),
+  Workspace/t_Launcher.m, Contract Shell/t_ProgramBit.m.
 
 ## 1.3 Watching a launch (12x)
 

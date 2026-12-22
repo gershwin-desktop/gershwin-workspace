@@ -11,6 +11,8 @@
 
 #import <Foundation/Foundation.h>
 
+#import "GWExecutableRole.h"
+
 typedef NS_ENUM(NSInteger, GWItemKind) {
   GWItemKindOther = 0,
   GWItemKindFolder,
@@ -99,5 +101,10 @@ typedef NS_ENUM(NSInteger, GWLabel) {
 /* The has-custom-icon bit of the Finder flags (S-INSP-209); the views
  * then draw the icon family the item keeps. */
 @property (nonatomic, readonly) BOOL hasCustomIcon;
+
+/* What the file is as an ELF file, read from its header (S-SHELL-115):
+ * none for anything that is no ELF file or has a known kind by its name.
+ * Read once, with the other decoration or on first use. */
+@property (nonatomic, readonly) GWExecutableRole executableRole;
 
 @end

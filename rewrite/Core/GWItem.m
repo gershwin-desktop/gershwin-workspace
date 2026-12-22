@@ -7,6 +7,7 @@
 #import "GWItemInfo.h"
 #import "GWItemPrivate.h"
 #import "GWSettings.h"
+#import "GWStallGuard.h"
 
 #include <pwd.h>
 #include <sys/stat.h>
@@ -94,6 +95,8 @@ static void (^LauncherDecorator)(GWItem *);
   BOOL _nameLocked;
   BOOL _extensionHidden;
   BOOL _invisible;
+  BOOL _roleLoaded;
+  GWExecutableRole _executableRole;
   NSString *_displayName;
   GWExtensionDisplayMode _displayNameMode;
   NSString *_foldedName;
@@ -283,7 +286,14 @@ static NSString *KindOfName(NSString *name)
       if (known != nil) {
         return [bundle localizedStringForKey:known value:known table:nil];
       }
-      /* A program is what its permissions say, not what its name says. */
+      /* An ELF file is what its header says, whatever its permissions
+       * (S-SHELL-116). */
+      NSString *role = GWExecutableRoleKind(self.executableRole);
+      if (role != nil) {
+        return [bundle localizedStringForKey:role value:role table:nil];
+      }
+      /* Any other program is what its permissions say, not what its name
+       * says. */
       [self loadAttributes];
       BOOL executable = (_stat.st_mode & (S_IXUSR | S_IXGRP | S_IXOTH)) != 0;
       NSString *kind = executable ? @"Executable" : @"Document";
@@ -354,6 +364,30 @@ static NSString *KindOfName(NSString *name)
       [[_name pathExtension] isEqualToString:@"desktop"]) {
     LauncherDecorator(self);
   }
+  /* Read with the decoration, so views draw the program picture without
+   * reading while they draw (S-SHELL-116). */
+  [self executableRole];
+}
+
+- (GWExecutableRole)executableRole
+{
+  if (_roleLoaded) {
+    return _executableRole;
+  }
+  _roleLoaded = YES;
+  _executableRole = GWExecutableRoleNone;
+  /* Only files that no name explains are read: a picture or a text file
+   * named so is never an ELF file worth telling apart, and every read is
+   * one more open on the main thread.  A share that can stall is not
+   * read at all. */
+  if (_kind != GWItemKindFile || KindOfName(_name) != nil) {
+    return _executableRole;
+  }
+  [self loadAttributes];
+  if (S_ISREG(_stat.st_mode) && _stat.st_size >= 52 && ![GWStallGuard mayStallAtPath:_path]) {
+    _executableRole = GWExecutableRoleOfFile(_path);
+  }
+  return _executableRole;
 }
 
 + (void)setLauncherDecorator:(void (^)(GWItem *))decorator

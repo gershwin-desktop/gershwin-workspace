@@ -275,6 +275,104 @@ int main(void)
          "an entry whose TryExec is missing is no program");
     END_SET("programs and desktop entries (S-SHELL-108, S-SHELL-109, S-SHELL-140)")
 
+    START_SET("programs without the executable bit (S-SHELL-117 to S-SHELL-119)")
+    NSMutableArray *questions = [NSMutableArray array];
+    __block BOOL answer = NO;
+    [GWLauncher setQuestionHandler:^BOOL(NSString *title, NSString *message, NSString *action) {
+      [questions addObject:@[ title, message, action ]];
+      return answer;
+    }];
+    struct stat info;
+    NSString *unmarked = [dir stringByAppendingPathComponent:@"unmarked"];
+    /* A program that fails at once: its early failure alert shows that it
+     * ran, and only then. */
+    [[NSFileManager defaultManager] copyItemAtPath:@"/bin/false" toPath:unmarked error:NULL];
+    chmod([unmarked fileSystemRepresentation], 0644);
+    [Alerts removeAllObjects];
+    PASS(![GWLauncher isProgramFile:unmarked], "a program without its bit is not run as it is");
+    PASS(![GWLauncher openFile:unmarked], "opening it does not open it at once");
+    Spin(1.5);
+    PASS([questions count] == 1, "the user is asked");
+    PASS_EQUAL([[questions firstObject] objectAtIndex:0], @"unmarked could not be opened",
+               "titled as a launch that failed");
+    PASS(Contains([[questions firstObject] objectAtIndex:1], @"not marked as executable"),
+         "saying why");
+    PASS_EQUAL([[questions firstObject] objectAtIndex:2], @"Mark as Executable and Open",
+               "offering to mark it and open it");
+    stat([unmarked fileSystemRepresentation], &info);
+    PASS((info.st_mode & 07777) == 0644 && [Alerts count] == 0,
+         "declined, the file is left as it was and nothing runs");
+    answer = YES;
+    [questions removeAllObjects];
+    [GWLauncher openFile:unmarked];
+    PASS(WaitFor(AlertSeen, 8), "agreed, the program runs (it fails at once, as it should)");
+    PASS_EQUAL([[Alerts firstObject] objectAtIndex:0], @"Application Error",
+               "its own failure is what is told");
+    stat([unmarked fileSystemRepresentation], &info);
+    PASS((info.st_mode & 07777) == 0744, "only the owner's bit was added (mode %o)",
+         (unsigned)(info.st_mode & 07777));
+    [Alerts removeAllObjects];
+    [questions removeAllObjects];
+    [GWLauncher openFile:unmarked];
+    PASS(WaitFor(AlertSeen, 8) && [questions count] == 0, "the next time it just runs");
+
+    NSString *library = nil;
+    for (NSString *candidate in
+         @[ @"/lib/x86_64-linux-gnu/libm.so.6", @"/lib/libm.so.6", @"/usr/lib/libm.so" ]) {
+      if ([[NSFileManager defaultManager] fileExistsAtPath:candidate]) {
+        library = candidate;
+        break;
+      }
+    }
+    if (library != nil) {
+      NSString *copy = [dir stringByAppendingPathComponent:@"libthing"];
+      [[NSFileManager defaultManager] copyItemAtPath:library toPath:copy error:NULL];
+      chmod([copy fileSystemRepresentation], 0755);
+      [Alerts removeAllObjects];
+      [questions removeAllObjects];
+      PASS(![GWLauncher isProgramFile:copy], "a library with the executable bit is no program");
+      [GWLauncher openFile:copy];
+      PASS(WaitFor(AlertSeen, 5) && [questions count] == 0, "opening it tells, and asks nothing");
+      PASS_EQUAL(AlertMessage(),
+                 @"\"libthing\" is a shared library, not a program, and cannot be opened.",
+                 "that it is a library");
+      Spin(1.0);
+      PASS([Alerts count] == 1, "and it is not run");
+      chmod([copy fileSystemRepresentation], 0644);
+      [Alerts removeAllObjects];
+      [GWLauncher openFile:copy];
+      PASS(WaitFor(AlertSeen, 5) && [questions count] == 0,
+           "nor is one without the bit offered a mark");
+      stat([copy fileSystemRepresentation], &info);
+      PASS((info.st_mode & 07777) == 0644, "and it is left as it was");
+    }
+
+    NSString *alien = [dir stringByAppendingPathComponent:@"alien"];
+    NSMutableData *alienElf = [NSMutableData dataWithLength:128];
+    unsigned char *a = [alienElf mutableBytes];
+    memcpy(a,
+           "\x7f"
+           "ELF",
+           4);
+    a[4] = 2;
+    a[5] = 1;
+    a[6] = 1;
+    a[16] = 2;    /* a fixed-address program */
+    a[18] = 0x0f; /* for the processor 9999, which none is */
+    a[19] = 0x27;
+    [alienElf writeToFile:alien atomically:NO];
+    chmod([alien fileSystemRepresentation], 0644);
+    [Alerts removeAllObjects];
+    [questions removeAllObjects];
+    [GWLauncher openFile:alien];
+    PASS(WaitFor(AlertSeen, 5) && [questions count] == 0,
+         "a foreign program without its bit is refused, not offered a mark");
+    PASS(Contains(AlertMessage(), @"cannot run on this system"), "as any foreign program is");
+    stat([alien fileSystemRepresentation], &info);
+    PASS((info.st_mode & 07777) == 0644, "and it is left as it was");
+    [GWLauncher setQuestionHandler:nil];
+    END_SET("programs without the executable bit (S-SHELL-117 to S-SHELL-119)")
+
     START_SET("addresses (S-SHELL-317, S-SHELL-318)")
     [Alerts removeAllObjects];
     NSString *xdg = [dir stringByAppendingPathComponent:@"xdg"];
