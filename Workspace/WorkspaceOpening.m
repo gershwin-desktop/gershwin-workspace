@@ -33,6 +33,7 @@
 #import "GWApplicationLauncher.h"
 #import "GWStationery.h"
 #import "GWURLOpener.h"
+#import "GWSFTPURL.h"
 #import "GWViewersManager.h"
 #import "GWViewer.h"
 #import "GWSearchController.h"
@@ -532,6 +533,12 @@ static BOOL GWIsAppImageAtPath(NSString *path)
     return [ws openURL: url];
   }
 
+  /* sftp links are Workspace's own: asking GWURLOpener would find this
+   * application as the handler and hand the link straight back to it. */
+  if ([[url scheme] caseInsensitiveCompare: @"sftp"] == NSOrderedSame) {
+    return [self openSFTPLink: [url absoluteString]];
+  }
+
   opener = AUTORELEASE ([GWURLOpener new]);
   if ([opener openURL: url error: &error]) {
     return YES;
@@ -548,6 +555,21 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   return [openWithController activateForURL: url];
 }
 
+- (BOOL)openSFTPLink:(NSString *)link
+{
+  GWSFTPURL *parsed = [GWSFTPURL URLWithString: link];
+
+  if (parsed == nil) {
+    NSRunAlertPanel(NSLocalizedString(@"Error", @""),
+                    _(@"This sftp link has no valid host, or contains a password."),
+                    _(@"OK"), nil, nil);
+    return NO;
+  }
+  [NSApp activateIgnoringOtherApps: YES];
+  [self connectToServerWithText: [parsed dialogText]];
+  return YES;
+}
+
 /* Other applications, such as Menu's extras, hand URLs here over DO. */
 - (BOOL)application:(NSApplication *)theApplication openURL:(NSURL *)url
 {
@@ -558,6 +580,13 @@ static BOOL GWIsAppImageAtPath(NSString *path)
            openFile:(NSString *)filename
 {
   BOOL isDir;
+
+  /* NSWorkspace starts an application that is not running with the URL
+   * as its file argument. */
+  if ([filename rangeOfString: @"sftp://"
+                      options: NSCaseInsensitiveSearch | NSAnchoredSearch].location != NSNotFound) {
+    return [self openSFTPLink: filename];
+  }
 
   if ([filename isAbsolutePath] 
                     && [fm fileExistsAtPath: filename isDirectory: &isDir]) {

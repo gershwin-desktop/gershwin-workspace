@@ -233,6 +233,7 @@ Network/NetworkServiceManager.m \
 Network/NetworkFSNode.m \
 Network/NetworkVolumeManager.m \
 Network/SFTPMount.m \
+Network/GWSFTPURL.m \
 Network/NBNSProbe.m \
 Network/WSDiscoveryProbe.m \
 Network/SMBDiscovery.m \

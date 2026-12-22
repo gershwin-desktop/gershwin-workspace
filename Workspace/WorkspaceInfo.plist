@@ -21,6 +21,12 @@
     CopyrightDescription = "Released under the GNU General Public License 2.0 or later";
     NSIcon = "Workspace.png";
     NSRole = "Viewer";
+    CFBundleURLTypes = (
+      {
+        CFBundleURLName = "SFTP";
+        CFBundleURLSchemes = ( sftp );
+      }
+    );
     NSServices = (
       {
         NSMenuItem = {
