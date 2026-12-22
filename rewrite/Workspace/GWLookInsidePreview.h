@@ -45,3 +45,9 @@ typedef NS_ENUM(NSInteger, GWPreviewStyle) {
 + (NSView *)viewForPath:(NSString *)path frame:(NSRect)frame style:(GWPreviewStyle)style;
 
 @end
+
+/* The titles of the facts the panel names beside their values, in order ("Contents" for a folder
+ * only), and the side an icon may be drawn at: its own largest picture, as drawn larger it only
+ * blurs (S-LOOK-107), but at most limit. */
+NSArray *GWFactTitles(BOOL folder);
+CGFloat GWIconDrawSide(NSImage *icon, CGFloat limit);

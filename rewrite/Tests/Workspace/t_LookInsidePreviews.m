@@ -226,6 +226,28 @@ int main(void)
        "a binary file shows the icon and facts view");
   END_SET("S-LOOK-107 everything else gets icon and facts")
 
+  START_SET("S-LOOK-107 the panel names the facts and an icon is not drawn larger than it is")
+  PASS_EQUAL(GWFactTitles(NO), (@[ @"Kind", @"Size", @"Modified" ]), "a file's facts are named");
+  PASS_EQUAL(GWFactTitles(YES), (@[ @"Kind", @"Contents", @"Size", @"Modified" ]),
+             "a folder has its contents too");
+  NSImage *small = [[NSImage alloc] initWithSize:NSMakeSize(128, 128)];
+  NSBitmapImageRep *bits =
+      [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
+                                              pixelsWide:128
+                                              pixelsHigh:128
+                                           bitsPerSample:8
+                                         samplesPerPixel:4
+                                                hasAlpha:YES
+                                                isPlanar:NO
+                                          colorSpaceName:NSCalibratedRGBColorSpace
+                                             bytesPerRow:0
+                                            bitsPerPixel:0];
+  [small addRepresentation:bits];
+  PASS(GWIconDrawSide(small, 256) == 128, "a 128 pixel icon is drawn at 128, not blurred up");
+  PASS(GWIconDrawSide(small, 64) == 64, "and smaller when the room is");
+  PASS(GWIconDrawSide(nil, 256) == 256, "an icon with no picture keeps the limit");
+  END_SET("S-LOOK-107 the panel names the facts and an icon is not drawn larger than it is")
+
   START_SET("S-LOOK-108 the facts use the size text of the whole application")
   NSString *four = [root stringByAppendingPathComponent:@"four.bin"];
   [[NSData dataWithBytes:"\0\1\2\3" length:4] writeToFile:four atomically:NO];

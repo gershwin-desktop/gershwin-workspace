@@ -607,8 +607,11 @@ off at the end; everything else generic.
   has moved on to another item is dropped.  Cards: Q-C-0208, Q-C-0214.  Test:
   unit `rewrite/Tests/Workspace/t_LookInsideFacts.m`.
 - **S-LOOK-107** Everything else, empty files included: a large icon (at most
-  256 points, because drawn larger it only blurs) with name, kind, size and
-  modified date.  A missing item has no preview.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.
+  256 points and never larger than its own largest picture, because drawn
+  larger it only blurs) with name, kind, size and modified date.  The panel
+  names the facts in a column of grey titles beside the values (Kind, Contents
+  for a folder, Size, Modified); the narrow preview pane shows the values
+  only.  A missing item has no preview.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.
 - **S-LOOK-108** The facts are: name, kind (the application's own kind
   string), size as shown everywhere in the application (the size text rules of the Views spec),
   and modified date.  They are localized and formatted; the size of a folder

@@ -25,6 +25,25 @@ static NSFont *FactsFont(GWPreviewStyle style)
 
 #pragma mark - Icon and facts
 
+NSArray *GWFactTitles(BOOL folder)
+{
+  return folder ? @[ @"Kind", @"Contents", @"Size", @"Modified" ]
+                : @[ @"Kind", @"Size", @"Modified" ];
+}
+
+CGFloat GWIconDrawSide(NSImage *icon, CGFloat limit)
+{
+  CGFloat native = 0;
+  for (NSImageRep *rep in [icon representations]) {
+    if (![rep isKindOfClass:[NSBitmapImageRep class]]) {
+      /* A picture that scales without loss has no native size. */
+      return limit;
+    }
+    native = MAX(native, MAX((CGFloat)[rep pixelsWide], (CGFloat)[rep pixelsHigh]));
+  }
+  return native > 0 ? MIN(limit, native) : limit;
+}
+
 /* Icon, name, kind, size and date (S-LOOK-107, S-LOOK-108); a folder also
  * gets its item count and, once a worker has added it up, its size. */
 @interface GWFactsView : NSView
@@ -132,15 +151,22 @@ static NSFont *FactsFont(GWPreviewStyle style)
   NSRect bounds = [self bounds];
   NSFont *font = FactsFont(_style);
   CGFloat lineHeight = ceil([font defaultLineHeightForFont]) + 3;
-  NSMutableArray *lines =
-      [NSMutableArray arrayWithObjects:_item.displayName ?: @"", _item.kindDescription ?: @"", nil];
+  /* The panel names each fact beside its value, in two columns; the narrow preview pane has the
+   * values only, centred. */
+  BOOL named = _style == GWPreviewStyleFull;
+  NSMutableArray *values = [NSMutableArray arrayWithObject:_item.kindDescription ?: @""];
   if (_count != nil) {
-    [lines addObject:_count];
+    [values addObject:_count];
   }
-  [lines addObject:_size ?: @""];
-  [lines addObject:GWDateText(_item.modificationDate, NO)];
+  [values addObject:_size ?: @""];
+  [values addObject:GWDateText(_item.modificationDate, NO)];
+  NSArray *titles = GWFactTitles(_count != nil);
+  NSMutableArray *lines = [NSMutableArray arrayWithObject:_item.displayName ?: @""];
+  [lines addObjectsFromArray:values];
   CGFloat text = lineHeight * [lines count] + 12 + _bottomRoom;
-  CGFloat side = floor(MIN(MIN(LargestIcon, NSWidth(bounds) - 24), NSHeight(bounds) - text - 24));
+  NSImage *icon = _picture == nil ? GWIconForItem(_item, LargestIcon) : nil;
+  CGFloat limit = _picture == nil ? GWIconDrawSide(icon, LargestIcon) : LargestIcon;
+  CGFloat side = floor(MIN(MIN(limit, NSWidth(bounds) - 24), NSHeight(bounds) - text - 24));
   side = MAX(side, 16);
   CGFloat top = MAX(12, floor((NSHeight(bounds) - side - text) / 2));
   NSRect box = NSMakeRect(floor((NSWidth(bounds) - side) / 2), top, side, side);
@@ -162,11 +188,26 @@ static NSFont *FactsFont(GWPreviewStyle style)
   CGFloat y = top + side + 12;
   for (NSUInteger i = 0; i < [lines count]; i++) {
     NSFont *lineFont = i == 0 ? [NSFont boldSystemFontOfSize:[font pointSize]] : font;
-    [[lines objectAtIndex:i] drawInRect:NSMakeRect(8, y, NSWidth(bounds) - 16, lineHeight)
-                         withAttributes:@{
-                           NSFontAttributeName : lineFont,
-                           NSParagraphStyleAttributeName : centred
-                         }];
+    NSRect row = NSMakeRect(8, y, NSWidth(bounds) - 16, lineHeight);
+    NSDictionary *attributes =
+        @{ NSFontAttributeName : lineFont, NSParagraphStyleAttributeName : centred };
+    if (i > 0 && named) {
+      CGFloat middle = NSMidX(bounds);
+      NSMutableParagraphStyle *right = [[NSMutableParagraphStyle alloc] init];
+      [right setAlignment:NSRightTextAlignment];
+      [[titles objectAtIndex:i - 1]
+              drawInRect:NSMakeRect(8, y, middle - 14, lineHeight)
+          withAttributes:@{
+            NSFontAttributeName : font,
+            NSForegroundColorAttributeName : [NSColor disabledControlTextColor],
+            NSParagraphStyleAttributeName : right
+          }];
+      NSMutableParagraphStyle *left = [[NSMutableParagraphStyle alloc] init];
+      [left setLineBreakMode:NSLineBreakByTruncatingTail];
+      row = NSMakeRect(middle + 6, y, NSWidth(bounds) - middle - 14, lineHeight);
+      attributes = @{ NSFontAttributeName : lineFont, NSParagraphStyleAttributeName : left };
+    }
+    [[lines objectAtIndex:i] drawInRect:row withAttributes:attributes];
     y += lineHeight;
   }
 }
