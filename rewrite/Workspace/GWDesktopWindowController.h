@@ -60,6 +60,10 @@ extern NSString *const GWDockThicknessKey;
  * (screen). */
 - (void)stackPutAwayByPressAt:(NSPoint)point window:(NSWindow *)window takesPointerIn:(NSRect)area;
 
+/* The view that takes drops on the desktop, for a drag the Dock's window
+ * hands on from beside its bar (S-DOCK-005). */
+- (NSView *)dropView;
+
 /* Ejects the volumes mounted at paths, as File > Eject does. */
 - (void)ejectPaths:(NSArray *)paths;
 

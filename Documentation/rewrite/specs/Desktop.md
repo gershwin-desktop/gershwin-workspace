@@ -649,7 +649,15 @@ not a separate process.
   beside it reach the windows and the desktop underneath.  While the pointer
   is on the Dock and magnification has armed, the whole room the magnified
   tiles grow into takes input.  The input shape is changed only when it
-  changes.  Cards: Q-B-0140.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (input shape; the click-through itself stays manual with xdotool).
+  changes.  A drag is offered to the window wherever in it the pointer is,
+  whatever its input shape, so the Dock hands a drag beside its bar at rest
+  (tiles keep their size under a drag, S-DOCK-039) to the desktop, at the
+  same point of the screen: a file dropped there lands on the desktop as it
+  would beside the window, and the desktop shows what it would show there
+  while the drag moves.  Cards: Q-B-0140.  Test: unit
+  `rewrite/Tests/Workspace/t_DockController.m` (input shape, the drag handed
+  on), contract `Contract/Shell/t_DesktopBesideDock.m` (a real click and a
+  real drop beside the bar).
 - **S-DOCK-006** The default `hidedock` (bool, default false), "Show Dock" in
   Workspace Preferences, hides the Dock window and its strut when true.  The
   desktop's usable area then takes no space for it.  Switching it is applied

@@ -156,13 +156,60 @@ static BOOL IsPlainFolder(NSString *path)
 - (void)dragEnded;
 - (NSDragOperation)dropOperation:(id<NSDraggingInfo>)info;
 - (BOOL)performDrop:(id<NSDraggingInfo>)info;
+- (NSView *)desktopViewForDrag:(id<NSDraggingInfo>)info;
+@end
+
+/* A drag over the Dock's window as the window of another view sees it: the
+ * same drag at the same point of the screen, in that window's coordinates.
+ * Everything else is asked of the drag itself. */
+@interface GWRelayedDrag : NSProxy
+- (instancetype)initWithDrag:(id<NSDraggingInfo>)drag from:(NSWindow *)from to:(NSWindow *)to;
+@end
+
+@implementation GWRelayedDrag {
+  id<NSDraggingInfo> _drag;
+  NSWindow *_window;
+  NSPoint _location;
+}
+
+- (instancetype)initWithDrag:(id<NSDraggingInfo>)drag from:(NSWindow *)from to:(NSWindow *)to
+{
+  _drag = drag;
+  _window = to;
+  _location = [to convertScreenToBase:[from convertBaseToScreen:[drag draggingLocation]]];
+  return self;
+}
+
+- (NSPoint)draggingLocation
+{
+  return _location;
+}
+
+- (NSWindow *)draggingDestinationWindow
+{
+  return _window;
+}
+
+- (NSMethodSignature *)methodSignatureForSelector:(SEL)selector
+{
+  return [(NSObject *)_drag methodSignatureForSelector:selector];
+}
+
+- (void)forwardInvocation:(NSInvocation *)invocation
+{
+  [invocation invokeWithTarget:_drag];
+}
+
 @end
 
 @interface GWDockView : NSView
 @property (nonatomic, weak) GWDockWindowController *controller;
 @end
 
-@implementation GWDockView
+@implementation GWDockView {
+  /* The desktop's view while a drag beside the bar is handed to it. */
+  NSView *_relayTarget;
+}
 
 - (instancetype)initWithFrame:(NSRect)frame
 {
@@ -221,18 +268,72 @@ static BOOL IsPlainFolder(NSString *path)
   }
 }
 
+/* Beside its bar the window is not there for the user (S-DOCK-005), but
+ * the toolkit offers a drag to a window wherever in it the pointer is; a
+ * drag there is the desktop's, handed on as the desktop would see it. */
+- (id<NSDraggingInfo>)relayed:(id<NSDraggingInfo>)info to:(NSView *)target
+{
+  return (id<NSDraggingInfo>)[[GWRelayedDrag alloc] initWithDrag:info
+                                                            from:[self window]
+                                                              to:[target window]];
+}
+
+/* The drag leaves whichever took it so far: the desktop or the Dock. */
+- (void)leaveDrag:(id<NSDraggingInfo>)info
+{
+  if (_relayTarget != nil) {
+    [_relayTarget draggingExited:[self relayed:info to:_relayTarget]];
+    _relayTarget = nil;
+  }
+  else {
+    [_controller dragEnded];
+  }
+}
+
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info
 {
+  _relayTarget = nil;
+  NSView *target = [_controller desktopViewForDrag:info];
+  if (target != nil) {
+    _relayTarget = target;
+    return [target draggingEntered:[self relayed:info to:target]];
+  }
   return GWAnswerForDrag(info, [_controller dropOperation:info]);
 }
 
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info
 {
+  NSView *target = [_controller desktopViewForDrag:info];
+  if (target != _relayTarget) {
+    [self leaveDrag:info];
+    if (target != nil) {
+      _relayTarget = target;
+      return [target draggingEntered:[self relayed:info to:target]];
+    }
+  }
+  if (target != nil) {
+    return [target draggingUpdated:[self relayed:info to:target]];
+  }
   return GWAnswerForDrag(info, [_controller dropOperation:info]);
 }
 
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)info
 {
+  NSView *target = [_controller desktopViewForDrag:info];
+  if (target != nil) {
+    _relayTarget = nil;
+    id<NSDraggingInfo> relayed = [self relayed:info to:target];
+    /* Asked as the toolkit asks a destination: the steps it implements. */
+    if ([target respondsToSelector:@selector(prepareForDragOperation:)] &&
+        ![target prepareForDragOperation:relayed]) {
+      return NO;
+    }
+    BOOL done = [target performDragOperation:relayed];
+    if (done && [target respondsToSelector:@selector(concludeDragOperation:)]) {
+      [target concludeDragOperation:relayed];
+    }
+    return done;
+  }
   BOOL done = [_controller performDrop:info];
   [_controller dragEnded];
   return done;
@@ -240,7 +341,7 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (void)draggingExited:(id<NSDraggingInfo>)info
 {
-  [_controller dragEnded];
+  [self leaveDrag:info];
 }
 
 @end
@@ -2847,6 +2948,18 @@ static BOOL IsPlainFolder(NSString *path)
   NSRect area = _armed ? frame : NSOffsetRect([self restBar], NSMinX(frame), NSMinY(frame));
   GWDesktopWindowController *desktop = [(GWAppDelegate *)[NSApp delegate] desktop];
   [desktop stackPutAwayByPressAt:point window:[self window] takesPointerIn:area];
+}
+
+/* A drag on the bar is the Dock's; beside it, where the window keeps room
+ * for magnification and the user sees the desktop, it is the desktop's
+ * (S-DOCK-005).  Tiles keep their size under a drag (S-DOCK-039), so the
+ * bar at rest is what the user sees. */
+- (NSView *)desktopViewForDrag:(id<NSDraggingInfo>)info
+{
+  if (NSPointInRect([info draggingLocation], [self restBar])) {
+    return nil;
+  }
+  return [[(GWAppDelegate *)[NSApp delegate] desktop] dropView];
 }
 
 #pragma mark - Spring-loading

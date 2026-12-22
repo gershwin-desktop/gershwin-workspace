@@ -869,6 +869,11 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   }
 }
 
+- (NSView *)dropView
+{
+  return _layout;
+}
+
 #pragma mark - Validation
 
 - (BOOL)validateAction:(SEL)action

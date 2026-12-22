@@ -402,6 +402,53 @@ static NSDictionary *Entry(NSString *name, NSString *path)
 }
 @end
 
+/* Stands in for the desktop's view that takes drops: records what it is
+ * asked and where the drag is in its window. */
+@interface DropRecorder : NSView
+@property (nonatomic) NSUInteger entered;
+@property (nonatomic) NSUInteger updated;
+@property (nonatomic) NSUInteger exited;
+@property (nonatomic) NSUInteger performed;
+@property (nonatomic) NSPoint location;
+@end
+@implementation DropRecorder
+@synthesize entered, updated, exited, performed, location;
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info
+{
+  entered++;
+  location = [info draggingLocation];
+  return NSDragOperationCopy;
+}
+- (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info
+{
+  updated++;
+  location = [info draggingLocation];
+  return NSDragOperationCopy;
+}
+- (void)draggingExited:(id<NSDraggingInfo>)info
+{
+  exited++;
+}
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)info
+{
+  performed++;
+  location = [info draggingLocation];
+  return YES;
+}
+@end
+
+/* Stands in for the application's delegate and its desktop. */
+@interface DesktopStandIn : NSObject
+@property (nonatomic, assign) NSView *dropView;
+@end
+@implementation DesktopStandIn
+@synthesize dropView;
+- (id)desktop
+{
+  return self;
+}
+@end
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -701,6 +748,54 @@ int main(void)
   PASS(NSEqualRects([[dock valueForKey:@"_inputRect"] rectValue], atRest),
        "and it goes back to the bar when the pointer is gone");
   END_SET("S-DOCK-005 Q-B-0140 the input shape of the Dock")
+
+  START_SET("S-DOCK-005 a drag beside the bar is the desktop's")
+  dock = MakeDock(@{@"dockposition" : @2});
+  [dock showDock];
+  NSView *dockView = [dock valueForKey:@"_view"];
+  bar = [dock restBar];
+  NSRect room = [dockView bounds];
+  NSPoint beside = NSMakePoint(NSMinX(room) + 2, NSMaxY(room) - 2);
+  if (NSPointInRect(beside, bar)) {
+    beside = NSMakePoint(NSMaxX(room) - 2, NSMinY(room) + 2);
+  }
+  NSWindow *deskWindow = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 800, 600)
+                                                     styleMask:NSBorderlessWindowMask
+                                                       backing:NSBackingStoreBuffered
+                                                         defer:YES];
+  DropRecorder *recorderView =
+      [[[DropRecorder alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)] autorelease];
+  [deskWindow setContentView:recorderView];
+  DesktopStandIn *standIn = [[DesktopStandIn new] autorelease];
+  standIn.dropView = recorderView;
+  [NSApp setDelegate:(id)standIn];
+  FakeDrag *beside1 = [[[FakeDrag alloc] init] autorelease];
+  beside1.board = [[[FakePasteboard alloc] init] autorelease];
+  beside1.board.paths = @[ docs ];
+  beside1.location = [dockView convertPoint:beside toView:nil];
+  NSPoint wanted =
+      [deskWindow convertScreenToBase:[[dock window] convertBaseToScreen:beside1.location]];
+  PASS(!NSPointInRect(beside, bar), "the window reaches beside the bar");
+  PASS([(id)dockView draggingEntered:(id<NSDraggingInfo>)beside1] == NSDragOperationCopy &&
+           recorderView.entered == 1 && NSEqualPoints(recorderView.location, wanted),
+       "a drag entering beside the bar enters the desktop, at its point there");
+  [(id)dockView draggingUpdated:(id<NSDraggingInfo>)beside1];
+  PASS(recorderView.updated == 1 && recorderView.entered == 1, "and moves over it there");
+  FakeDrag *onBar = [[[FakeDrag alloc] init] autorelease];
+  onBar.board = beside1.board;
+  onBar.location = [dockView convertPoint:CentreOf(dock, TileNamed(dock, @"Trash")) toView:nil];
+  PASS([(id)dockView draggingUpdated:(id<NSDraggingInfo>)onBar] == NSDragOperationMove &&
+           recorderView.exited == 1,
+       "onto the bar it leaves the desktop and the Dock answers");
+  [(id)dockView draggingUpdated:(id<NSDraggingInfo>)beside1];
+  PASS(recorderView.entered == 2 && [[dock valueForKey:@"_trashShowsEject"] boolValue] == NO,
+       "back beside the bar it enters the desktop again");
+  PASS([(id)dockView performDragOperation:(id<NSDraggingInfo>)beside1] &&
+           recorderView.performed == 1,
+       "a drop beside the bar is the desktop's");
+  [NSApp setDelegate:nil];
+  [deskWindow release];
+  END_SET("S-DOCK-005 a drag beside the bar is the desktop's")
 
   START_SET("S-DOCK-022 Q-B-0166 the launch process is recorded only when none is known")
   NSTask *first = [NSTask launchedTaskWithLaunchPath:@"/bin/sleep" arguments:@[ @"30" ]];
