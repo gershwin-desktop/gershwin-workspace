@@ -21,6 +21,9 @@ int main(int argc, const char *argv[])
     return GWAdministratorMain();
   }
   @autoreleasepool {
+    /* Before anything is started: a child gets the environment of the moment
+     * it is launched. */
+    [[GWSettings sharedSettings] exportScaleFactorToEnvironment];
     [NSApplication sharedApplication];
     /* (T-039) Before the Dock and the menu take it; 128 pixels stay sharp
      * at the largest magnified size (S-DOCK-048). */

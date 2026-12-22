@@ -56,6 +56,12 @@ typedef NS_ENUM(NSInteger, GWExtensionDisplayMode) {
 /* Dot-decimal whatever the locale (S-CORE-108). */
 @property (nonatomic, readonly) double scaleFactor;
 
+/* Sets GSScaleFactor in this process' environment to scaleFactor, dot-decimal
+ * whatever the locale, so every application and tool started from here (the
+ * workspace launch, the Run panel, Open in Terminal) inherits the desktop's
+ * scale instead of coming up at 1:1. */
+- (void)exportScaleFactorToEnvironment;
+
 /* iconsize: the icon size of a folder whose record has none, 16 to 512,
  * 48 when unset (Core.md 3.3, S-VIEW-349). */
 @property (nonatomic, readonly) double iconSize;

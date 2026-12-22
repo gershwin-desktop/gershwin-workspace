@@ -4,6 +4,8 @@
  */
 
 #import "GWSettings.h"
+#import <stdio.h>
+#import <stdlib.h>
 #import <unistd.h>
 
 NSString *const GWSettingsDidChangeNotification = @"GWSettingsDidChangeNotification";
@@ -231,6 +233,15 @@ static NSString *const MountNamesNotice = @"GSReservedMountNamesDidChangeNotific
   NSDecimalNumber *number = [NSDecimalNumber decimalNumberWithString:stored locale:nil];
   double value = [number doubleValue];
   return ([number isEqual:[NSDecimalNumber notANumber]] || value <= 0) ? 1.0 : value;
+}
+
+- (void)exportScaleFactorToEnvironment
+{
+  char text[32];
+  /* snprintf, not NSString: %g keeps 1.25 as 1.25 and a whole 2.0 as 2, and is
+   * locale-independent where a child parses the number with a plain strtod. */
+  snprintf(text, sizeof(text), "%g", self.scaleFactor);
+  setenv("GSScaleFactor", text, 1);
 }
 
 - (BOOL)showsPreviewForViewType:(NSString *)viewType

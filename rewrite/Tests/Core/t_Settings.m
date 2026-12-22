@@ -8,6 +8,8 @@
 #import "GWSettings.h"
 #import "Testing.h"
 #import <Foundation/Foundation.h>
+#include <stdlib.h>
+#include <string.h>
 
 @interface NoticeRecorder : NSObject
 @property (nonatomic, readonly) NSMutableArray *notices;
@@ -117,6 +119,13 @@ int main(void)
     PASS(settings.scaleFactor == 1.75, "the scale factor reads dot-decimal text")
     [defaults setObject:@"garbage" forKey:@"GSScaleFactor"];
     PASS(settings.scaleFactor == 1.0, "a bad scale reads as 1.0")
+    [defaults setObject:@"1.25" forKey:@"GSScaleFactor"];
+    [settings exportScaleFactorToEnvironment];
+    PASS(strcmp(getenv("GSScaleFactor"), "1.25") == 0,
+         "the scale factor is exported to the environment")
+    [defaults setObject:@"garbage" forKey:@"GSScaleFactor"];
+    [settings exportScaleFactorToEnvironment];
+    PASS(strcmp(getenv("GSScaleFactor"), "1") == 0, "a bad scale is exported as 1")
     [defaults setObject:@8 forKey:@"iconsize"];
     PASS(settings.iconSize == 16, "a small icon size is clamped up")
     [defaults setObject:@"1024" forKey:@"iconsize"];
