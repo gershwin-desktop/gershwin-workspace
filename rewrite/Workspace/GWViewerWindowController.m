@@ -161,8 +161,9 @@ static NSString *StoreStamp(NSString *folder)
                                       defer:NO];
   /* ARC owns the window; closing must not release it a second time. */
   [window setReleasedWhenClosed:NO];
-  /* Small enough that a stored size is never raised (S-VIEW-319). */
-  [window setMinSize:NSMakeSize(240, 160)];
+  /* Small enough that a stored size is never raised, a spatial window as
+   * narrow as its count line needs (S-VIEW-319). */
+  [window setMinSize:NSMakeSize(spatial ? 344 : 240, 160)];
   if (!spatial) {
     /* Before the frame: the toolbar takes its place inside the frame
      * only when it is there first (S-VIEW-347). */

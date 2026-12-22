@@ -1076,7 +1076,9 @@ is persisted; everything else is shared.
   its items.  Cards: Q-C-0091.  Test: Viewers/t_Keyboard.m.
 - **S-VIEW-319** Minimum size.  The minimum window size covers the toolbar,
   so a window restored from the store opens at the stored size, not larger.
-  Cards: Q-C-0089.  Test: Viewers/t_ViewStateStore.m.
+  A spatial window is at least 344 points wide.
+  Cards: Q-C-0089.  Test: Viewers/t_ViewStateStore.m,
+  Viewers/t_WindowParity.m (344).
 - **S-VIEW-320** The top one-point separator exists in spatial windows only,
   does not catch clicks, and stays pinned to the top on resize.  Cards:
   Q-C-0111.  `GWTopSeparator` (hit test nil, width-sizable, top margin
