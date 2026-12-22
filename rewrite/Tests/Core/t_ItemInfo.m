@@ -111,6 +111,21 @@ int main(void)
          "an unknown file with an execute bit is an Executable")
     END_SET("kinds of files")
 
+    START_SET("Q-A-0220 the most specific name pattern names the kind")
+    for (NSString *name in @[ @"a.tar.gz", @"b.gz", @"c.TAR.GZ", @"d.tgz", @"e.tar" ]) {
+      WriteFile(folder, name, 10);
+    }
+    NSString * (^kind)(NSString *) = ^(NSString *name) {
+      return [GWItemInfo infoForPath:[folder stringByAppendingPathComponent:name]].kindDescription;
+    };
+    PASS_EQUAL(kind(@"a.tar.gz"), @"Compressed Tar Archive",
+               "a.tar.gz matches the longer pattern, not only its last extension")
+    PASS_EQUAL(kind(@"b.gz"), @"Gzip Archive", "a plain .gz is a Gzip Archive")
+    PASS_EQUAL(kind(@"c.TAR.GZ"), @"Compressed Tar Archive", "in either case")
+    PASS_EQUAL(kind(@"d.tgz"), @"Compressed Tar Archive", "the short form is the same kind")
+    PASS_EQUAL(kind(@"e.tar"), @"Tar Archive", "a plain tar is a Tar Archive")
+    END_SET("Q-A-0220 the most specific name pattern names the kind")
+
     START_SET("the Finder flags word")
     unsigned char raw[32] = { 0 };
     raw[8] = 0x84;

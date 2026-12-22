@@ -209,31 +209,62 @@ static void (^LauncherDecorator)(GWItem *);
   return [NSString stringWithFormat:@"%u", (unsigned)_stat.st_uid];
 }
 
-/* What a file's name says it is, by extension. */
-static NSString *KindOfExtension(NSString *extension)
+/* What a file's name says it is.  The table holds name patterns, so a kind
+ * can belong to a run of extensions ("*.tar.gz"); the patterns are tried
+ * longest first, so the first match is the most specific and "a.tar.gz" is
+ * not taken for a plain gzip file (Q-A-0220).  Sorted once, not per item. */
+static NSString *KindOfName(NSString *name)
 {
   static NSDictionary *kinds;
+  static NSArray *patterns;
   if (kinds == nil) {
     kinds = @{
-      @"txt" : @"Plain Text Document",
-      @"png" : @"PNG Image",
-      @"jpg" : @"JPEG Image",
-      @"jpeg" : @"JPEG Image",
-      @"gif" : @"GIF Image",
-      @"bmp" : @"BMP Image",
-      @"ico" : @"Icon Image",
-      @"iso" : @"Disk Image",
-      @"avi" : @"AVI Movie",
-      @"flac" : @"FLAC Audio",
-      @"c" : @"C Source",
-      @"h" : @"C Header",
-      @"js" : @"JavaScript Source",
-      @"json" : @"JSON Document",
-      @"css" : @"CSS Stylesheet",
-      @"html" : @"HTML Document"
+      @"*.txt" : @"Plain Text Document",
+      @"*.png" : @"PNG Image",
+      @"*.jpg" : @"JPEG Image",
+      @"*.jpeg" : @"JPEG Image",
+      @"*.gif" : @"GIF Image",
+      @"*.bmp" : @"BMP Image",
+      @"*.ico" : @"Icon Image",
+      @"*.iso" : @"Disk Image",
+      @"*.avi" : @"AVI Movie",
+      @"*.flac" : @"FLAC Audio",
+      @"*.c" : @"C Source",
+      @"*.h" : @"C Header",
+      @"*.js" : @"JavaScript Source",
+      @"*.json" : @"JSON Document",
+      @"*.css" : @"CSS Stylesheet",
+      @"*.html" : @"HTML Document",
+      @"*.zip" : @"ZIP Archive",
+      @"*.tar" : @"Tar Archive",
+      @"*.gz" : @"Gzip Archive",
+      @"*.bz2" : @"Bzip2 Archive",
+      @"*.xz" : @"XZ Archive",
+      @"*.tar.gz" : @"Compressed Tar Archive",
+      @"*.tar.bz2" : @"Compressed Tar Archive",
+      @"*.tar.xz" : @"Compressed Tar Archive",
+      @"*.tgz" : @"Compressed Tar Archive",
+      @"*.tbz2" : @"Compressed Tar Archive",
+      @"*.txz" : @"Compressed Tar Archive"
     };
+    patterns =
+        [[kinds allKeys] sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+          if ([a length] != [b length]) {
+            return [a length] > [b length] ? NSOrderedAscending : NSOrderedDescending;
+          }
+          return [a compare:b];
+        }];
   }
-  return [kinds objectForKey:[extension lowercaseString]];
+  NSString *lower = [name lowercaseString];
+  for (NSString *pattern in patterns) {
+    /* Every pattern is "*" and a suffix; the star matches at least one
+     * character, so a file named ".txt" has no kind by its name. */
+    NSString *suffix = [pattern substringFromIndex:1];
+    if ([lower length] > [suffix length] && [lower hasSuffix:suffix]) {
+      return [kinds objectForKey:pattern];
+    }
+  }
+  return nil;
 }
 
 - (NSString *)kindDescription
@@ -247,7 +278,7 @@ static NSString *KindOfExtension(NSString *extension)
     case GWItemKindSymbolicLink:
       return [bundle localizedStringForKey:@"symbolic link" value:@"symbolic link" table:nil];
     case GWItemKindFile: {
-      NSString *known = KindOfExtension([_name pathExtension]);
+      NSString *known = KindOfName(_name);
       if (known != nil) {
         return [bundle localizedStringForKey:known value:known table:nil];
       }
