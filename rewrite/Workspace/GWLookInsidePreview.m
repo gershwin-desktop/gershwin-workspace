@@ -583,9 +583,10 @@ static NSScrollView *TextScroller(NSRect frame, NSTextView **textView)
 @end
 
 /* The compact style: the first page of a document (S-LOOK-203), upright,
- * letter shaped, framed and shadowed.  The text is set at 9 points of a
- * letter page and drawn at twice the size into a picture shown at half,
- * because a text view drawn scaled down piles its glyphs. */
+ * letter shaped, framed and shadowed.  The text is set in the system font
+ * at a size that keeps a page of a preview column readable (about 4.6
+ * points on a page 128 points wide), drawn at the size shown: a picture
+ * drawn smaller than it was made blurs the glyphs into a smudge. */
 @interface GWTextPageView : NSView
 - (instancetype)initWithFrame:(NSRect)frame text:(NSString *)text;
 @end
@@ -622,19 +623,28 @@ static NSScrollView *TextScroller(NSRect frame, NSTextView **textView)
 
 - (NSImage *)renderPage:(NSSize)size
 {
-  /* Twice the size shown; a letter page is 612 points wide. */
-  NSSize big = NSMakeSize(size.width * 2, size.height * 2);
-  CGFloat scale = big.width / 612.0;
-  NSImage *image = [[NSImage alloc] initWithSize:big];
+  NSImage *image = [[NSImage alloc] initWithSize:size];
   [image lockFocus];
   [[NSColor whiteColor] set];
-  NSRectFill(NSMakeRect(0, 0, big.width, big.height));
-  CGFloat margin = 54 * scale;
+  NSRectFill(NSMakeRect(0, 0, size.width, size.height));
+  /* Margins and type in proportion to the page, as a printed page shows them. */
+  CGFloat left = round(size.width * 0.07);
+  CGFloat top = round(size.height * 0.066);
   NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
   [style setLineBreakMode:NSLineBreakByWordWrapping];
-  [_text drawInRect:NSMakeRect(margin, margin, big.width - 2 * margin, big.height - 2 * margin)
+  /* A line pitch of the type size, not of the font's own metrics, keeps the
+   * lines apart whichever font the machine has. */
+  CGFloat points = size.width * 0.036;
+  NSFont *type = [NSFont systemFontOfSize:points];
+  /* A fallback system font can come back at its own size, not the one asked. */
+  if (fabs([type pointSize] - points) > 0.5) {
+    type = [NSFont fontWithName:[type fontName] size:points] ?: type;
+  }
+  [style setMinimumLineHeight:ceil([type pointSize] * 1.4)];
+  [style setMaximumLineHeight:ceil([type pointSize] * 1.4)];
+  [_text drawInRect:NSMakeRect(left, left, size.width - 2 * left, size.height - top - left)
       withAttributes:@{
-        NSFontAttributeName : [NSFont userFixedPitchFontOfSize:9 * scale],
+        NSFontAttributeName : type,
         NSParagraphStyleAttributeName : style,
         NSForegroundColorAttributeName : [NSColor blackColor]
       }];
@@ -648,8 +658,7 @@ static NSScrollView *TextScroller(NSRect frame, NSTextView **textView)
   if (NSWidth(page) < 8 || NSHeight(page) < 8) {
     return;
   }
-  if (_page == nil ||
-      !NSEqualSizes([_page size], NSMakeSize(NSWidth(page) * 2, NSHeight(page) * 2))) {
+  if (_page == nil || !NSEqualSizes([_page size], page.size)) {
     _page = [self renderPage:page.size];
   }
   [[NSColor colorWithCalibratedWhite:0 alpha:0.25] set];

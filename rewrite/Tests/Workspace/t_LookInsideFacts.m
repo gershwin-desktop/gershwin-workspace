@@ -5,7 +5,8 @@
 
 /* The facts a folder's preview shows (S-LOOK-106, S-LOOK-010): the count
  * leaves out names a folder window hides, and the size added up on a
- * worker thread is dropped when the view has gone. */
+ * worker thread is dropped when the view has gone.  The page of a text
+ * file in the preview column and pane can be read (S-LOOK-202). */
 
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWLookInsidePreview.h"
@@ -17,6 +18,11 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
 {
   return nil;
 }
+
+/* The page inside a text file's compact preview, in its view. */
+@interface NSView (TextPage)
+- (NSRect)pageRect;
+@end
 
 static id FieldOf(id object, const char *name)
 {
@@ -78,6 +84,75 @@ int main(void)
   }
   PASS(![FieldOf(shown, "_size") isEqual:@"--"], "a view that stays gets the size from the worker");
   END_SET("Q-C-0208 a folder size that arrives late is dropped")
+
+  START_SET("S-LOOK-202 the page of a text file shows its lines apart")
+  NSString *note = [root stringByAppendingPathComponent:@"note.txt"];
+  /* No letter reaches below the line, so lines stay apart in any font. */
+  [@"hello world\nThe cat ate the bread on the mat\nLast line of the file\n"
+      writeToFile:note
+       atomically:NO
+         encoding:NSUTF8StringEncoding
+            error:NULL];
+  /* The picture area of a column 205 points wide. */
+  NSRect area = NSMakeRect(0, 0, 204, 189);
+  NSView *page = [GWLookInsidePreview viewForPath:note frame:area style:GWPreviewStyleCompact];
+  NSWindow *host = [[NSWindow alloc] initWithContentRect:area
+                                               styleMask:NSBorderlessWindowMask
+                                                 backing:NSBackingStoreBuffered
+                                                   defer:NO];
+  [[host contentView] addSubview:page];
+  [page lockFocus];
+  [[NSColor whiteColor] set];
+  NSRectFill([page bounds]);
+  [page drawRect:[page bounds]];
+  NSBitmapImageRep *rep =
+      [[[NSBitmapImageRep alloc] initWithFocusedViewRect:[page bounds]] autorelease];
+  [page unlockFocus];
+  /* Only the inside of the page, not its frame and shadow; ink is what is
+   * at least half as dark as the darkest of it, whatever font and
+   * smoothing the machine draws with. */
+  NSRect sheet = NSInsetRect([(id)page pageRect], 2, 2);
+  NSInteger width = [rep pixelsWide], height = [rep pixelsHigh];
+  CGFloat *light = calloc(width * height, sizeof(CGFloat));
+  CGFloat darkest = 1;
+  for (NSInteger y = NSMinY(sheet); y < NSMaxY(sheet) && y < height; y++) {
+    for (NSInteger x = NSMinX(sheet); x < NSMaxX(sheet) && x < width; x++) {
+      NSColor *c = [[rep colorAtX:x y:y] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+      light[y * width + x] = ([c redComponent] + [c greenComponent] + [c blueComponent]) / 3;
+      darkest = MIN(darkest, light[y * width + x]);
+    }
+  }
+  CGFloat inkBelow = (darkest + 1) / 2;
+  NSInteger left = NSIntegerMax, right = -1, bands = 0, lastInk = -10;
+  NSMutableString *rows = [NSMutableString string];
+  for (NSInteger y = NSMinY(sheet); y < NSMaxY(sheet) && y < height; y++) {
+    BOOL ink = NO;
+    for (NSInteger x = NSMinX(sheet); x < NSMaxX(sheet) && x < width; x++) {
+      if (light[y * width + x] < inkBelow) {
+        ink = YES;
+        left = MIN(left, x);
+        right = MAX(right, x);
+      }
+    }
+    if (ink) {
+      [rows appendFormat:@" %ld", (long)y];
+      if (y > lastInk + 1) {
+        bands++;
+      }
+      lastInk = y;
+    }
+  }
+  free(light);
+  NSLog(@"text page %@: darkest %.2f, ink x %ld to %ld, rows%@", NSStringFromRect(sheet),
+        (double)darkest, (long)left, (long)right, rows);
+  PASS(darkest < 0.5, "the text is drawn dark on the page (darkest %.2f)", (double)darkest);
+  PASS(right - left >= NSWidth(sheet) * 0.45 && right - left < NSWidth(sheet),
+       "the longest line is set large enough to read: %ld points of a %g point page",
+       (long)(right - left), (double)NSWidth(sheet));
+  PASS(bands == 3, "the three lines stand apart (%ld bands of ink)", (long)bands);
+  [page removeFromSuperview];
+  [host release];
+  END_SET("S-LOOK-202 the page of a text file shows its lines apart")
 
   [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
   [pool release];
