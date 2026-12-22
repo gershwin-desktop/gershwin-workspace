@@ -135,7 +135,8 @@ for discovery: the window opens at once and fills as servers are found.
 ## 1.3 Connect to Server (2xx)
 
 - **S-NET-201** Go > Connect to Server... (Command-K) opens a panel with the
-  server address, a menu of recent servers (the last ten connected, newest
+  server address (the newest recent server, or `sftp://` when there is none,
+  as the old application suggests it), a menu of recent servers (the last ten connected, newest
   first) and the buttons Cancel and Connect.  Return connects, Escape
   cancels.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_NetworkConnect.m`
   (recent list, buttons and their keys; pressing the keys is not simulated).

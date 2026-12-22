@@ -141,7 +141,9 @@ static NSTextField *Caption(NSRect frame, NSString *text)
   GWRecentServerTarget *target = [[GWRecentServerTarget alloc] init];
   NSArray *servers = [self recentServers];
 
-  [field setStringValue:text ?: [servers firstObject] ?: @""];
+  /* With nothing to offer yet the field holds the usual scheme, so only
+   * the host is left to type. */
+  [field setStringValue:text ?: [servers firstObject] ?: @"sftp://"];
   [recent addItemWithTitle:@"Recent Servers"];
   for (NSString *url in servers) {
     [recent addItemWithTitle:url];

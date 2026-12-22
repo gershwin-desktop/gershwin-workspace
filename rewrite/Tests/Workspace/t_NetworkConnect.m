@@ -179,6 +179,15 @@ int main(void)
   }
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
   [defaults removeObjectForKey:@"GWRecentServers"];
+  /* With no server connected yet the field starts with the scheme the old
+   * application suggested, so the user only types the host. */
+  __block NSString *first = nil;
+  WithDriver(NO, nil, ^{
+    first = [commands performSelector:NSSelectorFromString(@"askForAddressStartingWith:")
+                           withObject:nil];
+  });
+  PASS_EQUAL(first, @"sftp://", "with no recent server the address starts as sftp://");
+  [Seen removeAllObjects];
   SEL remember = NSSelectorFromString(@"rememberServer:");
   for (int i = 0; i < 12; i++) {
     NSString *text = [NSString stringWithFormat:@"smb://host%d/share", i];
