@@ -148,6 +148,12 @@ int main(int argc, char **argv)
   if (argc == 2 && strcmp(argv[1], "--ready-then-ask-unknown-kind") == 0) {
     return AskAboutUnknownKind();
   }
+  if (argc == 2 && strcmp(argv[1], "--ready-then-name-requester") == 0) {
+    GWPrivilegedWriteAll(STDOUT_FILENO, GWPrivilegedEncodeMessage(@[ GWPrivilegedReady ]));
+    const char *requester = getenv("ASKPASS_REQUESTER");
+    fprintf(stderr, "asked by %s\n", requester != NULL ? requester : "nobody");
+    return 2;
+  }
   if (argc == 2 && strncmp(argv[1], "--ready-then-", 13) == 0) {
     return ReadyThenGone(strcmp(argv[1], "--ready-then-fail") == 0);
   }
@@ -251,6 +257,17 @@ int main(int argc, char **argv)
   PASS(op.state == GWOperationStateDone && [op.skippedPaths count] == 1,
        "a caller that cannot ask runs it as the user")
   END_SET("the question (S-OPS-012)")
+
+  START_SET("who the password window names")
+  NSArray *named = [command arrayByAddingObject:@"--ready-then-name-requester"];
+  NSError *failure = nil;
+  setenv("ASKPASS_REQUESTER", "Workspace", 1);
+  GWRunAsAdministrator(named, Req(GWOperationKindCopy, src, dst, @[ @"a.txt" ]), queue.trash.path,
+                       nil, &failure);
+  unsetenv("ASKPASS_REQUESTER");
+  PASS([[failure localizedDescription] rangeOfString:@"asked by Workspace"].length > 0,
+       "the elevation is told who asks (%s)", [[failure localizedDescription] UTF8String])
+  END_SET("who the password window names")
 
   START_SET("the run on the other side")
   op = RunAs(queue, Req(GWOperationKindCopy, src, dst, @[ @"a.txt", @"f" ]), delegate);

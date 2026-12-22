@@ -528,8 +528,9 @@ static pid_t Spawn(NSArray *command, int *input, int *output, int *errors)
     arguments[i] = strdup([[command objectAtIndex:i] fileSystemRepresentation]);
   }
   /* What the password prompt needs to appear, nothing more. */
-  const char *kept[] = { "DISPLAY", "XAUTHORITY", "SUDO_ASKPASS", "HOME", "LANG" };
-  char *environment[7];
+  const char *kept[] = { "DISPLAY",           "XAUTHORITY", "SUDO_ASKPASS",
+                         "ASKPASS_REQUESTER", "HOME",       "LANG" };
+  char *environment[sizeof(kept) / sizeof(kept[0]) + 2];
   int used = 0;
   environment[used++] = strdup("PATH=/usr/bin:/bin:/usr/sbin:/sbin");
   for (size_t i = 0; i < sizeof(kept) / sizeof(kept[0]); i++) {

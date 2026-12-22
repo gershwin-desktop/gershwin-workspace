@@ -21,6 +21,8 @@ int main(int argc, const char *argv[])
     return GWAdministratorMain();
   }
   @autoreleasepool {
+    /* The password window of every elevation (sudo -A) says who asks. */
+    setenv("ASKPASS_REQUESTER", "Workspace", 1);
     /* Before anything is started: a child gets the environment of the moment
      * it is launched. */
     [[GWSettings sharedSettings] exportScaleFactorToEnvironment];
