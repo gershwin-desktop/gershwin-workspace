@@ -17,6 +17,9 @@
 @protocol GWToolbarValidator <NSObject>
 - (BOOL)validateToolbarAction:(SEL)action;
 - (void)searchFieldChanged:(NSString *)text;
+/* Escape in the search field or its cancel button: the field empties,
+ * which leaves a plain text search (S-SRCH-002). */
+- (void)searchFieldCancelled;
 @end
 
 /* The toolbar of a browsing window: one identifier for all of them, so a

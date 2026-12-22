@@ -53,6 +53,43 @@ static NSImage *ToolbarImage(NSString *name)
 }
 @end
 
+/* The cancel button of GNUstep's search field sees no click while the
+ * field editor, which reaches across it, is up, and its own tracking sends
+ * no action in the toolbar; the field answers a press on it itself. */
+@interface GWToolbarSearchField : NSSearchField
+@end
+@implementation GWToolbarSearchField
+- (BOOL)pointIsOnCancelButton:(NSPoint)point
+{
+  /* Read from the editor while there is one, so a pointer passing by
+   * does not end the typing. */
+  NSText *editor = [self currentEditor];
+  NSString *text = editor != nil ? [editor string] : [[self cell] stringValue];
+  return [text length] > 0 &&
+         NSPointInRect(point, [[self cell] cancelButtonRectForBounds:[self bounds]]);
+}
+
+- (NSView *)hitTest:(NSPoint)point
+{
+  NSView *hit = [super hitTest:point];
+  if (hit != nil && [self pointIsOnCancelButton:[self convertPoint:point
+                                                          fromView:[self superview]]]) {
+    return self;
+  }
+  return hit;
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+  if ([self pointIsOnCancelButton:[self convertPoint:[event locationInWindow] fromView:nil]]) {
+    NSButtonCell *cancel = [[self cell] cancelButtonCell];
+    [NSApp sendAction:[cancel action] to:[cancel target] from:self];
+    return;
+  }
+  [super mouseDown:event];
+}
+@end
+
 @interface GWToolbarButton : NSButton
 @property (nonatomic) BOOL opensOnPress;
 @end
@@ -137,6 +174,10 @@ NSArray *GWToolbarAllowedIdentifiers(void)
     NSToolbarFlexibleSpaceItemIdentifier
   ];
 }
+
+/* The delegate of its search field, for Escape. */
+@interface GWToolbar () <NSTextFieldDelegate>
+@end
 
 @implementation GWToolbar {
   NSToolbar *_toolbar;
@@ -223,13 +264,19 @@ NSArray *GWToolbarAllowedIdentifiers(void)
     }
   }
   else if ([identifier isEqual:SearchItem]) {
-    NSSearchField *search = [[NSSearchField alloc]
+    NSSearchField *search = [[GWToolbarSearchField alloc]
         initWithFrame:NSMakeRect(0, 0, GWToolbarSearchMaxWidth, ToolbarControlHeight)];
     [[search cell] setPlaceholderString:@"Search"];
     /* The cell sends its action on every key; the window pauses before
      * searching (Q-C-0171). */
     [search setTarget:self];
     [search setAction:@selector(searchFieldChanged:)];
+    [search setDelegate:self];
+    /* The toolkit's cancel button empties only the cell, and the text still
+     * being edited comes back when the field is read. */
+    NSButtonCell *cancel = [[search cell] cancelButtonCell];
+    [cancel setTarget:self];
+    [cancel setAction:@selector(cancelSearch:)];
     view = search;
     label = @"Search";
   }
@@ -286,6 +333,25 @@ NSArray *GWToolbarAllowedIdentifiers(void)
 {
   /* The text is read from the field itself (S-VIEW-311). */
   [_validator searchFieldChanged:[[self searchField] stringValue]];
+}
+
+- (void)cancelSearch:(id)sender
+{
+  [_validator searchFieldCancelled];
+}
+
+/* The text system names Escape cancelOperation: or, by GNUstep's default
+ * bindings, complete:; the search field offers no completion. */
+- (BOOL)control:(NSControl *)control
+               textView:(NSTextView *)textView
+    doCommandBySelector:(SEL)command
+{
+  if (control != [self searchField] || !(sel_isEqual(command, @selector(cancelOperation:)) ||
+                                         sel_isEqual(command, @selector(complete:)))) {
+    return NO;
+  }
+  [_validator searchFieldCancelled];
+  return YES;
 }
 
 #pragma mark Items
