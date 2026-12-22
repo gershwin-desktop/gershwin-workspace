@@ -488,7 +488,9 @@ static BOOL IsPreferenceFile(NSString *path)
   }
   if (!GWNameIsUsable(name)) {
     if (error != NULL) {
-      *error = [NSString stringWithFormat:@"The name %@ cannot be used.", Quoted(name)];
+      *error = [NSString stringWithFormat:@"The name %@ can't be used.\nTry using a name with "
+                                          @"fewer characters or no punctuation marks.",
+                                          Quoted(name)];
     }
     return NO;
   }
@@ -500,7 +502,9 @@ static BOOL IsPreferenceFile(NSString *path)
    * systems; only another item makes it taken. */
   if (Exists(target) && [[path lowercaseString] isEqual:[target lowercaseString]] == NO) {
     if (error != NULL) {
-      *error = [NSString stringWithFormat:@"The name %@ is already taken.", Quoted(name)];
+      *error = [NSString
+          stringWithFormat:@"The name %@ is already taken. Please choose a different name.",
+                           Quoted(name)];
     }
     return NO;
   }

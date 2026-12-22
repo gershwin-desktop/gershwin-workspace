@@ -597,8 +597,15 @@ Test: contract `Keys/t_KeyRules.m` (Duplicate).
 **S-CORE-080** A new name is refused with a message when it is empty, is "." or
 "..", is longer than 255 bytes in UTF-8, or contains a slash, a colon or a control
 character.  A name that is the same as another item in the folder is refused with
-a message naming it; the same name as the old one is not a change.
-Cards: Q-A-0199.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m` (`GWNameIsUsable`).
+a message naming it; the same name as the old one is not a change.  The message
+is an alert with only an OK button.  A taken name: the title "The name "y.txt" is
+already taken. Please choose a different name.", no text.  A name that cannot be
+used: the title "The name "a/b.txt" can't be used." with the text "Try using a name
+with fewer characters or no punctuation marks.".  After OK the name editor is gone
+and the item keeps its old name, selected.  An empty name raises no alert in the
+old application, which leaves the name as it was; here the empty name still gets
+its message, since the rule above says so.
+Cards: Q-A-0199.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m` (`GWNameIsUsable`), `rewrite/Tests/Workspace/t_OperationWords.m` (the wording); contract `Items/t_FileAlerts.m`.
 
 **S-CORE-081** A new name that starts with a dot when the old one did not asks for
 confirmation, saying the item will be hidden.  Changing or removing the extension

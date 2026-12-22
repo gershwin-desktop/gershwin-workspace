@@ -659,7 +659,15 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 - (void)reportRenameRefusal:(NSString *)text
 {
-  NSRunAlertPanel(@"Rename", @"%@", @"OK", nil, nil, text);
+  /* As in the old application the sentence is the alert's title; advice after a
+   * newline is its text (S-CORE-080). */
+  NSRange split = [text rangeOfString:@"\n"];
+  if (split.location == NSNotFound) {
+    NSRunAlertPanel(text, @"", @"OK", nil, nil);
+    return;
+  }
+  NSRunAlertPanel([text substringToIndex:split.location], @"%@", @"OK", nil, nil,
+                  [text substringFromIndex:NSMaxRange(split)]);
 }
 
 - (void)renamePath:(NSString *)path toName:(NSString *)name

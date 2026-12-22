@@ -63,7 +63,8 @@
 /* "New Folder", numbered from 2 when taken ("New Folder 2"); done gets the new path. */
 + (NSString *)freeNewFolderNameIn:(NSString *)folder;
 - (void)newFolderIn:(NSString *)folder completion:(void (^)(NSString *path))done;
-/* NO and the reason when the name cannot be used (S-CORE-080). */
+/* NO and the reason when the name cannot be used (S-CORE-080): a headline, and
+ * after a newline the advice, when there is one. */
 - (BOOL)renamePath:(NSString *)path toName:(NSString *)name error:(NSString **)error;
 
 /* Edit > Undo and Redo (S-OPS-501). */

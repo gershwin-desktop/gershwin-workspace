@@ -141,6 +141,22 @@ int main(void)
   PASS_EQUAL([GWOperations freeNewFolderNameIn:fresh], @"New Folder", "a freed name is used again")
   END_SET("S-OPS-114 the name of a new folder")
 
+  START_SET("S-CORE-080 the refusals of a new name")
+  [@"1" writeToFile:P(fresh, @"x.txt") atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+  [@"1" writeToFile:P(fresh, @"y.txt") atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+  NSString *told = nil;
+  PASS(![ops renamePath:P(fresh, @"x.txt") toName:@"y.txt" error:&told], "a taken name is refused")
+  PASS_EQUAL(told, @"The name " Q("y.txt") @" is already taken. Please choose a different name.",
+             "with one sentence naming it")
+  told = nil;
+  PASS(![ops renamePath:P(fresh, @"x.txt") toName:@"a/b.txt" error:&told], "a slash is refused")
+  PASS_EQUAL(
+      told,
+      @"The name " Q("a/b.txt") @" can't be used.\nTry using a name with fewer characters or no "
+                                @"punctuation marks.",
+      "with the headline and the advice")
+  END_SET("S-CORE-080 the refusals of a new name")
+
   START_SET("S-OPS-501 the undo menu titles")
   for (NSString *name in @[ @"x", @"y", @"z", @"w", @"v" ]) {
     [@"1" writeToFile:P(a, name) atomically:NO encoding:NSUTF8StringEncoding error:NULL];
