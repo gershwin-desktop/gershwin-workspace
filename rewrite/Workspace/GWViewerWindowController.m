@@ -2376,6 +2376,7 @@ static NSDictionary *SortKeyNames(void)
     return;
   }
   _closing = YES;
+  [_toolbar endCustomizing];
   /* While still mapped (S-VIEW-338). */
   [GWViewerEffects closeWindow:[self window] intoScreenRect:[self closeTarget]];
   [_effects stop];

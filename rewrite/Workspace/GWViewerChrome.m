@@ -140,6 +140,8 @@ NSArray *GWToolbarAllowedIdentifiers(void)
 
 @implementation GWToolbar {
   NSToolbar *_toolbar;
+  /* The toolkit's palette window while it customizes this toolbar. */
+  NSWindow *_palette;
 }
 
 - (instancetype)init
@@ -335,9 +337,46 @@ NSArray *GWToolbarAllowedIdentifiers(void)
 
 - (void)customize
 {
-  if (![self isCustomizing]) {
-    [_toolbar runCustomizationPalette:nil];
+  if ([self isCustomizing]) {
+    return;
   }
+  /* The toolkit hands out no reference to its palette; it is the window
+   * that opening it adds. */
+  NSArray *before = [NSApp windows];
+  [_toolbar runCustomizationPalette:nil];
+  for (NSWindow *window in [NSApp windows]) {
+    if (![before containsObject:window] && [window isVisible]) {
+      _palette = window;
+    }
+  }
+  if (_palette != nil) {
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(paletteWillClose:)
+                                                 name:NSWindowWillCloseNotification
+                                               object:_palette];
+  }
+}
+
+- (void)paletteWillClose:(NSNotification *)note
+{
+  [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                  name:NSWindowWillCloseNotification
+                                                object:_palette];
+  _palette = nil;
+}
+
+- (void)endCustomizing
+{
+  /* The palette keeps an unretained pointer to the toolbar and, when it
+   * closes, tells that toolbar so; closed after the toolbar is freed, it
+   * writes into freed memory and the application dies. */
+  [_palette close];
+}
+
+/* The toolbar is freed with this object, whatever freed the window. */
+- (void)dealloc
+{
+  [self endCustomizing];
 }
 
 - (void)selectViewAction:(SEL)action

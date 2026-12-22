@@ -55,6 +55,8 @@ extern NSString *const GWToolbarBackForwardLabel;
 /* The palette of View > Customize Toolbar... */
 - (BOOL)isCustomizing;
 - (void)customize;
+/* Closes the palette; the window whose toolbar it customizes is going. */
+- (void)endCustomizing;
 @end
 
 /* The sidebar takes the whole height of the content at the left (sidebarWidth
