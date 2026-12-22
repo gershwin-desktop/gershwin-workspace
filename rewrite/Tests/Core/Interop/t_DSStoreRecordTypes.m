@@ -20,7 +20,9 @@ static int failures = 0;
 int main(void)
 {
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
-    NSString *outPath = @"/tmp/rttest.DS_Store";
+    NSString *outPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
+        [NSString stringWithFormat: @"rttest-%d.DS_Store",
+                  [[NSProcessInfo processInfo] processIdentifier]]];
     [[NSFileManager defaultManager] removeFileAtPath:outPath handler:nil];
 
     DSStore *store = [DSStore createStoreAtPath:outPath withEntries:nil];
@@ -135,7 +137,9 @@ int main(void)
     /* Background image and background color are mutually exclusive (both use
      * the BKGD code), so the image path is verified in its own store. */
     {
-        NSString *p2 = @"/tmp/rttest_img.DS_Store";
+        NSString *p2 = [NSTemporaryDirectory() stringByAppendingPathComponent:
+        [NSString stringWithFormat: @"rttest_img-%d.DS_Store",
+                  [[NSProcessInfo processInfo] processIdentifier]]];
         [[NSFileManager defaultManager] removeFileAtPath:p2 handler:nil];
         DSStore *s2 = [DSStore createStoreAtPath:p2 withEntries:nil];
         [s2 setBackgroundImagePathForDirectory:@"/tmp/background.png"];

@@ -34,7 +34,9 @@ int main(void)
 {
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
 
-    NSString *outPath = @"/tmp/wtest.DS_Store";
+    NSString *outPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
+        [NSString stringWithFormat: @"wtest-%d.DS_Store",
+                  [[NSProcessInfo processInfo] processIdentifier]]];
     [[NSFileManager defaultManager] removeFileAtPath:outPath handler:nil];
 
     NSArray *entries = [NSArray arrayWithObjects:
@@ -65,6 +67,7 @@ int main(void)
     DSStoreEntry *e = [re entryForFilename:@"e.txt" code:@"vstl"];
     CHECK(e != nil, "e.txt vstl present after round-trip");
 
+    [[NSFileManager defaultManager] removeFileAtPath:outPath handler:nil];
     printf(failures ? "\nWRITER TEST FAILED (%d)\n" : "\nWRITER TEST PASSED\n", failures);
     [pool release];
     return failures ? 1 : 0;

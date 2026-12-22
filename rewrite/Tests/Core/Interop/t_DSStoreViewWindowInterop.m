@@ -30,7 +30,9 @@ static NSString *fixture(NSString *name)
 int main(void)
 {
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
-    NSString *outPath = @"/tmp/vwtest.DS_Store";
+    NSString *outPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
+        [NSString stringWithFormat: @"vwtest-%d.DS_Store",
+                  [[NSProcessInfo processInfo] processIdentifier]]];
     [[NSFileManager defaultManager] removeFileAtPath:outPath handler:nil];
 
     DSStore *store = [DSStore createStoreAtPath:outPath withEntries:nil];

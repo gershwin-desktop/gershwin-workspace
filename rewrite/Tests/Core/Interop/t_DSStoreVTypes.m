@@ -18,7 +18,9 @@ static int failures = 0;
 int main(void)
 {
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
-    NSString *outPath = @"/tmp/vttest.DS_Store";
+    NSString *outPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
+        [NSString stringWithFormat: @"vttest-%d.DS_Store",
+                  [[NSProcessInfo processInfo] processIdentifier]]];
     [[NSFileManager defaultManager] removeFileAtPath:outPath handler:nil];
 
     DSStore *store = [DSStore createStoreAtPath:outPath withEntries:nil];

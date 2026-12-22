@@ -11,7 +11,9 @@
 #import "GWAlias.h"
 #import "Bookmark1068.h"
 
-#define BASE @"/tmp/opencode"
+/* Under the private temporary folder of the user: a fixed folder in /tmp
+ * left by another user cannot be written into. */
+#define BASE [NSTemporaryDirectory() stringByAppendingPathComponent: @"opencode"]
 
 static void
 putU16(NSMutableData *d, NSUInteger off, uint16_t v)
