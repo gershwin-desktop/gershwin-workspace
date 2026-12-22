@@ -45,6 +45,15 @@ static void ShDoubleClick(WTPClient *client, NSNumber *window, NSString *name)
            inWindow: window];
 }
 
+/* Takes the pointer off the Dock and lets the tiles settle back to their
+ * resting size.  A pointer left on the Dock keeps it magnified for the
+ * tests that run after this one in the same session. */
+static void ShPointerOffDock(void)
+{
+  ShX(@"mousemove 500 300");
+  [NSThread sleepForTimeInterval: 1.0];
+}
+
 /* Moves onto the tile's centre and clicks; the tile grows under the
  * pointer, so it is aimed at again after a pause.  The pointer leaves the
  * Dock first: tiles magnified around where it was are not where they are
@@ -53,8 +62,7 @@ static void ShClickTile(WTPClient *client, NSString *name)
 {
   int round;
 
-  ShX(@"mousemove 500 300");
-  [NSThread sleepForTimeInterval: 1.0];
+  ShPointerOffDock();
   for (round = 0; round < 3; round++)
     {
       NSRect r = NSRectFromString([ShTileNamed(client, name) objectForKey: WTPTileFrame]);
@@ -63,6 +71,7 @@ static void ShClickTile(WTPClient *client, NSString *name)
       [NSThread sleepForTimeInterval: 0.5];
     }
   ShX(@"click 1");
+  ShPointerOffDock();
 }
 
 /* A real drag and drop from the viewer's item onto the middle of a tile;
@@ -104,6 +113,7 @@ static void ShDragOntoTile(WTPClient *client, NSNumber *window, NSString *item, 
     }
   [NSThread sleepForTimeInterval: 0.5];
   ShX(@"mouseup 1");
+  ShPointerOffDock();
   [client waitUntilIdle: 20.0];
 }
 
