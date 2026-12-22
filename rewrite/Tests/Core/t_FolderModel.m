@@ -386,6 +386,27 @@ int main(void)
     [large removeObserver:bigObserver];
     RemoveFolder(big);
     END_SET("large folders")
+
+    START_SET("S-CORE-038 what menus ask about a folder is kept")
+    NSString *parent = MakeTempFolder();
+    NSString *kept = [parent stringByAppendingPathComponent:@"kept"];
+    NSString *target = [parent stringByAppendingPathComponent:@"target"];
+    NSString *link = [parent stringByAppendingPathComponent:@"link"];
+    for (NSString *path in @[ kept, target ]) {
+      [[NSFileManager defaultManager] createDirectoryAtPath:path
+                                withIntermediateDirectories:NO
+                                                 attributes:nil
+                                                      error:NULL];
+    }
+    symlink([target fileSystemRepresentation], [link fileSystemRepresentation]);
+    GWFolderModel *model = [GWFolderModel modelForPath:kept];
+    GWItem *linked = [GWItem itemAtPath:link];
+    PASS(model.writable && linked.leadsToFolder, "read with the listing and at first asking")
+    RemoveFolder(kept);
+    RemoveFolder(target);
+    PASS(model.writable && linked.leadsToFolder, "and not read again at the next asking")
+    RemoveFolder(parent);
+    END_SET("S-CORE-038 what menus ask about a folder is kept")
   }
   return 0;
 }

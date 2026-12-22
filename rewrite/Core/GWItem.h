@@ -51,6 +51,9 @@ typedef NS_ENUM(NSInteger, GWLabel) {
 @property (nonatomic, readonly, copy) NSString *name;
 @property (nonatomic, readonly, copy) NSString *path;
 @property (nonatomic, readonly) GWItemKind kind;
+/* A folder, or a symbolic link that leads to one.  A link's target is
+ * examined at the first asking only: menus ask on every event. */
+@property (nonatomic, readonly) BOOL leadsToFolder;
 @property (nonatomic, readonly, strong) GWItemIdentity *identity;
 
 /* The name as shown: depends on the extension display setting and drops

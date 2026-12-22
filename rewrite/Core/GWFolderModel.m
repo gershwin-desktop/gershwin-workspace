@@ -59,6 +59,11 @@ static NSArray *AllLiveModels(void)
   return models;
 }
 
+static BOOL FolderIsWritable(NSString *path)
+{
+  return access([path fileSystemRepresentation], W_OK) == 0;
+}
+
 @implementation GWFolderModel {
   NSArray *_entries; /* every listed item, hidden or not */
   NSSet *_folderHiddenNames;
@@ -300,7 +305,8 @@ static BOOL AgeingScheduled;
     NSString *path = [job objectAtIndex:0];
     NSArray *entries = [GWFolderListing itemsInFolder:path];
     NSArray *result = @[
-      [job objectAtIndex:1], entries ?: [NSNull null], [GWFolderListing hiddenNamesInFolder:path]
+      [job objectAtIndex:1], entries ?: [NSNull null], [GWFolderListing hiddenNamesInFolder:path],
+      @(FolderIsWritable(path))
     ];
     [self performSelectorOnMainThread:@selector(finishListing:) withObject:result waitUntilDone:NO];
   }
@@ -312,6 +318,7 @@ static BOOL AgeingScheduled;
   if ([[result objectAtIndex:0] unsignedIntegerValue] != _generation || _vanished) {
     return;
   }
+  _writable = [[result objectAtIndex:3] boolValue];
   [self applyEntries:[result objectAtIndex:1] hiddenNames:[result objectAtIndex:2]];
 }
 
@@ -332,6 +339,7 @@ static BOOL AgeingScheduled;
   NSArray *entries = [GWFolderListing itemsInFolder:_path];
   _folderHiddenNames = [GWFolderListing hiddenNamesInFolder:_path];
   _entries = entries ?: @[];
+  _writable = FolderIsWritable(_path);
   NSArray *sorted = GWSortedItems([self shownEntries], _sortKey, _ascending);
   [self installItems:sorted];
   _listedThisTurn = YES;
@@ -388,6 +396,7 @@ static BOOL AgeingScheduled;
   /* (T-036) A listing read now makes one still in flight stale. */
   _generation++;
   NSArray *entries = [GWFolderListing itemsInFolder:_path];
+  _writable = FolderIsWritable(_path);
   [self applyEntries:entries ?: (id)[NSNull null]
          hiddenNames:[GWFolderListing hiddenNamesInFolder:_path]];
 }

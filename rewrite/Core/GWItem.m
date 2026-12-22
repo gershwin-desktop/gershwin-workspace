@@ -81,6 +81,7 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
 @implementation GWItem {
   NSString *_folder;
   BOOL _attributesLoaded;
+  signed char _linkTarget; /* 0 unread, 1 folder, -1 not */
   struct stat _stat;
   NSDate *_creationDate;
   BOOL _finderInfoLoaded;
@@ -141,6 +142,19 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
 }
 
 #pragma mark - Lazy attributes
+
+- (BOOL)leadsToFolder
+{
+  if (_kind != GWItemKindSymbolicLink) {
+    return _kind == GWItemKindFolder;
+  }
+  if (_linkTarget == 0) {
+    struct stat st;
+    BOOL folder = stat([_path fileSystemRepresentation], &st) == 0 && S_ISDIR(st.st_mode);
+    _linkTarget = folder ? 1 : -1;
+  }
+  return _linkTarget > 0;
+}
 
 /* One lstat for everything the file system gives, taken on first use. */
 - (void)loadAttributes

@@ -71,6 +71,11 @@ typedef void (^GWChangeHandler)(NSSet *changedNames);
 
 @property (nonatomic, readonly, copy) NSString *path;
 
+/* Whether this user may write into the folder, as of the last listing
+ * (S-CORE-038 relists on a change of the folder itself).  Menu validation
+ * asks on every event, which must not wait for a slow disk. */
+@property (nonatomic, readonly, getter=isWritable) BOOL writable;
+
 /* The shown items in the folder's order (S-CORE-002). */
 @property (nonatomic, readonly, copy) NSArray *items;
 @property (nonatomic) GWSortKey sortKey;

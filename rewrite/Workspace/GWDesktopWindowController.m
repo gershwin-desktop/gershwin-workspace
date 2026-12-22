@@ -841,21 +841,20 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   if (sel_isEqual(action, @selector(makeAlias:))) {
     /* The alias of a disk goes beside it, where the engine asks to
      * authenticate when it must. */
-    return [[self selectedDisks] count] > 0 ||
-           ([[self selectedFiles] count] > 0 &&
-            [[NSFileManager defaultManager] isWritableFileAtPath:_folder]);
+    return
+        [[self selectedDisks] count] > 0 || ([[self selectedFiles] count] > 0 && _model.writable);
   }
   if (sel_isEqual(action, @selector(showOriginal:))) {
-    return [GWAlias canShowOriginalForPaths:[[self selectedFiles] valueForKey:@"path"]];
+    NSArray *files = [self selectedFiles];
+    return [files count] == 1 && [[files firstObject] isAlias];
   }
   if (sel_isEqual(action, @selector(paste:))) {
     /* Only with something cut or copied to put here, as in the old
      * application. */
-    return [GWOperations hasPasteContent] &&
-           [[NSFileManager defaultManager] isWritableFileAtPath:_folder];
+    return [GWOperations hasPasteContent] && _model.writable;
   }
   if (sel_isEqual(action, @selector(newFolder:))) {
-    return [[NSFileManager defaultManager] isWritableFileAtPath:_folder];
+    return _model.writable;
   }
   return [self respondsToSelector:action];
 }

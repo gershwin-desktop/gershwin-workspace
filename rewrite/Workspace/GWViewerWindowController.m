@@ -1596,11 +1596,10 @@ static BOOL GlobalFlag(NSString *key)
     return [_collection pathOfOnlySelectedFolder] != nil;
   }
   if (sel_isEqual(action, @selector(paste:))) {
-    return [GWOperations hasPasteContent] &&
-           [[NSFileManager defaultManager] isWritableFileAtPath:_path];
+    return [GWOperations hasPasteContent] && _model.writable;
   }
   if (sel_isEqual(action, @selector(newFolder:))) {
-    return [[NSFileManager defaultManager] isWritableFileAtPath:_path];
+    return _model.writable;
   }
   if (sel_isEqual(action, @selector(goBack:))) {
     return [_search isActive] || (!_spatial && [_history canStep:-1 searchActive:NO]);
@@ -1629,12 +1628,12 @@ static BOOL GlobalFlag(NSString *key)
     return [_collection hasSelectedItems];
   }
   if (sel_isEqual(action, @selector(makeAlias:))) {
-    return [_collection hasSelectedItems] &&
-           [[NSFileManager defaultManager] isWritableFileAtPath:_path];
+    return [_collection hasSelectedItems] && _model.writable;
   }
   if (sel_isEqual(action, @selector(showOriginal:))) {
-    return
-        [GWAlias canShowOriginalForPaths:[[_collection selectedItemsUpTo:2] valueForKey:@"path"]];
+    /* Not +[GWAlias canShowOriginalForPaths:], which reads the file. */
+    NSArray *chosen = [_collection selectedItemsUpTo:2];
+    return [chosen count] == 1 && [[chosen firstObject] isAlias];
   }
   return [self respondsToSelector:action];
 }

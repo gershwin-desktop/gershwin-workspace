@@ -85,14 +85,10 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 - (NSString *)pathOfOnlySelectedFolder
 {
+  /* Asked on every event: the item answers, not the file system. */
   NSArray *selected = [self selectedItemsUpTo:2];
-  BOOL folder = NO;
-  NSString *path = [[selected firstObject] path];
-  return [selected count] == 1 &&
-                 [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] &&
-                 folder
-             ? path
-             : nil;
+  GWItem *item = [selected firstObject];
+  return [selected count] == 1 && item.leadsToFolder ? item.path : nil;
 }
 
 - (NSArray *)selectedItemsUpTo:(NSUInteger)limit

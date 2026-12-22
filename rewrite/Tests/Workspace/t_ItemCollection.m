@@ -460,6 +460,19 @@ int main(void)
   chmod([src fileSystemRepresentation], 0755);
   END_SET("S-CORE-088 what a drop does")
 
+  START_SET("S-CORE-079 the selected folder is known without reading the disk")
+  GWItem *gone =
+      [[[GWItem alloc] initWithFolder:root
+                                 name:@"gone"
+                                 kind:GWItemKindFolder
+                             identity:[GWItemIdentity identityWithDevice:1 inode:99]] autorelease];
+  GWFakeLayout *goneLayout = nil;
+  GWItemCollectionController *goneCollection = Collection(@[ gone ], NO, &goneLayout, owner);
+  [goneCollection selectItems:@[ gone ]];
+  PASS_EQUAL([goneCollection pathOfOnlySelectedFolder], gone.path,
+             "Open as Folder asks the item, on every event")
+  END_SET("S-CORE-079 the selected folder is known without reading the disk")
+
   [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
   [pool drain];
   return 0;

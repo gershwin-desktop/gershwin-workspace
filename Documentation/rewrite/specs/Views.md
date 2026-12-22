@@ -946,8 +946,12 @@ is persisted; everything else is shared.
   menu items, reaching the window or the application, and are enabled by the
   same validation.  Items revalidate after any change, also one that arrives
   without an event in the window (a menu command, a history step, a
-  selection change).  Cards: Q-C-0123, Q-C-0124, Q-C-0092.  Test:
-  Viewers/t_NeedsWTP.m.
+  selection change).  Menus are validated on every event, so validation
+  answers from what is already known (whether the folder can be written as
+  of its last listing, the selected items' kind and alias flag) and does not
+  wait for the disk.  Cards: Q-C-0123, Q-C-0124, Q-C-0092.  Test:
+  Viewers/t_NeedsWTP.m, Viewers/t_Validation.m, unit
+  `rewrite/Tests/Core/t_FolderModel.m`, `rewrite/Tests/Workspace/t_ItemCollection.m`.
 - **S-VIEW-311** Back is enabled when there is an earlier item, Forward when
   there is a later one; Get Info, Delete and Look Inside need a selection,
   New Folder needs a writable folder.  The search field's text is read from
