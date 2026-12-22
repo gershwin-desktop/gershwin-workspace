@@ -107,6 +107,10 @@ NSMutableArray *GWStubNotedApplications(void)
 {
   return NO;
 }
++ (NSString *)freeNewFolderNameIn:(NSString *)folder
+{
+  return @"New Folder";
+}
 - (void)newFolderIn:(NSString *)folder completion:(void (^)(NSString *path))done
 {
 }

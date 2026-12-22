@@ -60,7 +60,8 @@
 - (void)emptyTrash;
 - (BOOL)trashHasItems;
 
-/* "untitled folder", numbered when taken; done gets the new path. */
+/* "New Folder", numbered from 2 when taken ("New Folder 2"); done gets the new path. */
++ (NSString *)freeNewFolderNameIn:(NSString *)folder;
 - (void)newFolderIn:(NSString *)folder completion:(void (^)(NSString *path))done;
 /* NO and the reason when the name cannot be used (S-CORE-080). */
 - (BOOL)renamePath:(NSString *)path toName:(NSString *)name error:(NSString **)error;

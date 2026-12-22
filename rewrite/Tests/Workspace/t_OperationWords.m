@@ -101,6 +101,7 @@ int main(void)
   NSDictionary *asked = nil;
   GWOperations *ops = [[GWOperations alloc] init];
   NSString *src = P(root, @"a");
+  NSString *fresh = P(root, @"fresh");
   GWOperation *pending;
   Collector *hold = [[Collector new] autorelease];
 
@@ -119,6 +120,26 @@ int main(void)
   PASS_EQUAL(ShimRefusalText(Refusal(GWOperationErrorInUse, @"/a/f")),
              @"Some files are in use by another operation!", "S-OPS-007 in use")
   END_SET("S-OPS-004 to S-OPS-007 the refusals")
+
+  START_SET("S-OPS-114 the name of a new folder")
+  [[NSFileManager defaultManager] createDirectoryAtPath:fresh
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  PASS_EQUAL([GWOperations freeNewFolderNameIn:fresh], @"New Folder", "the first is New Folder")
+  [[NSFileManager defaultManager] createDirectoryAtPath:P(fresh, @"New Folder")
+                            withIntermediateDirectories:NO
+                                             attributes:nil
+                                                  error:NULL];
+  PASS_EQUAL([GWOperations freeNewFolderNameIn:fresh], @"New Folder 2", "a taken name gives 2")
+  [[NSFileManager defaultManager] createDirectoryAtPath:P(fresh, @"New Folder 2")
+                            withIntermediateDirectories:NO
+                                             attributes:nil
+                                                  error:NULL];
+  PASS_EQUAL([GWOperations freeNewFolderNameIn:fresh], @"New Folder 3", "then 3")
+  [[NSFileManager defaultManager] removeItemAtPath:P(fresh, @"New Folder") error:NULL];
+  PASS_EQUAL([GWOperations freeNewFolderNameIn:fresh], @"New Folder", "a freed name is used again")
+  END_SET("S-OPS-114 the name of a new folder")
 
   START_SET("S-OPS-501 the undo menu titles")
   for (NSString *name in @[ @"x", @"y", @"z", @"w", @"v" ]) {

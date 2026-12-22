@@ -447,12 +447,18 @@ static BOOL IsPreferenceFile(NSString *path)
 
 #pragma mark - New folder and rename
 
++ (NSString *)freeNewFolderNameIn:(NSString *)folder
+{
+  NSString *name = @"New Folder";
+  for (NSUInteger n = 2; Exists([folder stringByAppendingPathComponent:name]); n++) {
+    name = [NSString stringWithFormat:@"New Folder %lu", (unsigned long)n];
+  }
+  return name;
+}
+
 - (void)newFolderIn:(NSString *)folder completion:(void (^)(NSString *path))done
 {
-  NSString *name = @"untitled folder";
-  for (NSUInteger n = 2; Exists([folder stringByAppendingPathComponent:name]); n++) {
-    name = [NSString stringWithFormat:@"untitled folder %lu", (unsigned long)n];
-  }
+  NSString *name = [GWOperations freeNewFolderNameIn:folder];
   GWOperation *operation =
       [self start:[GWOperationRequest requestToCreate:GWOperationKindNewFolder
                                              inFolder:[folder stringByStandardizingPath]

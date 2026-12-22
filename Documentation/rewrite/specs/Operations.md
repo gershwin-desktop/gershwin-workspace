@@ -249,6 +249,11 @@ history.
   S-OPS-012, S-OPS-101, S-OPS-109), refusals before an operation starts
   (S-OPS-004 to S-OPS-007), and the failure alerts of S-OPS-113.  Cards:
   Q-B-0100.  Test: unit `rewrite/Tests/Workspace/t_OperationAlerts.m`.
+- **S-OPS-114** The folder New Folder makes is named "New Folder"; when that
+  name is taken, "New Folder 2", then "New Folder 3", the first free number from
+  2.  It is selected with its name open for editing.  Measured on the old
+  application.  Test: unit `rewrite/Tests/Workspace/t_OperationWords.m`; contract
+  `Items/t_FileAlerts.m`.
 - **S-OPS-113** An error that is not about one item (the administrator route
   failed, the executor could not start) shows one alert titled "The
   operation can't be completed." with the reason and an OK button, then ends
