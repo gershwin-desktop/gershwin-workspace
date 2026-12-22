@@ -166,6 +166,8 @@ static void UseMemoryDefaults(void)
 - (NSRect)windowFrame;
 - (void)noteHiddenWindows:(NSArray *)windows;
 - (NSArray *)miniaturesWithoutHidden:(NSArray *)show;
+- (CGFloat)windowStart;
+- (CGFloat)alongOfPoint:(NSPoint)point;
 - (NSRect)restBar;
 - (NSRect)currentBar;
 - (CGFloat)restThickness;
@@ -282,8 +284,7 @@ static NSPoint CentreOf(GWDockWindowController *dock, GWDockTile *tile)
 /* The place along the bar that a point of the view has. */
 static CGFloat AlongOf(GWDockWindowController *dock, NSPoint point)
 {
-  GWScreenEdge edge = (GWScreenEdge)[[dock valueForKey:@"_edge"] integerValue];
-  return edge == GWScreenEdgeBottom ? point.x : NSHeight([dock windowFrame]) - point.y;
+  return [dock alongOfPoint:point];
 }
 
 /* The first and last place along the bar that the frames take. */
@@ -805,7 +806,8 @@ int main(void)
        "magnification is switched through the settings and the menu says so");
   NSRect rest = [[[dock valueForKey:@"_restFrames"] objectAtIndex:1] rectValue];
   CGFloat alongDivider = [[dock valueForKey:@"_dividerAlong"] doubleValue] + 6;
-  NSPoint onDivider = NSMakePoint(NSMidX(rest), NSHeight([dock windowFrame]) - alongDivider);
+  NSPoint onDivider =
+      NSMakePoint(NSMidX(rest), [dock windowStart] + NSHeight([dock windowFrame]) - alongDivider);
   PASS_EQUAL(Titles([dock menuAt:onDivider]), Titles([dock dividerMenu]),
              "a click on the divider offers it");
   END_SET("S-DOCK-034 the menu of the divider")

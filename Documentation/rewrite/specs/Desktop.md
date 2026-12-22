@@ -610,6 +610,10 @@ not a separate process.
   manager gives the focus to (leaving the application inactive, and its menu
   bar hidden).  It runs also when
   `no_desktop` is set.  Cards: Q-B-0195, Q-B-0196, Q-B-0198.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (panel, level; type, state and strut: `rewrite/Tests/Platform/t_WindowServer.m`).
+  The window is centred on its edge and only as long as the bar and the room
+  it grows into, not the whole screen: a drag is offered to a window wherever
+  in it the pointer is, so the desktop beside the bar stays free.  Test:
+  Shell/t_DockDrop.m.
 - **S-DOCK-002** There is one Dock per session and it is on the primary
   monitor (S-DESK-010).  It follows when another monitor becomes primary.  On
   a monitor that does not reach the root window's edge, the strut is its own

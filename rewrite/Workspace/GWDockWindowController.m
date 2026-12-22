@@ -1307,17 +1307,37 @@ static BOOL IsPlainFolder(NSString *path)
   return _icon + 2 * Pad;
 }
 
+/* The part of the monitor's length the window covers, centred: the bar,
+ * the room it grows into at either end, and no more, so the desktop beside
+ * it takes its own clicks and drops. */
+- (CGFloat)windowLength
+{
+  CGFloat rest = [self restThickness];
+  /* At one end the bar grows by at most the tile under the pointer and
+   * one side of its neighbourhood. */
+  CGFloat margin = MAX([self room] * (Spread + 1) / 2, rest);
+  CGFloat length = [_tiles count] * rest + DividerLength + 2 * margin;
+  return MIN(ceil(length), [self monitorLength]);
+}
+
+/* How far along the monitor the window starts. */
+- (CGFloat)windowStart
+{
+  return floor(([self monitorLength] - [self windowLength]) / 2);
+}
+
 - (NSRect)windowFrame
 {
   CGFloat thickness = [self restThickness] + [self room];
+  CGFloat start = [self windowStart], length = [self windowLength];
   switch (_edge) {
     case GWScreenEdgeLeft:
-      return NSMakeRect(NSMinX(_monitor), NSMinY(_monitor), thickness, NSHeight(_monitor));
+      return NSMakeRect(NSMinX(_monitor), NSMaxY(_monitor) - start - length, thickness, length);
     case GWScreenEdgeRight:
-      return NSMakeRect(NSMaxX(_monitor) - thickness, NSMinY(_monitor), thickness,
-                        NSHeight(_monitor));
+      return NSMakeRect(NSMaxX(_monitor) - thickness, NSMaxY(_monitor) - start - length, thickness,
+                        length);
     default:
-      return NSMakeRect(NSMinX(_monitor), NSMinY(_monitor), NSWidth(_monitor), thickness);
+      return NSMakeRect(NSMinX(_monitor) + start, NSMinY(_monitor), length, thickness);
   }
 }
 
@@ -1327,6 +1347,7 @@ static BOOL IsPlainFolder(NSString *path)
 {
   NSRect window = [self windowFrame];
   CGFloat across = length;
+  along -= [self windowStart];
   switch (_edge) {
     case GWScreenEdgeLeft:
       return NSMakeRect(0, NSHeight(window) - along - length, across, length);
@@ -1342,9 +1363,9 @@ static BOOL IsPlainFolder(NSString *path)
 - (CGFloat)alongOfPoint:(NSPoint)point
 {
   if (_edge == GWScreenEdgeBottom) {
-    return point.x;
+    return [self windowStart] + point.x;
   }
-  return NSHeight([self windowFrame]) - point.y;
+  return [self windowStart] + NSHeight([self windowFrame]) - point.y;
 }
 
 /* Icons shrink in steps only when the bar would take more than 95 percent
@@ -2116,7 +2137,7 @@ static BOOL IsPlainFolder(NSString *path)
 - (CGFloat)restAlongOfTileAtIndex:(NSUInteger)index
 {
   NSRect rest = [[_restFrames objectAtIndex:index] rectValue];
-  return _edge == GWScreenEdgeBottom ? NSMidX(rest) : NSHeight([self windowFrame]) - NSMidY(rest);
+  return [self alongOfPoint:NSMakePoint(NSMidX(rest), NSMidY(rest))];
 }
 
 /* A drag stays in its section; the place is decided by the rest layout,
