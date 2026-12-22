@@ -363,6 +363,17 @@ static void CreateStandardFolders(void)
   [_desktop ejectPaths:paths];
 }
 
+/* A window that replaces another of the same folder keeps what was selected
+ * (S-VIEW-304). */
+static void CarrySelection(GWViewerWindowController *from, GWViewerWindowController *to)
+{
+  NSMutableArray *names = [NSMutableArray array];
+  for (NSString *path in [from selectedPaths]) {
+    [names addObject:[path lastPathComponent]];
+  }
+  [to selectItemsNamed:names];
+}
+
 - (void)viewer:(GWViewerWindowController *)viewer switchToSpatial:(BOOL)spatial
 {
   /* The replacement takes the frame before it shows, and the old window
@@ -376,6 +387,7 @@ static void CreateStandardFolders(void)
                    frame:[NSValue valueWithRect:[[viewer window] frame]]
                 viewType:viewer.viewType];
   [replacement noteUserFrameChange];
+  CarrySelection(viewer, replacement);
   [[viewer window] close];
 }
 
@@ -395,6 +407,7 @@ static void CreateStandardFolders(void)
                                                        frame:place
                                                     viewType:viewer.viewType];
   [replacement noteUserFrameChange];
+  CarrySelection(viewer, replacement);
   [[viewer window] close];
 }
 
