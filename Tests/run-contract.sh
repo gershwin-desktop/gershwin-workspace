@@ -63,6 +63,21 @@ home=$(getent passwd "$user" | cut -d: -f6)
   exit 2
 }
 
+# One run per account: a run empties the account's home and temporary
+# folder and stops its helpers, which breaks any other run on it.  A
+# directory is the lock (mkdir is atomic everywhere); a lock whose run is
+# gone is taken over.
+lock="${TMPDIR:-/tmp}/.contract-run-$user"
+while ! mkdir "$lock" 2>/dev/null; do
+  holder=$(cat "$lock/pid" 2>/dev/null)
+  if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
+    echo "FATAL: another contract run (pid $holder) uses the account $user" >&2
+    exit 2
+  fi
+  rm -rf "$lock"
+done
+echo $$ >"$lock/pid"
+
 missing=""
 for tool in xrandr xdotool xwininfo xprop dbus-daemon tar unzip gnustep-tests; do
   command -v $tool >/dev/null 2>&1 || missing="$missing $tool"
@@ -129,7 +144,7 @@ cleanup() {
   stop "$xpid"
   # A test tool can start a notification server of its own as well.
   stop_app
-  rm -rf "$work"
+  rm -rf "$work" "$lock"
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
