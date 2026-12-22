@@ -18,6 +18,7 @@
 #import "GWDSStore.h"
 #import "GWExtendedAttributes.h"
 #import "GWFileCopier.h"
+#import "GWStallGuard.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -1128,7 +1129,7 @@ BOOL GWNameIsPackage(NSString *name)
       containsObject:[[name pathExtension] lowercaseString]];
 }
 
-BOOL GWPathIsPackage(NSString *path)
+static BOOL PathIsPackage(NSString *path)
 {
   BOOL folder = NO;
   if (![[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] || !folder) {
@@ -1136,6 +1137,23 @@ BOOL GWPathIsPackage(NSString *path)
   }
   return GWNameIsPackage(path) ||
          (GWFinderFlagsOf(GWReadFinderInfo(path)) & GWFinderFlagHasBundle) != 0;
+}
+
+BOOL GWPathIsPackage(NSString *path)
+{
+  /* Asked while lists and menus are drawn.  On a share that does not
+   * answer, the name alone decides rather than the application waiting. */
+  NSNumber *answer = nil;
+  if (![GWStallGuard
+          performWork:^id {
+            return @(PathIsPackage(path));
+          }
+              forPath:path
+               result:&answer
+                 late:nil]) {
+    return GWNameIsPackage(path);
+  }
+  return [answer boolValue];
 }
 
 BOOL GWPathOpensContents(NSString *path)

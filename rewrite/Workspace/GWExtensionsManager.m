@@ -9,6 +9,7 @@
 #import "GWLauncher.h"
 #import "GWLayoutHost.h"
 #import "GWOperations.h"
+#import <GWCore/GWStallGuard.h>
 
 NSString *const GWExtensionBadgesDidChangeNotification = @"GWExtensionBadgesDidChangeNotification";
 
@@ -175,7 +176,11 @@ static const NSUInteger FailureLimit = 3;
  * leaves room; the count as a red pill at the top right (S-EXT-026). */
 - (void)drawBadgesForPath:(NSString *)path inIconRect:(NSRect)icon flipped:(BOOL)flipped
 {
-  if ([_extensions count] == 0 || path == nil) {
+  /* An extension answers on the main thread and reads the file system to
+   * do so (a repository's state, say).  On a share that can stop answering
+   * that read would freeze the application, so items there wear no
+   * extension badges. */
+  if ([_extensions count] == 0 || path == nil || [GWStallGuard mayStallAtPath:path]) {
     return;
   }
   NSImage *image = [self badgeImageForPath:path];

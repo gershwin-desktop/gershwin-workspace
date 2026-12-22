@@ -9,6 +9,7 @@
 #import "GWItemCollectionController.h"
 #import "GWOperations.h"
 #import <GNUstepGUI/GSTheme.h>
+#import <GWCore/GWStallGuard.h>
 
 static const CGFloat DragThreshold = 3;
 static const CGFloat CellPad = 4;
@@ -207,8 +208,18 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
                                              selector:@selector(extensionBadgesDidChange:)
                                                  name:GWExtensionBadgesDidChangeNotification
                                                object:nil];
+    /* Cells a share did not answer for are read again once it does. */
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(volumeDidRecover:)
+                                                 name:GWStallGuardVolumeDidRecoverNotification
+                                               object:nil];
   }
   return self;
+}
+
+- (void)volumeDidRecover:(NSNotification *)note
+{
+  [self setNeedsDisplay:YES];
 }
 
 - (void)dealloc
@@ -417,11 +428,35 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
 
 /* A package's short version string, else its build version, else "--"
  * (S-VIEW-115).  Reading the plist on every draw is too slow, so a row is read once. */
+/* What a cell shows that is read from the item's file, through
+ * GWStallGuard: drawing must not wait for a share that does not answer.
+ * Then nil; the cell shows "--" and is read again once the share answers. */
+static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
+{
+  NSString *text = nil;
+  if (![GWStallGuard
+          performWork:^id {
+            return read();
+          }
+              forPath:path
+               result:&text
+                 late:nil]) {
+    return nil;
+  }
+  return text;
+}
+
 - (NSString *)versionTextOf:(GWItem *)item
 {
   NSString *text = [_versions objectForKey:item.path];
   if (text == nil) {
-    text = GWBundleVersionAtPath(item.path) ?: @"--";
+    NSString *path = item.path;
+    text = CellTextFromFile(path, ^NSString * {
+      return GWBundleVersionAtPath(path) ?: @"--";
+    });
+    if (text == nil) {
+      return @"--";
+    }
     [_versions setObject:text forKey:item.path];
   }
   return text;
@@ -452,7 +487,13 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   if ([column isEqualToString:@"comments"] || [column isEqualToString:@"description"]) {
     NSString *comment = [_comments objectForKey:item.path];
     if (comment == nil) {
-      comment = [GWItemInfo infoForPath:item.path].comment ?: @"";
+      NSString *path = item.path;
+      comment = CellTextFromFile(path, ^NSString * {
+        return [GWItemInfo infoForPath:path].comment ?: @"";
+      });
+      if (comment == nil) {
+        return @"--";
+      }
       [_comments setObject:comment forKey:item.path];
     }
     /* Comments shows "--" when empty (S-VIEW-115), Description nothing. */

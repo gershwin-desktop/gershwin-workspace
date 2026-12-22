@@ -8,6 +8,7 @@
 #import "GWCommandTable.h"
 #import "GWDesktopWindowController.h"
 #import "GWDockWindowController.h"
+#import <GWCore/GWStallGuard.h>
 #import <GWPlatform/GWPlatform.h>
 
 static NSDictionary *WTPOK(void)
@@ -430,10 +431,13 @@ static NSDictionary *MenuItemDescription(NSMenuItem *item, NSString *path, BOOL 
 {
   path = Plain(path);
   BOOL isFolder = NO;
-  if (![[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isFolder]) {
+  BOOL known = YES;
+  /* A folder on a share that does not answer opens as a double click
+   * would open it; its window waits for the share, the server does not. */
+  if (!GWGuardedFileExists(path, &isFolder, &known) && known) {
     return WTPFail(@"no such folder");
   }
-  if (!isFolder) {
+  if (known && !isFolder) {
     return WTPFail(@"not a folder");
   }
   GWViewerWindowController *viewer = [_delegate openFolderAtPath:path newBrowser:newBrowser];

@@ -5,6 +5,7 @@
 
 #import "GWRewind.h"
 #import "GWOperation.h"
+#import "GWStallGuard.h"
 
 #include <sys/stat.h>
 
@@ -18,6 +19,8 @@ static BOOL IsDirectory(NSString *path)
   BOOL directory = NO;
   return [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&directory] && directory;
 }
+
+static NSString *SnapshotRootOfStandardPath(NSString *path);
 
 NSString *GWRewindSnapshotRoot(NSString *folder)
 {
@@ -33,6 +36,21 @@ NSString *GWRewindSnapshotRoot(NSString *folder)
       return nil;
     }
   }
+  /* Asked while the Go menu is updated; a share that does not answer has
+   * no snapshots to offer rather than a menu that does not open. */
+  NSString *root = nil;
+  [GWStallGuard
+      performWork:^id {
+        return SnapshotRootOfStandardPath(path);
+      }
+          forPath:path
+           result:&root
+             late:nil];
+  return root;
+}
+
+static NSString *SnapshotRootOfStandardPath(NSString *path)
+{
   struct stat st;
   if (stat([path fileSystemRepresentation], &st) != 0) {
     return nil;

@@ -4,6 +4,7 @@
  */
 
 #import "GWLogicalArrangement.h"
+#import "GWStallGuard.h"
 
 /* Lengths of S-VIEW-059 to S-VIEW-062. */
 static const CGFloat DefaultIconSize = 48;
@@ -390,10 +391,10 @@ static double EntryRank(NSString *name)
 
 + (BOOL)isSourceCheckout:(NSString *)folder
 {
+  /* Asked as a window opens; a share that does not answer is no checkout
+   * rather than a window that does not open. */
   BOOL directory = NO;
-  return [[NSFileManager defaultManager]
-             fileExistsAtPath:[folder stringByAppendingPathComponent:@".git"]
-                  isDirectory:&directory] &&
+  return GWGuardedFileExists([folder stringByAppendingPathComponent:@".git"], &directory, NULL) &&
          directory;
 }
 

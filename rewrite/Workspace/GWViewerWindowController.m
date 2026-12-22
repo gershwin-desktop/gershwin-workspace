@@ -31,6 +31,7 @@
 #import "GWViewerEffects.h"
 #import "GWViewerWindowRules.h"
 #import "GWWindowPlace.h"
+#import <GWCore/GWStallGuard.h>
 #import <GWPlatform/GWGeometry.h>
 #import <GWPlatform/GWIdleHeapTrim.h>
 #import <GWPlatform/GWMonitors.h>
@@ -87,6 +88,24 @@ static NSString *StoreStamp(NSString *folder)
   }
   return [NSString stringWithFormat:@"%llu:%lld:%lld", (unsigned long long)st.st_ino,
                                     (long long)st.st_size, (long long)st.st_mtime];
+}
+
+/* StoreStamp on the main thread: nil when the folder's share does not
+ * answer.  The store poll then finds a stamp that differs once the share
+ * answers, and reads the positions the window could not read before. */
+static NSString *MainThreadStoreStamp(NSString *folder)
+{
+  NSString *stamp = nil;
+  if (![GWStallGuard
+          performWork:^id {
+            return StoreStamp(folder);
+          }
+              forPath:folder
+               result:&stamp
+                 late:nil]) {
+    return nil;
+  }
+  return stamp;
 }
 
 @implementation GWViewerWindowController {
@@ -654,7 +673,7 @@ static NSDictionary *SortKeyNames(void)
   [self applyListOptions];
   _columnLayout.folderPath = path;
   [self publishPath];
-  _storeStamp = StoreStamp(_path);
+  _storeStamp = MainThreadStoreStamp(_path);
   NSMutableArray *chosen = [NSMutableArray array];
   for (NSString *name in names) {
     GWItem *item = [_collection itemNamed:name];
@@ -1159,7 +1178,7 @@ static NSDictionary *SortKeyNames(void)
     @"ShowStatusBar" : @(GlobalFlag(ShowStatusBarKey)),
     @"ShowSidebar" : @(!_spatial)
   }];
-  _storeStamp = StoreStamp(_path);
+  _storeStamp = MainThreadStoreStamp(_path);
   _frameChanged = NO;
 }
 

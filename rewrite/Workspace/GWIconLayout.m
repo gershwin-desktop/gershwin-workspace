@@ -13,7 +13,9 @@
 #import "GWLabelDot.h"
 #import "GWThumbnails.h"
 #import <GNUstepGUI/GSTheme.h>
+#import <GWCore/GWItemInfo.h>
 #import <GWCore/GWSettings.h>
+#import <GWCore/GWStallGuard.h>
 
 static const CGFloat Margin = 8;
 static const CGFloat IconTop = 4;
@@ -47,6 +49,19 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
   return GWIconForItemShowingPreview(item, size, YES);
 }
 
+/* What -iconForFile: gives an item of the kind, without reading the item:
+ * it resolves links and looks into folders, which on a share that stops
+ * answering would freeze the application.  Items alike share a picture
+ * anyway (GWIconCacheToken). */
+static NSImage *TypeIconWithoutFile(GWItem *item)
+{
+  NSString *extension = [item.path pathExtension];
+  if (item.kind == GWItemKindFolder && !GWNameIsPackage(item.path)) {
+    return [NSImage imageNamed:@"Folder"] ?: [NSImage imageNamed:@"common_Folder"];
+  }
+  return [[NSWorkspace sharedWorkspace] iconForFileType:extension];
+}
+
 /* The picture that needs no decoration: what the system gives the type. */
 static NSImage *TypeIconForItem(GWItem *item, CGFloat size)
 {
@@ -63,6 +78,8 @@ static NSImage *TypeIconForItem(GWItem *item, CGFloat size)
   if (image == nil) {
     image = [item conformsToProtocol:@protocol(GWItemPicture)]
                 ? [[(id<GWItemPicture>)item itemPicture] copy]
+            : [GWStallGuard mayStallAtPath:item.path]
+                ? [TypeIconWithoutFile(item) copy]
                 : [[[NSWorkspace sharedWorkspace] iconForFile:item.path] copy];
     if (image == nil) {
       return nil;

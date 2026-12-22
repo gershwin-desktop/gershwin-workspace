@@ -10,6 +10,7 @@
 #import "GWSidebarSearches.h"
 #import "GWVolumePictures.h"
 #import <GNUstepGUI/GSTheme.h>
+#import <GWCore/GWStallGuard.h>
 #import <GWPlatform/GWVolumes.h>
 
 /* Measured on the old app's window (S-VIEW-345, S-VIEW-346). */
@@ -100,6 +101,11 @@ NSImage *GWPlaceImage(NSString *path, CGFloat size)
   }
   /* A disc and a share wear the application's own pictures (S-DESK-050). */
   image = image ?: GWVolumePictureForPath(path);
+  if (image == nil && [GWStallGuard mayStallAtPath:path]) {
+    /* A place is a folder; one on a share is not looked at, which would
+     * wait for a share that stops answering. */
+    image = [([NSImage imageNamed:@"Folder"] ?: [NSImage imageNamed:@"common_Folder"]) copy];
+  }
   if (image == nil) {
     image = [GWIconForItem([GWItem itemAtPath:path], size) copy];
   }

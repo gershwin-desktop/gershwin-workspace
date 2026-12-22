@@ -5,6 +5,7 @@
 
 #import "GWRecentFolders.h"
 #import "GWSidebar.h"
+#import <GWCore/GWStallGuard.h>
 
 static NSString *const RecentFoldersKey = @"GWRecentFolders";
 /* As many as the classic Go menu offers. */
@@ -86,12 +87,14 @@ NSString *GWRecentFolderTitle(NSString *path)
   if (menu == nil) {
     return;
   }
-  /* Folders that are gone are forgotten rather than offered (Q-B-0096). */
-  NSFileManager *files = [NSFileManager defaultManager];
+  /* Folders that are gone are forgotten rather than offered (Q-B-0096).
+   * One on a share that does not answer is kept: it is not known to be
+   * gone, and the menu must not wait for it. */
   NSMutableArray *alive = [NSMutableArray array];
   for (NSString *path in [self paths]) {
     BOOL folder = NO;
-    if ([files fileExistsAtPath:path isDirectory:&folder] && folder) {
+    BOOL known = YES;
+    if ((GWGuardedFileExists(path, &folder, &known) && folder) || !known) {
       [alive addObject:path];
     }
   }
