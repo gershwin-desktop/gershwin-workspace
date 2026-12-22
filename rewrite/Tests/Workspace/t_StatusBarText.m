@@ -69,6 +69,30 @@ int main(void)
   [bar release];
   END_SET("S-VIEW-315 a selection never waits for the disk")
 
+  START_SET("S-SRCH-400 the status line of a search")
+  PASS([[GWStatusBar textForResultCount:0 selected:0] isEqual:@"0 items"],
+       "no result reads 0 items, not Zero items");
+  PASS([[GWStatusBar textForResultCount:3 selected:0] isEqual:@"3 items"],
+       "results are counted without the room left");
+  PASS([[GWStatusBar textForResultCount:1 selected:0] isEqual:@"1 item"], "one result");
+  PASS([[GWStatusBar textForResultCount:3 selected:2] isEqual:@"2 of 3 selected"],
+       "a selection is counted against the results");
+  GWStatusBar *results = [[GWStatusBar alloc] initWithFrame:NSMakeRect(0, 0, 300, 20)];
+  [results showCount:3 selected:0 folder:folder];
+  [results showResultCount:2 selected:0];
+  [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
+  PASS_EQUAL([results text], @"2 items", "a free space read still under way does not replace it");
+  [results release];
+  END_SET("S-SRCH-400 the status line of a search")
+
+  START_SET("S-SRCH-400 the sidebar stays at the top while the search bar shows")
+  NSRect side, bar;
+  NSRect rest = GWSplitSidebarAndSearchBar(NSMakeRect(0, 0, 800, 500), 160, 30, &side, &bar);
+  PASS(NSEqualRects(side, NSMakeRect(0, 0, 160, 500)), "the sidebar keeps the whole height");
+  PASS(NSEqualRects(bar, NSMakeRect(160, 470, 640, 30)), "the search bar sits beside it");
+  PASS(NSEqualRects(rest, NSMakeRect(160, 0, 640, 470)), "the items take the rest");
+  END_SET("S-SRCH-400 the sidebar stays at the top while the search bar shows")
+
   [pool release];
   return 0;
 }

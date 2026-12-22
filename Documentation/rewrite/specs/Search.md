@@ -303,7 +303,11 @@ back end only is marked in the table.
   holds the item, so two items with the same name can be told apart; the user
   can sort by any column and the sort applies to the results found so far and
   to those that follow.  Results are not shown as icons or columns in the
-  first release (decided in section 5).  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_SearchResults.m` (the Where column and its sort).
+  first release (decided in section 5).  The results window keeps the sidebar
+  at the top of the window, the search bar sits beside it, and the status line
+  counts "N items" in digits (also "0 items") without the free space.  Cards:
+  none.  Test: unit `rewrite/Tests/Workspace/t_SearchResults.m` (the Where column and its sort),
+  `t_StatusBarText.m`, Viewers/t_FindParity.m.
 - **S-SRCH-401** Paths already in the list are not added twice.  Adding is
   batched so that thousands of results do not redraw the list for each one.
   Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.

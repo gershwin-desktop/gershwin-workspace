@@ -419,6 +419,17 @@ NSArray *GWToolbarAllowedIdentifiers(void)
 
 @end
 
+NSRect GWSplitSidebarAndSearchBar(NSRect area, CGFloat sidebarWidth, CGFloat barHeight,
+                                  NSRect *sidebar, NSRect *bar)
+{
+  *sidebar = NSMakeRect(NSMinX(area), NSMinY(area), sidebarWidth, NSHeight(area));
+  area.origin.x += sidebarWidth;
+  area.size.width -= sidebarWidth;
+  *bar = NSMakeRect(NSMinX(area), NSMaxY(area) - barHeight, NSWidth(area), barHeight);
+  area.size.height -= barHeight;
+  return area;
+}
+
 #pragma mark - Status bar
 
 static NSNumber *FreeSizeOfFolder(NSString *folder)
@@ -448,6 +459,15 @@ static NSString *StatusText(NSUInteger count, NSUInteger selected, NSNumber *fre
   BOOL _reading;
 }
 
++ (NSString *)textForResultCount:(NSUInteger)count selected:(NSUInteger)selected
+{
+  if (selected > 0) {
+    return [NSString
+        stringWithFormat:@"%lu of %lu selected", (unsigned long)selected, (unsigned long)count];
+  }
+  return GWResultCountText(count);
+}
+
 + (NSString *)textForCount:(NSUInteger)count selected:(NSUInteger)selected folder:(NSString *)folder
 {
   return StatusText(count, selected, FreeSizeOfFolder(folder));
@@ -470,6 +490,13 @@ static NSString *StatusText(NSUInteger count, NSUInteger selected, NSNumber *fre
   [self setText:StatusText(_count, _selected, _free)];
 }
 
+- (void)showResultCount:(NSUInteger)count selected:(NSUInteger)selected
+{
+  _folder = nil;
+  _free = nil;
+  [self setText:[GWStatusBar textForResultCount:count selected:selected]];
+}
+
 - (void)readFreeSize:(NSString *)folder
 {
   @autoreleasepool {
@@ -482,6 +509,10 @@ static NSString *StatusText(NSUInteger count, NSUInteger selected, NSNumber *fre
 - (void)freeSizeRead:(NSArray *)result
 {
   _reading = NO;
+  if (_folder == nil) {
+    /* The line shows search results now. */
+    return;
+  }
   if (![[result objectAtIndex:0] isEqualToString:_folder]) {
     /* The window moved on to another folder while this one was read. */
     _reading = YES;

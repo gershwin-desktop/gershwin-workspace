@@ -460,19 +460,19 @@ static NSString *StoreStamp(NSString *folder)
    * is measured once it is placed. */
   [_toolbar setShown:[self toolbarShown]];
   NSRect area = [[[self window] contentView] bounds];
-  if ([_search isActive]) {
-    CGFloat bar = [_search barHeight];
-    [_search.bar setFrame:NSMakeRect(0, NSMaxY(area) - bar, NSWidth(area), bar)];
-    area.size.height -= bar;
-  }
   /* The sidebar runs down to the window's bottom edge; the path bar and
    * the status bar sit beside it, under the items, as in the old app
-   * (S-VIEW-348). */
+   * (S-VIEW-348).  The search bar sits beside it too, above the items. */
   [_sidebar setHidden:![self sidebarShown]];
+  NSRect sidebarFrame, barFrame;
+  area = GWSplitSidebarAndSearchBar(area, _sidebar != nil && [self sidebarShown] ? SidebarWidth : 0,
+                                    [_search isActive] ? [_search barHeight] : 0, &sidebarFrame,
+                                    &barFrame);
   if (_sidebar != nil && [self sidebarShown]) {
-    [_sidebar setFrame:NSMakeRect(0, NSMinY(area), SidebarWidth, NSHeight(area))];
-    area.origin.x += SidebarWidth;
-    area.size.width -= SidebarWidth;
+    [_sidebar setFrame:sidebarFrame];
+  }
+  if ([_search isActive]) {
+    [_search.bar setFrame:barFrame];
   }
   [_statusBar setHidden:![self statusBarShown]];
   if ([self statusBarShown]) {
@@ -530,7 +530,12 @@ static NSString *StoreStamp(NSString *folder)
 - (void)updateChrome
 {
   NSArray *selected = [_collection selectedItems];
-  [_statusBar showCount:[_collection.items count] selected:[selected count] folder:_path];
+  if ([_search isActive]) {
+    [_statusBar showResultCount:[_collection.items count] selected:[selected count]];
+  }
+  else {
+    [_statusBar showCount:[_collection.items count] selected:[selected count] folder:_path];
+  }
   [_pathBar setPath:_path selectedItem:[selected count] == 1 ? [selected firstObject] : nil];
   if ([self showsTrashFolder]) {
     [_trashHeader setEmptyEnabled:[[GWOperations sharedOperations] trashHasItems]];

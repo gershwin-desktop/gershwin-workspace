@@ -244,6 +244,11 @@ NSString *GWItemCountText(NSUInteger count)
   return count == 1 ? @"1 item" : [NSString stringWithFormat:@"%lu items", (unsigned long)count];
 }
 
+NSString *GWResultCountText(NSUInteger count)
+{
+  return count == 1 ? @"1 item" : [NSString stringWithFormat:@"%lu items", (unsigned long)count];
+}
+
 /* The date as GWDateText writes it, with or without its time. */
 static NSString *DateTextWithTime(NSDate *date, BOOL relative, BOOL withTime)
 {

@@ -62,6 +62,10 @@ NSUInteger GWNearestRectInDirection(NSArray *rects, NSUInteger from, NSInteger d
 NSString *GWSizeText(unsigned long long bytes);
 NSString *GWItemCountText(NSUInteger count);
 
+/* The count of search results: digits also for none ("0 items"), as the
+ * search bar and the status line of a search say it (S-SRCH-400). */
+NSString *GWResultCountText(NSUInteger count);
+
 /* Whether an item may take name (S-CORE-080): not empty, "." or "..", at
  * most 255 bytes in UTF-8, without a slash, a colon or a control character. */
 BOOL GWNameIsUsable(NSString *name);

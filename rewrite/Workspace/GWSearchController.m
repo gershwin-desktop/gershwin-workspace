@@ -739,9 +739,7 @@ static NSString *Quoted(NSString *text)
                     [GWSavedSearch rawQueryOfSpec:_spec error:NULL] != nil];
   [_add setEnabled:[self unusedCriterion] != nil];
   NSUInteger count = [_resultItems count];
-  [_count setStringValue:count == 1
-                             ? @"1 item"
-                             : [NSString stringWithFormat:@"%lu items", (unsigned long)count]];
+  [_count setStringValue:GWResultCountText(count)];
 }
 
 @end

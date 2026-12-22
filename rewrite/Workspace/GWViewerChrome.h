@@ -57,6 +57,12 @@ extern NSString *const GWToolbarBackForwardLabel;
 - (void)customize;
 @end
 
+/* The sidebar takes the whole height of the content at the left (sidebarWidth
+ * 0 without one); the search bar (barHeight 0 without one) sits beside it,
+ * above what is left, which is answered (S-SRCH-400). */
+NSRect GWSplitSidebarAndSearchBar(NSRect area, CGFloat sidebarWidth, CGFloat barHeight,
+                                  NSRect *sidebar, NSRect *bar);
+
 /* "N items" or "N of M selected", then ", X available" (S-VIEW-315). */
 @interface GWStatusBar : NSView
 @property (nonatomic, copy) NSString *text;
@@ -67,6 +73,12 @@ extern NSString *const GWToolbarBackForwardLabel;
  * on the calling thread; later calls show what is known and ask again off
  * the main thread, so a selection never waits for a slow disk. */
 - (void)showCount:(NSUInteger)count selected:(NSUInteger)selected folder:(NSString *)folder;
+/* Search results count in digits ("0 items") and say nothing of free space,
+ * as the search bar does. */
++ (NSString *)textForResultCount:(NSUInteger)count selected:(NSUInteger)selected;
+/* The count of search results, with no room left, at once; a read still
+ * under way no longer shows. */
+- (void)showResultCount:(NSUInteger)count selected:(NSUInteger)selected;
 @end
 
 /* The bar over the Trash's items: its name and the Empty button, which the

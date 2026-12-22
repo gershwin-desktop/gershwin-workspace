@@ -24,5 +24,6 @@ t_ToolbarCustomize_OBJC_FILES += ../WTPClient.m
 t_LookInsideMenu_OBJC_FILES += ../WTPClient.m
 t_PathBarItem_OBJC_FILES += ../WTPClient.m
 t_Validation_OBJC_FILES += ../WTPClient.m
+t_FindParity_OBJC_FILES += ../WTPClient.m
 t_ViewSwitchParity_OBJC_FILES += ../WTPClient.m
 t_ListSweep_OBJC_FILES += ../WTPClient.m
