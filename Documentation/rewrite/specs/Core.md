@@ -346,8 +346,14 @@ Cards: Q-A-0202, Q-C-0093.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.
 directory once.  The window is usable (scrolling, typing) while decoration and
 thumbnails are still being read.  An asynchronous load carries a generation
 number, and a result from an older generation (for example after a quick
-re-open or a reload) is discarded.
-Cards: Q-C-0062, Q-A-0187, Q-A-0236.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
+re-open or a reload) is discarded.  A window never waits for a slow or hung
+folder: after 50 ms it is shown without items, its status bar says
+"Loading...", and the items come as one batch when the folder answers.  The
+menus' and drags' questions to the file system (Rewind, Recent Folders, Put
+Back, spring loading) are likewise asked off the main thread and waited for
+at most 50 ms.
+Cards: Q-C-0062, Q-A-0187, Q-A-0236.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`,
+`rewrite/Tests/Core/t_AskWithin.m`.
 
 **S-CORE-111** When a file operation ends, the models of the folders it
 touched list them again at once instead of waiting for the change service,

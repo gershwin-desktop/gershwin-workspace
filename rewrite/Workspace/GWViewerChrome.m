@@ -589,8 +589,7 @@ static NSString *StatusText(NSUInteger count, NSUInteger selected, NSNumber *fre
     _free = nil;
   }
   if (!_reading) {
-    _reading = YES;
-    [NSThread detachNewThreadSelector:@selector(readFreeSize:) toTarget:self withObject:_folder];
+    [self readFreeSize];
   }
   [self setText:StatusText(_count, _selected, _free)];
 }
@@ -602,13 +601,25 @@ static NSString *StatusText(NSUInteger count, NSUInteger selected, NSNumber *fre
   [self setText:[GWStatusBar textForResultCount:count selected:selected]];
 }
 
-- (void)readFreeSize:(NSString *)folder
+- (void)showLoading
 {
-  @autoreleasepool {
-    [self performSelectorOnMainThread:@selector(freeSizeRead:)
-                           withObject:@[ folder, FreeSizeOfFolder(folder) ?: [NSNull null] ]
-                        waitUntilDone:NO];
-  }
+  [self setText:@"Loading..."];
+}
+
+/* The view is not the thread's target: the last reference to it must
+ * never go on the worker, which a closing window can leave it holding. */
+- (void)readFreeSize
+{
+  _reading = YES;
+  NSString *folder = _folder;
+  NSMutableArray *result = [NSMutableArray arrayWithObject:folder];
+  GWDetach(
+      ^{
+        [result addObject:FreeSizeOfFolder(folder) ?: [NSNull null]];
+      },
+      ^{
+        [self freeSizeRead:result];
+      });
 }
 
 - (void)freeSizeRead:(NSArray *)result
@@ -620,8 +631,7 @@ static NSString *StatusText(NSUInteger count, NSUInteger selected, NSNumber *fre
   }
   if (![[result objectAtIndex:0] isEqualToString:_folder]) {
     /* The window moved on to another folder while this one was read. */
-    _reading = YES;
-    [NSThread detachNewThreadSelector:@selector(readFreeSize:) toTarget:self withObject:_folder];
+    [self readFreeSize];
     return;
   }
   id free = [result objectAtIndex:1];

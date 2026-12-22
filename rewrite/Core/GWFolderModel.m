@@ -5,6 +5,7 @@
 
 #import "GWFolderModel.h"
 #import "GWAdministrator.h"
+#import "GWAskWithin.h"
 #import "GWEventsChangeSource.h"
 #import "GWFolderListing.h"
 #import "GWHiddenPolicy.h"
@@ -30,6 +31,30 @@ static const NSTimeInterval GWCoalescingDelay = 0.05;
 @end
 
 @implementation GWModelBox
+@end
+
+/* How long the main thread waits for a listing before it goes on: enough
+ * for a local folder, short of what a user notices. */
+static const NSTimeInterval GWListingWait = 0.05;
+
+/* One listing, made on a thread of its own and taken once on the main one. */
+@interface GWListingJob : NSObject {
+@public
+  NSCondition *_condition;
+  NSString *_path;
+  NSDate *_started; /* every entry listed was there by then */
+  NSUInteger _generation;
+  GWHiddenPolicy *_policy;
+  GWSortKey _sortKey;
+  BOOL _done, _taken;
+  NSArray *_entries;
+  NSSet *_hiddenNames;
+  BOOL _writable;
+  BOOL _takesItems;
+}
+@end
+
+@implementation GWListingJob
 @end
 
 static NSMutableDictionary *LiveModels; /* path -> GWModelBox */
@@ -91,6 +116,37 @@ static NSArray *ReadFolder(NSString *path)
   ];
 }
 
+/* Runs on a worker thread. */
+static void ReadListing(GWListingJob *job)
+{
+  @autoreleasepool {
+    NSDate *started = [NSDate date];
+    NSArray *read = ReadFolder(job->_path);
+    id entries = [read objectAtIndex:0];
+    NSSet *hidden = [read objectAtIndex:1];
+    /* What hiding and sorting ask of each item is read here, once, not by
+     * the main thread. */
+    NSMutableArray *shown = [NSMutableArray array];
+    for (GWItem *item in entries == [NSNull null] ? @[] : entries) {
+      if ([job->_policy showsItem:item folderHiddenNames:hidden]) {
+        [shown addObject:item];
+      }
+    }
+    (void)GWSortedItems(shown, job->_sortKey, YES);
+    BOOL writable = [[read objectAtIndex:2] boolValue];
+    BOOL takesItems = [[read objectAtIndex:3] boolValue];
+    [job->_condition lock];
+    job->_started = started;
+    job->_entries = entries == [NSNull null] ? nil : entries;
+    job->_hiddenNames = hidden;
+    job->_writable = writable;
+    job->_takesItems = takesItems;
+    job->_done = YES;
+    [job->_condition signal];
+    [job->_condition unlock];
+  }
+}
+
 @interface GWFolderModel ()
 - (void)folderUnreadable;
 @end
@@ -125,6 +181,8 @@ static NSArray *ReadFolder(NSString *path)
   /* The folder's volume did not answer (GWStallGuard): the model shows
    * what it had, and lists and watches again once the volume answers. */
   BOOL _awaitingVolume;
+  BOOL _loaded;  /* a listing has landed */
+  BOOL _watches; /* observed, so to be watched once the folder answers */
 }
 
 /* Listings still being read, and reports still waiting out their
@@ -156,10 +214,20 @@ static BOOL AgeingScheduled;
 
 + (instancetype)modelForPath:(NSString *)path
 {
+  return [self modelForPath:path waits:YES];
+}
+
++ (instancetype)modelShownForPath:(NSString *)path
+{
+  return [self modelForPath:path waits:NO];
+}
+
++ (instancetype)modelForPath:(NSString *)path waits:(BOOL)waits
+{
   NSString *key = [path stringByStandardizingPath];
   GWFolderModel *model = RegisteredModel(key);
   if (model == nil) {
-    model = [[self alloc] initWithPath:key];
+    model = [[self alloc] initWithPath:key waits:waits];
     Register(model, key);
   }
   return model;
@@ -205,7 +273,7 @@ static BOOL AgeingScheduled;
 
 #pragma mark - Life cycle
 
-- (instancetype)initWithPath:(NSString *)path
+- (instancetype)initWithPath:(NSString *)path waits:(BOOL)waits
 {
   self = [super init];
   if (self != nil) {
@@ -216,7 +284,18 @@ static BOOL AgeingScheduled;
     _policy = [GWHiddenPolicy currentPolicy];
     _sortKey = [[GWSettings sharedSettings] defaultSortKey];
     _ascending = YES;
-    [self loadSilently];
+    if (waits) {
+      [self loadSilently];
+      _loaded = YES;
+    }
+    else {
+      _entries = @[];
+      [self installItems:@[]];
+      [self listNow];
+      if (_loaded) {
+        [self noteListedThisTurn];
+      }
+    }
   }
   return self;
 }
@@ -240,10 +319,14 @@ static BOOL AgeingScheduled;
   if ([[self liveObservers] count] == 0) {
     _keepAlive = self;
     /* Nobody was told about changes meanwhile: catch up before anyone listens. */
-    if (!_listedThisTurn) {
+    if (!_listedThisTurn && !_listing) {
       [self listNow];
     }
-    [self startWatching];
+    /* Watching a folder that has not answered yet would wait for it. */
+    _watches = YES;
+    if (!_listing) {
+      [self startWatching];
+    }
   }
   _listedThisTurn = NO;
   [_observers addObject:observer];
@@ -253,6 +336,7 @@ static BOOL AgeingScheduled;
 {
   [_observers removeObject:observer];
   if ([[self liveObservers] count] == 0) {
+    _watches = NO;
     [self stopWatching];
     _keepAlive = nil;
   }
@@ -350,38 +434,62 @@ static BOOL AgeingScheduled;
   if (_vanished) {
     return;
   }
-  _generation++;
+  [self startListing];
+}
+
+- (GWListingJob *)startListing
+{
+  GWListingJob *job = [[GWListingJob alloc] init];
+  job->_condition = [[NSCondition alloc] init];
+  job->_path = _path;
+  job->_generation = ++_generation;
+  job->_policy = _policy;
+  job->_sortKey = _sortKey;
+  _listing = YES;
   LoadsInFlight++;
-  [NSThread detachNewThreadSelector:@selector(listInBackground:)
-                           toTarget:self
-                         withObject:@[ _path, @(_generation) ]];
+  GWDetach(
+      ^{
+        ReadListing(job);
+      },
+      ^{
+        [self finishListing:job];
+      });
+  return job;
 }
 
-- (void)listInBackground:(NSArray *)job
+- (void)finishListing:(GWListingJob *)job
 {
-  @autoreleasepool {
-    NSString *path = [job objectAtIndex:0];
-    NSDate *started = [NSDate date];
-    NSArray *read = ReadFolder(path);
-    NSArray *result = @[
-      [job objectAtIndex:1], [read objectAtIndex:0], [read objectAtIndex:1], [read objectAtIndex:2],
-      [read objectAtIndex:3], started
-    ];
-    [self performSelectorOnMainThread:@selector(finishListing:) withObject:result waitUntilDone:NO];
-  }
-}
-
-- (void)finishListing:(NSArray *)result
-{
-  LoadsInFlight--;
-  if ([[result objectAtIndex:0] unsignedIntegerValue] != _generation || _vanished) {
+  if (job->_taken) {
     return;
   }
-  _writable = [[result objectAtIndex:3] boolValue];
-  _takesItems = [[result objectAtIndex:4] boolValue];
-  [self applyEntries:[result objectAtIndex:1]
-         hiddenNames:[result objectAtIndex:2]
-            listedAt:[result objectAtIndex:5]];
+  job->_taken = YES;
+  LoadsInFlight--;
+  if (job->_generation != _generation || _vanished) {
+    return;
+  }
+  _listing = NO;
+  BOOL first = !_loaded;
+  _loaded = YES;
+  _writable = job->_writable;
+  _takesItems = job->_takesItems;
+  /* A folder that could not be read the first time shows as empty; one
+   * that stops being readable is gone or moved. */
+  [self applyEntries:job->_entries ?: (first ? @[] : (id)[NSNull null])
+         hiddenNames:job->_hiddenNames
+            listedAt:job->_started];
+  /* Any listing that lands, not only the late one that was waited for:
+   * a newer listing can overtake it and land at once. */
+  if (_watches) {
+    [self startWatching];
+  }
+  /* Observers showing "Loading" hear of an empty folder too. */
+  if (first && [_items count] == 0 && !_vanished) {
+    [self publish:[[GWFolderChange alloc] initWithInserted:nil
+                                                   removed:nil
+                                                   changed:nil
+                                                   renamed:nil
+                                              orderChanged:NO]];
+  }
 }
 
 + (BOOL)isLoading
@@ -411,11 +519,7 @@ static BOOL AgeingScheduled;
   }
   NSArray *sorted = GWSortedItems([self shownEntries], _sortKey, _ascending);
   [self installItems:sorted];
-  _listedThisTurn = YES;
-  if (!AgeingScheduled) {
-    AgeingScheduled = YES;
-    [GWFolderModel performSelector:@selector(listingsAged) withObject:nil afterDelay:0];
-  }
+  [self noteListedThisTurn];
 }
 
 /* Held by the class, not the models, so a model that nobody keeps still
@@ -454,24 +558,32 @@ static BOOL AgeingScheduled;
   _itemsByName = names;
 }
 
-/* Reads the folder on the main thread.  Hints waiting for a listing in
- * flight are names the source said changed; they count as changed even if
- * nothing visible differs. */
+/* Reads the folder, waiting only briefly: a folder that answers at once is
+ * published before this returns.  Hints waiting for a listing in flight are
+ * names the source said changed; they count as changed even if nothing
+ * visible differs. */
 - (void)listNow
 {
   if (_vanished) {
     return;
   }
-  /* (T-036) A listing read now makes one still in flight stale. */
-  _generation++;
-  NSDate *started = [NSDate date];
-  NSArray *read = [self readFolder];
-  if (read == nil) {
+  /* A share that does not answer is not asked again until it does: a
+   * listing would only block another thread on it (GWStallGuard). */
+  if ([GWStallGuard isStalledAtPath:_path]) {
+    [self awaitVolume];
     return;
   }
-  _writable = [[read objectAtIndex:2] boolValue];
-  _takesItems = [[read objectAtIndex:3] boolValue];
-  [self applyEntries:[read objectAtIndex:0] hiddenNames:[read objectAtIndex:1] listedAt:started];
+  /* (T-036) A listing read now makes one still in flight stale. */
+  GWListingJob *job = [self startListing];
+  NSDate *until = [NSDate dateWithTimeIntervalSinceNow:GWListingWait];
+  [job->_condition lock];
+  while (!job->_done && [job->_condition waitUntilDate:until]) {
+  }
+  BOOL done = job->_done;
+  [job->_condition unlock];
+  if (done) {
+    [self finishListing:job];
+  }
 }
 
 /* ReadFolder on the main thread, or nil when the folder's volume does not
@@ -520,6 +632,15 @@ static BOOL AgeingScheduled;
     [self startWatching];
   }
   [self sourceReported:nil];
+}
+
+- (void)noteListedThisTurn
+{
+  _listedThisTurn = YES;
+  if (!AgeingScheduled) {
+    AgeingScheduled = YES;
+    [GWFolderModel performSelector:@selector(listingsAged) withObject:nil afterDelay:0];
+  }
 }
 
 /* entries is NSNull when the folder could not be read. */
@@ -738,7 +859,10 @@ static BOOL AgeingScheduled;
   if (RegisteredModel(_path) == nil) {
     Register(self, _path);
   }
-  /* Items carry their folder's path, so they are made again. */
+  /* Items carry their folder's path, so they are made again; a listing of
+   * the old path still out is stale. */
+  _generation++;
+  _listing = NO;
   [self loadSilently];
   if (watching) {
     [self startWatching];

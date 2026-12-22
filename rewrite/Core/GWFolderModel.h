@@ -59,6 +59,10 @@ typedef void (^GWChangeHandler)(NSSet *changedNames);
  * lives while it has observers and watches its folder only meanwhile. */
 + (instancetype)modelForPath:(NSString *)path;
 
+/* The same for a window that observes the model: a slow or hung folder
+ * does not hold it up, the items come later as a batch (S-CORE-047). */
++ (instancetype)modelShownForPath:(NSString *)path;
+
 /* Reports names in folder that the application itself changed, as its
  * change source would, so the folder's model does not wait for a change
  * service that may be late under load.  An empty set means the whole
@@ -94,8 +98,11 @@ typedef void (^GWChangeHandler)(NSSet *changedNames);
 - (void)addObserver:(id<GWFolderModelObserver>)observer;
 - (void)removeObserver:(id<GWFolderModelObserver>)observer;
 
-/* Lists the folder again and publishes what differs from the snapshot. */
+/* Lists the folder again and publishes what differs from the snapshot.  A
+ * slow or hung folder is read on its own thread and published when it
+ * answers (S-CORE-047); until then listing is YES. */
 - (void)reload;
+@property (nonatomic, readonly, getter=isListing) BOOL listing;
 
 /* (T-036) Whether a listing the watcher asked for is still being read off
  * the main thread (S-CORE-047); test drivers wait for it. */

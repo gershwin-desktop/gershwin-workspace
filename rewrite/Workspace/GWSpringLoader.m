@@ -7,6 +7,7 @@
 #import "GWInteractionRules.h"
 #import "GWItemCollectionController.h"
 #import "GWOperations.h"
+#import <GWCore/GWCore.h>
 
 #include <unistd.h>
 
@@ -41,6 +42,24 @@ static const NSTimeInterval LeaveCloses = 0.3;
 }
 
 @end
+
+static BOOL Qualifies(NSString *path, NSArray *paths)
+{
+  NSString *target = [path stringByResolvingSymlinksInPath];
+  BOOL folder = NO;
+  if (![[NSFileManager defaultManager] fileExistsAtPath:target isDirectory:&folder] || !folder ||
+      [GWOperations isPackage:target]) {
+    return NO;
+  }
+  if (access([target fileSystemRepresentation], R_OK | X_OK) != 0) {
+    return NO;
+  }
+  NSMutableArray *dragged = [NSMutableArray array];
+  for (NSString *path in paths) {
+    [dragged addObject:[path stringByResolvingSymlinksInPath]];
+  }
+  return !GWSpringPathIsDragged(target, dragged) && !GWSpringPathIsDragged(path, paths);
+}
 
 @implementation GWSpringLoader {
   NSTimer *_timer;
@@ -111,20 +130,14 @@ static NSUserDefaults *Defaults(void)
   if (item == nil) {
     return NO;
   }
-  NSString *target = [item.path stringByResolvingSymlinksInPath];
-  BOOL folder = NO;
-  if (![[NSFileManager defaultManager] fileExistsAtPath:target isDirectory:&folder] || !folder ||
-      [GWOperations isPackage:target]) {
-    return NO;
-  }
-  if (access([target fileSystemRepresentation], R_OK | X_OK) != 0) {
-    return NO;
-  }
-  NSMutableArray *dragged = [NSMutableArray array];
-  for (NSString *path in paths) {
-    [dragged addObject:[path stringByResolvingSymlinksInPath]];
-  }
-  return !GWSpringPathIsDragged(target, dragged) && !GWSpringPathIsDragged(item.path, paths);
+  /* The file system is asked off the main thread: a drag over a hung
+   * volume must still move. */
+  NSString *path = item.path;
+  NSString *key =
+      [NSString stringWithFormat:@"spring:%@:%@", path, [paths componentsJoinedByString:@":"]];
+  return [GWAskWithin(key, GWAskLimit, @NO, ^id {
+    return @(Qualifies(path, paths));
+  }) boolValue];
 }
 
 - (void)dragOverCollection:(GWItemCollectionController *)collection

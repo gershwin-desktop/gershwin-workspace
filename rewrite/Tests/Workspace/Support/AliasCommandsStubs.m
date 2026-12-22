@@ -36,10 +36,9 @@ NSMutableArray *GWStubStartedRequests(void)
   return shared;
 }
 
-- (NSArray *)startAll:(NSArray *)requests error:(NSString **)error
+- (void)startAll:(NSArray *)requests then:(void (^)(NSArray *operations))then
 {
   [GWStubStartedRequests() addObjectsFromArray:requests];
-  return nil;
 }
 
 - (void)afterOperation:(GWOperation *)operation perform:(void (^)(void))block

@@ -10,7 +10,7 @@
 
 /* Private to the classes; declared here so the categories reach them. */
 @interface GWOperations (GWAliasesStart)
-- (NSArray *)startAll:(NSArray *)requests error:(NSString **)error;
+- (void)startAll:(NSArray *)requests then:(void (^)(NSArray *operations))then;
 @end
 
 @interface GWDesktopWindowController (GWAliasesSelection)
@@ -25,7 +25,7 @@ static NSString *Quoted(NSString *name)
 
 @implementation GWOperations (GWAliases)
 
-- (NSArray *)makeAliasesOfPaths:(NSArray *)paths
+- (void)makeAliasesOfPaths:(NSArray *)paths then:(void (^)(NSArray *operations))then
 {
   /* A request names items of one folder (S-OPS-002). */
   NSMutableArray *folders = [NSMutableArray array];
@@ -48,10 +48,9 @@ static NSString *Quoted(NSString *name)
                                                 destination:folder
                                                       names:[names objectForKey:folder]]];
   }
-  if ([requests count] == 0) {
-    return @[];
+  if ([requests count] > 0) {
+    [self startAll:requests then:then];
   }
-  return [self startAll:requests error:NULL] ?: @[];
 }
 
 - (void)showOriginalOfPath:(NSString *)path
@@ -183,8 +182,11 @@ static void SelectNewAliases(NSArray *operations, id window, NSString *folder)
 
 - (void)makeAlias:(id)sender
 {
-  NSArray *operations = [[GWOperations sharedOperations] makeAliasesOfPaths:[self selectedPaths]];
-  SelectNewAliases(operations, self, self.path);
+  NSString *folder = self.path;
+  [[GWOperations sharedOperations] makeAliasesOfPaths:[self selectedPaths]
+                                                 then:^(NSArray *operations) {
+                                                   SelectNewAliases(operations, self, folder);
+                                                 }];
 }
 
 - (void)showOriginal:(id)sender
@@ -201,10 +203,13 @@ static void SelectNewAliases(NSArray *operations, id window, NSString *folder)
 
 - (void)makeAlias:(id)sender
 {
-  NSArray *operations =
-      [[GWOperations sharedOperations] makeAliasesOfPaths:[self selectedItemPaths]];
-  SelectNewAliases(operations, self,
-                   [NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"]);
+  [[GWOperations sharedOperations]
+      makeAliasesOfPaths:[self selectedItemPaths]
+                    then:^(NSArray *operations) {
+                      SelectNewAliases(
+                          operations, self,
+                          [NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"]);
+                    }];
 }
 
 - (void)showOriginal:(id)sender

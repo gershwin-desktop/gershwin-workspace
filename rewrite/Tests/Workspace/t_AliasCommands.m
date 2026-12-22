@@ -134,7 +134,7 @@ int main(void)
     NSString *other = [folder stringByAppendingPathComponent:@"inner.txt"];
 
     [GWStubStartedRequests() removeAllObjects];
-    [engine makeAliasesOfPaths:@[ file, plain, other ]];
+    [engine makeAliasesOfPaths:@[ file, plain, other ] then:nil];
     PASS([GWStubStartedRequests() count] == 2, "one request per folder of the selection");
     {
       GWOperationRequest *request = [GWStubStartedRequests() objectAtIndex:0];
@@ -144,7 +144,7 @@ int main(void)
            "the aliases are made beside their originals");
     }
     [GWStubStartedRequests() removeAllObjects];
-    [engine makeAliasesOfPaths:@[]];
+    [engine makeAliasesOfPaths:@[] then:nil];
     PASS([GWStubStartedRequests() count] == 0, "nothing selected, nothing started");
   }
   END_SET("S-ALIAS-201 Make Alias groups by folder")

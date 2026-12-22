@@ -173,8 +173,17 @@ static GWRewindGoMenu *GoMenuDelegate;
     return NO;
   }
   if (![folder isEqualToString:AskedFolder]) {
+    /* Asked off the main thread, for a folder on a volume that does not
+     * answer; until it does, the answer is not kept. */
+    id answer =
+        GWAskWithin([@"rewind:" stringByAppendingString:folder], GWAskLimit, [NSNull null], ^id {
+          return @(GWRewindSnapshotRoot(folder) != nil);
+        });
+    if (answer == [NSNull null]) {
+      return NO;
+    }
     AskedFolder = [folder copy];
-    FolderAvailable = GWRewindSnapshotRoot(folder) != nil;
+    FolderAvailable = [answer boolValue];
   }
   return FolderAvailable;
 }

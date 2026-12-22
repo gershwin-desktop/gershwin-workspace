@@ -553,7 +553,7 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
 {
   GWFolderModel *model = [_childModels objectForKey:path];
   if (model == nil) {
-    model = [GWFolderModel modelForPath:path];
+    model = [GWFolderModel modelShownForPath:path];
     [model addObserver:self];
     [_childModels setObject:model forKey:path];
   }

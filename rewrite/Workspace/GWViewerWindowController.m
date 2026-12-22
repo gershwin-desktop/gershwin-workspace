@@ -110,6 +110,7 @@ static NSString *MainThreadStoreStamp(NSString *folder)
 
 @implementation GWViewerWindowController {
   GWFolderModel *_model;
+  NSArray *_wantedNames; /* to select once a slow folder has been read */
   GWFolderViewState *_state;
   GWNavigationHistory *_history;
   GWIconLayout *_iconLayout;
@@ -554,6 +555,9 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   if ([_search isActive]) {
     [_statusBar showResultCount:[_collection.items count] selected:[selected count]];
   }
+  else if (_model.listing && [_collection.items count] == 0) {
+    [_statusBar showLoading];
+  }
   else {
     [_statusBar showCount:[_collection.items count] selected:[selected count] folder:_path];
   }
@@ -651,7 +655,7 @@ static NSDictionary *SortKeyNames(void)
 {
   [_model removeObserver:self];
   _path = [path copy];
-  _model = [GWFolderModel modelForPath:path];
+  _model = [GWFolderModel modelShownForPath:path];
   [_model addObserver:self];
   [[self window] setTitle:[self titleForPath:path]];
   [[GWRecentFolders sharedRecentFolders] noteFolder:path];
@@ -663,6 +667,7 @@ static NSDictionary *SortKeyNames(void)
   _columnLayout.folderPath = path;
   [self publishPath];
   _storeStamp = MainThreadStoreStamp(_path);
+  _wantedNames = _model.listing && [_model.items count] == 0 ? [names copy] : nil;
   NSMutableArray *chosen = [NSMutableArray array];
   for (NSString *name in names) {
     GWItem *item = [_collection itemNamed:name];
@@ -708,6 +713,11 @@ static NSDictionary *SortKeyNames(void)
   }
   _collection.items = [self filteredItems];
   [[self layout] reloadItems];
+  if (_wantedNames != nil && !model.listing) {
+    [self selectItemsNamed:_wantedNames];
+    _wantedNames = nil;
+    [self restoreScroll];
+  }
   [self refreshFolderSizes];
   [self updateChrome];
   [self touch];
@@ -1086,21 +1096,19 @@ static NSDictionary *SortKeyNames(void)
  * answering leaves the window usable. */
 - (void)pollStore:(NSTimer *)timer
 {
-  if (!_polling) {
-    _polling = YES;
-    [NSThread detachNewThreadSelector:@selector(readStoreStamp:)
-                             toTarget:self
-                           withObject:@[ _path, _storeStamp ?: @"" ]];
+  if (_polling) {
+    return;
   }
-}
-
-- (void)readStoreStamp:(NSArray *)asked
-{
-  @autoreleasepool {
-    [self performSelectorOnMainThread:@selector(storeStampRead:)
-                           withObject:[asked arrayByAddingObject:StoreStamp([asked firstObject])]
-                        waitUntilDone:NO];
-  }
+  _polling = YES;
+  NSArray *asked = @[ _path, _storeStamp ?: @"" ];
+  NSMutableArray *read = [asked mutableCopy];
+  GWDetach(
+      ^{
+        [read addObject:StoreStamp([asked firstObject])];
+      },
+      ^{
+        [self storeStampRead:read];
+      });
 }
 
 - (void)storeStampRead:(NSArray *)result

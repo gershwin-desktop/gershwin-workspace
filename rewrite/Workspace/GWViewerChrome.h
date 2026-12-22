@@ -84,6 +84,8 @@ NSRect GWSplitSidebarAndSearchBar(NSRect area, CGFloat sidebarWidth, CGFloat bar
 /* The count of search results, with no room left, at once; a read still
  * under way no longer shows. */
 - (void)showResultCount:(NSUInteger)count selected:(NSUInteger)selected;
+/* While a slow folder is still being read. */
+- (void)showLoading;
 @end
 
 /* The bar over the Trash's items: its name and the Empty button, which the

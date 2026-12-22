@@ -17,7 +17,7 @@
 @interface GWOperations (GWAliases)
 /* One make alias operation per folder of paths, the aliases beside their
  * originals (S-ALIAS-201). */
-- (NSArray *)makeAliasesOfPaths:(NSArray *)paths;
+- (void)makeAliasesOfPaths:(NSArray *)paths then:(void (^)(NSArray *operations))then;
 /* Shows the original of an alias or link selected in a window of its
  * folder, or says it cannot be found (S-ALIAS-205). */
 - (void)showOriginalOfPath:(NSString *)path;

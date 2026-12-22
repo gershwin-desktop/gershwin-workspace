@@ -70,6 +70,17 @@ static void Flush(void)
   SpinRunLoop(0.3);
 }
 
+/* A reload is read off the main thread too, so a large folder listed twice
+ * on a busy machine may take longer than a fixed spell. */
+static void FlushListings(void)
+{
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:5.0];
+  Flush();
+  while ([GWFolderModel isLoading] && [limit timeIntervalSinceNow] > 0) {
+    SpinRunLoop(0.05);
+  }
+}
+
 static void Fire(NSString *folder, NSString *name)
 {
   [source fire:(name != nil ? [NSSet setWithObject:name] : nil) forPath:folder];
@@ -475,13 +486,13 @@ int main(void)
     Remove(big, @"late.dat");
     [large reload];
     SetListingGateClosed(NO);
-    Flush();
+    FlushListings();
     PASS(![GWFolderModel isLoading] && ![NamesOf(large.items) containsObject:@"late.dat"] &&
              [bigObserver.batches count] == 0,
          "a listing older than a reload is dropped")
     WriteFile(big, @"later.dat", 0);
     Fire(big, @"later.dat");
-    Flush();
+    FlushListings();
     PASS([NamesOf(large.items) containsObject:@"later.dat"] && [bigObserver.batches count] == 1,
          "a listing that is not stale is published")
     /* A report still waiting out its coalescing delay is pending work too,
@@ -489,12 +500,52 @@ int main(void)
     WriteFile(big, @"pending.dat", 0);
     [GWFolderModel noteChangedNames:[NSSet set] inFolder:big];
     PASS([GWFolderModel isLoading], "a report waiting to be listed counts as loading")
-    Flush();
+    FlushListings();
     PASS(![GWFolderModel isLoading] && [NamesOf(large.items) containsObject:@"pending.dat"],
          "the waiting report is listed and loading ends")
     [large removeObserver:bigObserver];
     RemoveFolder(big);
     END_SET("large folders")
+
+    START_SET("S-CORE-047 opening a folder that does not answer")
+    NSString *slow = MakeTempFolder();
+    WriteFile(slow, @"a", 0);
+    SetListingGateClosed(YES);
+    NSDate *start = [NSDate date];
+    GWFolderModel *shown = [GWFolderModel modelShownForPath:slow];
+    RecordingObserver *waiting = [[[RecordingObserver alloc] init] autorelease];
+    [shown addObserver:waiting];
+    PASS(-[start timeIntervalSinceNow] < 0.15, "opening and observing it returns at once")
+    PASS(shown.listing && [shown.items count] == 0 && [GWFolderModel isLoading],
+         "it is still being read")
+    SetListingGateClosed(NO);
+    Flush();
+    PASS(!shown.listing && [shown itemNamed:@"a"] != nil && [waiting.batches count] == 1,
+         "its items arrive as one batch once it answers")
+    [shown removeObserver:waiting];
+    RemoveFolder(slow);
+    END_SET("S-CORE-047 opening a folder that does not answer")
+
+    START_SET("S-CORE-047 a reload overtaking the first listing of a window")
+    NSString *overtaken = MakeTempFolder();
+    SetListingGateClosed(YES);
+    GWFolderModel *opened = [GWFolderModel modelShownForPath:overtaken];
+    RecordingObserver *watcher = [[[RecordingObserver alloc] init] autorelease];
+    [opened addObserver:watcher];
+    /* The first listing answers too, but the reload asked meanwhile lands
+     * first and makes it stale. */
+    SetListingGateClosed(NO);
+    [opened reload];
+    Flush();
+    PASS(!opened.listing && [watcher.batches count] == 1,
+         "an empty folder is told to the window that waits for it")
+    WriteFile(overtaken, @"new", 0);
+    Fire(overtaken, @"new");
+    Flush();
+    PASS([opened itemNamed:@"new"] != nil, "the folder is watched from then on")
+    [opened removeObserver:watcher];
+    RemoveFolder(overtaken);
+    END_SET("S-CORE-047 a reload overtaking the first listing of a window")
 
     START_SET("S-CORE-038 what menus ask about a folder is kept")
     NSString *parent = MakeTempFolder();
