@@ -125,6 +125,7 @@ GWModalEditMenu.m \
 GWURLSchemeRegistry.m \
 GWURLOpener.m \
 WorkspaceApplication.m \
+GWOpenFileQueue.m \
 GWApplicationLauncher.m \
 GWScaleFactor.m \
 GWLaunchEnvironment.m \

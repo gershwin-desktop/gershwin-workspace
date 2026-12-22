@@ -119,6 +119,7 @@
 #import "AVFSMount.h"
 #import "LowDiskWarn.h"
 #import "GWListenerModes.h"
+#import "GWOpenFileQueue.h"
 #if HAVE_DBUS
 #import "DBusConnection.h"
 #import "FileManagerDBusInterface.h"
@@ -424,6 +425,8 @@ static FSNIconsArrangement GWArrangementForSortType(NSInteger sortType)
   DESTROY (inspector);
   DESTROY (fileOpsManager);
   RELEASE (launchedApps);
+  [openFileQueue invalidate];
+  DESTROY(openFileQueue);
   if (launchDotFallbacks) {
     // Invalidate any pending timers and release the dictionary
     NSEnumerator *enm = [[launchDotFallbacks allValues] objectEnumerator];
@@ -570,6 +573,10 @@ static FSNIconsArrangement GWArrangementForSortType(NSInteger sortType)
 
   launchedApps = [NSMutableArray new];   
   activeApplication = nil;   
+  openFileQueue = [[GWOpenFileQueue alloc] initWithDelegate:(id<GWOpenFileQueueDelegate>)self];
+  /* Files are handed to Workspace while a modal panel runs, too. */
+  [openFileQueue setRunLoopModes:[NSArray arrayWithObjects:NSDefaultRunLoopMode,
+                                                           NSModalPanelRunLoopMode, nil]];
 
   if ([defaults boolForKey: @"no_desktop"] == NO)
   { 

@@ -43,6 +43,7 @@
 @class OpenWithController;
 @class RunExternalController;
 @class GWLaunchedApp;
+@class GWOpenFileQueue;
 @class GSGlobalShortcutsManager;
 @class LowDiskWarn;
 @class GWFontWatcher;
@@ -131,6 +132,8 @@
   // Fallback timers to show the dock dot for non-GNUstep apps
   // Keyed by a composite "path\nname" string; values are NSTimer*
   NSMutableDictionary *launchDotFallbacks;
+  // Files for applications that run but have not connected yet
+  GWOpenFileQueue *openFileQueue;
   
   NSString *storedAppinfoPath;
   NSDistributedLock *storedAppinfoLock;
@@ -544,6 +547,10 @@
 
 - (id)application;
 
+/* The connection if the application has registered it, without waiting
+ * for it. */
+- (id)connectedApplication;
+
 - (void)setActive:(BOOL)value;
 
 - (BOOL)isActive;
@@ -565,6 +572,9 @@
 - (void)terminateApplication;
 
 - (void)connectApplication:(BOOL)showProgress;
+
+/* Connects without waiting for an application that is still starting. */
+- (void)_connectApplicationWaiting:(BOOL)wait;
 
 - (void)connectionDidDie:(NSNotification *)notif;
 

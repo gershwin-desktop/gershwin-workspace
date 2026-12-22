@@ -48,10 +48,17 @@
 #import "X11AppSupport.h"
 #import "GWApplicationLauncher.h"
 #import "GWProcessOwnership.h"
+#import "GWOpenFileQueue.h"
 #import "GWWindowOwnership.h"
 #import "GWProcessAlive.h"
 #include <limits.h>
 #include <unistd.h>
+
+@interface Workspace (OpenFileQueue) <GWOpenFileQueueDelegate>
+- (BOOL)_openPath:(NSString *)fullPath
+               kind:(GWOpenRequestKind)kind
+    withApplication:(NSString *)appname;
+@end
 
 @implementation Workspace (WorkspaceApplication)
 
@@ -238,11 +245,6 @@
           withApplication:(NSString *)appname
             andDeactivate:(BOOL)flag
 {
-  NSString *appPath, *appName;
-  GWLaunchedApp *app;
-  id application;
-
-      
   if (appname == nil) {
     NSString *ext = [[fullPath pathExtension] lowercaseString];
     
@@ -253,63 +255,9 @@
     }
   }
 
-  [self applicationName: &appName andPath: &appPath forName: appname];
-  
-  app = [self launchedAppWithPath: appPath andName: appName];
-  
-  if (app == nil) {
-    NSArray *args = [NSArray arrayWithObjects: @"-GSFilePath", fullPath, nil];
-    
-    return [self launchApplication: appname arguments: args];
-  
-  } else {  
-    /* Check if app is still running before trying to use it */
-    if (![app isRunning]) {
-      /* App entry exists but process is not running - clean up and re-launch */
-      NSArray *args = [NSArray arrayWithObjects: @"-GSFilePath", fullPath, nil];
-      [self applicationTerminated: app];
-      return [self launchApplication: appname arguments: args];
-    }
-    
-    /*
-    * If we are opening many files together and our app is a non-GNUstep X11 app,
-    * we must wait a little for the last launched task to terminate.
-    * Else we'd end waiting two seconds in -connectApplication.
-    */
-    GWProcessStartupRunLoop(0.1);
-    
-    application = [app application];
-    
-    if (application == nil) {
-      /* Non-GNUstep/X11 app - it's running but has no DO connection.
-       * We can't open files in it via DO, so just activate it. */
-      [self activateAppWithPath: appPath andName: appName];
-      return YES;
+  GWOpenRequestKind kind = flag ? GWOpenRequestFile : GWOpenRequestFileWithoutUI;
 
-    } else {
-      NS_DURING
-	      {
-	    if (flag == NO) {
-	      [application application: NSApp openFileWithoutUI: fullPath];
-      } else {
-	      [application application: NSApp openFile: fullPath];
-	    }
-	      }
-      NS_HANDLER
-	      {
-      [self applicationTerminated: app]; 
-	    NSWarnLog(@"Failed to contact '%@' to open file", appName);
-	    return NO;
-	      }
-      NS_ENDHANDLER
-    }
-  }
-  
-  if (flag) {
-    [NSApp deactivate];
-  }
-
-  return YES;
+  return [self _openPath:fullPath kind:kind withApplication:appname];
 }
 
 - (BOOL)launchApplication:(NSString *)appname
@@ -365,61 +313,194 @@
 - (BOOL)openTempFile:(NSString *)fullPath
 {
   NSString *ext = [[fullPath pathExtension] lowercaseString];
-  NSString *name = [ws getBestAppInRole: nil forExtension: ext];
-  NSString *appPath, *appName;
-  GWLaunchedApp *app;
-  id application;
+  NSString *name = [ws getBestAppInRole:nil forExtension:ext];
 
-  
   if (name == nil) {
     NSWarnLog(@"No known applications for file extension '%@'", ext);
     return NO;
   }
-  
-  [self applicationName: &appName andPath: &appPath forName: name];  
-    
-  app = [self launchedAppWithPath: appPath andName: appName];
-    
-  if (app == nil) {
-    NSArray *args = [NSArray arrayWithObjects: @"-GSTempPath", fullPath, nil];
-    
-    return [self launchApplication: name arguments: args];
-  
-  } else {
-    /* Check if app is still running before trying to use it */
-    if (![app isRunning]) {
-      /* App entry exists but process is not running - clean up and re-launch */
-      NSArray *args = [NSArray arrayWithObjects: @"-GSTempPath", fullPath, nil];
-      [self applicationTerminated: app];
-      return [self launchApplication: name arguments: args];
-    }
-    
-    application = [app application];
-    
-    if (application == nil) {
-      /* Non-GNUstep/X11 app - it's running but has no DO connection.
-       * We can't open temp files in it via DO, so just activate it. */
-      [self activateAppWithPath: appPath andName: appName];
-      return YES;
-      
-    } else {
-      NS_DURING
-	      {
-	    [application application: NSApp openTempFile: fullPath];
-	      }
-      NS_HANDLER
-	      {
-      [self applicationTerminated: app];
-	    NSWarnLog(@"Failed to contact '%@' to open temp file", appName);
-	    return NO;
-	      }
-      NS_ENDHANDLER
-    }
-  }    
 
-  [NSApp deactivate];
+  return [self _openPath:fullPath kind:GWOpenRequestTempFile withApplication:name];
+}
 
+@end
+
+/* Files are opened one at a time.  The first one for an application that
+ * does not run starts it with the file; the next ones come while it is
+ * still starting and cannot be asked yet.  They wait in openFileQueue
+ * until it can, in order and behind the file it was started with.
+ * Programs that never connect (X11 programs, AppImages) are only brought
+ * forward, at once. */
+@implementation Workspace (OpenFileQueue)
+
+- (GWLaunchedApp *)_launchedAppNamed:(NSString *)name
+{
+  NSUInteger i;
+
+  for (i = 0; i < [launchedApps count]; i++) {
+    GWLaunchedApp *app = [launchedApps objectAtIndex:i];
+
+    if ([[app name] isEqual:name]) {
+      return app;
+    }
+  }
+  return nil;
+}
+
+- (BOOL)_deliverPath:(NSString *)fullPath
+                kind:(GWOpenRequestKind)kind
+       toApplication:(id)application
+                  of:(GWLaunchedApp *)app
+{
+  NS_DURING
+  {
+    switch (kind) {
+      case GWOpenRequestFile:
+        [application application:NSApp openFile:fullPath];
+        break;
+      case GWOpenRequestFileWithoutUI:
+        [application application:NSApp openFileWithoutUI:fullPath];
+        break;
+      case GWOpenRequestTempFile:
+        [application application:NSApp openTempFile:fullPath];
+        break;
+    }
+  }
+  NS_HANDLER
+  {
+    NSString *appName = [[[app name] retain] autorelease];
+
+    [self applicationTerminated:app];
+    NSWarnLog(@"Failed to contact '%@' to open %@", appName, fullPath);
+    return NO;
+  }
+  NS_ENDHANDLER
+
+  if (kind != GWOpenRequestFileWithoutUI) {
+    [NSApp deactivate];
+  }
   return YES;
+}
+
+- (BOOL)_openPath:(NSString *)fullPath
+               kind:(GWOpenRequestKind)kind
+    withApplication:(NSString *)appname
+{
+  NSString *appPath, *appName;
+  GWLaunchedApp *app;
+  id application;
+
+  [self applicationName:&appName andPath:&appPath forName:appname];
+  if (appPath == nil && [appname isAbsolutePath]) {
+    appPath = appname;
+  }
+
+  app = [self launchedAppWithPath: appPath andName: appName];
+
+  if (app != nil && [app isRunning] == NO) {
+    /* App entry exists but process is not running - clean up and re-launch */
+    [self applicationTerminated:app];
+    app = nil;
+  }
+
+  if (app == nil) {
+    NSString *option = (kind == GWOpenRequestTempFile) ? @"-GSTempPath" : @"-GSFilePath";
+    NSArray *args = [NSArray arrayWithObjects:option, fullPath, nil];
+    GWLaunchedApp *launched;
+
+    if ([self launchApplication:appname arguments:args] == NO) {
+      return NO;
+    }
+    /* Started with this file: the next ones must not overtake it. */
+    launched = [self _launchedAppNamed:appName];
+    if (launched != nil && GWOpenFileQueueApplicationWillConnect([launched path])) {
+      [openFileQueue noteLaunchForKey:appName];
+    }
+    return YES;
+  }
+
+  if ([openFileQueue mustQueueForKey:appName]) {
+    [openFileQueue enqueuePath:fullPath kind:kind forKey:appName];
+    return YES;
+  }
+
+  /*
+   * If we are opening many files together and our app is a non-GNUstep X11 app,
+   * we must wait a little for the last launched task to terminate.
+   * Else we'd end waiting two seconds in -connectApplication.
+   */
+  if (kind != GWOpenRequestTempFile) {
+    GWProcessStartupRunLoop(0.1);
+  }
+
+  application = [app application];
+
+  /* Files for this application may have started to wait meanwhile. */
+  if ([openFileQueue mustQueueForKey:appName]) {
+    [openFileQueue enqueuePath:fullPath kind:kind forKey:appName];
+    return YES;
+  }
+
+  if (application == nil) {
+    if ([app isRunning] && GWOpenFileQueueApplicationWillConnect([app path])) {
+      /* A GNUstep application that has not registered its connection
+       * yet: the file waits for it. */
+      [openFileQueue enqueuePath:fullPath kind:kind forKey:appName];
+      return YES;
+    }
+    /* Non-GNUstep/X11 app - it's running but has no DO connection.
+     * We can't open files in it via DO, so just activate it. */
+    [self activateAppWithPath:appPath andName:appName];
+    return YES;
+  }
+
+  return [self _deliverPath:fullPath kind:kind toApplication:application of:app];
+}
+
+#pragma mark - GWOpenFileQueueDelegate
+
+- (id)openFileQueue:(GWOpenFileQueue *)queue applicationForKey:(NSString *)key
+{
+  return [[self _launchedAppNamed:key] connectedApplication];
+}
+
+- (BOOL)openFileQueue:(GWOpenFileQueue *)queue isProcessAliveForKey:(NSString *)key
+{
+  GWLaunchedApp *app = [self _launchedAppNamed:key];
+
+  return (app != nil && [app isRunning]);
+}
+
+- (BOOL)openFileQueue:(GWOpenFileQueue *)queue
+          deliverPath:(NSString *)path
+                 kind:(GWOpenRequestKind)kind
+        toApplication:(id)application
+               forKey:(NSString *)key
+{
+  GWLaunchedApp *app = [self _launchedAppNamed:key];
+
+  if (app == nil) {
+    return NO;
+  }
+  return [self _deliverPath:path kind:kind toApplication:application of:app];
+}
+
+- (void)openFileQueue:(GWOpenFileQueue *)queue
+     didGiveUpOnPaths:(NSArray *)paths
+               forKey:(NSString *)key
+               reason:(GWOpenGiveUpReason)reason
+{
+  NSLog(@"Workspace: could not open %@ with %@: %@", [paths componentsJoinedByString:@", "], key,
+        GWOpenFileQueueReasonDescription(reason));
+
+  /* As before the files waited: what is running comes forward. */
+  if (reason == GWOpenGiveUpTimedOut) {
+    GWLaunchedApp *app = [self _launchedAppNamed:key];
+
+    if (app != nil && [app isRunning]) {
+      [self activateAppWithPath:[app path] andName:[app name]];
+    }
+  }
 }
 
 @end
@@ -558,12 +639,18 @@
     if (appPath == nil) {
       [ws findApplications];
       [self applicationName: &appName andPath: &appPath forName: appname];
+
+      /* An application bundle installed since the list was read is known
+         now; without this the file it was asked to open would be lost. */
+      if (appPath != nil && [dfm fileExistsAtPath: appPath isDirectory: &isDir] && isDir) {
+        path = [ws locateApplicationBinary: appPath];
+      }
     }
 
     /* Not a GNUstep bundle - maybe an AppImage or other plain executable file.
        Launch it directly, passing the file path as a plain argument instead of
        the GNUstep -GSFilePath option. */
-    if (appPath != nil
+    if (path == nil && appPath != nil
       && [dfm fileExistsAtPath: appPath isDirectory: &isDir] && !isDir
       && [dfm isExecutableFileAtPath: appPath])
       {
@@ -581,7 +668,7 @@
         args = plain;
         path = appPath;
       }
-    else
+    else if (path == nil)
       {
         return NO;
       }
@@ -814,6 +901,12 @@
                                                  path: path
                                                   pid: dockPid];
     }
+  }
+
+  /* It has opened the file it was started with; files that wait for it
+   * can go now. */
+  if (name != nil) {
+    [openFileQueue applicationDidFinishLaunchingForKey:name];
   }
 }
 
@@ -1371,6 +1464,9 @@
   }
 
   [[dtopManager dock] appTerminated: [app path] appName: [app name]];
+
+  /* Files waiting for it will not be opened. */
+  [openFileQueue applicationTerminatedForKey:[app name]];
 }
 
 - (GWLaunchedApp *)launchedAppWithPath:(NSString *)path
@@ -1857,6 +1953,12 @@
   return application;
 }
 
+- (id)connectedApplication
+{
+  [self _connectApplicationWaiting:NO];
+  return application;
+}
+
 - (void)setActive:(BOOL)value
 {
   active = value;
@@ -2089,6 +2191,12 @@
 
 - (void)connectApplication:(BOOL)showProgress
 {
+  [self _connectApplicationWaiting:YES];
+}
+
+/* With wait, a task that still runs gets one more try a moment later. */
+- (void)_connectApplicationWaiting:(BOOL)wait
+{
   if (application == nil) {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     NSString *host = [defaults stringForKey: @"NSHost"];
@@ -2120,8 +2228,10 @@
       }
 
       // Non-blocking: try once quickly without UI, then return.
-      GWProcessStartupRunLoop(0.05);
-      app = [self _boundedRootProxyForRegisteredName: name host: host];
+      if (wait) {
+        GWProcessStartupRunLoop(0.05);
+        app = [self _boundedRootProxyForRegisteredName:name host:host];
+      }
     }
     if (app) {
       NSConnection *c = [app connectionForProxy];
