@@ -462,7 +462,10 @@ Dock and the menu bar.
   Hide Workspace (CH), Hide Others (COH), Show All.  There is no Quit,
   in any menu, and closing the last window does not end Workspace: it runs
   for the whole session, as the old application does.  Test:
-  Workspace/t_MainMenu.m (no Quit).
+  Workspace/t_MainMenu.m (no Quit).  A Shift shortcut carries the upper-case
+  letter, so that a real key press matches it; Command-K is Connect to Server
+  and Command-Shift-K is Network.  Test: contract Shell/t_ShortcutKeys.m,
+  Shell/t_MenuTree.m (letter case).
   File: New Workspace Window (CN; it opens the root of the system disk in a
   browsing icon window, as the old application does; Test: Keys/t_NewWindow.m), New Folder (CSN) - Open (CO), Open With,
   Open as Folder (CTO), Open in Terminal (CST), Print (CP), Close Window

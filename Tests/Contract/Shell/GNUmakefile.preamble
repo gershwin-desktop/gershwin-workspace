@@ -31,3 +31,4 @@ t_DesktopLook_OBJC_FILES += ../WTPClient.m
 t_DockPrograms_OBJC_FILES += ../WTPClient.m
 t_SystemVolumes_OBJC_FILES += ../WTPClient.m
 t_DockDrop_OBJC_FILES += ../WTPClient.m
+t_ShortcutKeys_OBJC_FILES += ../WTPClient.m

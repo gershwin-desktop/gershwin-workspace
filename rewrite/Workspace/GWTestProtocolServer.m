@@ -513,6 +513,9 @@ static NSUInteger ModifierMask(NSString *list)
 
 - (void)deliverKey:(NSString *)characters modifiers:(NSUInteger)flags toWindow:(NSWindow *)window
 {
+  /* A real Shift press reports the upper-case letter. */
+  NSString *bare =
+      (flags & NSShiftKeyMask) != 0 ? [characters uppercaseString] : [characters lowercaseString];
   NSEvent *event = [NSEvent keyEventWithType:NSKeyDown
                                     location:NSZeroPoint
                                modifierFlags:flags
@@ -520,7 +523,7 @@ static NSUInteger ModifierMask(NSString *list)
                                 windowNumber:[window windowNumber]
                                      context:[NSGraphicsContext currentContext]
                                   characters:characters
-                 charactersIgnoringModifiers:[characters lowercaseString]
+                 charactersIgnoringModifiers:bare
                                    isARepeat:NO
                                      keyCode:0];
   /* A command key goes through the menu as the window would send it; the

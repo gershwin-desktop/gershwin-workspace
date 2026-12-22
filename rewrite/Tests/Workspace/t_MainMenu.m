@@ -7,7 +7,9 @@
  * separators and key equivalents (Shell.md section on the menu bar,
  * S-DESK-047).  The tree is rendered one line per item, "-" for a
  * separator, two spaces of indent per level, "[mods+key]" for a key (hex
- * mask: 100000 Command, 20000 Shift, 40000 Control, 80000 Option).  Items
+ * mask: 100000 Command, 20000 Shift, 40000 Control, 80000 Option), with
+ * the key as the item carries it: a Shift item needs the upper-case letter,
+ * which is what a real press delivers.  Items
  * of the rewrite with no counterpart in the old application: as Item Flow,
  * Sort By None, Date Created and Label, Eject, Write Image to Disk, Clear
  * Menu, and the keys of Delete Immediately and Enclosing Folder.  The same
@@ -35,8 +37,7 @@ static void Render(NSMenu *menu, NSUInteger depth, NSMutableString *out)
     [out appendFormat:@"%@%@", pad, [item title]];
     if ([key length] > 0) {
       [out appendFormat:@" [%lx+%@]", (unsigned long)mods,
-                        [[[key lowercaseString] stringByReplacingOccurrencesOfString:@"\x7f"
-                                                                          withString:@"DEL"]
+                        [[key stringByReplacingOccurrencesOfString:@"\x7f" withString:@"DEL"]
                             stringByReplacingOccurrencesOfString:
                                 [NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey]
                                                       withString:@"UP"]];
@@ -83,13 +84,13 @@ int main(void)
                        @"  Show All\n"
                        @"File\n"
                        @"  New Workspace Window [100000+n]\n"
-                       @"  New Folder [120000+n]\n"
+                       @"  New Folder [120000+N]\n"
                        @"  -\n"
                        @"  Open [100000+o]\n"
                        @"  Open With\n"
                        @"    Other...\n"
                        @"  Open as Folder [140000+o]\n"
-                       @"  Open in Terminal [120000+t]\n"
+                       @"  Open in Terminal [120000+T]\n"
                        @"  Print [100000+p]\n"
                        @"  Close Window [100000+w]\n"
                        @"  -\n"
@@ -121,7 +122,7 @@ int main(void)
                        @"  Write Image to Disk...\n"
                        @"Edit\n"
                        @"  Undo [100000+z]\n"
-                       @"  Redo [120000+z]\n"
+                       @"  Redo [120000+Z]\n"
                        @"  -\n"
                        @"  Cut [100000+x]\n"
                        @"  Copy [100000+c]\n"
@@ -180,26 +181,26 @@ int main(void)
                        @"  -\n"
                        @"  Enclosing Folder [100000+UP]\n"
                        @"  -\n"
-                       @"  Recents [120000+f]\n"
-                       @"  Documents [120000+o]\n"
-                       @"  Desktop [120000+d]\n"
-                       @"  Downloads [120000+l]\n"
-                       @"  Music [120000+m]\n"
-                       @"  Pictures [120000+p]\n"
-                       @"  Videos [120000+v]\n"
-                       @"  Home [120000+h]\n"
-                       @"  Computer [120000+c]\n"
+                       @"  Recents [120000+F]\n"
+                       @"  Documents [120000+O]\n"
+                       @"  Desktop [120000+D]\n"
+                       @"  Downloads [120000+L]\n"
+                       @"  Music [120000+M]\n"
+                       @"  Pictures [120000+P]\n"
+                       @"  Videos [120000+V]\n"
+                       @"  Home [120000+H]\n"
+                       @"  Computer [120000+C]\n"
                        @"  Transfer\n"
-                       @"  Network [120000+k]\n"
-                       @"  Applications [120000+a]\n"
-                       @"  Utilities [120000+u]\n"
+                       @"  Network [120000+K]\n"
+                       @"  Applications [120000+A]\n"
+                       @"  Utilities [120000+U]\n"
                        @"  -\n"
                        @"  Recent Folders\n"
                        @"    Clear Menu\n"
-                       @"  Go to Folder... [120000+g]\n"
+                       @"  Go to Folder... [120000+G]\n"
                        @"  Connect to Server... [100000+k]\n"
                        @"Tools\n"
-                       @"  Run... [120000+r]\n"
+                       @"  Run... [120000+R]\n"
                        @"Window\n"
                        @"  Minimize [100000+m]\n"
                        @"  Zoom\n"

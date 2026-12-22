@@ -17,19 +17,19 @@
 #import "WTPExpect.h"
 #import <Foundation/Foundation.h>
 
-/* "depth|title|key" lines: depth is the nesting level, key is the lower-case
- * character preceded by the modifier letters c (Command), s (Shift), o
+/* "depth|title|key" lines: depth is the nesting level, key is the key
+ * equivalent as the item carries it, preceded by the modifier letters c (Command), s (Shift), o
  * (Option), t (Control), or empty. */
 static NSString *const BarTree =
     @"0|Workspace|\n1|About Workspace|\n1|Preferences...|c,\n1|Empty Trash...|cs\177\n"
     @"1|Services|\n1|Hide Workspace|ch\n1|Hide Others|coh\n1|Show All|\n"
-    @"0|File|\n1|New Workspace Window|cn\n1|New Folder|csn\n1|Open|co\n1|Open With|\n"
-    @"1|Open as Folder|cto\n1|Open in Terminal|cst\n1|Print|cp\n1|Close Window|cw\n"
+    @"0|File|\n1|New Workspace Window|cn\n1|New Folder|csN\n1|Open|co\n1|Open With|\n"
+    @"1|Open as Folder|cto\n1|Open in Terminal|csT\n1|Print|cp\n1|Close Window|cw\n"
     @"1|Get Info|ci\n1|Get Summary Info|cti\n1|Compress|\n1|Duplicate|cd\n"
     @"1|Make Alias|cl\n1|Show Original|cr\n1|Look Inside|cy\n1|Share|\n"
     @"1|Move to Trash|c\177\n1|Delete Immediately...|\n1|Find|cf\n1|Label|\n"
     @"2|None|\n2|Red|\n2|Orange|\n2|Yellow|\n2|Green|\n2|Blue|\n2|Purple|\n2|Gray|\n"
-    @"0|Edit|\n1|Undo|cz\n1|Redo|csz\n1|Cut|cx\n1|Copy|cc\n1|Paste|cv\n1|Select All|ca\n"
+    @"0|Edit|\n1|Undo|cz\n1|Redo|csZ\n1|Cut|cx\n1|Copy|cc\n1|Paste|cv\n1|Select All|ca\n"
     @"0|View|\n1|as Icons|c1\n1|as List|c2\n1|as Columns|c3\n1|Show Preview|\n"
     @"1|View Behavior|\n2|Browsing|cb\n2|Spatial|cs\n2|Set Browsing as Default|\n"
     @"2|Set Spatial as Default|\n1|Show|\n2|Role|\n1|Sort By|\n2|Name|\n2|Kind|\n"
@@ -37,11 +37,11 @@ static NSString *const BarTree =
     @"2|Date Modified|\n2|Date Created|\n2|Size|\n2|Label|\n1|Arrange Logically|\n"
     @"1|Show Sidebar|\n1|Show Path Bar|\n1|Show Status Bar|\n1|Hide Toolbar|cot\n"
     @"1|Customize Toolbar...|\n1|Show View Options|cj\n1|Enter Full Screen|ctf\n"
-    @"0|Go|\n1|Back|c[\n1|Forward|c]\n1|Enclosing Folder|\n1|Recents|csf\n"
-    @"1|Documents|cso\n1|Desktop|csd\n1|Downloads|csl\n1|Music|csm\n1|Pictures|csp\n"
-    @"1|Videos|csv\n1|Home|csh\n1|Computer|csc\n1|Transfer|\n1|Network|csk\n"
-    @"1|Applications|csa\n1|Utilities|csu\n1|Recent Folders|\n1|Go to Folder...|csg\n"
-    @"1|Connect to Server...|ck\n0|Tools|\n1|Run...|csr\n0|Window|\n1|Minimize|cm\n"
+    @"0|Go|\n1|Back|c[\n1|Forward|c]\n1|Enclosing Folder|\n1|Recents|csF\n"
+    @"1|Documents|csO\n1|Desktop|csD\n1|Downloads|csL\n1|Music|csM\n1|Pictures|csP\n"
+    @"1|Videos|csV\n1|Home|csH\n1|Computer|csC\n1|Transfer|\n1|Network|csK\n"
+    @"1|Applications|csA\n1|Utilities|csU\n1|Recent Folders|\n1|Go to Folder...|csG\n"
+    @"1|Connect to Server...|ck\n0|Tools|\n1|Run...|csR\n0|Window|\n1|Minimize|cm\n"
     @"1|Zoom|\n1|Cycle Through Windows|c`\n1|Bring All to Front|\n0|Help|\n"
     @"1|Workspace Help|\n1|Gershwin Help|\n1|Feedback|\n1|Legal & Regulatory|\n";
 
@@ -78,7 +78,9 @@ static NSString *Combo(NSDictionary *item)
   if (mods & (1 << 18)) {
     [s appendString:@"t"];
   }
-  [s appendString:[key lowercaseString]];
+  /* The raw key: a Shift item carries the upper-case letter, which is what
+   * the keyboard delivers; the lower-case one never matches a real press. */
+  [s appendString:key];
   return s;
 }
 

@@ -56,7 +56,9 @@
      * Items of the rewrite that have no counterpart there sit after the
      * old items of their group or at the end of the menu.
      * The application menu goes by the product's name, which the English
-     * menu paths use, whatever the executable is called during A/B. */
+     * menu paths use, whatever the executable is called during A/B.
+     * A Shift item carries the upper-case letter: the keyboard delivers
+     * that one, so a lower-case key never matches a real press. */
     { @"Workspace", @"About Workspace", @"", 0, "showAboutPanel:", 0 },
     { @"Workspace", @"-", @"", 0, NULL, 0 },
     { @"Workspace", @"Preferences...", @",", cmd, "showPreferences:", 0 },
@@ -70,7 +72,7 @@
     { @"Workspace", @"Hide Others", @"h", cmd | option, "hideOtherApplications:", 0 },
     { @"Workspace", @"Show All", @"", 0, "unhideAllApplications:", 0 },
     { @"File", @"New Workspace Window", @"n", cmd, "newViewerWindow:", 0 },
-    { @"File", @"New Folder", @"n", cmd | shift, "newFolder:", 0 },
+    { @"File", @"New Folder", @"N", cmd | shift, "newFolder:", 0 },
     { @"File", @"-", @"", 0, NULL, 0 },
     { @"File", @"Open", @"o", cmd, "openSelection:", 0 },
     /* The applications are filled in each time the submenu opens (S-PREF-401). */
@@ -169,17 +171,17 @@
     { @"Go", @"-", @"", 0, NULL, 0 },
     { @"Go", @"Recents", @"F", cmd | shift, "goToRecents:", 0 },
     { @"Go", @"Documents", @"O", cmd | shift, "goToDocuments:", 0 },
-    { @"Go", @"Desktop", @"d", cmd | shift, "goToDesktop:", 0 },
+    { @"Go", @"Desktop", @"D", cmd | shift, "goToDesktop:", 0 },
     { @"Go", @"Downloads", @"L", cmd | shift, "goToDownloads:", 0 },
     { @"Go", @"Music", @"M", cmd | shift, "goToMusic:", 0 },
     { @"Go", @"Pictures", @"P", cmd | shift, "goToPictures:", 0 },
     { @"Go", @"Videos", @"V", cmd | shift, "goToVideos:", 0 },
-    { @"Go", @"Home", @"h", cmd | shift, "goToHome:", 0 },
-    { @"Go", @"Computer", @"c", cmd | shift, "goToComputer:", 0 },
+    { @"Go", @"Home", @"H", cmd | shift, "goToHome:", 0 },
+    { @"Go", @"Computer", @"C", cmd | shift, "goToComputer:", 0 },
     /* Dimmed in the old application too: nothing answers it. */
     { @"Go", @"Transfer", @"", 0, "transfer:", 0 },
-    { @"Go", @"Network", @"k", cmd | shift, "goToNetwork:", 0 },
-    { @"Go", @"Applications", @"a", cmd | shift, "goToApplications:", 0 },
+    { @"Go", @"Network", @"K", cmd | shift, "goToNetwork:", 0 },
+    { @"Go", @"Applications", @"A", cmd | shift, "goToApplications:", 0 },
     { @"Go", @"Utilities", @"U", cmd | shift, "goToUtilities:", 0 },
     { @"Go", @"-", @"", 0, NULL, 0 },
     /* The folders themselves are filled in each time the submenu opens. */
