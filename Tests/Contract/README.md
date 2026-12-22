@@ -45,3 +45,18 @@ Tests create their fixtures under `$TMPDIR` and remove them again.
 New tests go in `Tests/Contract/<Area>/` with a `GNUmakefile.preamble`
 copied from `Smoke/` and an empty `TestInfo` marker.  Never edit the
 generated `GNUmakefile`.
+
+## The hanging mount test
+
+`Viewers/t_HangingMount.m` checks that the application stays responsive
+while a network folder it shows stops answering (PLAN 4.3).  It needs a
+mount it can freeze, which only root can set up, so it skips everywhere
+else.  As root, with a scratch account as above:
+
+    sh Tests/run-hanging-mount.sh contracthang
+
+The script mounts an sshfs share in a private mount namespace, so no other
+process sees it, starts its own Xvfb on a display from :170 up, and runs
+the test there through `run-contract.sh` (`CONTRACT_WS`, `CONTRACT_APP` and
+`CONTRACT_KEEP` are passed on; `HANG_PRELOAD` sets `LD_PRELOAD` for an
+application built in a tree that was not installed).
