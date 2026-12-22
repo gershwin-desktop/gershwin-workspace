@@ -193,12 +193,14 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
 - (BOOL)start
 {
   FSEventStreamContext context = { 0, (__bridge void *)self, NULL, NULL, NULL };
-  _stream = FSEventStreamCreate(kCFAllocatorDefault, GWGitWatchCallback, &context, @[ _root ],
+  _stream = FSEventStreamCreate(GW_ALLOCATOR_DEFAULT, GWGitWatchCallback, &context,
+                                GW_CF_ARRAY(@[ _root ]),
                                 kFSEventStreamEventIdSinceNow, 1.0, kFSEventStreamCreateFlagNone);
   if (_stream == NULL) {
     return NO;
   }
-  FSEventStreamScheduleWithRunLoop(_stream, [NSRunLoop mainRunLoop], kCFRunLoopDefaultMode);
+  FSEventStreamScheduleWithRunLoop(_stream, GW_CF_RUNLOOP([NSRunLoop mainRunLoop]),
+                                   GW_RUNLOOP_DEFAULT_MODE);
   if (!FSEventStreamStart(_stream)) {
     [self stopWatching];
     return NO;

@@ -71,6 +71,8 @@ int main(void)
                "the rest of the environment is passed on unchanged");
     PASS_EQUAL([env objectForKey:@"QT_SCALE_FACTOR"], @"1.25",
                "QT_SCALE_FACTOR carries the desktop's scale factor");
+    PASS_EQUAL([env objectForKey:@"GSScaleFactor"], @"1.25",
+               "GSScaleFactor carries the desktop's scale factor");
     PASS_EQUAL([base objectForKey:@"QT_SCALE_FACTOR"], @"1.25",
                "the caller's dictionary is not modified");
   }
