@@ -21,9 +21,11 @@ NSImage *GWImageWithLabel(NSImage *image, GWLabel label)
     return image;
   }
   NSSize size = [image size];
-  /* 10 and 2 points on a 64-point icon, as the icon view drew it before. */
+  /* 10 and 2 points on a 64-point icon, as the icon view drew it before.
+   * A smaller icon (a list row, a column) keeps a 10-point dot, as the old
+   * application draws it there: scaled down it would be a speck. */
   CGFloat unit = MIN(size.width, size.height) / 64;
-  CGFloat side = 10 * unit, margin = 2 * unit;
+  CGFloat side = 10 * MAX(unit, 1), margin = 2 * unit;
   NSImage *marked = [[NSImage alloc] initWithSize:size];
   [marked lockFocus];
   GWDrawImageUpright(image, NSMakeRect(0, 0, size.width, size.height), 1.0);

@@ -61,6 +61,20 @@ int main(void)
   PASS([rim redComponent] < [GWLabelColor(GWLabelRed) redComponent] - 0.1,
        "the dot has a darker rim");
   PASS(!Near(GWLabelColor(GWLabelGreen), GWLabelColor(GWLabelRed)), "labels differ in colour");
+
+  /* A list row's 16-point icon keeps a dot that can be seen, as the old
+   * application draws it: 10 points wide, reaching nearly to the corner. */
+  NSImage *small = [[[NSImage alloc] initWithSize:NSMakeSize(16, 16)] autorelease];
+  [small lockFocus];
+  [[NSColor whiteColor] set];
+  NSRectFill(NSMakeRect(0, 0, 16, 16));
+  [small unlockFocus];
+  NSBitmapImageRep *row = Bitmap(GWImageWithLabel(small, GWLabelRed));
+  PASS(Near(PixelAt(row, 10, 10), GWLabelColor(GWLabelRed)) &&
+           Near(PixelAt(row, 8, 10), GWLabelColor(GWLabelRed)) &&
+           Near(PixelAt(row, 10, 8), GWLabelColor(GWLabelRed)),
+       "on a 16-point icon the dot is 10 points wide");
+  PASS(Near(PixelAt(row, 3, 3), [NSColor whiteColor]), "and leaves the top left of the icon");
   END_SET("S-VIEW-011 label dot in the icon picture")
 
   [pool release];

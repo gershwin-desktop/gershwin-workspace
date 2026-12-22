@@ -176,6 +176,30 @@ int main(void)
     }
     ItemsClose(client, win);
     [fm removeItemAtPath: root error: NULL];
+
+    /* S-CORE-026: File > Label > Red stores 6 in the label field of the
+     * file info record, and the protocol names that same label number. */
+    root = ItemsTempRoot(@"labelred");
+    ItemsMakeFiles(root, 2);
+    win = ItemsOpen(client, root);
+    {
+      unsigned char info[32];
+      NSString *p = [root stringByAppendingPathComponent: @"f001.txt"];
+      ssize_t got;
+
+      [client.app selectItems: [NSArray arrayWithObject: @"f001.txt"] inWindow: win];
+      [client.app performMenuItem: @"File > Label > Red"];
+      [client waitUntilIdle: 20.0];
+      memset(info, 0, sizeof info);
+      got = getxattr([p fileSystemRepresentation], "user.com.apple.FinderInfo", info, sizeof info);
+      WTP_PASS_FIXED(got == 32 && ((info[9] >> 1) & 7) == 6, "S-CORE-026",
+                     "Red is stored as 6 in the label field of the file info record (%d)", got == 32 ? (info[9] >> 1) & 7 : -1);
+      WTP_PASS_FIXED(ITEMS_WAIT([[ItemsItem(client, @"f001.txt", win) objectForKey: WTPItemLabel] intValue] == 6, 8.0),
+                     "S-CORE-026", "the protocol reports Red as label 6, the number the file info record stores (%s)",
+                     WTPStr([ItemsItem(client, @"f001.txt", win) objectForKey: WTPItemLabel]));
+    }
+    ItemsClose(client, win);
+    [fm removeItemAtPath: root error: NULL];
 #endif
   END_SET("Items: folder model")
 
