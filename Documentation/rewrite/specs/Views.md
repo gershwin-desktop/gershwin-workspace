@@ -909,7 +909,9 @@ is persisted; everything else is shared.
   names the folder "Trash" with the Trash picture.  Open, Duplicate, Make
   Alias and New Folder are dimmed there; Cut, Copy and Open as Folder (for a
   folder) stay, and Delete Immediately too (S-OPS-405).  Cards: Q-C-0040.
-  Test: Misc/t_ViewOptionsPanel.m (Trash), Shell/t_ParityMenus.m, unit
+  The root disk's window carries the disk's name, as its Desktop icon does.
+  Test: Misc/t_ViewOptionsPanel.m (Trash), Viewers/t_WindowParity.m (root),
+  Shell/t_ParityMenus.m, unit
   `rewrite/Tests/Workspace/t_SidebarLook.m`.
 - **S-VIEW-307** Window commands (toolbar and menu) act on the front window
   only; Cycle Windows lists windows front to back without the Desktop and

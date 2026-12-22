@@ -24,6 +24,7 @@
 #import "GWRecentFolders.h"
 #import "GWSavedSearchCommands.h"
 #import "GWSearchController.h"
+#import "GWSidebar.h"
 #import "GWSpringLoader.h"
 #import "GWTopSeparator.h"
 #import "GWViewOptionsPanel.h"
@@ -566,7 +567,7 @@ static NSString *StoreStamp(NSString *folder)
 - (NSString *)titleForPath:(NSString *)path
 {
   if ([path isEqualToString:@"/"]) {
-    return @"Computer";
+    return GWSystemDiskTitle();
   }
   /* Never the hidden folder that holds the Trash (S-VIEW-306). */
   if ([path isEqualToString:[[[GWOperations sharedOperations] queue] trash].path]) {
