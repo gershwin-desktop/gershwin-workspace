@@ -338,6 +338,10 @@ static NSArray *PlainDescriptions(NSArray *descriptions)
   if (viewer != nil && [viewer respondsToSelector:action]) {
     return viewer;
   }
+  /* The key window answers Minimize and Zoom (the responder chain). */
+  if ([[NSApp keyWindow] respondsToSelector:action]) {
+    return [NSApp keyWindow];
+  }
   if ([_delegate respondsToSelector:action]) {
     return _delegate;
   }
@@ -350,9 +354,12 @@ static NSArray *PlainDescriptions(NSArray *descriptions)
 - (BOOL)validateItem:(NSMenuItem *)item
 {
   if ([item hasSubmenu]) {
-    return YES;
+    /* Services is dimmed while it lists no service. */
+    return [item submenu] != [NSApp servicesMenu] || [[item submenu] numberOfItems] > 0;
   }
-  id target = [self targetForAction:[item action]];
+  /* An item with a target of its own, as a window's entry in the Window
+   * menu, asks that target. */
+  id target = [item target] ?: [self targetForAction:[item action]];
   if (target == nil) {
     return NO;
   }

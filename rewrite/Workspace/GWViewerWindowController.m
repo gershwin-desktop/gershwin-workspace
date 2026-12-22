@@ -1443,7 +1443,7 @@ static BOOL GlobalFlag(NSString *key)
       continue;
     }
     if (sel_isEqual([item action], @selector(openAsFolder:)) &&
-        ![self validateAction:[item action]]) {
+        !([items count] == 1 && [GWOperations isPackage:[[items firstObject] path]])) {
       continue;
     }
     /* Only an alias or a link has an original to show (S-ALIAS-205). */
@@ -1570,6 +1570,14 @@ static BOOL GlobalFlag(NSString *key)
 {
   /* Every menu item is validated on every event: each answer reads only
    * what it needs, and never the whole selection of a large folder. */
+  /* Nothing in the Trash is opened, duplicated or given an alias, and no
+   * folder is made there, as in the old application. */
+  if ((sel_isEqual(action, @selector(openSelection:)) ||
+       sel_isEqual(action, @selector(duplicate:)) || sel_isEqual(action, @selector(makeAlias:)) ||
+       sel_isEqual(action, @selector(newFolder:))) &&
+      [[GWOperations sharedOperations] isInTrash:_path]) {
+    return NO;
+  }
   if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(copy:)) ||
       sel_isEqual(action, @selector(duplicate:)) || sel_isEqual(action, @selector(moveToTrash:)) ||
       sel_isEqual(action, @selector(compress:)) ||
@@ -1583,10 +1591,15 @@ static BOOL GlobalFlag(NSString *key)
     return YES;
   }
   if (sel_isEqual(action, @selector(openAsFolder:))) {
-    NSArray *selected = [_collection selectedItemsUpTo:2];
-    return [selected count] == 1 && [GWOperations isPackage:[[selected firstObject] path]];
+    /* Any one folder, as in the old application; the context menu offers it
+     * for a package only (see -collectionMenuForItems:). */
+    return [_collection pathOfOnlySelectedFolder] != nil;
   }
-  if (sel_isEqual(action, @selector(newFolder:)) || sel_isEqual(action, @selector(paste:))) {
+  if (sel_isEqual(action, @selector(paste:))) {
+    return [GWOperations hasPasteContent] &&
+           [[NSFileManager defaultManager] isWritableFileAtPath:_path];
+  }
+  if (sel_isEqual(action, @selector(newFolder:))) {
     return [[NSFileManager defaultManager] isWritableFileAtPath:_path];
   }
   if (sel_isEqual(action, @selector(goBack:))) {

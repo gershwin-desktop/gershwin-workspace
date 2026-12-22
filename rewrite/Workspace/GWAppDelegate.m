@@ -844,7 +844,9 @@ static void CreateStandardFolders(void)
   if (target != nil && [target respondsToSelector:action]) {
     return [target validateMenuItem:item];
   }
-  return NO;
+  /* Hide, Show All, Bring All to Front and Workspace Help are the
+   * toolkit's own commands: always on offer, as in the old application. */
+  return [NSApp respondsToSelector:action];
 }
 
 @end

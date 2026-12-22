@@ -11,6 +11,7 @@
 #import "GWDiskRename.h"
 #import "GWExtensionsManager.h"
 #import "GWLauncher.h"
+#import "GWLookInsidePanel.h"
 #import "GWOpenWith.h"
 #import "GWOperations.h"
 #import "GWOperationsQuestion.h"
@@ -819,7 +820,9 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
       sel_isEqual(action, @selector(deleteImmediately:))) {
     return [_collection hasSelectedItems];
   }
-  if (sel_isEqual(action, @selector(setLabel:)) || sel_isEqual(action, @selector(find:))) {
+  /* Look Inside is always on offer, as in a folder window (S-LOOK-011). */
+  if (sel_isEqual(action, @selector(setLabel:)) || sel_isEqual(action, @selector(find:)) ||
+      sel_isEqual(action, @selector(lookInside:))) {
     return YES;
   }
   if (sel_isEqual(action, @selector(closeViewerWindow:))) {
@@ -830,6 +833,10 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   }
   if (sel_isEqual(action, @selector(eject:))) {
     return [[self selectedDisks] count] > 0;
+  }
+  if (sel_isEqual(action, @selector(openAsFolder:))) {
+    /* One folder or disk, as in a folder window. */
+    return [_collection pathOfOnlySelectedFolder] != nil;
   }
   if (sel_isEqual(action, @selector(makeAlias:))) {
     /* The alias of a disk goes beside it, where the engine asks to
@@ -844,10 +851,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   if (sel_isEqual(action, @selector(paste:))) {
     /* Only with something cut or copied to put here, as in the old
      * application. */
-    BOOL pending =
-        [[[GWCutSet sharedCutSet] paths] count] > 0 ||
-        [[NSPasteboard generalPasteboard] availableTypeFromArray:@[ NSFilenamesPboardType ]] != nil;
-    return pending && [[NSFileManager defaultManager] isWritableFileAtPath:_folder];
+    return [GWOperations hasPasteContent] &&
+           [[NSFileManager defaultManager] isWritableFileAtPath:_folder];
   }
   if (sel_isEqual(action, @selector(newFolder:))) {
     return [[NSFileManager defaultManager] isWritableFileAtPath:_folder];
@@ -890,6 +895,11 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   [self collectionOpenItems:[_collection selectedItems]];
 }
 
+- (void)openAsFolder:(id)sender
+{
+  [_desktopOwner desktopOpenFolder:[_collection pathOfOnlySelectedFolder]];
+}
+
 - (NSArray *)selectedFilePaths
 {
   return [[self selectedFiles] valueForKey:@"path"];
@@ -930,6 +940,13 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 - (void)duplicate:(id)sender
 {
   [[GWOperations sharedOperations] duplicatePaths:[self selectedItemPaths]];
+}
+
+/* For the context menu of an icon; the menu bar's Look Inside goes through
+ * the application. */
+- (void)lookInside:(id)sender
+{
+  [[GWLookInsidePanel sharedPreviewPanel] toggleForCollection:_collection sender:sender];
 }
 
 - (void)moveToTrash:(id)sender

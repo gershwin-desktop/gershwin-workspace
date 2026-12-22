@@ -1004,6 +1004,13 @@ static BOOL ShowsProgress(GWOperationKind kind)
   return GWPathIsPackage(path);
 }
 
++ (BOOL)hasPasteContent
+{
+  return
+      [[[GWCutSet sharedCutSet] paths] count] > 0 ||
+      [[NSPasteboard generalPasteboard] availableTypeFromArray:@[ NSFilenamesPboardType ]] != nil;
+}
+
 + (BOOL)setLabel:(GWLabel)label ofPath:(NSString *)path
 {
   /* The one writer of Core: the attribute, or the sidecar where the system

@@ -83,6 +83,18 @@ static __weak GWItemCollectionController *RenamingCollection;
   return [self selectedItemsUpTo:NSUIntegerMax];
 }
 
+- (NSString *)pathOfOnlySelectedFolder
+{
+  NSArray *selected = [self selectedItemsUpTo:2];
+  BOOL folder = NO;
+  NSString *path = [[selected firstObject] path];
+  return [selected count] == 1 &&
+                 [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] &&
+                 folder
+             ? path
+             : nil;
+}
+
 - (NSArray *)selectedItemsUpTo:(NSUInteger)limit
 {
   /* Menus are validated on every event and most commands only ask whether

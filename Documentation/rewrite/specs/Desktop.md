@@ -336,7 +336,9 @@ Dock and the menu bar.
   change \"/\"" and the authenticate question.  Cut, Move to Trash and
   Delete Immediately take no disk along (S-DESK-039): they were not tried on
   the old application because trashing or deleting the root is destructive,
-  so they do nothing for a disk alone.  Test: Shell/t_DesktopMenus.m.
+  so they do nothing for a disk alone.  Open as Folder is also on offer for
+  a selected disk or folder, and Look Inside in the context menu of a disk.
+  Test: Shell/t_DesktopMenus.m, Shell/t_ParityMenus.m.
 - **S-DESK-035** Ejecting the root file system is refused with an alert and
   the root icon stays; other items in the same selection are not touched.
   Cards: Q-B-0107.  Test: Shell/t_Desktop.m.
@@ -478,6 +480,12 @@ Dock and the menu bar.
   - Clean Up, Clean Up By, Arrange Logically, Sort By - Show View Options;
   empty Desktop space: the same up to Clean Up By - Change Desktop
   Background... (when its pane is installed), Workspace Preferences.
+  Enabled as in the old application: Hide Workspace, Hide Others, Show All,
+  Minimize, Zoom, Bring All to Front, the window list and Workspace Help are
+  on offer with a folder window key; Paste only with something cut or copied
+  (menu and context menu); Open as Folder for one selected folder, disk or
+  application, and Print always.  Go > Back, Forward and Enclosing Folder
+  follow the window's history and place, not the old menu's always-on answer.
   Differences from the old menus, on purpose: items of the rewrite's own
   (as Item Flow, Sort By None, Date Created and Label, Eject, Write Image to
   Disk..., Cut in context menus, Sort By in the folder window's empty-space
@@ -488,7 +496,9 @@ Dock and the menu bar.
   Immediately... is on offer with files selected on the Desktop as in a
   folder window, in the File menu only; no context menu has it.  Cards: Q-B-0086,
   Q-B-0089.  Test: unit `rewrite/Tests/Workspace/t_MainMenu.m` (the whole
-  tree with separators), `Shell/t_MenuTree.m` (against both applications).
+  tree with separators), `Shell/t_MenuTree.m` (against both applications),
+  `Shell/t_ParityMenus.m` (the enabled states above, Recent Folders naming
+  the root "System Disk"), unit `rewrite/Tests/Workspace/t_SidebarLook.m`.
 - **S-DESK-048** Tools has one item, "Run..." on Command-Shift-R.  It opens a
   dialog with no title text, 500 points wide, centred horizontally just
   below the menu bar: the line "Type the command to execute:", a text field,

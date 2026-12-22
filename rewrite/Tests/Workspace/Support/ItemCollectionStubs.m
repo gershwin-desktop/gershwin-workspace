@@ -138,6 +138,10 @@ NSMutableArray *GWStubRenameRequests(void)
 {
   return [[path pathExtension] isEqualToString:@"app"];
 }
++ (BOOL)hasPasteContent
+{
+  return NO;
+}
 + (BOOL)setLabel:(GWLabel)label ofPath:(NSString *)path
 {
   return YES;

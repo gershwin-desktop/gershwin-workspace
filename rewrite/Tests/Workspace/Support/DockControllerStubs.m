@@ -74,6 +74,11 @@ NSMutableArray *GWStubNotedApplications(void)
   return [extension isEqualToString:@"app"] || [extension isEqualToString:@"bundle"];
 }
 
++ (BOOL)hasPasteContent
+{
+  return NO;
+}
+
 - (void)trashPaths:(NSArray *)paths
 {
   [GWStubTrashed() addObjectsFromArray:paths];

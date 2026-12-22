@@ -92,6 +92,8 @@
 
 /* Helpers the viewers share. */
 + (BOOL)isPackage:(NSString *)path;
+/* Whether something was cut or copied that Paste can put somewhere. */
++ (BOOL)hasPasteContent;
 + (BOOL)setLabel:(GWLabel)label ofPath:(NSString *)path;
 + (BOOL)compressPaths:(NSArray *)paths;
 
