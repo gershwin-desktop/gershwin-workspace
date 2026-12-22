@@ -7,9 +7,11 @@
  * whole selection when the pressed item is part of it, the pressed item
  * alone otherwise.  The controller is driven through the stand-in layout
  * of Support/ItemCollectionStubs.m; the view is one that records what it
- * is asked to drag. */
+ * is asked to drag.  Every other drag source, a Dock stack among them,
+ * goes through the same Escape watch (S-CORE-096). */
 
 #import "../Platform/ApplicationTestSupport.h"
+#import "GWDragEscape.h"
 #import "GWItemCollectionController.h"
 #import "GWSpringLoader.h"
 #import "ItemCollectionStubs.h"
@@ -25,6 +27,11 @@
  * whether the drag was then ended as by a release. */
 @property (nonatomic, copy) NSString *typed;
 @property (nonatomic) BOOL ended;
+/* A collection asked, once the drag is ended, what it would do with offer
+ * dropped on it, and its answer. */
+@property (nonatomic, assign) GWItemCollectionController *target;
+@property (nonatomic, assign) id offer;
+@property (nonatomic) NSDragOperation answer;
 @end
 
 static NSEvent *Key(NSEventType type, NSString *characters)
@@ -66,6 +73,9 @@ static NSEvent *Key(NSEventType type, NSString *characters)
                                 untilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]
                                    inMode:NSEventTrackingRunLoopMode
                                   dequeue:YES] != nil;
+  }
+  if (_target != nil) {
+    _answer = [_target operationForDrag:_offer atPoint:NSMakePoint(90, 90)];
   }
 }
 - (void)dragImage:(NSImage *)image
@@ -242,6 +252,55 @@ int main(void)
        "and no key typed during it reaches the window afterwards");
   view.typed = nil;
   END_SET("S-CORE-096 Escape typed during a drag cancels it")
+
+  START_SET("S-CORE-096 Escape cancels a drag from any source")
+  if (!haveApplication) {
+    SKIP("no Xvfb could start")
+  }
+  /* A drag that is not one of the item views', as a Dock stack starts it:
+   * the view drags itself, with a file of its own on the pasteboard. */
+  [NSApp discardEventsMatchingMask:NSAnyEventMask beforeEvent:nil];
+  NSPasteboard *offered = [NSPasteboard pasteboardWithUniqueName];
+  [offered declareTypes:@[ NSFilenamesPboardType ] owner:nil];
+  [offered setPropertyList:@[ @"/tmp/gw-drag-source-never-created/stacked.txt" ]
+                   forType:NSFilenamesPboardType];
+  FakeDrag *stacked = [[[FakeDrag alloc] init] autorelease];
+  stacked.board = offered;
+  stacked.source = view;
+  stacked.mask = NSDragOperationCopy | NSDragOperationMove | NSDragOperationLink;
+  GWItemCollectionController *folderWindow =
+      [[[GWItemCollectionController alloc] init] autorelease];
+  GWFakeLayout *folderLayout = [[[GWFakeLayout alloc] init] autorelease];
+  folderWindow.layout = folderLayout;
+  DragOwner *folderOwner = [[[DragOwner alloc] init] autorelease];
+  folderWindow.owner = folderOwner;
+  view.target = folderWindow;
+  view.offer = stacked;
+  view.typed = @"d";
+  BOOL cancelled = GWDragImage(view, nil, NSZeroPoint, nil, offered, view);
+  PASS(!cancelled && !view.ended, "other keys do not end it");
+  PASS(view.answer != NSDragOperationNone, "a folder window takes what it offers");
+  NSEvent *after = [NSApp nextEventMatchingMask:NSKeyDownMask
+                                      untilDate:nil
+                                         inMode:NSDefaultRunLoopMode
+                                        dequeue:YES];
+  PASS([[after characters] isEqualToString:@"d"], "and the keys are delivered after it");
+  [NSApp discardEventsMatchingMask:NSAnyEventMask beforeEvent:nil];
+  view.typed = @"e\033f";
+  cancelled = GWDragImage(view, nil, NSZeroPoint, nil, offered, view);
+  PASS(cancelled && view.ended, "a tap of Escape ends it as a release would");
+  PASS(view.answer == NSDragOperationNone, "and a folder window under it takes nothing");
+  PASS([NSApp nextEventMatchingMask:NSKeyDownMask | NSKeyUpMask
+                          untilDate:nil
+                             inMode:NSDefaultRunLoopMode
+                            dequeue:YES] == nil,
+       "no key typed during it reaches the window afterwards");
+  view.target = nil;
+  view.typed = nil;
+  NSDragOperation later = [folderWindow operationForDrag:(id<NSDraggingInfo>)stacked
+                                                 atPoint:NSMakePoint(90, 90)];
+  PASS(later != NSDragOperationNone, "the next drag is answered again");
+  END_SET("S-CORE-096 Escape cancels a drag from any source")
 
   START_SET("S-CORE-089 Q-A-0145 every view behind a drag is told, whatever it answers")
   if (!haveApplication) {

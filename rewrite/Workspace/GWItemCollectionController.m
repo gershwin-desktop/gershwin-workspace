@@ -4,14 +4,13 @@
  */
 
 #import "GWItemCollectionController.h"
+#import "GWDragEscape.h"
 #import "GWDragPicture.h"
 #import "GWImageWriteOperation.h" /* (T-035) */
 #import "GWInteractionRules.h"
 #import "GWOpenAnimation.h"
 #import "GWOperations.h"
 #import "GWSpringLoader.h"
-#import <GNUstepGUI/GSDisplayServer.h>
-#import <GWPlatform/GWWindowServer.h>
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -26,12 +25,8 @@ static __weak GWItemCollectionController *RenamingCollection;
 @end
 
 /* The drag of our own items under way: where the dragged icons sit relative
- * to the pressed one, and whether Escape cancelled it. */
+ * to the pressed one. */
 static NSDictionary *DragOffsets;
-static BOOL DragCancelled;
-/* The keys typed during that drag, in order: the toolkit's drag loop leaves
- * them queued, they are taken out to find an Escape among them. */
-static NSMutableArray *DragTypedKeys;
 /* The view showing a drop target highlight, so a drag that ends elsewhere
  * can clear it. */
 static __weak GWItemCollectionController *Highlighting;
@@ -1071,92 +1066,12 @@ static NSString *DraggedLink(NSPasteboard *board)
     origin.y += now.y - _pressPoint.y;
   }
   DragOffsets = [self offsetsOfItems:selected];
-  DragCancelled = NO;
-  DragTypedKeys = [NSMutableArray array];
   [[GWSpringLoader sharedLoader] dragBegan];
-  NSTimer *watch = [NSTimer timerWithTimeInterval:0.03
-                                           target:self
-                                         selector:@selector(watchForEscape:)
-                                         userInfo:[view window]
-                                          repeats:YES];
-  [[NSRunLoop currentRunLoop] addTimer:watch forMode:NSEventTrackingRunLoopMode];
-  [view dragImage:picture ?: GWIconForItem([selected firstObject], 32)
-               at:origin
-           offset:NSZeroSize
-            event:event
-       pasteboard:board
-           source:view
-        slideBack:YES];
-  [watch invalidate];
-  if (DragCancelled) {
-    /* The Escape itself must not reach the window afterwards. */
-    [NSApp discardEventsMatchingMask:NSKeyDownMask | NSKeyUpMask beforeEvent:nil];
-  }
-  else {
-    /* Other keys typed meanwhile go where they would have gone, ahead of
-     * what came after the drag. */
-    for (NSEvent *key in [DragTypedKeys reverseObjectEnumerator]) {
-      [NSApp postEvent:key atStart:YES];
-    }
-  }
-  /* Drags from other programs are answered again. */
-  DragCancelled = NO;
-  DragTypedKeys = nil;
+  GWDragImage(view, picture ?: GWIconForItem([selected firstObject], 32), origin, event, board,
+              view);
   DragOffsets = nil;
   [Highlighting dragLeft];
   [[GWSpringLoader sharedLoader] dragEnded];
-}
-
-static BOOL IsEscapeDown(NSEvent *event)
-{
-  return [event type] == NSKeyDown && [[event charactersIgnoringModifiers] isEqualToString:@"\033"];
-}
-
-/* Whether an Escape was typed to the application since the last look.  The
- * key events are taken out of the queue as they are; a mode with no input
- * sources only scans it, it runs nothing (the drag loop is already in the
- * run loop, this is called from its timer). */
-static BOOL EscapeTyped(void)
-{
-  BOOL typed = NO;
-  NSEvent *key;
-
-  while ((key = [NSApp nextEventMatchingMask:NSKeyDownMask | NSKeyUpMask
-                                   untilDate:nil
-                                      inMode:@"GWDragKeyScanMode"
-                                     dequeue:YES]) != nil) {
-    [DragTypedKeys addObject:key];
-    typed = typed || IsEscapeDown(key);
-  }
-  return typed;
-}
-
-/* The toolkit's drag loop takes no key events, so Escape is looked for in
- * what was typed to the application (a tap is over before any look at the
- * keyboard could see it) and on the keyboard (another program may have it):
- * the offer is withdrawn and the drag ended as a release would, so nothing
- * is dropped anywhere (S-CORE-096). */
-- (void)watchForEscape:(NSTimer *)timer
-{
-  if (DragCancelled) {
-    return;
-  }
-  if (!EscapeTyped() && ![[GWWindowServer sharedServer] escapeKeyIsDown]) {
-    return;
-  }
-  DragCancelled = YES;
-  [(NSObject *)[GSCurrentServer() dragInfo] setValue:@0 forKey:@"dragMask"];
-  NSWindow *window = [timer userInfo];
-  [NSApp postEvent:[NSEvent mouseEventWithType:NSLeftMouseUp
-                                      location:[window mouseLocationOutsideOfEventStream]
-                                 modifierFlags:0
-                                     timestamp:0
-                                  windowNumber:[window windowNumber]
-                                       context:nil
-                                   eventNumber:0
-                                    clickCount:1
-                                      pressure:0]
-           atStart:NO];
 }
 
 /* Each item's icon centre relative to the pressed item's, by name. */
@@ -1195,7 +1110,7 @@ static BOOL EscapeTyped(void)
 /* What a drop of info onto destination runs. */
 - (NSDragOperation)dropOperationForDrag:(id<NSDraggingInfo>)info onto:(NSString *)destination
 {
-  if (DragCancelled) {
+  if (GWDragIsCancelled()) {
     return NSDragOperationNone;
   }
   if (DraggedLink([info draggingPasteboard]) != nil) {
@@ -1283,10 +1198,10 @@ static BOOL EscapeTyped(void)
 {
   NSString *link = DraggedLink([info draggingPasteboard]);
   if (link != nil) {
-    return !DragCancelled && [self dropLink:link
-                                 ontoDestination:destination
-                                         atPoint:point
-                                           error:NULL];
+    return !GWDragIsCancelled() && [self dropLink:link
+                                       ontoDestination:destination
+                                               atPoint:point
+                                                 error:NULL];
   }
   NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
   /* Not as an update: that would start the rest time again, and the folder

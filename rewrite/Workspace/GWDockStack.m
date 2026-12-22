@@ -4,6 +4,7 @@
  */
 
 #import "GWDockStack.h"
+#import "GWDragEscape.h"
 #import "GWLayoutHost.h"
 #import "GWOperations.h"
 #import <GNUstepGUI/GSDisplayServer.h>
@@ -344,13 +345,8 @@ static CGFloat PillWidth(NSString *name)
   [board setPropertyList:@[ path ] forType:NSFilenamesPboardType];
   NSImage *image = [[[NSWorkspace sharedWorkspace] iconForFile:path] copy];
   [image setSize:NSMakeSize(GridIcon, GridIcon)];
-  [self dragImage:image
-               at:NSMakePoint(point.x - GridIcon / 2, point.y + GridIcon / 2)
-           offset:NSZeroSize
-            event:event
-       pasteboard:board
-           source:self
-        slideBack:YES];
+  GWDragImage(self, image, NSMakePoint(point.x - GridIcon / 2, point.y + GridIcon / 2), event,
+              board, self);
 }
 
 - (NSDragOperation)draggingSourceOperationMaskForLocal:(BOOL)local

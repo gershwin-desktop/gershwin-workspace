@@ -30,6 +30,8 @@ WorkspaceNext_OBJC_FILES += GWAliasCommands.m GWLinkArrow.m
 WorkspaceNext_OBJC_FILES += GWShellServices.m GWGoToFolderPanel.m GWCompletionEditor.m
 # Folder stacks of the Dock (T-029).
 WorkspaceNext_OBJC_FILES += GWDockStack.m
+# Escape cancels a drag from any of the application's views (S-CORE-096).
+WorkspaceNext_OBJC_FILES += GWDragEscape.m
 # Recent Folders and the About panel (T-028).
 WorkspaceNext_OBJC_FILES += GWRecentFolders.m GWAboutPanel.m
 # Go > Recents and the commands of the menu bar that are not about a window.
