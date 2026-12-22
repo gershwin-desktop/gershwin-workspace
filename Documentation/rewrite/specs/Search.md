@@ -859,13 +859,28 @@ about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
   and shows the generic icon with no later swap, and a broken AppImage is
   recorded as failed so it is not opened again on every start.  An AppImage
   is a file ending in `.AppImage` (any case) whose head is ELF with the
-  AppImage magic; the icon is its `.DirIcon` (or the file that link names),
-  read with `unsquashfs` at the offset where the ELF file ends, on a worker
-  thread.  The first sighting shows the generic icon, and the windows redraw
-  once when the extracted icon is stored.  Without `unsquashfs` nothing is
-  recorded and the generic icon stays.  Cards: Q-B-0010, Q-B-0016,
+  AppImage magic; its kind is "AppImage Application".  The icon is its
+  `.DirIcon` (or the file that link names, links followed inside the image
+  only), or when that is no PNG the PNG the desktop entry's `Icon=` names
+  (at the top of the image, under `usr/share/icons/hicolor/<size>/apps` or
+  `usr/share/pixmaps`).  It is read in process from the squashfs image at
+  the offset where the ELF file ends, on a worker thread: nothing is run or
+  mounted and no outside tool is needed.  Every read is bounded (2 MiB of
+  icon, at most 1024 pixels a side, 32 MiB of work per file, 8 link hops),
+  so a damaged or hostile image is recorded as failed after a bounded cost.
+  gzip blocks are always read, xz and zstd where the build found their
+  libraries; any other compression, and the ISO image of a type 1
+  AppImage, give the generic icon and record nothing.  The first sighting
+  shows the generic icon, and the windows redraw once when the icon is
+  read.  On a share that stopped answering the store lookup goes through
+  the stall guard and the generic icon shows.  Cards: Q-B-0010, Q-B-0016,
   Q-A-0287.  Test: white-box `rewrite/Tests/Core/t_ThumbnailStore.m`
-  (verdicts and the payload offset; old tests pin the cache).
+  (verdicts and the payload offset; old tests pin the cache),
+  `rewrite/Tests/Core/t_AppImageReader.m` (the reader, against images of
+  its own writer and of the squashfs tools, hostile images and the kind),
+  `rewrite/Tests/Workspace/t_AppImageIcons.m`; contract
+  `Shell/t_AppImage.m` (the icon on the screen in every view and on the
+  desktop, the kind, double clicks with and without the executable bit).
 
 ### 2.6 Design notes (Look Inside)
 

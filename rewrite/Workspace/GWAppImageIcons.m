@@ -4,11 +4,7 @@
  */
 
 #import "GWAppImageIcons.h"
-#import "GWExternalTool.h"
 #import <Foundation/Foundation.h>
-
-/* The extraction tool gets this long per run. */
-static const NSTimeInterval ToolLimit = 10;
 
 @interface GWAppImageIcons : NSObject
 + (instancetype)shared;
@@ -24,10 +20,24 @@ NSImage *GWAppImageIconForItem(GWItem *item, CGFloat size)
   return [[GWAppImageIcons shared] iconForItem:item size:size];
 }
 
+/* What the store holds for path: @[verdict] or @[verdict, PNG data]. */
+static NSArray *StoredIcon(NSString *path)
+{
+  GWThumbnailStore *store = [GWThumbnailStore sharedStore];
+  GWAppImageVerdict verdict = [store appImageVerdictForPath:path];
+  NSString *file = verdict == GWAppImageWithIcon ? [store imagePathForSource:path] : nil;
+  NSData *png = file != nil ? [NSData dataWithContentsOfFile:file] : nil;
+  if (verdict == GWAppImageWithIcon && png == nil) {
+    /* The picture went away under the index: look at the file again. */
+    verdict = GWAppImageUnknown;
+  }
+  return png != nil ? @[ @(verdict), png ] : @[ @(verdict) ];
+}
+
 @implementation GWAppImageIcons {
   /* Main thread only: stamp key -> NSImage, or NSNull for the generic icon. */
   NSMutableDictionary *_icons;
-  /* Shared with the worker. */
+  /* Shared with the worker: @[path, key] pairs, and the keys asked for. */
   NSMutableArray *_waiting;
   NSMutableSet *_looked;
   BOOL _working;
@@ -55,19 +65,31 @@ NSImage *GWAppImageIconForItem(GWItem *item, CGFloat size)
 
 - (NSImage *)iconForItem:(GWItem *)item size:(CGFloat)size
 {
+  NSString *path = item.path;
   NSString *key =
-      [NSString stringWithFormat:@"%@|%.0f|%llu", item.path,
+      [NSString stringWithFormat:@"%@|%.0f|%llu", path,
                                  [item.modificationDate timeIntervalSince1970], item.size];
   id icon = [_icons objectForKey:key];
   if (icon == nil) {
-    /* One lookup for a path the store does not know; the look at the
-     * file itself runs in the background, once. */
-    GWThumbnailStore *store = [GWThumbnailStore sharedStore];
-    GWAppImageVerdict verdict = [store appImageVerdictForPath:item.path];
-    NSString *file = verdict == GWAppImageWithIcon ? [store imagePathForSource:item.path] : nil;
-    icon = file != nil ? [[NSImage alloc] initWithContentsOfFile:file] : nil;
+    /* One lookup in the store for a path not seen yet.  It takes the
+     * stamp of the file, so on a share it goes through the guard: a share
+     * that stopped answering shows the generic icon and is asked again
+     * at the next drawing. */
+    id stored = nil;
+    if (![GWStallGuard
+            performWork:^id {
+              return StoredIcon(path);
+            }
+                forPath:path
+                 result:&stored
+                   late:nil] ||
+        stored == nil) {
+      return nil;
+    }
+    GWAppImageVerdict verdict = [[stored objectAtIndex:0] integerValue];
+    icon = [stored count] > 1 ? [[NSImage alloc] initWithData:[stored objectAtIndex:1]] : nil;
     if (icon == nil && verdict == GWAppImageUnknown) {
-      [self lookAt:item.path];
+      [self lookAt:path key:key];
     }
     [_icons setObject:icon ?: [NSNull null] forKey:key];
   }
@@ -79,14 +101,14 @@ NSImage *GWAppImageIconForItem(GWItem *item, CGFloat size)
   return sized;
 }
 
-- (void)lookAt:(NSString *)path
+- (void)lookAt:(NSString *)path key:(NSString *)key
 {
   @synchronized(self) {
-    if ([_looked containsObject:path]) {
+    if ([_looked containsObject:key]) {
       return;
     }
-    [_looked addObject:path];
-    [_waiting addObject:path];
+    [_looked addObject:key];
+    [_waiting addObject:@[ path, key ]];
     if (_working) {
       return;
     }
@@ -98,91 +120,79 @@ NSImage *GWAppImageIconForItem(GWItem *item, CGFloat size)
 - (void)work:(id)unused
 {
   for (;;) {
-    NSString *path = nil;
+    NSArray *job = nil;
     @synchronized(self) {
-      path = [_waiting firstObject];
-      if (path == nil) {
+      job = [_waiting firstObject];
+      if (job == nil) {
         _working = NO;
         return;
       }
       [_waiting removeObjectAtIndex:0];
     }
     @autoreleasepool {
-      if ([self examine:path]) {
-        [self performSelectorOnMainThread:@selector(iconArrived:) withObject:path waitUntilDone:NO];
+      if ([GWStallGuard isStalledAtPath:[job objectAtIndex:0]]) {
+        /* A share that stopped answering would hold every later look up
+         * behind this one; it is asked again once it is drawn again. */
+        @synchronized(self) {
+          [_looked removeObject:[job objectAtIndex:1]];
+        }
+        [self performSelectorOnMainThread:@selector(forget:)
+                               withObject:[job objectAtIndex:1]
+                            waitUntilDone:NO];
+        continue;
+      }
+      NSData *png = [self examine:[job objectAtIndex:0]];
+      if (png != nil) {
+        [self performSelectorOnMainThread:@selector(iconArrived:)
+                               withObject:@[ [job objectAtIndex:1], png ]
+                            waitUntilDone:NO];
       }
     }
   }
 }
 
-/* Looks at one file; YES when an icon was stored. */
-- (BOOL)examine:(NSString *)path
+/* Reads the icon of one file and records the verdict; the PNG when there
+ * is one. */
+- (NSData *)examine:(NSString *)path
 {
   GWThumbnailStore *store = [GWThumbnailStore sharedStore];
-  NSFileHandle *file = [NSFileHandle fileHandleForReadingAtPath:path];
-  NSData *head = [file readDataOfLength:4096];
-  [file closeFile];
-  if (head == nil) {
-    return NO;
+  GWAppImageIconResult result = GWAppImageIconNotAppImage;
+  NSData *png = GWAppImageIconOfFile(path, &result);
+  switch (result) {
+    case GWAppImageIconRead:
+      if (![store storePNG:png forSource:path kind:GWThumbnailKindIcon]) {
+        [store recordAppImageVerdict:YES broken:NO forPath:path];
+      }
+      break;
+    case GWAppImageIconMissing:
+      [store recordAppImageVerdict:YES broken:NO forPath:path];
+      break;
+    case GWAppImageIconNotAppImage:
+      [store recordAppImageVerdict:NO broken:NO forPath:path];
+      break;
+    case GWAppImageIconDamaged:
+      /* A damaged AppImage is not opened again on every start. */
+      [store recordAppImageVerdict:YES broken:YES forPath:path];
+      break;
+    case GWAppImageIconUnsupported:
+      /* Nothing is recorded: a build that reads the compression reads it. */
+      break;
   }
-  if (!GWIsAppImageHead(head)) {
-    [store recordAppImageVerdict:NO broken:NO forPath:path];
-    return NO;
-  }
-  unsigned long long offset = GWAppImagePayloadOffset(head);
-  NSString *tool = GWFindTool(@"unsquashfs");
-  if (((const unsigned char *)[head bytes])[10] != 2 || offset == 0) {
-    /* A type 1 image is an ISO file system; its icon is not read. */
-    [store recordAppImageVerdict:YES broken:NO forPath:path];
-    return NO;
-  }
-  if (tool == nil) {
-    /* Nothing is recorded: with the tool installed later it is read. */
-    return NO;
-  }
-  NSString *folder = [NSTemporaryDirectory()
-      stringByAppendingPathComponent:[NSString stringWithFormat:@"gw-appimage-%@",
-                                                                [[NSProcessInfo processInfo]
-                                                                    globallyUniqueString]]];
-  NSString *offsetText = [NSString stringWithFormat:@"%llu", offset];
-  NSArray *base = @[ @"-no-progress", @"-o", offsetText, @"-d", folder, path ];
-  BOOL ok = GWRunTool(tool, [base arrayByAddingObject:@".DirIcon"], ToolLimit);
-  NSString *icon = [folder stringByAppendingPathComponent:@".DirIcon"];
-  NSString *target = [[NSFileManager defaultManager] pathContentOfSymbolicLinkAtPath:icon];
-  if (ok && target != nil) {
-    /* The icon is mostly a link to a picture at the top of the image. */
-    while ([target hasPrefix:@"./"] || [target hasPrefix:@"/"]) {
-      target = [target substringFromIndex:[target hasPrefix:@"/"] ? 1 : 2];
-    }
-    [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
-    ok = [target length] > 0 && [target rangeOfString:@".."].location == NSNotFound &&
-         GWRunTool(tool, [base arrayByAddingObject:target], ToolLimit);
-    icon = [folder stringByAppendingPathComponent:target];
-  }
-  /* The icon is stored as the image carries it: drawing is left to the
-   * main thread, so a picture in another format counts as none. */
-  NSData *png = ok ? [NSData dataWithContentsOfFile:icon] : nil;
-  [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
-  if (!ok) {
-    /* An AppImage the tool cannot read is not opened again on every
-     * start. */
-    [store recordAppImageVerdict:YES broken:YES forPath:path];
-    return NO;
-  }
-  if (png == nil || ![store storePNG:png forSource:path kind:GWThumbnailKindIcon]) {
-    [store recordAppImageVerdict:YES broken:NO forPath:path];
-    return NO;
-  }
-  return YES;
+  return png;
 }
 
-- (void)iconArrived:(NSString *)path
+- (void)forget:(NSString *)key
 {
-  for (NSString *key in [_icons allKeys]) {
-    if ([key hasPrefix:[path stringByAppendingString:@"|"]]) {
-      [_icons removeObjectForKey:key];
-    }
+  [_icons removeObjectForKey:key];
+}
+
+- (void)iconArrived:(NSArray *)arrival
+{
+  NSImage *icon = [[NSImage alloc] initWithData:[arrival objectAtIndex:1]];
+  if (icon == nil) {
+    return;
   }
+  [_icons setObject:icon forKey:[arrival objectAtIndex:0]];
   for (NSWindow *window in [NSApp windows]) {
     if ([window isVisible]) {
       [[window contentView] setNeedsDisplay:YES];

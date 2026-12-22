@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* Optional helper programs (poppler, ffmpeg, unsquashfs): never required,
+/* Optional helper programs (poppler, ffmpeg, lp): never required,
  * never run through a shell. */
 
 #import <Foundation/Foundation.h>

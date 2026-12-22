@@ -36,3 +36,7 @@ t_ShortcutKeys_OBJC_FILES += ../WTPClient.m
 t_DockStackClick_OBJC_FILES += ../WTPClient.m
 t_DesktopBesideDock_OBJC_FILES += ../WTPClient.m
 t_DiskImages_OBJC_FILES += ../WTPClient.m
+# (S-LOOK-411) The AppImage test writes its images with ../AppImageFixture.h,
+# which uses zlib.
+t_AppImage_OBJC_FILES += ../WTPClient.m
+t_AppImage_TOOL_LIBS += -lz

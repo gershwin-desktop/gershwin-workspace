@@ -634,3 +634,8 @@ t_ExtensionsManager_OBJC_FILES := $(sort $(t_ExtensionsManager_OBJC_FILES) GWExt
 t_ExtensionBadges_OBJC_FILES += GWTerminalChoice.m
 t_ExtensionBadges_OBJC_FILES := $(sort $(t_ExtensionBadges_OBJC_FILES) GWExternalTool.m)
 ../../Workspace/GWTerminalChoice.m_FILE_FLAGS += -fobjc-arc
+
+# (S-LOOK-411) The AppImage icon test writes its images with the contract
+# suites' writer, which uses zlib.
+t_AppImageIcons_INCLUDE_DIRS += -I../../../Tests/Contract
+t_AppImageIcons_TOOL_LIBS += -lz
