@@ -655,7 +655,8 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   come from the localization), and every other date, including future
   dates, the plain short form.  Date and time are joined by a space, never
   a comma, as the old app shows them.  The three date columns share the
-  wording (E22).  The column view's preview lines read the same.  Cards:
+  wording (E22).  The column view's preview lines are never relative: they
+  show the plain form, as the old app's do (S-VIEW-214).  Cards:
   T-040.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m`,
   `rewrite/Tests/Core/t_FolderViewState.m` (the default), Viewers/t_ListParity.m.
 - **S-VIEW-119** A date cell too narrow for its text drops the time first,
@@ -750,6 +751,9 @@ global, not per folder (E30).
   file shows its preview column, and several selected files show no preview.
   A folder's row ends in a disclosure triangle, the same shape as the list's.
   Cards: Q-A-0213.  Test: Items/t_NeedsWTP.m (needs column query).
+  Drops go onto a folder row of any column, or into the folder a column
+  lists; the empty columns past the last take none (S-CORE-090).  Test:
+  Viewers/t_ColumnDrop.m.
 - **S-VIEW-202** A column is 205 wide by default and widths are whole points,
   never below 100.  Columns do not stretch to fill the view; empty columns
   fill the remaining space.  The column at the right edge is cut off, not
@@ -758,6 +762,10 @@ global, not per folder (E30).
   Detail (T-040): a row's icon starts 3 points into its column, its name 7
   points after the icon; columns that fit the width show no horizontal
   scroller, also once a vertical one appears.  Test: Viewers/t_FolderLook.m.
+  Each column scrolls on its own with its own scroller: a folder selected
+  low in a long column shows its contents from the top in the next column,
+  and a column scrolls only to bring a newly highlighted row into view.
+  Test: Viewers/t_ColumnScroll.m, unit `rewrite/Tests/Workspace/t_ListColumnLayout.m`.
 - **S-VIEW-203** A plain drag of a column's grip, which sits under the
   column's vertical scroller, widens only that column for this window only
   and stores nothing.  An Option-drag at the end of the drag widens every
@@ -816,7 +824,10 @@ global, not per folder (E30).
   one exists, otherwise the file's large icon, and under it Name, Kind, Size,
   Created and Modified.  A provider's view is built for one frame and never
   resized: a new size asks for a new view.  A selected folder gets its own
-  column instead.  Cards: Q-A-0213, Q-A-0214.  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m` (the column of a folder or a file; the provider's view is not built yet).
+  column instead.  Each fact has its title in gray before it ("Name:" with
+  the whole file name), and the dates are absolute, the short date and
+  time.  A text file's page uses type large enough to read.  Cards:
+  Q-A-0213, Q-A-0214.  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m` (the column of a folder or a file; the provider's view is not built yet), `rewrite/Tests/Workspace/t_LookInsideFacts.m` (the page).
 - **S-VIEW-215** The show-preview setting of the window's inspector pane is
   remembered per view type (icons, list, columns).  Cards: Q-C-0074.  Test:
   Viewers/t_ViewStateStore.m.

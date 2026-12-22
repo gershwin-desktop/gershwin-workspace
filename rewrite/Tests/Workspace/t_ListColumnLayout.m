@@ -60,6 +60,18 @@ static GWListLayout *ListOf(NSArray *items)
   return list;
 }
 
+/* The views a column view shows besides its columns' scrollers. */
+static NSArray *PreviewViews(NSView *view)
+{
+  NSMutableArray *found = [NSMutableArray array];
+  for (NSView *sub in [view subviews]) {
+    if (![sub isKindOfClass:[NSScroller class]]) {
+      [found addObject:sub];
+    }
+  }
+  return found;
+}
+
 /* Draws a view once in a window, as the toolkit does on its own. */
 static void DrawOnce(NSView *view)
 {
@@ -353,9 +365,9 @@ int main(void)
     NSBitmapImageRep *rep =
         [[[NSBitmapImageRep alloc] initWithFocusedViewRect:[browser bounds]] autorelease];
     [browser unlockFocus];
-    NSColor *mid = [[rep colorAtX:(NSInteger)(browser.columnWidth - 13) y:(NSInteger)NSMidY(row)]
+    NSColor *mid = [[rep colorAtX:(NSInteger)(NSMaxX(row) - 12) y:(NSInteger)NSMidY(row)]
         colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
-    NSColor *back = [[rep colorAtX:(NSInteger)(browser.columnWidth - 40) y:(NSInteger)NSMidY(row)]
+    NSColor *back = [[rep colorAtX:(NSInteger)(NSMaxX(row) - 39) y:(NSInteger)NSMidY(row)]
         colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
     PASS(fabs([mid redComponent] - [back redComponent]) > 0.3,
          "S-VIEW-201 a folder row ends in a filled triangle (%g against %g)",
@@ -364,6 +376,56 @@ int main(void)
     [host setContentView:nil];
   }
   END_SET("S-VIEW-214 a selected folder gets its own column, a file its preview")
+
+  START_SET("S-VIEW-202 each column scrolls on its own")
+  NSString *tall = [root stringByAppendingPathComponent:@"tall"];
+  NSString *zsub = [tall stringByAppendingPathComponent:@"zsub"];
+  [files createDirectoryAtPath:zsub withIntermediateDirectories:YES attributes:nil error:NULL];
+  [[NSMutableData dataWithLength:1] writeToFile:[zsub stringByAppendingPathComponent:@"inner.txt"]
+                                     atomically:NO];
+  NSMutableArray *tallItems = [NSMutableArray array];
+  for (int i = 1; i <= 40; i++) {
+    NSString *path =
+        [tall stringByAppendingPathComponent:[NSString stringWithFormat:@"item%02d", i]];
+    [[NSMutableData dataWithLength:1] writeToFile:path atomically:NO];
+    [tallItems addObject:[GWItem itemAtPath:path]];
+  }
+  GWItem *zsubItem = [GWItem itemAtPath:zsub];
+  [tallItems addObject:zsubItem];
+  GWItemCollectionController *tallOwn = [[[GWItemCollectionController alloc] init] autorelease];
+  tallOwn.items = tallItems;
+  GWColumnLayout *columns =
+      [[[GWColumnLayout alloc] initWithFrame:NSMakeRect(0, 0, 800, 400)] autorelease];
+  columns.collection = tallOwn;
+  columns.rootPath = tall;
+  columns.folderPath = tall;
+  GWStubSelectedItems = [@[ zsubItem ] retain];
+  [columns reloadItems];
+  NSRect zsubRow = [columns rectOfPart:GWItemPartWhole forItem:zsubItem];
+  GWItem *innerItem = [GWItem itemAtPath:[zsub stringByAppendingPathComponent:@"inner.txt"]];
+  NSRect innerRow = [columns rectOfPart:GWItemPartWhole forItem:innerItem];
+  PASS(NSHeight([columns frame]) == 400, "the columns keep the height of the view (%g)",
+       (double)NSHeight([columns frame]));
+  PASS(NSContainsRect([columns bounds], zsubRow) && NSMinX(zsubRow) < 205,
+       "a folder selected at the bottom of a long column is scrolled into view (%s)",
+       [NSStringFromRect(zsubRow) UTF8String]);
+  PASS(NSMinY(innerRow) == 0 && NSMinX(innerRow) >= 205,
+       "the folder's own column starts at its top (%s)", [NSStringFromRect(innerRow) UTF8String]);
+  NSArray *described2 = [columns columnDescriptions];
+  PASS([[[described2 objectAtIndex:0] objectForKey:@"scrollOffset"]
+           isEqual:NSStringFromPoint(NSMakePoint(0, 41 * 19 - 400))] &&
+           [[[described2 objectAtIndex:1] objectForKey:@"scrollOffset"]
+               isEqual:NSStringFromPoint(NSZeroPoint)],
+       "each column reports its own scroll offset (%s)", [[described2 description] UTF8String]);
+  GWStubSelectedItems = [@[ [tallItems objectAtIndex:0] ] retain];
+  [columns reloadItems];
+  PASS(NSMinY([columns rectOfPart:GWItemPartWhole forItem:[tallItems objectAtIndex:0]]) == 0,
+       "selecting the first item scrolls its column back to the top");
+  [columns scrollItemToVisible:zsubItem];
+  PASS(NSContainsRect([columns bounds], [columns rectOfPart:GWItemPartWhole forItem:zsubItem]),
+       "an item scrolled to is shown in its column");
+  GWStubSelectedItems = nil;
+  END_SET("S-VIEW-202 each column scrolls on its own")
 
   START_SET("S-LOOK-202 the preview column shows the content picture of a text, the icon otherwise")
   NSString *notesPath = [root stringByAppendingPathComponent:@"notes.txt"];
@@ -379,27 +441,55 @@ int main(void)
   [GWStubPreviewRequests() removeAllObjects];
   GWStubSelectedItems = [@[ plain ] retain];
   [pane reloadItems];
-  PASS([GWStubPreviewRequests() count] == 0 && [[pane subviews] count] == 0,
+  PASS([GWStubPreviewRequests() count] == 0 && [PreviewViews(pane) count] == 0,
        "a file with no content picture asks for none and shows its large icon");
   NSArray *facts = [pane previewLines];
-  PASS([facts count] == 5 && [[facts objectAtIndex:3] hasPrefix:@"Created Today "] &&
-           [[facts objectAtIndex:4] hasPrefix:@"Modified Today "],
-       "S-VIEW-118 the preview column reads relative dates (%s)", [[facts description] UTF8String]);
+  NSString *made = [@"Created: " stringByAppendingString:GWDateText(plain.creationDate, NO)];
+  PASS([facts count] == 5 && [[facts objectAtIndex:0] isEqual:@"Name: plain.txt"] &&
+           [[facts objectAtIndex:1] hasPrefix:@"Kind: "] &&
+           [[facts objectAtIndex:2]
+               isEqual:[@"Size: " stringByAppendingString:GWSizeText(plain.spaceTaken)]] &&
+           [[facts objectAtIndex:3] isEqual:made] &&
+           [[facts objectAtIndex:4] hasPrefix:@"Modified: "],
+       "S-VIEW-214 the preview column names each fact: Name with the extension, Kind, Size, "
+       "Created, Modified (%s)",
+       [[facts description] UTF8String]);
+  NSString *datedPath = [root stringByAppendingPathComponent:@"dated.bin"];
+  [[NSMutableData dataWithLength:5] writeToFile:datedPath atomically:NO];
+  NSDate *then = [NSDate dateWithTimeIntervalSince1970:1741064767];
+  [files setAttributes:@{ NSFileModificationDate : then } ofItemAtPath:datedPath error:NULL];
+  GWStubSelectedItems = [@[ [GWItem itemAtPath:datedPath] ] retain];
+  [pane reloadItems];
+  facts = [pane previewLines];
+  PASS([facts count] == 5 &&
+           [[facts objectAtIndex:4]
+               isEqual:[@"Modified: " stringByAppendingString:GWDateText(then, NO)]] &&
+           [[facts objectAtIndex:4] rangeOfString:@"25"].location != NSNotFound,
+       "S-VIEW-214 the dates are absolute, the short date and time (%s)",
+       [[facts description] UTF8String]);
+  facts = nil;
+  GWStubSelectedItems = [@[ plain ] retain];
+  [pane reloadItems];
+  facts = [pane previewLines];
+  PASS([[facts objectAtIndex:3] rangeOfString:@"Today"].location == NSNotFound &&
+           [[facts objectAtIndex:4] rangeOfString:@"Today"].location == NSNotFound,
+       "S-VIEW-214 a file changed today reads its date, not Today (%s)",
+       [[facts description] UTF8String]);
   GWStubSelectedItems = [@[ notes ] retain];
   [pane reloadItems];
   NSArray *asked = [GWStubPreviewRequests() lastObject];
-  PASS([[pane subviews] count] == 1 && [[asked objectAtIndex:0] isEqual:notesPath] &&
+  PASS([PreviewViews(pane) count] == 1 && [[asked objectAtIndex:0] isEqual:notesPath] &&
            [[asked objectAtIndex:2] integerValue] == GWPreviewStyleCompact,
        "a text file gets the compact preview from the provider in its column");
-  PASS(NSEqualRects([[[pane subviews] lastObject] frame], NSMakeRect(205, 8, 204, 189)),
+  PASS(NSEqualRects([[PreviewViews(pane) lastObject] frame], NSMakeRect(205, 8, 204, 189)),
        "built for the picture area of the last column");
   pane.columnWidth = 300;
-  PASS([[pane subviews] count] == 1 && NSWidth([[[pane subviews] lastObject] frame]) == 299 &&
+  PASS([PreviewViews(pane) count] == 1 && NSWidth([[PreviewViews(pane) lastObject] frame]) == 299 &&
            [GWStubPreviewRequests() count] == 2,
        "a new column width asks for a new view instead of resizing the old one");
   GWStubSelectedItems = [@[] retain];
   [pane reloadItems];
-  PASS([[pane subviews] count] == 0, "no selection leaves no preview view behind");
+  PASS([PreviewViews(pane) count] == 0, "no selection leaves no preview view behind");
   GWStubSelectedItems = nil;
   END_SET("S-LOOK-202 the preview column shows the content picture of a text, the icon otherwise")
 

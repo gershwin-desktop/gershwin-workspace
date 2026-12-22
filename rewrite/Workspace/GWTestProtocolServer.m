@@ -317,7 +317,10 @@ static NSArray *PlainDescriptions(NSArray *descriptions)
   NSMutableArray *columns = [NSMutableArray array];
   for (NSDictionary *column in PlainDescriptions([viewer columnDescriptions])) {
     NSMutableDictionary *d = [column mutableCopy];
-    [d setObject:@"{0, 0}" forKey:WTPColumnScrollOffset];
+    /* Each column scrolls on its own and says how far (S-VIEW-202). */
+    if ([d objectForKey:WTPColumnScrollOffset] == nil) {
+      [d setObject:@"{0, 0}" forKey:WTPColumnScrollOffset];
+    }
     [columns addObject:d];
   }
   return columns;

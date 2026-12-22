@@ -8,6 +8,7 @@
 #import "GWImageDrawing.h"
 #import "GWItemCollectionController.h"
 #import "GWLookInsidePreview.h"
+#import "GWOperations.h"
 
 static const CGFloat ListIconSize = 16;
 /* As far as the pointer goes with the button down before a press on an item
@@ -18,6 +19,16 @@ static const CGFloat DragThreshold = 3;
   /* Per column: path, items (nil for a preview), the previewed item. */
   NSMutableArray *_paths;
   NSMutableArray *_listings;
+  /* Per column: how far it is scrolled, the name of the row it highlights
+   * (NSNull for none) and its scroller (only shown for a listing; the
+   * preview column is always the last).  Every column scrolls on its own,
+   * so the next column starts at its top while the row that opened it sits
+   * low in a long column (S-VIEW-202). */
+  NSMutableArray *_offsets;
+  NSMutableArray *_marks;
+  NSMutableArray *_scrollers;
+  /* The folder row a drag is over (S-CORE-090). */
+  GWItem *_dropTarget;
   /* Paths of the selection the columns were built for (S-VIEW-206). */
   NSArray *_shownSelection;
   GWItem *_previewed;
@@ -44,6 +55,12 @@ static const CGFloat DragThreshold = 3;
     _sortKey = GWSortByName;
     _paths = [NSMutableArray array];
     _listings = [NSMutableArray array];
+    _offsets = [NSMutableArray array];
+    _marks = [NSMutableArray array];
+    _scrollers = [NSMutableArray array];
+    /* Drops go onto a folder row of any column, or into a column's folder
+     * (S-CORE-090). */
+    [self registerForDraggedTypes:[GWItemCollectionController dropTypes]];
     /* An extension's badges come and go with work it does in the
      * background (S-EXT-027). */
     [[NSNotificationCenter defaultCenter] addObserver:self
@@ -129,6 +146,8 @@ static const CGFloat DragThreshold = 3;
     root = _folderPath;
   }
   _rootPath = [root copy];
+  NSDictionary *oldOffsets = [NSDictionary dictionaryWithObjects:_offsets forKeys:_paths];
+  NSDictionary *oldMarks = [NSDictionary dictionaryWithObjects:_marks forKeys:_paths];
   [_paths removeAllObjects];
   [_listings removeAllObjects];
   NSMutableArray *chain = [NSMutableArray array];
@@ -164,20 +183,195 @@ static const CGFloat DragThreshold = 3;
     }
   }
   [self placePreviewView];
-  NSUInteger rows = 0;
-  for (id listing in _listings) {
-    if ([listing isKindOfClass:[NSArray class]]) {
-      rows = MAX(rows, [listing count]);
-    }
-  }
-  NSSize visible = GWRoomForDocument(self, rows * [self rowHeight], 0, 0);
-  [self setFrameSize:NSMakeSize(GWDocumentExtent([_paths count] * _columnWidth, visible.width),
-                                GWDocumentExtent(rows * [self rowHeight], visible.height))];
+  /* The view is as tall as the room; the columns scroll inside it. */
+  CGFloat width = [_paths count] * _columnWidth;
+  NSSize visible = GWRoomForDocument(self, 0, width, 0);
+  [self setFrameSize:NSMakeSize(GWDocumentExtent(width, visible.width), visible.height)];
+  [self placeOffsetsFrom:oldOffsets marks:oldMarks];
   [self setNeedsDisplay:YES];
   /* The deepest column is scrolled into view whole (S-VIEW-202). */
   NSRect last =
       NSMakeRect(([_paths count] - 1) * _columnWidth, NSMinY([self visibleRect]), _columnWidth, 1);
   [self scrollRectToVisible:last];
+}
+
+/* The row a column highlights: the selection in the collection's column,
+ * else the folder or file the next column shows. */
+- (NSString *)markOfColumn:(NSUInteger)column
+{
+  if (column == _current) {
+    NSSet *selected = [NSSet setWithArray:[[_collection selectedItems] valueForKey:@"path"]];
+    for (GWItem *item in [_listings objectAtIndex:column]) {
+      if ([selected containsObject:item.path]) {
+        return item.name;
+      }
+    }
+    return nil;
+  }
+  if (column + 1 < [_paths count]) {
+    return [[_paths objectAtIndex:column + 1] lastPathComponent];
+  }
+  return nil;
+}
+
+/* A column that shows a folder it showed before keeps its scroll, unless
+ * its highlighted row changed: then that row is scrolled into view, as
+ * little as needed (S-VIEW-204).  A new column starts at its top. */
+- (void)placeOffsetsFrom:(NSDictionary *)oldOffsets marks:(NSDictionary *)oldMarks
+{
+  [_offsets removeAllObjects];
+  [_marks removeAllObjects];
+  for (NSUInteger c = 0; c < [_paths count]; c++) {
+    NSString *path = [_paths objectAtIndex:c];
+    id listing = [_listings objectAtIndex:c];
+    NSString *mark = [listing isKindOfClass:[NSArray class]] ? [self markOfColumn:c] : nil;
+    [_marks addObject:mark ?: (id)[NSNull null]];
+    [_offsets addObject:[oldOffsets objectForKey:path] ?: @0];
+    id oldMark = [oldMarks objectForKey:path];
+    if (mark != nil && ![oldMark isEqual:mark]) {
+      NSUInteger row = [[listing valueForKey:@"name"] indexOfObject:mark];
+      if (row != NSNotFound) {
+        [self showRow:row ofColumn:c];
+      }
+    }
+  }
+  [self placeScrollers];
+}
+
+- (CGFloat)offsetOfColumn:(NSUInteger)column
+{
+  return column < [_offsets count] ? [[_offsets objectAtIndex:column] doubleValue] : 0;
+}
+
+/* Everything a column could scroll: its rows below the view's height. */
+- (CGFloat)scrollRangeOfColumn:(NSUInteger)column
+{
+  id listing = [_listings objectAtIndex:column];
+  if (![listing isKindOfClass:[NSArray class]]) {
+    return 0;
+  }
+  return MAX(0, [listing count] * [self rowHeight] - NSHeight([self bounds]));
+}
+
+- (void)setOffset:(CGFloat)offset ofColumn:(NSUInteger)column
+{
+  if (column >= [_offsets count]) {
+    return;
+  }
+  offset = round(MAX(0, MIN(offset, [self scrollRangeOfColumn:column])));
+  [_offsets replaceObjectAtIndex:column withObject:@(offset)];
+  [self updateScrollerOfColumn:column];
+  [self setNeedsDisplay:YES];
+}
+
+- (void)showRow:(NSUInteger)row ofColumn:(NSUInteger)column
+{
+  CGFloat top = row * [self rowHeight];
+  CGFloat offset = [self offsetOfColumn:column];
+  CGFloat height = NSHeight([self bounds]);
+  if (top < offset) {
+    offset = top;
+  }
+  else if (top + [self rowHeight] > offset + height) {
+    offset = top + [self rowHeight] - height;
+  }
+  [self setOffset:offset ofColumn:column];
+}
+
+/* Each listing column has its own scroller at its right edge, shown also
+ * when there is nothing to scroll, as a browser's columns do. */
+- (void)placeScrollers
+{
+  CGFloat thickness = [NSScroller scrollerWidth];
+  for (NSUInteger c = 0; c < [_paths count]; c++) {
+    if (![[_listings objectAtIndex:c] isKindOfClass:[NSArray class]]) {
+      continue;
+    }
+    NSRect frame =
+        NSMakeRect((c + 1) * _columnWidth - 1 - thickness, 0, thickness, NSHeight([self bounds]));
+    NSScroller *scroller = c < [_scrollers count] ? [_scrollers objectAtIndex:c] : nil;
+    if (scroller == nil) {
+      scroller = [[NSScroller alloc] initWithFrame:frame];
+      [scroller setTarget:self];
+      [scroller setAction:@selector(scrollerMoved:)];
+      [_scrollers addObject:scroller];
+    }
+    [scroller setFrame:frame];
+    if ([scroller superview] != self) {
+      [self addSubview:scroller];
+    }
+    [self updateScrollerOfColumn:c];
+  }
+  /* Scrollers of columns that are gone, or that show a preview now. */
+  for (NSUInteger c = 0; c < [_scrollers count]; c++) {
+    if (c >= [_paths count] || ![[_listings objectAtIndex:c] isKindOfClass:[NSArray class]]) {
+      [[_scrollers objectAtIndex:c] removeFromSuperview];
+    }
+  }
+}
+
+- (void)updateScrollerOfColumn:(NSUInteger)column
+{
+  if (column >= [_scrollers count] || column >= [_listings count] ||
+      ![[_listings objectAtIndex:column] isKindOfClass:[NSArray class]]) {
+    return;
+  }
+  NSScroller *scroller = [_scrollers objectAtIndex:column];
+  NSArray *listing = [_listings objectAtIndex:column];
+  CGFloat range = [self scrollRangeOfColumn:column];
+  CGFloat total = [listing count] * [self rowHeight];
+  [scroller setEnabled:range > 0];
+  [scroller setKnobProportion:range > 0 ? NSHeight([self bounds]) / total : 1];
+  [scroller setDoubleValue:range > 0 ? [self offsetOfColumn:column] / range : 0];
+}
+
+- (void)scrollerMoved:(NSScroller *)scroller
+{
+  NSUInteger column = [_scrollers indexOfObjectIdenticalTo:scroller];
+  if (column == NSNotFound) {
+    return;
+  }
+  CGFloat offset = [self offsetOfColumn:column];
+  CGFloat page = NSHeight([self bounds]) - [self rowHeight];
+  switch ([scroller hitPart]) {
+    case NSScrollerDecrementLine:
+      offset -= [self rowHeight];
+      break;
+    case NSScrollerIncrementLine:
+      offset += [self rowHeight];
+      break;
+    case NSScrollerDecrementPage:
+      offset -= page;
+      break;
+    case NSScrollerIncrementPage:
+      offset += page;
+      break;
+    default:
+      offset = [scroller doubleValue] * [self scrollRangeOfColumn:column];
+      break;
+  }
+  [self setOffset:offset ofColumn:column];
+}
+
+- (void)scrollWheel:(NSEvent *)event
+{
+  /* The wheel scrolls the column under the pointer; sideways, and over a
+   * column with nothing to scroll, the view itself (S-VIEW-202). */
+  NSUInteger column = [self columnAtX:[self localPoint:event].x];
+  BOOL sideways = ([event modifierFlags] & NSShiftKeyMask) != 0 || [event deltaY] == 0;
+  if (sideways || column >= [_listings count] || [self scrollRangeOfColumn:column] <= 0) {
+    [super scrollWheel:event];
+    return;
+  }
+  /* As far per notch as the view scrolls, a page with Option. */
+  CGFloat step = [[self enclosingScrollView] verticalLineScroll];
+  if (step <= 0) {
+    step = [self rowHeight];
+  }
+  if ([event modifierFlags] & NSAlternateKeyMask) {
+    step = NSHeight([self bounds]) - [self rowHeight];
+  }
+  [self setOffset:[self offsetOfColumn:column] - step * [event deltaY] ofColumn:column];
 }
 
 - (void)refreshSelection
@@ -200,6 +394,7 @@ static const CGFloat DragThreshold = 3;
     [columns addObject:@{
       @"path" : [_paths objectAtIndex:i],
       @"preview" : @(![[_listings objectAtIndex:i] isKindOfClass:[NSArray class]]),
+      @"scrollOffset" : NSStringFromPoint(NSMakePoint(0, [self offsetOfColumn:i])),
       @"frame" : [NSValue
           valueWithRect:NSMakeRect(i * _columnWidth, 0, _columnWidth, NSHeight([self bounds]))]
     }];
@@ -207,10 +402,22 @@ static const CGFloat DragThreshold = 3;
   return columns;
 }
 
+/* A row ends where its column's scroller starts. */
 - (NSRect)rectOfRow:(NSUInteger)row column:(NSUInteger)column
 {
-  return NSMakeRect(column * _columnWidth, row * [self rowHeight], _columnWidth - 1,
-                    [self rowHeight]);
+  return NSMakeRect(column * _columnWidth, row * [self rowHeight] - [self offsetOfColumn:column],
+                    _columnWidth - 1 - [NSScroller scrollerWidth], [self rowHeight]);
+}
+
+/* The row of a column at a height of the view, NSNotFound below the last. */
+- (NSUInteger)rowAtY:(CGFloat)y column:(NSUInteger)column
+{
+  NSInteger row = (NSInteger)floor((y + [self offsetOfColumn:column]) / [self rowHeight]);
+  id listing = column < [_listings count] ? [_listings objectAtIndex:column] : nil;
+  if (![listing isKindOfClass:[NSArray class]] || row < 0 || row >= (NSInteger)[listing count]) {
+    return NSNotFound;
+  }
+  return (NSUInteger)row;
 }
 
 #pragma mark - GWLayoutView
@@ -268,9 +475,8 @@ static const CGFloat DragThreshold = 3;
   if ([self columnAtX:point.x] != _current) {
     return nil;
   }
-  NSInteger row = (NSInteger)floor(point.y / [self rowHeight]);
-  NSArray *items = [self displayedItems];
-  return row >= 0 && row < (NSInteger)[items count] ? [items objectAtIndex:(NSUInteger)row] : nil;
+  NSUInteger row = [self rowAtY:point.y column:_current];
+  return row != NSNotFound ? [[self displayedItems] objectAtIndex:row] : nil;
 }
 
 - (NSArray *)itemsInRect:(NSRect)rect
@@ -309,6 +515,14 @@ static const CGFloat DragThreshold = 3;
 
 - (void)scrollItemToVisible:(GWItem *)item
 {
+  NSRect whole = [self rectOfPart:GWItemPartWhole forItem:item];
+  if (NSIsEmptyRect(whole)) {
+    return;
+  }
+  NSUInteger column = [self columnAtX:NSMidX(whole)];
+  NSUInteger row =
+      (NSUInteger)round((NSMinY(whole) + [self offsetOfColumn:column]) / [self rowHeight]);
+  [self showRow:row ofColumn:column];
   [self scrollRectToVisible:[self rectOfPart:GWItemPartWhole forItem:item]];
 }
 
@@ -333,7 +547,7 @@ static const CGFloat DragThreshold = 3;
     NSRectFill(NSMakeRect(x + _columnWidth - 1, NSMinY(dirty), 1, NSHeight(dirty)));
     id listing = [_listings objectAtIndex:c];
     if (![listing isKindOfClass:[NSArray class]]) {
-      [self drawPreviewInColumn:c attributes:plain];
+      [self drawPreviewInColumn:c];
       continue;
     }
     /* Earlier columns highlight the folder the next column shows. */
@@ -344,13 +558,16 @@ static const CGFloat DragThreshold = 3;
       if (!NSIntersectsRect(r, dirty)) {
         continue;
       }
-      BOOL highlighted = c == _current ? [_collection isSelected:item]
-                                       : (c < _current && [item.path isEqualToString:next]);
+      BOOL target = _dropTarget != nil && [item.path isEqualToString:_dropTarget.path];
+      BOOL chosen = c == _current ? [_collection isSelected:item]
+                                  : (c < _current && [item.path isEqualToString:next]);
+      BOOL highlighted = target || chosen;
+      BOOL strong = target || (active && c == _current);
       NSDictionary *attributes = plain;
       if (highlighted) {
-        [GWSelectionColor(active && c == _current) set];
+        [GWSelectionColor(strong) set];
         NSRectFill(r);
-        if (active && c == _current) {
+        if (strong) {
           attributes = @{
             NSFontAttributeName : [NSFont systemFontOfSize:_textSize],
             NSForegroundColorAttributeName : GWSelectionTextColor(YES)
@@ -366,13 +583,12 @@ static const CGFloat DragThreshold = 3;
                                                        flipped:[self isFlipped]];
       }
       [item.displayName drawInRect:NSMakeRect(NSMinX(r) + iconSpace + 7, NSMinY(r) + 2,
-                                              _columnWidth - iconSpace - 28, NSHeight(r))
+                                              NSWidth(r) - iconSpace - 27, NSHeight(r))
                     withAttributes:attributes];
       if (item.kind == GWItemKindFolder) {
         GWDrawDisclosureTriangle(NO, NSMakeRect(NSMaxX(r) - 18, NSMinY(r), 12, NSHeight(r)),
-                                 highlighted && active && c == _current
-                                     ? [NSColor selectedTextColor]
-                                     : [NSColor darkGrayColor]);
+                                 highlighted && strong ? [NSColor selectedTextColor]
+                                                       : [NSColor darkGrayColor]);
       }
     }
   }
@@ -411,34 +627,65 @@ static const CGFloat DragThreshold = 3;
   }
 }
 
-- (NSArray *)previewLines
+/* Title and value of each fact under the preview: the whole file name and
+ * absolute dates, the short date and time (S-VIEW-214). */
+- (NSArray *)previewFacts
 {
   GWItem *item = _previewed;
-  return item == nil ? @[] : @[
-    item.displayName ?: @"", item.kindDescription ?: @"", GWSizeText(item.spaceTaken),
-    [@"Created " stringByAppendingString:GWDateText(item.creationDate, YES)],
-    [@"Modified " stringByAppendingString:GWDateText(item.modificationDate, YES)]
+  if (item == nil) {
+    return @[];
+  }
+  return @[
+    @[ @"Name", item.name ?: @"" ], @[ @"Kind", item.kindDescription ?: @"" ],
+    @[ @"Size", GWSizeText(item.spaceTaken) ], @[ @"Created", GWDateText(item.creationDate, NO) ],
+    @[ @"Modified", GWDateText(item.modificationDate, NO) ]
   ];
 }
 
-/* The picture or large icon, then Name, Kind, Size, Created and Modified
- * (S-VIEW-214). */
-- (void)drawPreviewInColumn:(NSUInteger)column attributes:(NSDictionary *)attributes
+- (NSArray *)previewLines
+{
+  NSMutableArray *lines = [NSMutableArray array];
+  for (NSArray *fact in [self previewFacts]) {
+    [lines addObject:[NSString stringWithFormat:@"%@: %@", [fact firstObject], [fact lastObject]]];
+  }
+  return lines;
+}
+
+/* The picture or large icon, then the facts: each title in gray ending
+ * at a third of the column, its value after it (S-VIEW-214). */
+- (void)drawPreviewInColumn:(NSUInteger)column
 {
   GWItem *item = _previewed;
   CGFloat x = column * _columnWidth;
   CGFloat size = 128;
-  CGFloat y = 16 + size + 10;
-  if (_previewView != nil) {
-    y = NSMaxY([self pictureRect]) + 6;
-  }
-  else {
+  CGFloat y = NSMaxY([self pictureRect]) + 4;
+  if (_previewView == nil) {
     GWDrawImageUpright(GWIconForItem(item, size),
                        NSMakeRect(x + (_columnWidth - size) / 2, 16, size, size), 1.0);
   }
-  for (NSString *line in [self previewLines]) {
-    [line drawInRect:NSMakeRect(x + 8, y, _columnWidth - 16, 16) withAttributes:attributes];
-    y += 17;
+  NSFont *font = [NSFont systemFontOfSize:11];
+  NSMutableParagraphStyle *right = [[NSMutableParagraphStyle alloc] init];
+  [right setAlignment:NSRightTextAlignment];
+  [right setLineBreakMode:NSLineBreakByClipping];
+  NSMutableParagraphStyle *left = [[NSMutableParagraphStyle alloc] init];
+  [left setLineBreakMode:NSLineBreakByTruncatingTail];
+  NSDictionary *titleLook = @{
+    NSFontAttributeName : font,
+    NSForegroundColorAttributeName : [NSColor grayColor],
+    NSParagraphStyleAttributeName : right
+  };
+  NSDictionary *valueLook = @{
+    NSFontAttributeName : font,
+    NSForegroundColorAttributeName : [NSColor blackColor],
+    NSParagraphStyleAttributeName : left
+  };
+  CGFloat split = round(_columnWidth / 3);
+  for (NSArray *fact in [self previewFacts]) {
+    [[[fact firstObject] stringByAppendingString:@":"] drawInRect:NSMakeRect(x, y, split - 4, 15)
+                                                   withAttributes:titleLook];
+    [[fact lastObject] drawInRect:NSMakeRect(x + split, y, _columnWidth - split - 8, 15)
+                   withAttributes:valueLook];
+    y += 15;
   }
 }
 
@@ -476,9 +723,8 @@ static const CGFloat DragThreshold = 3;
     return;
   }
   NSArray *listing = [_listings objectAtIndex:column];
-  NSInteger row = (NSInteger)floor(point.y / [self rowHeight]);
-  GWItem *item =
-      row >= 0 && row < (NSInteger)[listing count] ? [listing objectAtIndex:(NSUInteger)row] : nil;
+  NSUInteger row = [self rowAtY:point.y column:column];
+  GWItem *item = row != NSNotFound ? [listing objectAtIndex:row] : nil;
   NSString *folder = [_paths objectAtIndex:column];
   /* A click in another column moves the window to that column's folder
    * with the item selected. */
@@ -542,6 +788,71 @@ static const CGFloat DragThreshold = 3;
   if (![_collection handleKeyDown:event]) {
     [super keyDown:event];
   }
+}
+
+#pragma mark - Drops
+
+/* The folder a drop at point goes into: a folder row of any column, else
+ * the folder the column under the point lists.  The preview column and the
+ * empty columns past the last take nothing (S-CORE-090). */
+- (NSString *)dropFolderAtPoint:(NSPoint)point item:(GWItem **)item
+{
+  *item = nil;
+  NSUInteger column = [self columnAtX:point.x];
+  if (column >= [_listings count] ||
+      ![[_listings objectAtIndex:column] isKindOfClass:[NSArray class]]) {
+    return nil;
+  }
+  NSUInteger row = [self rowAtY:point.y column:column];
+  GWItem *found = row != NSNotFound ? [[_listings objectAtIndex:column] objectAtIndex:row] : nil;
+  if (found.kind == GWItemKindFolder && ![GWOperations isPackage:found.path]) {
+    *item = found;
+    return found.path;
+  }
+  return [_paths objectAtIndex:column];
+}
+
+- (void)setDropTargetItem:(GWItem *)item
+{
+  if (item != _dropTarget) {
+    _dropTarget = item;
+    [self setNeedsDisplay:YES];
+  }
+}
+
+- (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info
+{
+  NSPoint point = [self convertPoint:[info draggingLocation] fromView:nil];
+  GWItem *folder = nil;
+  NSString *destination = [self dropFolderAtPoint:point item:&folder];
+  /* Spring-loading hears every update, also those over no folder of the
+   * collection's own column, which end a wait on a folder (T-034). */
+  [_collection noteDragOver:info atPoint:point];
+  NSDragOperation operation = destination != nil
+                                  ? [_collection operationForDrag:info ontoFolder:destination]
+                                  : NSDragOperationNone;
+  [self setDropTargetItem:operation != NSDragOperationNone ? folder : nil];
+  return operation;
+}
+
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info
+{
+  return [self draggingUpdated:info];
+}
+
+- (void)draggingExited:(id<NSDraggingInfo>)info
+{
+  [self setDropTargetItem:nil];
+  [_collection dragLeft];
+}
+
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)info
+{
+  NSPoint point = [self convertPoint:[info draggingLocation] fromView:nil];
+  GWItem *folder = nil;
+  NSString *destination = [self dropFolderAtPoint:point item:&folder];
+  [self setDropTargetItem:nil];
+  return destination != nil && [_collection performDrag:info ontoFolder:destination];
 }
 
 @end
