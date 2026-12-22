@@ -19,10 +19,10 @@
 
 @class GWTrash;
 
-/* The first path the user may not change for request: a folder that would
- * get or lose entries, or an item a sticky folder keeps; for a delete or a
- * move across volumes every folder in the trees, to a bounded depth and
- * count.  nil when the user may do it all, and when the path is on a
+/* What the user may not change for request: a folder that would get
+ * entries, or the item that may not be taken out of its folder or renamed;
+ * for a delete or a move across volumes every folder in the trees, to a
+ * bounded depth and count.  nil when the user may do it all, and when the path is on a
  * read-only volume, where nobody could (S-OPS-012). */
 NSString *GWPathNeedingAdministrator(GWOperationRequest *request, GWTrash *trash);
 

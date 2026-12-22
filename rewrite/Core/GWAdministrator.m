@@ -161,7 +161,9 @@ static NSString *ScanRequest(GWOperationRequest *request, GWTrash *trash)
       break;
   }
   for (NSString *folder in receivers) {
-    if (IsRealFolder(folder) && !MayChangeEntriesOf(folder)) {
+    /* A rename stays where it is: the item is named, below. */
+    if (IsRealFolder(folder) && !MayChangeEntriesOf(folder) &&
+        !(kind == GWOperationKindRename && [folder isEqual:source])) {
       return folder;
     }
   }
@@ -178,7 +180,9 @@ static NSString *ScanRequest(GWOperationRequest *request, GWTrash *trash)
       blocker = LockedFolderInTree(item, ScanDepth, &budget);
     }
     if (blocker != nil) {
-      return blocker;
+      /* The alert names the item the user tried to change, not the folder
+       * that keeps it. */
+      return [blocker isEqual:source] ? item : blocker;
     }
   }
   return nil;

@@ -229,8 +229,14 @@ int main(int argc, char **argv)
                                    queue.trash) isEqual:locked],
        "a destination the user may not add to")
   PASS([GWPathNeedingAdministrator(Req(GWOperationKindTrash, locked, nil, @[ @"c.txt" ]),
+                                   queue.trash) isEqual:P(locked, @"c.txt")],
+       "what may not be taken out of its folder is named, not the folder")
+  PASS([GWPathNeedingAdministrator(Req(GWOperationKindRename, locked, locked, @[ @"c.txt" ]),
+                                   queue.trash) isEqual:P(locked, @"c.txt")],
+       "a rename names the item")
+  PASS([GWPathNeedingAdministrator(Req(GWOperationKindMove, src, locked, @[ @"a.txt" ]),
                                    queue.trash) isEqual:locked],
-       "a source folder the user may not take from")
+       "a move into a locked folder names the folder")
   PASS([GWPathNeedingAdministrator(Req(GWOperationKindDelete, src, src, @[ @"tree" ]), queue.trash)
            isEqual:P(P(src, @"tree"), @"fixed")],
        "a delete looks through the whole tree")
@@ -242,7 +248,7 @@ int main(int argc, char **argv)
   START_SET("the question (S-OPS-012)")
   AuthDelegate *refuser = [[AuthDelegate new] autorelease];
   op = RunRequest(queue, Req(GWOperationKindTrash, locked, nil, @[ @"c.txt" ]), refuser, NULL);
-  PASS([refuser.askedPath isEqual:locked], "the user is asked, naming the folder")
+  PASS([refuser.askedPath isEqual:P(locked, @"c.txt")], "the user is asked, naming the item")
   PASS(op.state == GWOperationStateDone && refuser.startCount == 0 && Exists(P(locked, @"c.txt")),
        "Cancel ends the operation with nothing done")
   AuthDelegate *granter = [[AuthDelegate new] autorelease];
