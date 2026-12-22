@@ -42,7 +42,7 @@ static const CGFloat DividerLength = 12;
 /* Magnification (S-DOCK-048 to S-DOCK-052). */
 static const CGFloat DefaultLargeIcon = 96;
 static const CGFloat LargestIcon = 128;
-static const CGFloat Spread = 3;
+static const CGFloat Spread = 4;
 static const NSTimeInterval EaseTime = 0.2;
 static const NSTimeInterval FrameInterval = 1.0 / 30;
 static const NSTimeInterval SlowReadInterval = 0.25;
@@ -1294,9 +1294,12 @@ static BOOL IsPlainFolder(NSString *path)
   return _edge == GWScreenEdgeBottom ? NSWidth(_monitor) : NSHeight(_monitor);
 }
 
+/* How much a tile grows: its room around the icon grows with it, so a
+ * tile at the large size is as much larger than at rest as its icon. */
 - (CGFloat)room
 {
-  return _magnify && _largeIcon > _icon ? _largeIcon - _icon : 0;
+  CGFloat rest = [self restThickness];
+  return _magnify && _largeIcon > _icon ? round(_largeIcon * rest / _icon) - rest : 0;
 }
 
 - (CGFloat)restThickness
@@ -1400,7 +1403,7 @@ static BOOL IsPlainFolder(NSString *path)
   /* A pointer past an end counts as at that end, so the end stays put
    * and the icons do not walk off (S-DOCK-050). */
   CGFloat pointer = count > 0 ? MIN(MAX(_pointerAlong, starts[0]), starts[count - 1] + rest) : 0;
-  GWDockMagnifiedLengths(centres, count, rest, _largeIcon + 2 * Pad, Spread, pointer, progress,
+  GWDockMagnifiedLengths(centres, count, rest, rest + [self room], Spread, pointer, progress,
                          lengths);
   /* A crowded bar grows only into the room the monitor has left, so it
    * never runs past an end (S-DOCK-050, Q-B-0148). */
@@ -1789,8 +1792,9 @@ static BOOL IsPlainFolder(NSString *path)
 - (NSRect)iconRectInCell:(NSRect)cell
 {
   CGFloat length = _edge == GWScreenEdgeBottom ? NSWidth(cell) : NSHeight(cell);
-  CGFloat size = length - 2 * Pad;
-  return NSMakeRect(NSMinX(cell) + Pad, NSMinY(cell) + Pad, size, size);
+  CGFloat pad = round(length * Pad / [self restThickness]);
+  CGFloat size = length - 2 * pad;
+  return NSMakeRect(NSMinX(cell) + pad, NSMinY(cell) + pad, size, size);
 }
 
 - (void)drawTilesInView:(GWDockView *)view dirty:(NSRect)dirty

@@ -1053,6 +1053,23 @@ int main(void)
        "the Dock window keeps its whole size while the bar inside grows");
   END_SET("S-DOCK-044 Q-B-0170 a new tile grows in")
 
+  START_SET("S-DOCK-049 how far the effect reaches")
+  dock = MakeDock(
+      @{@"applications" : @{ @"0" : Entry(@"Alpha", alpha), @"1" : Entry(@"Beta", beta) }});
+  CGFloat restWide = NSWidth([[[dock valueForKey:@"_restFrames"] objectAtIndex:0] rectValue]) +
+                     NSHeight([[[dock valueForKey:@"_restFrames"] objectAtIndex:0] rectValue]);
+  [dock setValue:@(AlongOf(dock, CentreOf(dock, [Tiles(dock) objectAtIndex:2])))
+          forKey:@"_pointerAlong"];
+  [dock computeFramesInto:[dock valueForKey:@"_frames"] progress:1];
+  NSRect farTile = [[[dock valueForKey:@"_frames"] objectAtIndex:0] rectValue];
+  NSRect underPointer = [[[dock valueForKey:@"_frames"] objectAtIndex:2] rectValue];
+  CGFloat rest = restWide / 2;
+  CGFloat growth = NSWidth(underPointer) - rest;
+  PASS(fabs((NSWidth(farTile) - rest) - growth / 2) <= 1,
+       "a tile two places from the pointer grows by half as much as the one under it (%g of %g)",
+       NSWidth(farTile) - rest, growth);
+  END_SET("S-DOCK-049 how far the effect reaches")
+
   START_SET("S-DOCK-061 a hidden application has no miniature")
   dock = MakeDock(@{});
   [dock noteHiddenWindows:@[ @7 ]];

@@ -1014,13 +1014,14 @@ not a separate process.
   and `docklargesize` (real, default 96): the size, in the same units as the
   tile's own size (48 at rest), that the tile under the pointer is drawn at.
   Values up to 128 are used; a value at or below the resting size means no
-  magnification.  Both can be set by hand with the `defaults` tool and are
+  magnification.  The room around the icon grows with it: at the default
+  the tile under the pointer is 128 points with an icon of 96.  Both can be set by hand with the `defaults` tool and are
   followed while Workspace runs; with magnification off the Dock does not
   watch the pointer.  Neither is written back at quit or together with an
   unrelated key.  Cards: Q-B-0137, Q-B-0208.  Test: Shell/t_Dock.m (magnifying
   and leaving write no settings), Misc/t_Settings.m.
 - **S-DOCK-049** The effect.  The tile under the pointer grows to the large
-  size; tiles up to about three tiles away to either side grow less and less
+  size; tiles up to about four tiles away to either side grow less and less
   smoothly (a sinusoidal falloff); tiles beyond are only moved away to make
   room; neighbours always share an edge, so there are no gaps and no overlaps
   at any pointer position, and the bar grows by twice the spread.  A growing
