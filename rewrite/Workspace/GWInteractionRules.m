@@ -200,6 +200,22 @@ NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSU
   return answer;
 }
 
+#pragma mark - Volumes
+
+NSString *GWRemovalWarningText(NSString *name)
+{
+  return [NSString stringWithFormat:@"\"%@\" was removed without being ejected first.\n\nAlways "
+                                    @"eject removable volumes before unplugging them to prevent "
+                                    @"data loss and avoid crashes.",
+                                    name];
+}
+
+NSString *GWRootEjectRefusalText(NSString *name)
+{
+  return [NSString
+      stringWithFormat:@"\"%@\" cannot be ejected, because the system runs from it.", name];
+}
+
 #pragma mark - Drag picture
 
 NSRect GWDragPictureFrame(NSArray *iconRects, CGFloat margin)

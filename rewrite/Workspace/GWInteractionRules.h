@@ -66,6 +66,11 @@ NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSU
  * and the next drag reads anew. */
 NSArray *GWMountsOfDragSession(NSInteger sequence);
 
+/* The text of the alert about a volume pulled out (S-DESK-043) and of the
+ * refusal to eject the startup disk, shown under name (S-DESK-035). */
+NSString *GWRemovalWarningText(NSString *name);
+NSString *GWRootEjectRefusalText(NSString *name);
+
 /* The drag picture (S-CORE-085): at most this many icons are drawn, and
  * the picture is the union of their rectangles with a clear margin. */
 enum { GWDragPictureIconLimit = 32 };

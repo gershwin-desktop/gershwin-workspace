@@ -11,6 +11,7 @@
 #import "GWDiskImageOpen.h"
 #import "GWDiskRename.h"
 #import "GWExtensionsManager.h"
+#import "GWInteractionRules.h"
 #import "GWLauncher.h"
 #import "GWLookInsidePanel.h"
 #import "GWOpenWith.h"
@@ -517,8 +518,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)warnRemoval:(NSString *)name
 {
-  NSRunAlertPanel(@"Volume Removed Unexpectedly",
-                  @"\"%@\" was removed without being ejected first.", @"OK", nil, nil, name);
+  NSRunAlertPanel(@"Volume Removed Unexpectedly", @"%@", @"OK", nil, nil,
+                  GWRemovalWarningText(name));
 }
 
 - (BOOL)isDisk:(GWItem *)item
@@ -1080,8 +1081,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 {
   for (NSString *path in paths) {
     if ([path isEqualToString:@"/"]) {
-      NSRunAlertPanel(@"Eject", @"\"%@\" cannot be ejected, because the system runs from it.",
-                      @"OK", nil, nil, [[NSFileManager defaultManager] displayNameAtPath:path]);
+      NSRunAlertPanel(@"Eject", @"%@", @"OK", nil, nil,
+                      GWRootEjectRefusalText(GWSystemDiskTitle()));
       continue;
     }
     GWVolume *volume = [_volumes volumeAtPath:path];
@@ -1100,8 +1101,9 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   @autoreleasepool {
     NSString *message = nil;
     GWUnmountStatus status = [_volumes ejectVolume:volume error:&message];
-    if (status != GWUnmountDone) {
-      NSDictionary *result = @{ @"name" : volume.name ?: @"", @"message" : message ?: @"" };
+    NSString *why = status == GWUnmountDone ? nil : GWEjectFailureText(status, message);
+    if (why != nil) {
+      NSDictionary *result = @{ @"name" : volume.name ?: @"", @"message" : why };
       [self performSelectorOnMainThread:@selector(ejectFailed:) withObject:result waitUntilDone:NO];
     }
   }

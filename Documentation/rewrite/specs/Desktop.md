@@ -353,7 +353,9 @@ Dock and the menu bar.
   Test: Shell/t_DesktopMenus.m, Shell/t_ParityMenus.m.
 - **S-DESK-035** Ejecting the root file system is refused with an alert and
   the root icon stays; other items in the same selection are not touched.
-  Cards: Q-B-0107.  Test: Shell/t_Desktop.m.
+  The alert names the disk as it is shown ("System Disk"), not by its path.
+  Cards: Q-B-0107.  Test: Shell/t_Desktop.m, unit
+  `rewrite/Tests/Workspace/t_InteractionRules.m`.
 
 ### 1.7 Drag and drop onto the desktop
 
@@ -394,7 +396,8 @@ Dock and the menu bar.
   volume that is still in a tracked list is removed from it so a timer does
   not process it again.  Cards: Q-B-0213, Q-B-0219.  Test: unit `rewrite/Tests/Platform/t_Volumes.m` (the diff and the removal record; the windows need the desktop).
 - **S-DESK-043** A volume that disappears without having been announced shows
-  one alert, "Volume Removed Unexpectedly".  An announcement (from Workspace,
+  one alert, "Volume Removed Unexpectedly", which names the volume and
+  advises ejecting before unplugging.  An announcement (from Workspace,
   from another application, or from the eject and umount command line tools
   through their flag file, which is read once and removed) covers exactly one
   removal and expires after 30 seconds; a new mount resets it; a failed
@@ -404,7 +407,8 @@ Dock and the menu bar.
   for a moment and is back is not removed.  The alert is not raised from
   inside the mount watcher's own callback, because its modal loop would
   re-enter the handler while the volume is still listed.  Cards: Q-B-0218,
-  Q-C-0225.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
+  Q-C-0225.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`,
+  `rewrite/Tests/Workspace/t_InteractionRules.m` (the wording).
 - **S-DESK-044** The mount watcher blocks in the kernel for changes and never
   runs a status call per mount on a timer.  The sources are the mount table
   (polled on Linux, stopping on an invalid-descriptor event), the file system

@@ -176,6 +176,24 @@ static NSString *systemTool(NSString *name)
   return nil;
 }
 
+NSString *GWEjectFailureText(GWUnmountStatus status, NSString *message)
+{
+  NSString *output = [message lowercaseString] ?: @"";
+  if (status == GWUnmountBusy) {
+    return @"It is in use. Close the files and programs that use it, then try again.";
+  }
+  if (status == GWUnmountRefused) {
+    return message;
+  }
+  if ([output rangeOfString:@"no password was provided"].location != NSNotFound) {
+    return nil;
+  }
+  if ([output rangeOfString:@"password"].location != NSNotFound) {
+    return @"The administrator password was not accepted.";
+  }
+  return @"The system could not unmount it.";
+}
+
 @implementation GWVolumes {
   GWSystem _system;
   GWVolumeClassifier *_classifier;

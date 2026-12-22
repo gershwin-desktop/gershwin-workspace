@@ -539,6 +539,22 @@ int main(void)
     [answers removeAllObjects];
     END_SET("what the unmount tools answer (S-PLAT-606)")
 
+    START_SET("S-PLAT-613 what a failed eject says")
+    PASS(GWEjectFailureText(GWUnmountFailed,
+                            @"2026-12-22 04:00:06 SudoAskPass[1:1] noise\nsudo: no password was "
+                            @"provided\nsudo: a password is required") == nil,
+         "a dismissed password question says nothing");
+    PASS([GWEjectFailureText(GWUnmountFailed, @"sudo: 3 incorrect password attempts")
+             isEqual:@"The administrator password was not accepted."],
+         "a wrong password");
+    PASS([GWEjectFailureText(GWUnmountBusy, @"umount: /media/x: target is busy.")
+             isEqual:@"It is in use. Close the files and programs that use it, then try again."],
+         "a busy volume");
+    PASS([GWEjectFailureText(GWUnmountFailed, @"SudoAskPass[2] Eau+Behaviors.m: 27")
+             isEqual:@"The system could not unmount it."],
+         "never the tool's own output");
+    END_SET("S-PLAT-613 what a failed eject says")
+
     START_SET("the file system type of a path (S-PLAT-603)")
     {
       NSString *type = GWFileSystemTypeOfPath(top);

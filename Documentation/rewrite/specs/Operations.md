@@ -1588,6 +1588,11 @@ shape.
   the application announces it; the desktop shows the new name at once and
   Info windows of the disk read it again (S-INSP-301).  Cards: Q-B-0119, Q-A-0321 to
   Q-A-0325.  Test: unit `rewrite/Tests/Platform/t_Volumes.m` and `rewrite/Tests/Workspace/t_VolumeLabelHelper.m`.
+- **S-PLAT-613** A failed unmount or eject is told in one plain sentence (in
+  use, the password was not accepted, or the system could not unmount it),
+  never with the output of the tools.  Dismissing the password question says
+  nothing: the user already knows.  Test: unit
+  `rewrite/Tests/Platform/t_Volumes.m`.
 - **S-PLAT-612** Volume checks that may touch a hung mount run off the main
   thread; what they find is handed back to the main thread.  Cards:
   Q-B-0212.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.

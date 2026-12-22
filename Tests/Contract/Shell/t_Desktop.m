@@ -157,6 +157,18 @@ int main(void)
     PASS(panel != nil, "Q-B-0107 ejecting the root file system raises an alert")
     if (panel != nil)
       {
+        /* The theme logs the text of every alert to the application's log,
+         * which the runner keeps: the disk is named as shown, never by its
+         * path. */
+        NSString *said = ShSh(@"grep -a 'EauAlertPanel runModal' "
+                              @"\"$CONTRACT_KEEP\"/Contract-Shell-app.log | tail -n 1", NULL);
+        if ([said length] > 0)
+          {
+            PASS([said rangeOfString: @"\"/\""].location == NSNotFound
+                     && (WTPTargetIsOldApp()
+                         || [said rangeOfString: @"System Disk"].location != NSNotFound),
+                 "S-DESK-035 the refusal names the disk as shown (%s)", WTPStr(said))
+          }
         PASS([WTPClient succeeded: [client.app pressButton: @"OK" inWindow: panel]], "the alert is answered")
       }
     /* The refusal can be followed by a second alert; whatever stays modal

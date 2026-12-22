@@ -153,6 +153,12 @@ typedef NS_ENUM(NSInteger, GWUnmountStatus) {
   GWUnmountBusy = 4        /* in use: ask, then call again with force */
 };
 
+/* The sentence an alert shows for a failed unmount or eject, from the
+ * status and the message of the call, never the tool's raw output; nil when
+ * the user dismissed the password question, which needs no report
+ * (S-PLAT-613). */
+NSString *GWEjectFailureText(GWUnmountStatus status, NSString *message);
+
 /* Runs tool (an absolute path) with arguments, never through a shell, and
  * answers its exit status (-1 when it could not run) and its output. */
 typedef int (^GWCommandRunner)(NSString *tool, NSArray *arguments, NSString **output);

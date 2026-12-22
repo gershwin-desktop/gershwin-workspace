@@ -160,6 +160,16 @@ int main(void)
   [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
   END_SET("S-DESK-039 disks are not dropped")
 
+  START_SET("S-DESK-035 S-DESK-043 volume alerts")
+  PASS_EQUAL(GWRootEjectRefusalText(@"System Disk"),
+             @"\"System Disk\" cannot be ejected, because the system runs from it.",
+             "the refusal names the disk as shown");
+  PASS_EQUAL(GWRemovalWarningText(@"STICK"),
+             @"\"STICK\" was removed without being ejected first.\n\nAlways eject removable "
+             @"volumes before unplugging them to prevent data loss and avoid crashes.",
+             "a pulled out volume keeps the advice");
+  END_SET("S-DESK-035 S-DESK-043 volume alerts")
+
   [pool release];
   return 0;
 }
