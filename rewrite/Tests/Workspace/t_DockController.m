@@ -379,6 +379,29 @@ static NSDictionary *Entry(NSString *name, NSString *path)
 }
 @end
 
+/* Stands in for the application's delegate and its desktop: records the
+ * presses that put a stack away, as the desktop hears of them. */
+@interface PressRecorder : NSObject
+@property (nonatomic) NSUInteger presses;
+@property (nonatomic) NSPoint point;
+@property (nonatomic, assign) NSWindow *window;
+@property (nonatomic) NSRect area;
+@end
+@implementation PressRecorder
+@synthesize presses, point, window, area;
+- (id)desktop
+{
+  return self;
+}
+- (void)stackPutAwayByPressAt:(NSPoint)at window:(NSWindow *)dockWindow takesPointerIn:(NSRect)taken
+{
+  presses++;
+  point = at;
+  window = dockWindow;
+  area = taken;
+}
+@end
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -563,11 +586,26 @@ int main(void)
   };
   [openPanel sendEvent:pressAt(inside, NSRightMouseDown)];
   PASS([dock valueForKey:@"_stack"] != nil, "a press in the stack leaves it open");
+  PressRecorder *recorder = [[PressRecorder new] autorelease];
+  [NSApp setDelegate:(id)recorder];
+  NSPoint panelOrigin = [openPanel frame].origin;
   [openPanel sendEvent:pressAt(NSMakePoint(-40, -40), NSLeftMouseDown)];
   PASS([dock valueForKey:@"_stack"] == nil && ![openPanel isVisible],
        "a press outside it, passed on by its window, puts it away");
+  PASS(recorder.presses == 1 &&
+           NSEqualPoints(recorder.point, NSMakePoint(panelOrigin.x - 40, panelOrigin.y - 40)) &&
+           recorder.window == [dock window],
+       "S-DESK-005 the desktop hears of the press at its point on the screen");
+  NSRect dockFrame = [[dock window] frame];
+  /* The Dock is at the right edge here, so the bar is the window's right
+   * part. */
+  PASS(NSContainsRect(dockFrame, recorder.area) && NSMaxX(recorder.area) == NSMaxX(dockFrame) &&
+           NSWidth(recorder.area) > 0 && NSWidth(recorder.area) < NSWidth(dockFrame),
+       "S-DESK-005 with the bar at rest as the part of the Dock that takes the pointer");
   [openPanel sendEvent:pressAt(NSMakePoint(-40, -40), NSLeftMouseDown)];
   PASS([dock valueForKey:@"_stack"] == nil, "a second press is harmless");
+  PASS(recorder.presses == 1, "and is not told again");
+  [NSApp setDelegate:nil];
   END_SET("S-DOCK-047 Q-B-0186 a press elsewhere is learned from the window's events")
 
   START_SET("S-DOCK-047 Q-B-0186 a stack is put away")

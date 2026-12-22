@@ -839,6 +839,36 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   return [_layout convertPoint:[[self window] convertScreenToBase:point] fromView:nil];
 }
 
+#pragma mark - Presses that put a Dock stack away
+
+- (void)stackPutAwayByPressAt:(NSPoint)point window:(NSWindow *)window takesPointerIn:(NSRect)area
+{
+  NSMutableArray *frames = [NSMutableArray array];
+  /* Windows of ours the pointer goes through, by ignoring it or beside the
+   * part that takes it, are passed over in the window server's check,
+   * which sees every mapped window. */
+  NSMutableArray *passedOver = [NSMutableArray array];
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  for (NSWindow *each in [NSApp windows]) {
+    if (each == [self window] || ![each isVisible]) {
+      continue;
+    }
+    if ([each ignoresMouseEvents] || (each == window && !NSPointInRect(point, area))) {
+      GWWindowID xid = [server windowIDForWindow:each];
+      if (xid != 0) {
+        [passedOver addObject:@(xid)];
+      }
+      continue;
+    }
+    [frames addObject:[NSValue valueWithRect:[each frame]]];
+  }
+  BOOL foreign = [server pointerIsOverForeignWindowOfPid:getpid() skipping:passedOver];
+  BOOL icon = [_layout itemAtPoint:[self documentPointForScreenPoint:point]] != nil;
+  if (GWDesktopStackPressClearsSelection(point, frames, foreign, icon, [_collection isRenaming])) {
+    [_collection.selection clear];
+  }
+}
+
 #pragma mark - Validation
 
 - (BOOL)validateAction:(SEL)action

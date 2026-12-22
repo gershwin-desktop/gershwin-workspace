@@ -54,6 +54,10 @@ NSSize GWDockMenuSize(NSMenu *menu);
 - (void)stack:(GWDockStack *)stack openPath:(NSString *)path;
 /* The stack went away, by whatever cause. */
 - (void)stackDidClose:(GWDockStack *)stack;
+/* The stack was put away by a press outside it, at point on the screen,
+ * which went no further (S-DOCK-047); told after stackDidClose:, so the
+ * owner may judge what lies under the press (S-DESK-005). */
+- (void)stack:(GWDockStack *)stack putAwayByPressAt:(NSPoint)point;
 @end
 
 @interface GWDockStack : NSObject

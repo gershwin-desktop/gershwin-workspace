@@ -28,6 +28,10 @@ static const CGFloat GridIcon = 48;
 static const CGFloat Margin = 10;
 static const CGFloat FooterHeight = 28;
 static const CGFloat DragThreshold = 4;
+/* How often, and how long, holding the pointer is tried while the window
+ * manager has not mapped the window yet: two seconds in all. */
+static const NSTimeInterval HoldRetryDelay = 0.05;
+static const NSUInteger HoldTries = 40;
 
 GWDockStackView GWDockStackResolvedView(GWDockStackView view, NSUInteger count, GWScreenEdge edge)
 {
@@ -120,6 +124,7 @@ NSSize GWDockMenuSize(NSMenu *menu)
 
 @interface GWDockStack ()
 - (void)openPath:(NSString *)path;
+- (void)putAwayByPressAt:(NSPoint)point;
 @end
 
 /* Key while it is up, so Escape reaches it.  It holds the pointer, so every
@@ -157,7 +162,9 @@ NSSize GWDockMenuSize(NSMenu *menu)
   NSEventType type = [event type];
   if ((type == NSLeftMouseDown || type == NSRightMouseDown || type == NSOtherMouseDown) &&
       !NSPointInRect([event locationInWindow], [[self contentView] frame])) {
-    [_stack close];
+    /* The window holds the pointer, so the point is in its coordinates
+     * wherever on the screen the press was. */
+    [_stack putAwayByPressAt:[self convertBaseToScreen:[event locationInWindow]]];
     return;
   }
   [super sendEvent:event];
@@ -384,6 +391,7 @@ static NSImage *SmallIcon(NSString *path)
   NSRect _tileRect;
   GWDockStackPanel *_panel;
   BOOL _closed;
+  NSUInteger _holdTries;
 }
 
 - (instancetype)initWithFolder:(NSString *)folder
@@ -421,6 +429,13 @@ static NSImage *SmallIcon(NSString *path)
   [owner stack:self openPath:path];
 }
 
+- (void)putAwayByPressAt:(NSPoint)point
+{
+  id<GWDockStackOwner> owner = _owner;
+  [self close];
+  [owner stack:self putAwayByPressAt:point];
+}
+
 - (void)openFolderItself:(id)sender
 {
   [self openPath:_folder];
@@ -432,6 +447,9 @@ static NSImage *SmallIcon(NSString *path)
     return;
   }
   _closed = YES;
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(holdPointer)
+                                             object:nil];
   _panel.stack = nil;
   if (_panel != nil) {
     [GSCurrentServer() releasemouse];
@@ -550,7 +568,26 @@ static NSImage *SmallIcon(NSString *path)
 
   [NSApp activateIgnoringOtherApps:YES];
   [_panel makeKeyAndOrderFront:nil];
-  [GSCurrentServer() capturemouse:(int)[_panel windowNumber]];
+  [self holdPointer];
+}
+
+/* The window manager maps the window in its own time, and the X server
+ * lets a window hold the pointer only once it is on the screen: right
+ * after it is ordered front the hold is refused, and every press would go
+ * past the stack to the window under it (S-DOCK-047).  So it is tried
+ * again until it takes. */
+- (void)holdPointer
+{
+  if (_closed) {
+    return;
+  }
+  if ([GSCurrentServer() capturemouse:(int)[_panel windowNumber]]) {
+    return;
+  }
+  _holdTries++;
+  if (_holdTries < HoldTries) {
+    [self performSelector:@selector(holdPointer) withObject:nil afterDelay:HoldRetryDelay];
+  }
 }
 
 /* Beside the tile, towards the middle of the screen, and on it. */

@@ -39,6 +39,15 @@ NSDictionary *GWDesktopKeptPlaces(NSDictionary *stored, NSDictionary *shown, NSA
  * click on an inactive application does (S-DESK-004). */
 BOOL GWDesktopEventActivates(NSEventType type, BOOL applicationActive);
 
+/* Whether the press at point (screen) that put away a Dock stack, and went
+ * no further, fell on the empty desktop and so clears the desktop's
+ * selection as a press there does (S-DESK-005): not in any of ownFrames,
+ * the screen rectangles where other windows of ours take the pointer, not
+ * on a window of another program and not on a desktop icon, which the press
+ * does not select either.  A name being edited is left alone. */
+BOOL GWDesktopStackPressClearsSelection(NSPoint point, NSArray *ownFrames, BOOL overForeignWindow,
+                                        BOOL overIcon, BOOL renaming);
+
 /* Makes the folders the desktop needs in home when missing; the path of the
  * first one that cannot be made, or nil (S-DESK-014). */
 NSString *GWDesktopEnsureFolders(NSString *home, NSArray *names);

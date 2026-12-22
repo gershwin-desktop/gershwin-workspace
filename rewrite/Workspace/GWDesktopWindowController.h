@@ -54,6 +54,12 @@ extern NSString *const GWDockThicknessKey;
 - (void)selectResultNames:(NSArray *)names;
 - (NSPoint)documentPointForScreenPoint:(NSPoint)point;
 
+/* A press at point (screen) put away a Dock stack and went no further; on
+ * the empty desktop it clears the selection as a press there does
+ * (S-DESK-005).  window, one of ours, takes the pointer only in area
+ * (screen). */
+- (void)stackPutAwayByPressAt:(NSPoint)point window:(NSWindow *)window takesPointerIn:(NSRect)area;
+
 /* Ejects the volumes mounted at paths, as File > Eject does. */
 - (void)ejectPaths:(NSArray *)paths;
 

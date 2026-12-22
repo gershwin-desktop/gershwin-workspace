@@ -80,11 +80,19 @@ Dock and the menu bar.
   view takes the first mouse event) and `Contract/Shell/t_DesktopClicks.m`
   (real pointer clicks select and open desktop icons while a folder window is
   key).
-- **S-DESK-005** A press on the desktop puts away an open Dock stack
-  (S-DOCK-047) and, through the desktop's own background click, clears the
-  selection of spatial viewers; it leaves a name being edited alone.  Cards:
-  Q-B-0186.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (the stack half; the
-  selection half needs a display).
+- **S-DESK-005** A press on the empty desktop clears the desktop's
+  selection, also when it puts away an open Dock stack (S-DOCK-047).  That
+  press goes no further, so the stack reports its point on the screen and
+  the desktop judges it: it clears the selection only when the point is on
+  no other window of Workspace (folder windows, panels, the Dock's bar, or
+  the Dock's whole room while magnification is armed), on no window of
+  another program and on no desktop icon; a press on an icon puts the stack
+  away and selects nothing.  It leaves a name being edited alone.  (The old
+  application puts the stack away and keeps the selection.)  Cards:
+  Q-B-0186.  Test: unit `rewrite/Tests/Workspace/t_DesktopArea.m` (the
+  decision) and `rewrite/Tests/Workspace/t_DockController.m` (the point
+  reported), contract `Contract/Shell/t_DockStackClick.m` (real pointer
+  clicks on the empty desktop, a folder window and a desktop icon).
 - **S-DESK-006** When the application activates, the desktop window takes
   the global menu and is made the active X window, so the menu server shows
   the menus at start-up; when the menu is cleared the desktop is off the menu
@@ -1026,12 +1034,16 @@ not a separate process.
   away.  The stack is not always the key window, so dismissal is learned from
   the events its window passes on and not from loss of the keyboard.  The
   stack holds the pointer while it is up, so every press reaches its window:
-  one outside it puts the stack away and is not passed on, and a click
+  one outside it puts the stack away and is not passed on (on the empty
+  desktop it still clears the desktop's selection, S-DESK-005), and a click
   elsewhere reaches Workspace even when the window manager does not activate
-  the application; a list holds it through its menu, and when its menu goes away the stack is unregistered so the next
+  the application.  The X server lets a window hold the pointer only once the
+  window manager has mapped it, so the hold is tried again every 0.05
+  seconds, for up to 2 seconds, until it takes; a list holds it through its menu, and when its menu goes away the stack is unregistered so the next
   click is not counted as a put-away.  A submenu is attached to its item only
   after the item is in the list, because adding an item changes its action.
-  Cards: Q-B-0186, Q-B-0188, Q-B-0191.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
+  Cards: Q-B-0186, Q-B-0188, Q-B-0191.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`,
+  contract `Contract/Shell/t_DockStackClick.m` (real pointer clicks).
 
 ### 2.8 Magnification and style
 

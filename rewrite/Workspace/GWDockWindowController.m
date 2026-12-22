@@ -4,6 +4,7 @@
  */
 
 #import "GWDockWindowController.h"
+#import "GWAppDelegate.h"
 #import "GWDesktopWindowController.h"
 #import "GWDockAdoption.h"
 #import "GWDockAppControl.h"
@@ -2833,6 +2834,19 @@ static BOOL IsPlainFolder(NSString *path)
   _stack = nil;
   _stackTile = nil;
   [_view setNeedsDisplay:YES];
+}
+
+/* The press went no further, so it never reached the desktop; the desktop
+ * is told, so that one on its empty space still clears its selection
+ * (S-DESK-005).  The Dock's window is larger than the part that takes the
+ * pointer, the bar at rest and the whole room once magnification is armed
+ * (S-DOCK-005); a press beside the bar lands on what lies behind it. */
+- (void)stack:(GWDockStack *)stack putAwayByPressAt:(NSPoint)point
+{
+  NSRect frame = [self windowFrame];
+  NSRect area = _armed ? frame : NSOffsetRect([self restBar], NSMinX(frame), NSMinY(frame));
+  GWDesktopWindowController *desktop = [(GWAppDelegate *)[NSApp delegate] desktop];
+  [desktop stackPutAwayByPressAt:point window:[self window] takesPointerIn:area];
 }
 
 #pragma mark - Spring-loading

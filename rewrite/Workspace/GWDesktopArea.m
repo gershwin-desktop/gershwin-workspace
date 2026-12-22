@@ -87,6 +87,20 @@ BOOL GWDesktopEventActivates(NSEventType type, BOOL applicationActive)
   return (type == NSLeftMouseDown || type == NSRightMouseDown) && !applicationActive;
 }
 
+BOOL GWDesktopStackPressClearsSelection(NSPoint point, NSArray *ownFrames, BOOL overForeignWindow,
+                                        BOOL overIcon, BOOL renaming)
+{
+  if (overForeignWindow || overIcon || renaming) {
+    return NO;
+  }
+  for (NSValue *frame in ownFrames) {
+    if (NSPointInRect(point, [frame rectValue])) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
 NSString *GWDesktopEnsureFolders(NSString *home, NSArray *names)
 {
   NSFileManager *files = [NSFileManager defaultManager];
