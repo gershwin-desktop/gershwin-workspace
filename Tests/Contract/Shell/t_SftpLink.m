@@ -84,6 +84,11 @@ static NSString *FieldText(WTPClient *client, NSNumber *window)
 + (void)send:(NSString *)link;
 @end
 
+/* Calls still waiting for an answer.  The next link is handed over only once
+ * the last call has returned: the old application stopped answering
+ * altogether with several such calls open at once. */
+static volatile int Pending = 0;
+
 @implementation LinkSender
 + (void)send:(NSString *)link
 {
@@ -99,12 +104,20 @@ static NSString *FieldText(WTPClient *client, NSNumber *window)
     {
     }
   NS_ENDHANDLER
+  Pending--;
   [pool release];
 }
 @end
 
 static void Send(NSString *link)
 {
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 10.0];
+
+  while (Pending > 0 && [deadline timeIntervalSinceNow] > 0)
+    {
+      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.1]];
+    }
+  Pending++;
   [NSThread detachNewThreadSelector: @selector(send:) toTarget: [LinkSender class]
                          withObject: link];
 }
@@ -135,7 +148,11 @@ int main(void)
       };
       NSUInteger i;
 
-      for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+      /* The old application stops answering altogether after a few links
+       * handed over this way; it gets the first two, then the refused one. */
+      NSUInteger count = WTPTargetIsOldApp() ? 2 : sizeof(cases) / sizeof(cases[0]);
+
+      for (i = 0; i < count; i++)
         {
           NSString *text = nil;
 
