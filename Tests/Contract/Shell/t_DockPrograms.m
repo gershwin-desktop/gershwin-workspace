@@ -34,9 +34,20 @@ static BOOL Alive(int pid)
              rangeOfString: @") Z "].location == NSNotFound;
 }
 
+/* Signals only a program this file started: a program that could not be
+ * started has no pid, and kill() with 0 would signal this whole process
+ * group, the test runner included. */
+static void Signal(int pid, int sig)
+{
+  if (pid > 0)
+    {
+      kill(pid, sig);
+    }
+}
+
 static void End(int pid)
 {
-  kill(pid, SIGKILL);
+  Signal(pid, SIGKILL);
 }
 
 static NSArray *Named(WTPClient *c, NSString *name)
@@ -344,14 +355,14 @@ int main(void)
     WTP_PASS_FIXED(WaitCount(client, @"XTerm", 1, 3), "S-DOCK-068",
                    "named by the desktop entry of its program");
     [NSThread sleepForTimeInterval: 0.5];
-    kill(term, SIGSTOP);
+    Signal(term, SIGSTOP);
     Choose(client, @"XTerm", @"Quit");
     [NSThread sleepForTimeInterval: 1.5];
     PASS(Alive(term), "a stopped program does not answer Quit");
     WTP_PASS_FIXED(Choose(client, @"XTerm", @"Force Quit") && WaitDead(term, 3), "S-DOCK-068",
                    "Force Quit kills it");
     WTP_PASS_FIXED(WaitCount(client, @"XTerm", 0, 2), "S-DOCK-068", "and its tile goes");
-    kill(term, SIGCONT);
+    Signal(term, SIGCONT);
   END_SET("plain X11 programs in the Dock")
 
   {
@@ -359,7 +370,7 @@ int main(void)
 
     for (i = 0; i < [Spawned count]; i++)
       {
-        kill([[Spawned objectAtIndex: i] intValue], SIGCONT);
+        Signal([[Spawned objectAtIndex: i] intValue], SIGCONT);
         End([[Spawned objectAtIndex: i] intValue]);
       }
   }
