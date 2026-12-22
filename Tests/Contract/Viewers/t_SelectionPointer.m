@@ -163,6 +163,16 @@ int main(void)
   /* S-CORE-056: one click in a window that is not key selects. */
   NSNumber *left = Open(client, few, WTPViewTypeIcon, NSMakeRect(5, 60, 560, 480));
   NSNumber *right = Open(client, other, WTPViewTypeIcon, NSMakeRect(570, 60, 225, 480));
+  /* The application may make the other window wider than asked (its least
+   * width follows settings earlier tests leave behind) and keep it on the
+   * screen by moving it left, over this one.  A click meant for the other
+   * window would then land here, so this one ends where the other begins. */
+  NSRect rightFrame = NSRectFromString([[client windowNumbered:right] objectForKey:WTPWindowFrame]);
+  if (NSMinX(rightFrame) < 5 + 560 + 5) {
+    [client.app setFrame:NSStringFromRect(NSMakeRect(5, 60, NSMinX(rightFrame) - 10, 480))
+                ofWindow:left];
+    Pause(client);
+  }
   for (NSString *viewType in @[ WTPViewTypeIcon, WTPViewTypeList, WTPViewTypeColumn ]) {
     [client.app setViewType:viewType ofWindow:left];
     Pause(client);
