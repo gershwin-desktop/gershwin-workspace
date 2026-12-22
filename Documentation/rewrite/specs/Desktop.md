@@ -469,7 +469,9 @@ Dock and the menu bar.
   (C`) - Bring All to Front, then the folder windows (not the Desktop).
   Hiding the toolbar hides the sidebar and the path bar with it, and Show
   Sidebar waits while it is hidden.  Recents opens a "History" window with
-  the Recent Folders list.  Show > Role, Transfer, Customize Toolbar... and
+  the Recent Folders list, in one column as wide as the longest path or the
+  window (a narrow window scrolls sideways; Test:
+  `rewrite/Tests/Workspace/t_HistoryWindow.m`).  Show > Role, Transfer, Customize Toolbar... and
   Share are items of the old menu with no function there or here yet: they
   are present and dimmed (Share is an empty submenu).  Print sends the
   selected files to `lp`.  Context menus, same order, no keys: a file:

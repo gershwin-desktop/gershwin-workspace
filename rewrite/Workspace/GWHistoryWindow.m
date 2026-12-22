@@ -34,6 +34,7 @@
   if (self != nil) {
     NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:[[window contentView] bounds]];
     [scroll setHasVerticalScroller:YES];
+    [scroll setHasHorizontalScroller:YES];
     [scroll setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
     _table = [[NSTableView alloc] initWithFrame:[scroll bounds]];
     NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier:@"path"];
@@ -41,20 +42,43 @@
     [column setResizingMask:NSTableColumnAutoresizingMask];
     [_table addTableColumn:column];
     [_table setHeaderView:nil];
+    /* The column is as wide as the longest path or the window, whichever is more: a path is
+     * never cut, a narrow window scrolls (see -fitColumn). */
+    [_table setColumnAutoresizingStyle:NSTableViewNoColumnAutoresizing];
     [_table setDataSource:self];
     [_table setDelegate:self];
     [_table setTarget:self];
     [_table setDoubleAction:@selector(openChosen:)];
     [scroll setDocumentView:_table];
     [[window contentView] addSubview:scroll];
+    [window setDelegate:self];
+    [self fitColumn];
   }
   return self;
+}
+
+- (void)fitColumn
+{
+  NSTableColumn *column = [[_table tableColumns] firstObject];
+  NSFont *font = [NSFont systemFontOfSize:[NSFont systemFontSize]];
+  CGFloat longest = 0;
+  for (NSString *path in [[GWRecentFolders sharedRecentFolders] paths]) {
+    longest = MAX(longest, [path sizeWithAttributes:@{ NSFontAttributeName : font }].width);
+  }
+  /* The cell's own margin on both sides. */
+  [column setWidth:MAX([[_table enclosingScrollView] contentSize].width, ceil(longest) + 10)];
+}
+
+- (void)windowDidResize:(NSNotification *)notification
+{
+  [self fitColumn];
 }
 
 - (void)showForOwner:(GWAppDelegate *)owner
 {
   _owner = owner;
   [_table reloadData];
+  [self fitColumn];
   [self showWindow:nil];
   [[self window] makeKeyAndOrderFront:nil];
 }

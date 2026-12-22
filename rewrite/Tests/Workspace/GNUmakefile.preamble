@@ -575,6 +575,12 @@ t_DockController_OBJC_FILES += GWVolumePictures.m
 t_DockLabel_OBJC_FILES += GWVolumePictures.m
 ../../Workspace/GWVolumePictures.m_FILE_FLAGS += -fobjc-arc
 
+# The History window and the recent folders it lists are built in as they
+# are, with ARC like the application.
+t_HistoryWindow_OBJC_FILES += GWHistoryWindow.m GWRecentFolders.m
+../../Workspace/GWHistoryWindow.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWRecentFolders.m_FILE_FLAGS += -fobjc-arc
+
 # The Go to Folder dialog and the View Options panel are built in as they are, with ARC like the
 # application.
 t_GoToFolderPanel_OBJC_FILES += GWGoToFolderPanel.m GWCompletionEditor.m
