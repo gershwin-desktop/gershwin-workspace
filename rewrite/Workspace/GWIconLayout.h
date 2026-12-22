@@ -42,6 +42,9 @@ NSRect GWPlateTitleRect(NSRect plate);
 /* Names drawn light with a shadow, readable over a picture (S-DESK-025). */
 @property (nonatomic) BOOL lightNames;
 
+/* The widest a line of a name may be, its title margins not counted. */
+- (CGFloat)plateWidth;
+
 /* View options (S-VIEW-001, S-VIEW-007, S-VIEW-008). */
 @property (nonatomic) CGFloat iconSize;
 @property (nonatomic) CGFloat textSize;

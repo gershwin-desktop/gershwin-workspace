@@ -8,6 +8,9 @@
 /* (T-039) Desktop columns are at least this wide, so a name of a full
  * plate (120 points) and its neighbour's never touch (S-DESK-020). */
 static const CGFloat DesktopColumnWidth = 128;
+/* The widest line of a name below a desktop icon: it keeps to its column
+ * (S-VIEW-024). */
+static const CGFloat DesktopNameWidth = 114;
 
 @implementation GWDesktopGrid
 
@@ -74,6 +77,11 @@ static const CGFloat DesktopColumnWidth = 128;
 - (BOOL)acceptsFirstMouse:(NSEvent *)event
 {
   return YES;
+}
+
+- (CGFloat)plateWidth
+{
+  return self.labelOnRight ? [super plateWidth] : DesktopNameWidth;
 }
 
 - (void)setIconSize:(CGFloat)size

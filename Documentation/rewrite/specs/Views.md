@@ -197,9 +197,12 @@ them.
 - **S-VIEW-024** Titles of icons are shortened to at most two lines.  The
   break is after the last space, hyphen or underscore that keeps the first
   line within the width; when no such character exists the first line takes
-  as many characters as fit, at least one, so the name always advances.  When
-  the second line is cut it ends in an ellipsis with no space before it.
-  Cards: Q-A-0222, Q-A-0223.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (including no space before the ellipsis).
+  as many characters as fit, at least one, so the name always advances.  A
+  second line that is too long loses its middle to an ellipsis, with no space
+  before it, so the end of the name still shows.  Below a desktop icon a line
+  is at most 114 points wide, so a name keeps to its column.
+  Cards: Q-A-0222, Q-A-0223.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m`
+  and `t_DesktopHit.m`; contract `Shell/t_DesktopLook.m`.
 - **S-VIEW-025** A long label widens its icon's frame up to twice the cell
   width so more of the name draws before it is shortened.  Cards: Q-A-0174.
   Test: unit `rewrite/Tests/Workspace/t_ViewGaps.m`.

@@ -95,6 +95,18 @@ int main(void)
   }
   PASS(light > 5 && dark > 5, "S-DESK-025 a desktop name is light with a shadow (%lu %lu)",
        (unsigned long)light, (unsigned long)dark);
+  NSString *longPath =
+      [root stringByAppendingPathComponent:
+                @"a very long file name that keeps going on for quite a while.txt"];
+  [@"x" writeToFile:longPath atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+  collection.items = @[ [GWItem itemAtPath:longPath] ];
+  [layout reloadItems];
+  NSRect long_ = [layout rectOfPart:GWItemPartLabel forItem:[collection.items objectAtIndex:0]];
+  PASS(NSWidth(long_) <= 120 && NSHeight(long_) > NSHeight(label),
+       "S-VIEW-024 a long desktop name takes two lines within its column (%s)",
+       [NSStringFromRect(long_) UTF8String]);
+  collection.items = items;
+  [layout reloadItems];
   /* The desktop window is never key while a folder window is, and AppKit hands a press on a
    * window that is not key to the view only when the view takes the first mouse event. */
   PASS([layout acceptsFirstMouse:nil],

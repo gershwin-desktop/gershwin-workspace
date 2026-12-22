@@ -140,7 +140,8 @@ NSRect GWPlateTitleRect(NSRect plate)
 
 /* A name broken onto at most two lines (S-VIEW-024): after the last space,
  * hyphen or underscore that keeps the first line within width, else as
- * many characters as fit; a cut second line ends in an ellipsis. */
+ * many characters as fit; a second line that is too long loses its middle
+ * to an ellipsis, so the end of the name still shows. */
 static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat width, CGFloat *widest)
 {
   CGFloat whole = [name sizeWithAttributes:attributes].width;
@@ -166,13 +167,16 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   NSString *rest = [name substringFromIndex:cut];
   if ([rest sizeWithAttributes:attributes].width > width) {
     NSString *ellipsis = [NSString stringWithFormat:@"%C", (unichar)0x2026];
-    while ([rest length] > 1 &&
-           [[rest stringByAppendingString:ellipsis] sizeWithAttributes:attributes].width > width) {
-      rest = [rest substringToIndex:[rest length] - 1];
+    NSString *shortened = rest;
+    for (NSUInteger keep = [rest length] - 1;
+         keep > 0 && [shortened sizeWithAttributes:attributes].width > width; keep--) {
+      /* No space stands before the ellipsis. */
+      NSString *head = [[rest substringToIndex:keep - keep / 2]
+          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+      shortened = [NSString stringWithFormat:@"%@%@%@", head, ellipsis,
+                                             [rest substringFromIndex:[rest length] - keep / 2]];
     }
-    /* No space stands before the ellipsis. */
-    rest = [[rest stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]
-        stringByAppendingString:ellipsis];
+    rest = shortened;
   }
   *widest =
       MAX([first sizeWithAttributes:attributes].width, [rest sizeWithAttributes:attributes].width);

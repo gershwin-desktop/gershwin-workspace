@@ -267,9 +267,13 @@ int main(void)
   name = [NSString
       stringWithFormat:@"%@ %@ %@ %@ %@", alphabet, alphabet, alphabet, alphabet, alphabet];
   lines = LinesOf(layout, root, name);
-  PASS([lines count] == 2 && [[lines lastObject] hasSuffix:ellipsis] &&
-           [[lines lastObject] sizeWithAttributes:attributes].width <= room,
-       "a cut second line ends in an ellipsis and fits");
+  NSArray *halves = [[lines lastObject] componentsSeparatedByString:ellipsis];
+  NSInteger uneven = (NSInteger)[[halves firstObject] length] - [[halves lastObject] length];
+  PASS([lines count] == 2 && [halves count] == 2 && [name hasSuffix:[halves lastObject]] &&
+           uneven >= -1 && uneven <= 1 &&
+           [[lines lastObject] sizeWithAttributes:attributes].width <= room &&
+           [[lines lastObject] sizeWithAttributes:attributes].width > room - 20,
+       "a second line too long loses its middle to an ellipsis, keeps the end and fills the line");
   /* Sweeps the plate width, so some width cuts the second line right after a space. */
   BOOL spaceBeforeEllipsis = NO;
   BOOL tooMany = NO;
