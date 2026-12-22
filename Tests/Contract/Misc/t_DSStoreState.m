@@ -215,7 +215,7 @@ int main(void)
     NSString *root;
     NSNumber *win = nil;
     NSDictionary *w, *bwsp;
-    NSRect content, stored;
+    NSRect content;
 
     if (client == nil)
       {
@@ -234,13 +234,19 @@ int main(void)
     [client.app closeWindow: win];
     [client waitUntilIdle: 30.0];
     bwsp = MSPlistRecord(root, @"bwsp");
-    stored = NSRectFromString([bwsp objectForKey: @"WindowBounds"]);
-    /* The record is the measured content rectangle, taller by 22 points. */
-    WTP_PASS_FIXED(stored.origin.x == content.origin.x && stored.origin.y == content.origin.y
-                       && stored.size.width == content.size.width
-                       && stored.size.height == content.size.height + 22,
-                   "S-VIEW-329", "WindowBounds written back is the content rectangle plus 22 (%s vs %s)",
-                   WTPStr([bwsp objectForKey: @"WindowBounds"]), WTPStr(NSStringFromRect(content)));
+    /* The record is the measured content rectangle, taller by 22 points,
+     * spelled the way other file managers parse it. */
+    {
+      NSString *want =
+          [NSString stringWithFormat:@"{{%g, %g}, {%g, %g}}", content.origin.x, content.origin.y,
+                                     content.size.width, content.size.height + 22];
+
+      WTP_PASS_FIXED([[bwsp objectForKey:@"WindowBounds"] isEqual:want], "S-VIEW-329",
+                     "WindowBounds written back is %s (%s)", WTPStr(want),
+                     WTPStr([bwsp objectForKey:@"WindowBounds"]));
+      PASS([[bwsp objectForKey:@"WindowBounds"] hasPrefix:@"{{"], "S-VIEW-329 %s",
+           "WindowBounds is written in the {{x, y}, {w, h}} form");
+    }
   END_SET("S-VIEW-329 the stored window record follows Finder's formula")
 
   START_SET("Q-C-0037 / Q-C-0044 what the application writes")

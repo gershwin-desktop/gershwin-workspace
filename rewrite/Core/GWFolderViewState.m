@@ -452,7 +452,11 @@ static NSString *FileSystemTypeOfPath(NSString *path)
   }
   _frame = frame;
   _haveFrame = YES;
-  [self setOption:NSStringFromRect(frame) forKey:@"WindowBounds" ofRecord:GWViewRecordWindow];
+  /* NSStringFromRect writes another form, which other file managers do
+   * not read (S-VIEW-329). */
+  NSString *bounds = [NSString stringWithFormat:@"{{%g, %g}, {%g, %g}}", NSMinX(frame),
+                                                NSMinY(frame), NSWidth(frame), NSHeight(frame)];
+  [self setOption:bounds forKey:@"WindowBounds" ofRecord:GWViewRecordWindow];
 }
 
 - (NSInteger)storedShowToolbar

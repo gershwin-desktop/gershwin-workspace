@@ -104,6 +104,9 @@ int main(void)
              [bwsp objectForKey:@"SidebarWidth"] != nil &&
              [[bwsp objectForKey:@"ShowToolbar"] boolValue],
          "the window record goes under the folder's name with Finder's full key set")
+    PASS([[bwsp objectForKey:@"WindowBounds"] isEqual:@"{{60, 100}, {420, 300}}"],
+         "S-VIEW-329 the bounds are written as {{x, y}, {w, h}} (%s)",
+         [[[bwsp objectForKey:@"WindowBounds"] description] UTF8String])
     PASS([parent typeCodeForName:@"k1" code:@"vstl"] == nil,
          "no view style is written for a folder that had none")
     PASS(![fm fileExistsAtPath:Store(k1)], "the folder's own store is not touched")
