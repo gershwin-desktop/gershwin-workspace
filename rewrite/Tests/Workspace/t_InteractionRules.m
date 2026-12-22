@@ -160,6 +160,23 @@ int main(void)
   [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
   END_SET("S-DESK-039 disks are not dropped")
 
+  START_SET("S-ISO-005 an image on a volume that takes no files")
+  GWMountEntry *stick = [[[GWMountEntry alloc] initWithMountPoint:@"/Volumes/RO"
+                                                           device:@"/dev/sdb1"
+                                                   fileSystemType:@"iso9660"
+                                                          options:@"ro"] autorelease];
+  NSArray *table = [NSArray arrayWithObject:stick];
+  NSString *iso = [NSTemporaryDirectory() stringByAppendingPathComponent:@"t_iso005.iso"];
+  [@"image" writeToFile:iso atomically:NO encoding:NSASCIIStringEncoding error:NULL];
+  NSArray *image = [NSArray arrayWithObject:iso];
+  PASS(GWDropWritesImage(image, @"/Volumes/RO", 0, table), "an image goes to the image rule");
+  PASS(!GWDropWritesImage(image, @"/Volumes/RO", NSAlternateKeyMask, table), "not with Option");
+  PASS(!GWDropWritesImage(image, @"/tmp", 0, table), "nor on a folder that is no volume");
+  PASS(!GWDropWritesImage([NSArray arrayWithObject:@"/tmp/a.txt"], @"/Volumes/RO", 0, table),
+       "nor for another file");
+  [[NSFileManager defaultManager] removeItemAtPath:iso error:NULL];
+  END_SET("S-ISO-005 an image on a volume that takes no files")
+
   START_SET("S-DESK-035 S-DESK-043 volume alerts")
   PASS_EQUAL(GWRootEjectRefusalText(@"System Disk"),
              @"\"System Disk\" cannot be ejected, because the system runs from it.",

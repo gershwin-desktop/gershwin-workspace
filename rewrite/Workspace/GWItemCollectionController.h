@@ -89,6 +89,13 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
                      ontoDestination:(NSString *)destination
                            modifiers:(NSUInteger)modifiers
                               mounts:(NSArray *)mounts;
+/* S-ISO-005: one image dropped on a volume's icon is written to its disk
+ * after the erase question (with Option or Command it is copied); YES when
+ * the drop is taken care of. */
+- (BOOL)writeImagePaths:(NSArray *)paths
+        ontoDestination:(NSString *)destination
+              modifiers:(NSUInteger)modifiers;
+
 /* Carries the drop out; point (document view) is where new icons land,
  * nil for a drop on a folder icon.  NO when refused. */
 - (BOOL)dropPaths:(NSArray *)paths

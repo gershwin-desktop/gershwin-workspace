@@ -66,6 +66,12 @@ NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSU
  * and the next drag reads anew. */
 NSArray *GWMountsOfDragSession(NSInteger sequence);
 
+/* S-ISO-005: YES when the drop is one disk image on a volume other than the
+ * startup disk with neither Option nor Command held, so that the image rule
+ * answers it also where the volume cannot take files. */
+BOOL GWDropWritesImage(NSArray *paths, NSString *destination, NSUInteger modifiers,
+                       NSArray *mounts);
+
 /* The text of the alert about a volume pulled out (S-DESK-043) and of the
  * refusal to eject the startup disk, shown under name (S-DESK-035). */
 NSString *GWRemovalWarningText(NSString *name);

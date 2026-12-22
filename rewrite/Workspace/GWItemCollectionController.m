@@ -829,7 +829,23 @@ static __weak GWItemCollectionController *RenamingCollection;
   GWTrash *trash = [[[GWOperations sharedOperations] queue] trash];
   BOOL onTrash =
       [[destination stringByStandardizingPath] isEqual:[trash.path stringByStandardizingPath]];
-  return GWFolderDropOperation(paths, destination, modifiers, onTrash, mounts);
+  NSDragOperation operation = GWFolderDropOperation(paths, destination, modifiers, onTrash, mounts);
+  /* A volume that takes no files still answers an image (S-ISO-005). */
+  if (operation == NSDragOperationNone &&
+      ![destination isEqualToString:[_owner collectionFolderPath]] &&
+      GWDropWritesImage(paths, destination, modifiers, mounts)) {
+    return NSDragOperationCopy;
+  }
+  return operation;
+}
+
+- (BOOL)writeImagePaths:(NSArray *)paths
+        ontoDestination:(NSString *)destination
+              modifiers:(NSUInteger)modifiers
+{
+  return ![destination isEqualToString:[_owner collectionFolderPath]] &&
+         !(modifiers & (NSAlternateKeyMask | NSCommandKeyMask)) &&
+         [GWImageWriter writeDroppedPaths:paths ontoVolume:destination];
 }
 
 - (BOOL)dropPaths:(NSArray *)paths
@@ -988,9 +1004,9 @@ static NSString *DraggedLink(NSPasteboard *board)
   }
   /* (T-035) S-ISO-005: one image dropped on a volume's icon is written to
    * its disk after the erase question; with Option it is copied. */
-  if (!onBackground &&
-      !([[NSApp currentEvent] modifierFlags] & (NSAlternateKeyMask | NSCommandKeyMask)) &&
-      [GWImageWriter writeDroppedPaths:paths ontoVolume:destination]) {
+  if ([self writeImagePaths:paths
+            ontoDestination:destination
+                  modifiers:[[NSApp currentEvent] modifierFlags]]) {
     return YES;
   }
   /* The drop runs once the drag has ended, so the drag picture is gone

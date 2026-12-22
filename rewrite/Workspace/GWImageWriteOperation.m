@@ -471,10 +471,21 @@ static const double VerifyShare = 0.05;
   NSString *path = [paths firstObject];
   NSArray *disks = [[[GWDiskScanner alloc] initWithSystem:GWCurrentSystem()] disks];
   GWDisk *disk = GWDiskWithVolumeAt(disks, mountPoint);
-  if (disk == nil) {
-    return NO;
-  }
   NSString *name = [path lastPathComponent];
+  if (disk == nil) {
+    /* A volume that takes files gets the ordinary copy; one that does not
+     * says why nothing happens (S-ISO-005). */
+    if ([[NSFileManager defaultManager] isWritableFileAtPath:mountPoint]) {
+      return NO;
+    }
+    [GWOperationsQuestion
+        tellTitle:@"Write Image to Disk"
+             text:[NSString stringWithFormat:@"\"%@\" cannot be written to \"%@\": the volume "
+                                             @"is not on a disk that an image can be written to, "
+                                             @"and it cannot take files.",
+                                             name, [mountPoint lastPathComponent]]];
+    return YES;
+  }
   unsigned long long size = [[[NSFileManager defaultManager] attributesOfItemAtPath:path
                                                                               error:NULL] fileSize];
   NSString *helper = [[NSBundle mainBundle] pathForResource:@"gwimagewrite" ofType:nil];

@@ -6,6 +6,7 @@
 #import "GWInteractionRules.h"
 #import <GWCore/GWAdministrator.h>
 #import <GWCore/GWSettings.h>
+#import <GWPlatform/GWImageWrite.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -198,6 +199,13 @@ NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSU
     answer = ComputeDropOperation(paths, destination, modifiers, destinationIsTrash, mounts);
   }
   return answer;
+}
+
+BOOL GWDropWritesImage(NSArray *paths, NSString *destination, NSUInteger modifiers, NSArray *mounts)
+{
+  return [paths count] == 1 && !(modifiers & (NSAlternateKeyMask | NSCommandKeyMask)) &&
+         GWIsDiskImagePath([paths firstObject]) && ![destination isEqualToString:@"/"] &&
+         GWPathIsMountPoint(destination, mounts);
 }
 
 #pragma mark - Volumes

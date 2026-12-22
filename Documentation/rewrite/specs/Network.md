@@ -319,11 +319,14 @@ progress window with Stop, and ends with one alert.
   mounted from (S-ISO-002): there is no disk chooser, the erase question of
   S-ISO-101 is asked with "Verify after writing" on it, and the volumes are
   unmounted as in S-ISO-102.  A disk that is refused (S-ISO-003) is told
-  in one alert saying why, and nothing is copied.  With Option (or Command)
+  in one alert saying why, and nothing is copied.  The drop is taken also
+  where the volume takes no files (read-only): a volume with no disk an image
+  can be written to then says so, while a writable one gets an ordinary copy.  With Option (or Command)
   held, or dropped on a folder that is no volume or on a window's
   background, the drop is an ordinary copy.  The questions are queued, not
   run inside the drop.  Cards: Q-C-0187, Q-C-0193.  Test: white-box
-  `rewrite/Tests/Platform/t_ImageWrite.m` (finding the disk of a volume).
+  `rewrite/Tests/Platform/t_ImageWrite.m` (finding the disk of a volume),
+  `rewrite/Tests/Workspace/t_InteractionRules.m`, Shell/t_SystemVolumes.m.
 
 ## 2.2 The erase confirmation (1xx)
 

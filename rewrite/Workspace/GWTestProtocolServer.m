@@ -994,6 +994,11 @@ static BOOL ContextItemEnabled(NSMenuItem *item, id viewer)
                                             ontoDestination:destination
                                                   modifiers:0
                                                      mounts:[GWMountEntry currentEntries]];
+  if (operation != NSDragOperationNone && [collection writeImagePaths:paths
+                                                      ontoDestination:destination
+                                                            modifiers:0]) {
+    return WTPOK();
+  }
   NSString *wanted = [payload objectForKey:WTPDropOperation];
   if (operation != NSDragOperationNone && wanted != nil) {
     NSDictionary *operations = @{
