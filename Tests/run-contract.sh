@@ -183,7 +183,10 @@ else
   while [ $num -lt 200 ]; do
     Xvfb :$num -screen 0 800x600x24 -nolisten tcp 2>>"$logs/xvfb.log" &
     xpid=$!
-    up() { kill -0 $xpid 2>/dev/null && xrandr -d :$num >/dev/null 2>&1; }
+    # Ours only when its lock names our process: another run's server on
+    # the same number would answer the connection check too.
+    mine() { [ "$(tr -d ' ' </tmp/.X$num-lock 2>/dev/null)" = "$xpid" ]; }
+    up() { kill -0 $xpid 2>/dev/null && mine && xrandr -d :$num >/dev/null 2>&1; }
     gone() { ! kill -0 $xpid 2>/dev/null; }
     started() { up || gone; }
     wait_for 20 started
