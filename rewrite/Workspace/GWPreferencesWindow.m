@@ -5,6 +5,7 @@
 
 #import "GWPreferencesWindow.h"
 #import "GWDesktopBackground.h"
+#import "GWWindowPlace.h"
 #import <GWCore/GWCore.h>
 
 #include <fcntl.h>
@@ -15,6 +16,9 @@ static const CGFloat Margin = 16;
 static const CGFloat Indent = 20;
 static const CGFloat LineGap = 8;
 static const CGFloat PaneWidth = 396;
+/* The old application's window inside its title bar, with the Editor pane
+ * that opens first; a shorter pane keeps this height (S-PREF-001). */
+static const CGFloat MinPaneHeight = 303;
 
 static NSFont *PaneFont(void)
 {
@@ -275,10 +279,13 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   CGFloat top = 44;
   NSRect frame = [window frame];
   NSRect content = [window contentRectForFrameRect:frame];
-  CGFloat height = MAX(top + y + Margin, 160);
+  CGFloat height = MAX(top + y + Margin, MinPaneHeight);
   content.origin.y += NSHeight(content) - height;
   content.size = NSMakeSize(width, height);
-  [window setFrame:[window frameRectForContentRect:content] display:YES];
+  /* Grown from its top, it must not reach under the Dock (S-PREF-001). */
+  [window setFrame:GWFrameClearOfBottom([window frameRectForContentRect:content],
+                                        [[NSScreen mainScreen] visibleFrame])
+           display:YES];
   [_pane setFrame:NSMakeRect(0, 0, width, height - top)];
   [[window contentView] addSubview:_pane];
   [_panes setFrame:NSMakeRect(Margin, height - 34, width - 2 * Margin, 24)];

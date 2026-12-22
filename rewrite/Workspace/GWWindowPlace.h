@@ -160,6 +160,18 @@ static inline NSRect GWFramePastTakenCorners(NSRect frame, NSArray *taken, CGFlo
   return frame;
 }
 
+/* frame moved up until its bottom clears the bottom of the usable area,
+ * where the Dock is (S-PREF-001); one taller than the area keeps its top,
+ * and so its title bar, at the top of the area instead. */
+static inline NSRect GWFrameClearOfBottom(NSRect frame, NSRect usable)
+{
+  frame.origin.y = MAX(NSMinY(frame), NSMinY(usable));
+  if (NSMaxY(frame) > NSMaxY(usable)) {
+    frame.origin.y = NSMaxY(usable) - NSHeight(frame);
+  }
+  return frame;
+}
+
 /* A content rectangle measured in device pixels as the toolkit wants it at a
  * scale factor (S-LOOK-009, Q-C-0203): the toolkit multiplies the size by
  * the factor, so the size is divided by it; the origin is passed on as is. */

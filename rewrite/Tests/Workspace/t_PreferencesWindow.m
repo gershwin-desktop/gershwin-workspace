@@ -48,9 +48,25 @@ int main(void)
   PASS(NSWidth([window contentRectForFrameRect:[window frame]]) == 396, "about 396 wide");
   [prefs showPane:@"Editor"];
   CGFloat editor = NSHeight([window frame]);
-  [prefs showPane:@"Hidden Files"];
-  CGFloat hidden = NSHeight([window frame]);
-  PASS(editor != hidden, "the window is resized to the pane that shows");
+  PASS(NSHeight([window contentRectForFrameRect:[window frame]]) == 303,
+       "the Editor pane is as tall as the old application's (303 inside, %g)",
+       NSHeight([window contentRectForFrameRect:[window frame]]));
+  /* A pane shorter than the Editor's keeps that height; a taller one
+   * grows the window. */
+  CGFloat tallest = 0;
+  NSString *tallestPane = nil;
+  for (NSString *pane in [GWPreferencesDescriptions paneNames]) {
+    [prefs showPane:pane];
+    if (NSHeight([window frame]) > tallest) {
+      tallest = NSHeight([window frame]);
+      tallestPane = pane;
+    }
+  }
+  PASS(tallest > editor, "the window is resized to a taller pane that shows (%s, %g)",
+       [tallestPane UTF8String], tallest);
+  NSRect usable = [[NSScreen mainScreen] visibleFrame];
+  PASS(NSMinY([window frame]) >= NSMinY(usable) || NSMaxY([window frame]) >= NSMaxY(usable) - 1,
+       "and stays clear of the bottom of the screen's usable area");
   END_SET("S-PREF-001 one window with its own place")
 
   START_SET("S-PREF-003 controls are found by the setting they stand for")

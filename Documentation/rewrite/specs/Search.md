@@ -901,8 +901,13 @@ Options panel, 4xx history and default applications.
 - **S-PREF-001** "Workspace Preferences" (menu Workspace > Preferences, a
   standard Preferences item) opens one window.  A second request brings it
   to the front.  Its place is remembered in the defaults as the window
-  system's frame name `preferencesWin`; the default is a window of about 396
-  by 310 near the top left, resized to the pane that shows.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_PreferencesWindow.m`.
+  system's frame name `preferencesWin`; the default is a window of 396 by
+  303 inside its title bar (the old application's, with the Editor pane that
+  opens first) near the top left.  A taller pane grows it from its top, a
+  shorter one keeps that height, and the window is moved up where it would
+  reach under the Dock at the bottom of the screen.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_PreferencesWindow.m`,
+  `rewrite/Tests/Workspace/t_WindowPlace.m` (clear of the Dock).
 - **S-PREF-002** The window chooses its pane by a pop-up at its top, in this
   order: Editor, Terminal, Browser, Sorting Order, Icons, Spring-loading,
   Hidden Files, Desktop, File Operations, History, Sharing.  The pop-up and the

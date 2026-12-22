@@ -158,6 +158,19 @@ int main(void)
        "where it can step no further it shares the corner")
   END_SET("S-VIEW-323 past a taken corner")
 
+  START_SET("S-PREF-001 the Preferences window stays clear of the Dock")
+  NSRect usable = NSMakeRect(0, 64, 800, 514);
+  PASS(NSEqualRects(GWFrameClearOfBottom(NSMakeRect(81, 20, 396, 325), usable),
+                    NSMakeRect(81, 64, 396, 325)),
+       "a window reaching under the Dock moves up until its bottom clears it")
+  PASS(NSEqualRects(GWFrameClearOfBottom(NSMakeRect(81, 200, 396, 325), usable),
+                    NSMakeRect(81, 200, 396, 325)),
+       "a window clear of it stays where it is")
+  PASS(NSEqualRects(GWFrameClearOfBottom(NSMakeRect(81, 20, 396, 600), usable),
+                    NSMakeRect(81, -22, 396, 600)),
+       "one taller than the usable area keeps its top, and title bar, at the top")
+  END_SET("S-PREF-001 the Preferences window stays clear of the Dock")
+
   [pool release];
   return 0;
 }

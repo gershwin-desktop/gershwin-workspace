@@ -136,6 +136,39 @@ int main(void)
       [client.app closeWindow:[panel objectForKey:WTPWindowNumber]];
     }
   }
+  /* S-PREF-001: the Preferences window, on the Editor pane it opens with, is
+   * as tall as the old application's and its bottom clears the Dock's tiles,
+   * wherever its place was remembered. */
+  {
+    NSDictionary *prefs = nil;
+    CGFloat dockTop = 0;
+    int tries;
+    [client.app performMenuItem:@"Workspace > Preferences..."];
+    for (tries = 0; tries < 50 && prefs == nil; tries++) {
+      [client waitUntilIdle:5.0];
+      for (NSDictionary *window in [client.app windows]) {
+        if ([[window objectForKey:WTPWindowTitle] isEqual:@"Workspace Preferences"]) {
+          prefs = window;
+        }
+      }
+      if (prefs == nil) {
+        [NSThread sleepForTimeInterval:0.1];
+      }
+    }
+    for (NSDictionary *tile in [client.app dockTiles]) {
+      dockTop = MAX(dockTop, NSMaxY(NSRectFromString([tile objectForKey:WTPTileFrame])));
+    }
+    NSRect frame = prefs != nil ? NSRectFromString([prefs objectForKey:WTPWindowFrame]) : NSZeroRect;
+    PASS(prefs != nil && fabs(NSHeight(frame) - 325) <= 1,
+         "S-PREF-001 the Preferences window is 325 tall with its title bar, as the old one (%s)",
+         WTPStr(NSStringFromRect(frame)))
+    PASS(prefs != nil && NSMinY(frame) >= dockTop - 1,
+         "S-PREF-001 its bottom clears the Dock's tiles (%s, tiles up to %g)",
+         WTPStr(NSStringFromRect(frame)), dockTop)
+    if (prefs != nil) {
+      [client.app closeWindow:[prefs objectForKey:WTPWindowNumber]];
+    }
+  }
   ShCloseViewersUnder(client, root);
   [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
   END_SET("Shell: panel placement")
