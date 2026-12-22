@@ -97,9 +97,14 @@ static NSArray *CurrentMounts(void)
   return GWDestinationMountsFromMountInfo(table ?: @"");
 #else
   NSMutableArray *mounts = [NSMutableArray array];
-  struct statfs *table = NULL;
-  /* MNT_NOWAIT: what the kernel has, never a round trip to a server. */
-  int count = getmntinfo(&table, MNT_NOWAIT);
+  /* MNT_NOWAIT: what the kernel has, never a round trip to a server.  A
+   * buffer of this read's own, with room for a few mounts that arrive in
+   * between: getmntinfo(3) shares one buffer per process, and other
+   * threads read the table at the same time. */
+  int count = getfsstat(NULL, 0, MNT_NOWAIT);
+  size_t room = count > 0 ? (size_t)count + 8 : 0;
+  struct statfs *table = room > 0 ? calloc(room, sizeof(*table)) : NULL;
+  count = table != NULL ? getfsstat(table, room * sizeof(*table), MNT_NOWAIT) : 0;
   for (int i = 0; i < count; i++) {
     GWDestinationMount *mount = [[GWDestinationMount alloc] init];
     mount.mountPoint = [NSString stringWithUTF8String:table[i].f_mntonname];
@@ -108,6 +113,7 @@ static NSArray *CurrentMounts(void)
     mount.deviceKey = mount.source;
     [mounts addObject:mount];
   }
+  free(table);
   return mounts;
 #endif
 }

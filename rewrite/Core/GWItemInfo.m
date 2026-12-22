@@ -565,12 +565,15 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
     return nil;
   }
   NSString *type = nil;
-  struct mntent *entry;
+  struct mntent entry;
+  /* A buffer of this read's own: other threads read the table at the
+   * same time, and getmntent(3) shares one buffer per process. */
+  char line[4 * PATH_MAX];
   const char *target = [_path fileSystemRepresentation];
   /* The last mount on a point is the one in effect. */
-  while ((entry = getmntent(table)) != NULL) {
-    if (strcmp(entry->mnt_dir, target) == 0) {
-      type = [NSString stringWithUTF8String:entry->mnt_type];
+  while (getmntent_r(table, &entry, line, sizeof(line)) != NULL) {
+    if (strcmp(entry.mnt_dir, target) == 0) {
+      type = [NSString stringWithUTF8String:entry.mnt_type];
     }
   }
   endmntent(table);

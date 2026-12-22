@@ -220,14 +220,17 @@ static NSString *FuseTypeOf(const char *path)
   }
   NSString *type = nil;
   size_t best = 0;
-  struct mntent *entry;
-  while ((entry = getmntent(table)) != NULL) {
-    size_t length = strlen(entry->mnt_dir);
-    BOOL above = strncmp(resolved, entry->mnt_dir, length) == 0 &&
+  struct mntent entry;
+  /* A buffer of this read's own: other threads read the table at the
+   * same time, and getmntent(3) shares one buffer per process. */
+  char line[4 * PATH_MAX];
+  while (getmntent_r(table, &entry, line, sizeof(line)) != NULL) {
+    size_t length = strlen(entry.mnt_dir);
+    BOOL above = strncmp(resolved, entry.mnt_dir, length) == 0 &&
                  (resolved[length] == '/' || resolved[length] == '\0' || length == 1);
     if (above && length >= best) {
       best = length;
-      type = [NSString stringWithUTF8String:entry->mnt_type];
+      type = [NSString stringWithUTF8String:entry.mnt_type];
     }
   }
   endmntent(table);
