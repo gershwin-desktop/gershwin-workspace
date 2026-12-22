@@ -197,6 +197,10 @@ Dock and the menu bar.
   a second algorithm (S-VIEW-003).  The icons of the first row have their
   top at the top of the usable area, 12 points below the menu bar, and a
   name starts 3 points below its icon, as in folder windows (T-039).
+  When items come or go, every other icon keeps its place, the gap stays
+  open and a new item takes a free cell, as in the old application; a
+  changed screen lays the grid out anew.  Test: unit
+  `rewrite/Tests/Workspace/t_CleanUpOrder.m`, Keys/t_DesktopArrange.m.
   Cards: Q-A-0165.  Test: Shell/t_Look.m (the system disk's icon and name).
 - **S-DESK-020** The grid is right-aligned.  As many whole columns as fit in
   the usable area are used; the rightmost column keeps half a gap from the

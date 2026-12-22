@@ -26,6 +26,15 @@ NSRect GWDesktopIconArea(NSRect usable);
  * mounted volumes in their order, then the rest in the order given. */
 NSArray *GWDesktopCleanUpOrder(NSArray *disks, NSArray *others, BOOL (^isRoot)(id disk));
 
+/* Where icons are to lie when the set of items changes (S-DESK-019): each
+ * item that is shown and has no stored place keeps the one it lies at, so
+ * the others do not close up and a new item takes a free cell; a place of a
+ * name that has gone is forgotten (S-VIEW-035 d).  stored and shown are
+ * places by name, names those of the new set.  The names held this way are
+ * added to kept, so a change of the screen can let them go again. */
+NSDictionary *GWDesktopKeptPlaces(NSDictionary *stored, NSDictionary *shown, NSArray *names,
+                                  NSMutableSet *kept);
+
 /* Whether an event on the desktop window activates the application: only a
  * click on an inactive application does (S-DESK-004). */
 BOOL GWDesktopEventActivates(NSEventType type, BOOL applicationActive);

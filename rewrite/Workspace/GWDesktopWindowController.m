@@ -156,6 +156,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   /* Places of disks moved by hand; disks have no file in the folder to
    * keep them with. */
   NSMutableDictionary *_diskPlaces;
+  /* Names whose grid place is held while the set of items changes. */
+  NSMutableSet *_keptNames;
   GWScreenEdge _dockEdge;
   CGFloat _dockThickness;
   NSDictionary *_backgroundInfo;
@@ -170,6 +172,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   }
   _folder = [NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"];
   _diskPlaces = [NSMutableDictionary dictionary];
+  _keptNames = [NSMutableSet set];
   _dockEdge = GWScreenEdgeBottom;
   _volumeItems = @[];
   double scale = [[GWSettings sharedSettings] scaleFactor];
@@ -361,6 +364,11 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)screenChanged:(NSNotification *)note
 {
+  /* The grid follows the screen: held places would stay behind. */
+  NSMutableDictionary *places = [_layout.storedPlaces mutableCopy];
+  [places removeObjectsForKeys:[_keptNames allObjects]];
+  _layout.storedPlaces = places;
+  [_keptNames removeAllObjects];
   [NSObject cancelPreviousPerformRequestsWithTarget:self
                                            selector:@selector(layOutScreen)
                                              object:nil];
@@ -524,7 +532,10 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)reloadItems
 {
-  _collection.items = [_volumeItems arrayByAddingObjectsFromArray:[self fileItems]];
+  NSArray *items = [_volumeItems arrayByAddingObjectsFromArray:[self fileItems]];
+  _layout.storedPlaces = GWDesktopKeptPlaces(_layout.storedPlaces, [_layout shownPlaces],
+                                             [items valueForKey:@"name"], _keptNames);
+  _collection.items = items;
   [_layout reloadItems];
   [self touch];
 }
@@ -1034,7 +1045,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
       [others addObject:item];
     }
   }
-  [self placeCleanUp:others];
+  /* In name order (S-VIEW-019): the order on screen would reshuffle. */
+  [self placeCleanUp:GWSortedItems(others, GWSortByName, YES)];
 }
 
 - (void)cleanUpBy:(id)sender

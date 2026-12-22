@@ -162,7 +162,8 @@ them.
   grid in name order, the icons animate to their new cells, and the new
   positions are written to the folder store.  Wide-label icons leave the
   cells they would overlap empty.  Clean Up is a one-shot action; it does not
-  turn on an arrangement.  Cards: Q-A-0174.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (partly).
+  turn on an arrangement.  Cards: Q-A-0174.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (partly),
+  Keys/t_DesktopArrange.m (the Desktop: disks first, then by name).
 - **S-VIEW-020** Clean Up By does the same by the chosen key (Name, Kind,
   Date Modified, Date Created, Size, Label) after dropping every manual
   position.  With no folder window in front it tidies the Desktop.  Both are

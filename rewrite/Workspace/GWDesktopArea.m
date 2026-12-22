@@ -64,6 +64,24 @@ NSArray *GWDesktopCleanUpOrder(NSArray *disks, NSArray *others, BOOL (^isRoot)(i
   return order;
 }
 
+NSDictionary *GWDesktopKeptPlaces(NSDictionary *stored, NSDictionary *shown, NSArray *names,
+                                  NSMutableSet *kept)
+{
+  NSMutableDictionary *places = [NSMutableDictionary dictionaryWithDictionary:stored];
+  NSSet *present = [NSSet setWithArray:names];
+  for (NSString *name in shown) {
+    if (![present containsObject:name]) {
+      [places removeObjectForKey:name];
+      [kept removeObject:name];
+    }
+    else if ([places objectForKey:name] == nil) {
+      [places setObject:[shown objectForKey:name] forKey:name];
+      [kept addObject:name];
+    }
+  }
+  return places;
+}
+
 BOOL GWDesktopEventActivates(NSEventType type, BOOL applicationActive)
 {
   return (type == NSLeftMouseDown || type == NSRightMouseDown) && !applicationActive;
