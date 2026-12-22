@@ -11,10 +11,11 @@
 
 #import "ViewersCommon.h"
 #import <Foundation/Foundation.h>
+#include <stdlib.h>
 
 /* The right edge, in points of the window, of the dark ink in the path
  * bar's row; 0 when the row holds none. */
-static NSInteger InkEdge(NSDictionary *window, NSString *shot)
+static NSInteger InkEdgeOnce(NSDictionary *window, NSString *shot)
 {
   NSRect frame = NSRectFromString([window objectForKey:WTPWindowFrame]);
   NSString *display = [[[NSProcessInfo processInfo] environment] objectForKey:@"WTP_DISPLAY"];
@@ -64,6 +65,22 @@ static NSInteger InkEdge(NSDictionary *window, NSString *shot)
   return w > 0 ? x + w : 0;
 }
 
+/* A screen grab can come back empty while the server is busy; the bar never
+ * holds no ink, so an empty reading is taken again. */
+static NSInteger InkEdge(NSDictionary *window, NSString *shot)
+{
+  NSInteger edge = 0;
+  int attempt;
+
+  for (attempt = 0; attempt < 3 && edge == 0; attempt++) {
+    if (attempt > 0) {
+      [NSThread sleepForTimeInterval:0.5];
+    }
+    edge = InkEdgeOnce(window, shot);
+  }
+  return edge;
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -81,6 +98,10 @@ int main(void)
     SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
   }
   [client waitUntilIdle:20.0];
+  /* The screen is read with ImageMagick; without it every edge would read 0
+   * and the checks would fail for the wrong reason. */
+  PASS(system("command -v import >/dev/null && command -v convert >/dev/null") == 0,
+       "ImageMagick's import and convert are installed")
   root = VTempRoot(@"pathbar");
   VTouch(root, @"f.txt");
   VTouch(root, @"zz.txt");
