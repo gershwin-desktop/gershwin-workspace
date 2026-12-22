@@ -158,42 +158,63 @@ NSUInteger GWNearestRectInDirection(NSArray *rects, NSUInteger from, NSInteger d
 - (NSArray *)placesForStoredPlaces:(NSArray *)stored
 {
   NSUInteger count = [stored count];
-  NSMutableArray *places = [NSMutableArray arrayWithCapacity:count];
-  NSMutableIndexSet *occupied = [NSMutableIndexSet indexSet];
-  NSMutableSet *claimed = [NSMutableSet set];
+  NSPoint *points = malloc((count + 1) * sizeof(NSPoint));
+  NSPoint *places = malloc((count + 1) * sizeof(NSPoint));
   for (NSUInteger i = 0; i < count; i++) {
     id entry = [stored objectAtIndex:i];
-    NSValue *place = nil;
-    if (!_arranged && [entry isKindOfClass:[NSValue class]]) {
-      NSPoint p = [entry pointValue];
-      if (p.x >= 0 && p.y >= 0) {
-        NSUInteger cell = [self cellNearestPoint:p];
-        if (_snapToGrid) {
-          place = [NSValue valueWithPoint:[self placeOfCell:cell]];
-        }
-        else if (![claimed containsObject:entry]) {
-          [claimed addObject:entry];
-          place = entry;
-        }
-        if (place != nil) {
-          [occupied addIndex:cell];
-        }
-      }
-    }
-    [places addObject:place ?: (id)[NSNull null]];
+    points[i] = [entry isKindOfClass:[NSValue class]] ? [entry pointValue] : NSMakePoint(-1, -1);
   }
-  NSUInteger next = 0;
+  [self getPlaces:places forStoredPoints:points count:count];
+  NSMutableArray *boxed = [NSMutableArray arrayWithCapacity:count];
   for (NSUInteger i = 0; i < count; i++) {
-    if ([places objectAtIndex:i] != [NSNull null]) {
+    [boxed addObject:[NSValue valueWithPoint:places[i]]];
+  }
+  free(points);
+  free(places);
+  return boxed;
+}
+
+- (void)getPlaces:(NSPoint *)places forStoredPoints:(const NSPoint *)stored count:(NSUInteger)count
+{
+  /* Which items took a place before the free cells are handed out. */
+  BOOL *placed = calloc(count + 1, sizeof(BOOL));
+  NSMutableIndexSet *occupied = [NSMutableIndexSet indexSet];
+  NSMutableSet *claimed = [NSMutableSet set];
+  for (NSUInteger i = 0; stored != NULL && !_arranged && i < count; i++) {
+    NSPoint p = stored[i];
+    if (p.x < 0 || p.y < 0) {
       continue;
     }
-    while ([occupied containsIndex:next]) {
+    NSUInteger cell = [self cellNearestPoint:p];
+    if (_snapToGrid) {
+      places[i] = [self placeOfCell:cell];
+      placed[i] = YES;
+    }
+    else {
+      NSValue *box = [NSValue valueWithPoint:p];
+      if (![claimed containsObject:box]) {
+        [claimed addObject:box];
+        places[i] = p;
+        placed[i] = YES;
+      }
+    }
+    if (placed[i]) {
+      [occupied addIndex:cell];
+    }
+  }
+  NSUInteger next = 0;
+  BOOL anyOccupied = [occupied count] > 0;
+  for (NSUInteger i = 0; i < count; i++) {
+    if (placed[i]) {
+      continue;
+    }
+    while (anyOccupied && [occupied containsIndex:next]) {
       next++;
     }
-    [places replaceObjectAtIndex:i withObject:[NSValue valueWithPoint:[self placeOfCell:next]]];
+    places[i] = [self placeOfCell:next];
     next++;
   }
-  return places;
+  free(placed);
 }
 
 @end

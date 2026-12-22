@@ -80,6 +80,39 @@ int main(void)
        "with no arrangement the same places are kept where they were");
   END_SET("Q-A-0168 Arrange By ignores saved places, None keeps them")
 
+  START_SET("S-VIEW-370 the places of a big folder come as plain points")
+  {
+    /* A stored place, a second claim on it, none, an unusable one, and one in a cell taken by
+     * none of them. */
+    NSPoint in[] = { { 53, 44 }, { 53, 44 }, { -1, -1 }, { -5, 20 }, { 250, 140 }, { -1, -1 } };
+    NSArray *boxed =
+        @[ Pt(53, 44), Pt(53, 44), [NSNull null], Pt(-5, 20), Pt(250, 140), [NSNull null] ];
+    NSPoint out[6];
+    BOOL agree = YES;
+    for (int mode = 0; mode < 3; mode++) {
+      g.snapToGrid = mode == 1;
+      g.arranged = mode == 2;
+      [g getPlaces:out forStoredPoints:in count:6];
+      places = [g placesForStoredPlaces:boxed];
+      for (NSUInteger i = 0; i < 6; i++) {
+        agree = agree && At(places, i, out[i].x, out[i].y);
+      }
+    }
+    g.snapToGrid = NO;
+    g.arranged = NO;
+    PASS(agree, "they are the places the objects give, plain, snapped and arranged");
+    [g getPlaces:out forStoredPoints:in count:6];
+    PASS(NSEqualPoints(out[0], NSMakePoint(53, 44)) && NSEqualPoints(out[1], NSMakePoint(150, 40)),
+         "of two claims on one place the first keeps it");
+    [g getPlaces:out forStoredPoints:NULL count:6];
+    agree = YES;
+    for (NSUInteger i = 0; i < 6; i++) {
+      agree = agree && NSEqualPoints(out[i], [g placeOfCell:i]);
+    }
+    PASS(agree, "with no stored places the items fill the cells in reading order");
+  }
+  END_SET("S-VIEW-370 the places of a big folder come as plain points")
+
   [pool release];
   return 0;
 }

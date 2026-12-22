@@ -56,6 +56,10 @@ NSUInteger GWNearestRectInDirection(NSArray *rects, NSUInteger from, NSInteger d
  * reading order; of two items claiming one stored place only the first
  * keeps it, unless snapping put them in one cell on purpose. */
 - (NSArray *)placesForStoredPlaces:(NSArray *)stored;
+/* The same places as plain points, so a big folder's layout makes no object
+ * per item: stored is NULL when no item has a place of its own, else one
+ * point per item with a negative coordinate for none. */
+- (void)getPlaces:(NSPoint *)places forStoredPoints:(const NSPoint *)stored count:(NSUInteger)count;
 @end
 
 /* Text for decoration (S-VIEW-121, S-VIEW-118, S-VIEW-008). */

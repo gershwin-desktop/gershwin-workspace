@@ -285,7 +285,10 @@ static int CompareIndexes(const void *a, const void *b)
 @implementation GWIconLayout {
   GWIconGrid *_grid;
   NSArray *_items;
-  NSArray *_placeValues; /* NSValue per item of _items, as shown */
+  /* The place of each item of _items, as shown; plain points, so a resize step of a big
+   * folder makes no object per item. */
+  NSPoint *_placePoints;
+  NSUInteger _placeCount;
   NSDictionary *_places; /* identity -> NSValue, made when first asked for */
   /* Shown name -> GWPlate, measured once (S-VIEW-026): measuring text is
    * the dearest part of laying out a big folder, and every hit test and
@@ -370,6 +373,7 @@ static int CompareIndexes(const void *a, const void *b)
 {
   [[GWDecorationQueue sharedQueue] cancelClient:self];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
+  free(_placePoints);
   free(_geometry);
   free(_labelSizes);
   free(_rows);
@@ -648,16 +652,24 @@ static int CompareIndexes(const void *a, const void *b)
     }
     _storedPlaces = [stored copy];
   }
-  NSMutableArray *wanted = [NSMutableArray arrayWithCapacity:[_items count]];
-  BOOL anyStored = [_storedPlaces count] > 0;
-  for (GWItem *item in _items) {
-    NSValue *stored = anyStored ? [_storedPlaces objectForKey:item.name] : nil;
-    [wanted addObject:(stored != nil ? [self usablePlaceForStored:stored] : nil) ?: [NSNull null]];
+  NSUInteger count = [_items count];
+  /* Most folders have no stored place at all; then the grid is asked without any. */
+  NSPoint *wanted = NULL;
+  if ([_storedPlaces count] > 0) {
+    wanted = malloc((count + 1) * sizeof(NSPoint));
+    for (NSUInteger i = 0; i < count; i++) {
+      NSValue *stored = [_storedPlaces objectForKey:[[_items objectAtIndex:i] name]];
+      NSValue *usable = stored != nil ? [self usablePlaceForStored:stored] : nil;
+      wanted[i] = usable != nil ? [usable pointValue] : NSMakePoint(-1, -1);
+    }
   }
-  NSArray *places = [_grid placesForStoredPlaces:wanted];
+  free(_placePoints);
+  _placePoints = malloc((count + 1) * sizeof(NSPoint));
+  _placeCount = count;
+  [_grid getPlaces:_placePoints forStoredPoints:wanted count:count];
+  free(wanted);
   /* The lookup by identity is made only when something asks for one item's place: a resize
    * step needs the places in order alone. */
-  _placeValues = places;
   _places = nil;
   /* The rectangles follow the places; the plates are measured again only when what they
    * depend on changed. */
@@ -690,8 +702,8 @@ static int CompareIndexes(const void *a, const void *b)
 {
   if (_places == nil) {
     NSMutableDictionary *byIdentity = [NSMutableDictionary dictionaryWithCapacity:[_items count]];
-    for (NSUInteger i = 0; i < [_items count] && i < [_placeValues count]; i++) {
-      [byIdentity setObject:[_placeValues objectAtIndex:i]
+    for (NSUInteger i = 0; i < [_items count] && i < _placeCount; i++) {
+      [byIdentity setObject:[NSValue valueWithPoint:_placePoints[i]]
                      forKey:[[_items objectAtIndex:i] identity]];
     }
     _places = byIdentity;
@@ -749,12 +761,11 @@ static int CompareIndexes(const void *a, const void *b)
   _tallest = 0;
   BOOL sorted = YES;
   for (NSUInteger i = 0; i < count; i++) {
-    NSValue *place = i < [_placeValues count] ? [_placeValues objectAtIndex:i] : nil;
-    if (![place isKindOfClass:[NSValue class]]) {
+    if (i >= _placeCount) {
       continue;
     }
     GWItemGeometry *g = &_geometry[i];
-    [self getIcon:&g->icon label:&g->label forCenter:[place pointValue] labelSize:_labelSizes[i]];
+    [self getIcon:&g->icon label:&g->label forCenter:_placePoints[i] labelSize:_labelSizes[i]];
     g->whole = NSUnionRect(g->icon, g->label);
     _tallest = MAX(_tallest, NSHeight(g->whole));
     if (_rowCount > 0 && g->whole.origin.y < _rows[_rowCount - 1].top) {
