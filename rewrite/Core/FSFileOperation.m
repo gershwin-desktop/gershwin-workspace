@@ -210,7 +210,7 @@ static OSStatus StatusOfError(NSError *error, BOOL clash)
     return;
   }
   _callback((__bridge FSFileOperationRef)self, [item fileSystemRepresentation], stage, error,
-            status, _context.info);
+            GW_CF_DICT(status), _context.info);
   if ([final boolValue]) {
     if (_context.release != NULL && _context.info != NULL) {
       _context.release(_context.info);
@@ -267,13 +267,13 @@ void FSFileOperationRelease(FSFileOperationRef fileOp)
 OSStatus FSFileOperationScheduleWithRunLoop(FSFileOperationRef fileOp, CFRunLoopRef runLoop,
                                             CFStringRef runLoopMode)
 {
-  return [OperationOf(fileOp) schedule:runLoop mode:runLoopMode add:YES];
+  return [OperationOf(fileOp) schedule:GW_NS_RUNLOOP(runLoop) mode:GW_NS_STRING(runLoopMode) add:YES];
 }
 
 OSStatus FSFileOperationUnscheduleFromRunLoop(FSFileOperationRef fileOp, CFRunLoopRef runLoop,
                                               CFStringRef runLoopMode)
 {
-  return [OperationOf(fileOp) schedule:runLoop mode:runLoopMode add:NO];
+  return [OperationOf(fileOp) schedule:GW_NS_RUNLOOP(runLoop) mode:GW_NS_STRING(runLoopMode) add:NO];
 }
 
 OSStatus FSPathCopyObjectAsync(FSFileOperationRef fileOp, const char *sourcePath,
@@ -285,7 +285,7 @@ OSStatus FSPathCopyObjectAsync(FSFileOperationRef fileOp, const char *sourcePath
   return [OperationOf(fileOp) startKind:GWOperationKindCopy
                                  source:sourcePath
                             destination:destDirPath
-                                   name:destName
+                                   name:GW_NS_STRING(destName)
                                   flags:flags
                                callback:callback
                                interval:statusChangeInterval
@@ -301,7 +301,7 @@ OSStatus FSPathMoveObjectAsync(FSFileOperationRef fileOp, const char *sourcePath
   return [OperationOf(fileOp) startKind:GWOperationKindMove
                                  source:sourcePath
                             destination:destDirPath
-                                   name:destName
+                                   name:GW_NS_STRING(destName)
                                   flags:flags
                                callback:callback
                                interval:statusChangeInterval
@@ -338,7 +338,7 @@ OSStatus FSFileOperationCopyStatus(FSFileOperationRef fileOp, NSString **current
                                               error:error
                                              status:&status];
   if (statusDictionary != NULL) {
-    *statusDictionary = status;
+    *statusDictionary = GW_CF_DICT(status);
   }
   return result;
 }

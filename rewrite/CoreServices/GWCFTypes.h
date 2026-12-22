@@ -64,6 +64,7 @@ static inline CFRunLoopRef CFRunLoopGetMain(void)
 #define GW_NS_RUNLOOP(x) ((__bridge NSRunLoop *)(x))
 #define GW_CF_STRING(x) ((__bridge CFStringRef)(x))
 #define GW_NS_STRING(x) ((__bridge NSString *)(x))
+#define GW_CF_DICT(x) ((__bridge CFDictionaryRef)(x))
 #else
 #define GW_CF_ARRAY(x) (x)
 #define GW_NS_ARRAY(x) (x)
@@ -71,6 +72,7 @@ static inline CFRunLoopRef CFRunLoopGetMain(void)
 #define GW_NS_RUNLOOP(x) (x)
 #define GW_CF_STRING(x) (x)
 #define GW_NS_STRING(x) (x)
+#define GW_CF_DICT(x) (x)
 #endif
 #define GW_RUNLOOP_DEFAULT_MODE GW_CF_STRING(NSDefaultRunLoopMode)
 /* NULL is the default allocator; the real kCFAllocatorDefault symbol would
