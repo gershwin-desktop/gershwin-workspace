@@ -26,8 +26,10 @@ import session as sess_mod  # noqa: E402
 from session import Session, SessionError, CLK_TCK, host_path  # noqa: E402
 
 FIXTURE_ROOT = "/tmp/ab-cache/fixtures"  # inside the chroot
-BIG_FOLDER = "files10k"
-BIG_COUNT = 10000
+# AB_BIG_COUNT runs the 10k scenarios on another folder size (for example
+# 2000); the folder gets its own name so both fixtures can stay cached.
+BIG_COUNT = int(os.environ.get("AB_BIG_COUNT", "10000"))
+BIG_FOLDER = "files10k" if BIG_COUNT == 10000 else "files%d" % BIG_COUNT
 SMALL_FOLDER = "small"
 SMALL_COUNT = 24
 COPY_FOLDER = "copy1k"   # 1,000 small files, the source of copy_1k

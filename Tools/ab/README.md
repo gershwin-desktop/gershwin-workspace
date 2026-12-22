@@ -67,6 +67,12 @@ both apps open a modal "Low Disk Space" panel at launch that swallows all
 keys; `Context.dismiss_alert` clicks its OK button after start (a no-op when
 there is no panel).
 
+`AB_BIG_COUNT=2000` runs the 10k scenarios (open, live_resize, scroll,
+select_all, get_info, close) on a folder of that many files instead
+(`files2000`, cached next to `files10k`); `search_10k` still types
+`file09999`, which only the 10k folder has.  `AB_NEW_APP` points the `new`
+slot at another binary inside the chroot.
+
 ### Adding a scenario
 
 In `perf.py`:

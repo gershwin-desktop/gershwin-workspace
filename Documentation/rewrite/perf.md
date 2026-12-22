@@ -462,3 +462,108 @@ from this fix:
 |---|---:|---:|---:|
 | select_all_10k | 534/200 | 234/50 | 432/160 |
 | get_info_10k | 716/490 | 290/250 | 382/250 |
+
+## 2026-12-22 - rewrite at 4855dfaf, icon view at 2,000 and 10,000 files
+
+The three icon view items were already in place at 4855dfaf (section "icon
+view of a big folder" above): one layout per resize step (S-VIEW-370),
+cached item rectangles for drawing and hit tests, rebuilt only when the
+layout changes (S-VIEW-371), and the extension display mode read once
+(S-CORE-106).  This section checks them in the real application and removes
+what was left.
+
+**One layout per step, checked in the application.**  uprobes on the
+WorkspaceNext binary during `live_resize` (10,000 files): 107 resize events
+from the window manager gave 107 `-reloadKeepingRequests:` (the one layout)
+and 214 `-tileForVisibleSize:`.  Each step arrives once through the clip
+view's frame notice and once from the viewer's `-tile`, and the second call
+does nothing.  Scrolling lays out nothing (0 of each).
+
+**What a step still cost.**  `perf record --call-graph dwarf` on
+`live_resize`: the one layout per step was 66% of the cpu, and half of that
+was `GWIconGrid placesForStoredPlaces:` making an `NSValue` for each of the
+10,000 places, and then freeing the previous step's array.  On `scroll_10k`,
+10% of the cpu was `NSHomeDirectory()`, a user database lookup that reads
+/etc/passwd, made by `GWIconCacheToken` for every drawn icon (3,336 calls in
+one scroll), even for plain files, which never use it.
+
+Changes:
+
+1. `GWIconGrid -getPlaces:forStoredPoints:count:` (`Core/GWCollectionRules`)
+   gives the places as plain points.  The stored places are NULL when the
+   folder has none, which is the usual case.  `placesForStoredPlaces:` is
+   built on it and gives the same places as before (pinned in
+   `Tests/Core/t_IconPlacement.m`, plain, snapped and arranged).
+   `GWIconLayout` keeps an `NSPoint` per item and boxes a place only when a
+   single item's place is asked for.
+2. `GWIconCacheToken` (`Workspace/GWLayoutHost.h`) returns at once for a
+   file and looks the home folder up once.
+
+In-process (main thread cpu ms, `GWIconLayout` with the test stubs, 111
+resize steps with two `tileForVisibleSize:` calls each and 300 redraws of an
+800x600 rect.  Three rounds, with unmodified 4855dfaf and the change
+alternating, on a host with a load average of 7 to 9 on 4 cores):
+
+| items | | first layout | 111 resize steps | 300 redraws |
+|---|---|---:|---:|---:|
+| 2,000 | before | 30 to 52 | 143 to 199 | 1128 to 1637 |
+| 2,000 | after | 42 to 47 | 47 to 51 | 932 to 958 |
+| 10,000 | before | 148 to 232 | 620 to 1057 | 1657 to 2575 |
+| 10,000 | after | 158 to 256 | 158 to 260 | 1933 to 2101 |
+
+`Tools/ab/run perf --app new --runs 5`, median wall/cpu ms.  Unmodified
+4855dfaf ("before") and the change ("after") ran one after the other, each
+against its own tree's frameworks (`AB_NEW_APP` pointing at a wrapper that
+preloads them).  `AB_BIG_COUNT=2000` (new in the harness) runs the same
+scenarios on a folder of 2,000 files.  The old application's column comes
+from an earlier `--app both` run in the same hour.  The host was loaded by
+other contract runs, so the old application's numbers are 1.5 to 4 times
+those of 2026-12-21 and only the ratios within a run count.
+
+| scenario | files | old app | before | after |
+|---|---:|---:|---:|---:|
+| open (to window) | 10,000 | 7109/3320 (3390) | 920/500 (920) | 914/500 (727) |
+| live_resize | 10,000 | 2871/2040 | 1561/1040 | 1391/920 |
+| scroll | 10,000 | 1736/1360 | 1698/960 | 1632/930 |
+| select_all | 10,000 | 444/170 | 245/100 | 243/80 |
+| close | 10,000 | 750/440 | 385/40 | 374/30 |
+| open (to window) | 2,000 | 1207/770 (1106) | 489/210 (489) | 668/230 (668) |
+| live_resize | 2,000 | 1651/900 | 1560/840 | 1437/820 |
+| scroll | 2,000 | 1632/790 | 1657/870 | 1654/830 |
+| select_all | 2,000 | 254/50 | 147/30 | 138/30 |
+| close | 2,000 | 426/80 | 379/30 | 359/40 |
+
+Notes:
+
+- The live_resize cpu barely falls (1040 to 920 ms at 10,000 files) because
+  the time saved now goes into frames.  Counted with uprobes in two drags
+  each: before, the icon view was drawn 6 and 7 times during the 111 steps
+  (the layout took so long that the redraws were merged, so the icons hardly
+  followed the window); after, 57 and 77 times, with less cpu.  The
+  remaining cpu of a step is mostly drawing: the toolbar (`GSToolbarView`,
+  the segmented controls) and the sidebar together take more than the icon
+  view, and the layout is now 10% of the samples (was 66%).
+- open at 2,000 files after (668 ms) against before (489 ms): repeated as
+  open alone, alternating, five harness runs per build (each a median of
+  5).  Wall was 489 to 1218 ms before and 602 to 1185 ms after, cpu 200 to
+  270 ms (median of the five 220) before and 230 to 270 ms (250) after.  The
+  ranges overlap and the in-process first layout is the same, so no
+  difference can be shown on this host; a 30 ms cpu cost on opening is not
+  ruled out either.  Scroll and select_all are within the run to run spread.
+- Still per drawn icon, outside the icon view's files: `[GWThumbnails
+  enabled]` reads the defaults (4% of scroll), and
+  `GWPreviewKindOfExtension` (`Core/GWLookInsideModel.m`) builds two sets
+  from strings on every call (6% of scroll).  Both can be kept the way the
+  extension display mode is.
+- At 2,000 files the new app's scroll cpu (830 ms) is above the old app's
+  (790 ms).  Scroll cpu hardly depends on the folder size (930 ms at 10,000
+  files): it is the cost of drawing a screen of icons and the window around
+  them, not the items.
+
+Checks: `gnustep-tests Core Workspace` in `rewrite/Tests`: 4006 passed,
+2 sets skipped.  Contract suites on the new application under gdb (account
+contractci11): Viewers 267 passed and 1 failed, Items 173 passed, Keys 138
+passed.  The failure (`t_WindowPlacement.m:60`, the first window filled
+the screen down to the Dock area) did not repeat: the file passed alone
+(12 of 12) on both this change and unmodified 4855dfaf.  New test: `S-VIEW-370 the places of a big folder come as
+plain points` in `t_IconPlacement` (red on 4855dfaf).
