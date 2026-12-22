@@ -160,6 +160,7 @@
 - (void)rootViewerSelectFiles:(NSArray *)paths;
 
 - (void)newViewerAtPath:(NSString *)path;
+- (void)connectToServerWithText:(NSString *)initialText;
 
 - (void)changeDefaultEditor:(NSNotification *)notif;
 
@@ -684,6 +685,7 @@
 /** Opens a URL with the application registered for its scheme; asks the
  * user only when nothing is registered. */
 - (BOOL)openURL:(NSURL *)url;
+- (BOOL)openSFTPLink:(NSString *)link;
 
 - (BOOL)application:(NSApplication *)theApplication 
            openFile:(NSString *)filename;

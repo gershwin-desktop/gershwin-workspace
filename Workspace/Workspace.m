@@ -2492,8 +2492,15 @@ static NSString *GWGoToFolderPath(NSString *typed)
 
 - (void)connectToServer:(id)sender
 {
+  [self connectToServerWithText: @"sftp://"];
+}
+
+/* The dialog opens with the text filled in, so a link handed over by
+ * another application shows host, port and user before anything connects. */
+- (void)connectToServerWithText:(NSString *)initialText
+{
   GWDialog *dialog = [[GWDialog alloc] initWithTitle: _(@"Connect to Server:") 
-                                             editText: @"sftp://"
+                                             editText: initialText
                                           switchTitle: nil];
   [dialog setCompletionKind: CompletionFieldNothing];
   NSModalResponse response = [dialog runModal];
