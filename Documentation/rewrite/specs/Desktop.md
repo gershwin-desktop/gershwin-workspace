@@ -904,8 +904,8 @@ not a separate process.
 
 - **S-DOCK-036** A tile can be dragged along the Dock to reorder it.  A drag
   stays in the tile's section (applications among applications, folders among
-  folders), a gap opens where it would land, the tile keeps its place drawn
-  until the drop is decided, and the new order is saved at once.  The
+  folders), the tiles make room as it moves (the dragged tile stands where it
+  would land) and the new order is saved at once.  The
   Workspace and Trash tiles cannot be dragged.  Cards: Q-B-0143, Q-B-0197.
   Test: Shell/t_Dock.m (drag the first kept application behind the last; the
   order is on disk right after the drag).

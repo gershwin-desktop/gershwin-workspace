@@ -2163,8 +2163,13 @@ static BOOL IsPlainFolder(NSString *path)
       place++;
     }
   }
+  /* Asked for every step of a drag: only a change is written. */
+  place = MIN(place, [_tiles count] - 1);
+  if ([_tiles indexOfObjectIdenticalTo:tile] == place) {
+    return;
+  }
   [_tiles removeObjectIdenticalTo:tile];
-  [_tiles insertObject:tile atIndex:MIN(place, [_tiles count] - 1)];
+  [_tiles insertObject:tile atIndex:place];
   [self saveConfiguration];
   [self tilesChanged];
 }

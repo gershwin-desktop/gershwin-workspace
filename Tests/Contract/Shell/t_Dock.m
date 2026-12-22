@@ -288,6 +288,10 @@ int main(void)
               ShX([NSString stringWithFormat: @"mousemove %d %d", x1 + (x3 - x1) * k / 10, y1]);
               [NSThread sleepForTimeInterval: 0.08];
             }
+          [NSThread sleepForTimeInterval: 0.6];
+          PASS(NSMinX(FrameOf(TileWithPrefix(client, moved), WTPTileFrame))
+                   > NSMinX(FrameOf(TileWithPrefix(client, lastName), WTPTileFrame)),
+               "S-DOCK-036 the tiles make room while the dragged one is still held")
           ShX(@"mouseup 1");
           [NSThread sleepForTimeInterval: 0.6];
           saved = SavedApps();
