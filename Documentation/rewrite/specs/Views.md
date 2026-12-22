@@ -585,8 +585,11 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   default direction: ascending for name, kind, label, version and comments;
   descending (newest or largest first) for the three dates and size.  A
   further click on the sorted column reverses it.  Leaving a column keeps the
-  direction it had.  The stored `ascending` value is literal (E20).  Cards:
-  Q-A-0249.  Test: Items/t_NeedsWTP.m.
+  direction it had.  The stored `ascending` value is literal (E20).  View >
+  Sort By marks the key the list is sorted by, and in a column view its sort
+  key (Name when none is chosen); choosing a key in the list sorts it by that
+  column, a column that is no key (Version, say) marks nothing.  Cards:
+  Q-A-0249.  Test: Items/t_NeedsWTP.m, Viewers/t_ListParity.m.
 - **S-VIEW-110** Hiding the sort column sorts by Name in the direction Name
   last had; the hidden column keeps its own direction.  Cards: none (E20).
   Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m`.

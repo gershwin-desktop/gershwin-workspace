@@ -573,10 +573,10 @@ static NSString *StoreStamp(NSString *folder)
   return [[NSFileManager defaultManager] displayNameAtPath:path];
 }
 
-/* The key the icons are kept arranged by, or -1 (S-VIEW-016). */
-- (NSInteger)arrangementKey
+/* The sort keys by the names the options store them under. */
+static NSDictionary *SortKeyNames(void)
 {
-  NSDictionary *keys = @{
+  return @{
     @"name" : @(GWSortByName),
     @"kind" : @(GWSortByKind),
     @"dateModified" : @(GWSortByDateModified),
@@ -584,9 +584,31 @@ static NSString *StoreStamp(NSString *folder)
     @"size" : @(GWSortBySize),
     @"label" : @(GWSortByLabel)
   };
+}
+
+/* The key the icons are kept arranged by, or -1 (S-VIEW-016). */
+- (NSInteger)arrangementKey
+{
   NSNumber *key =
-      [keys objectForKey:[_state option:@"arrangeBy" ofRecord:GWViewRecordIcons] ?: @""];
+      [SortKeyNames() objectForKey:[_state option:@"arrangeBy" ofRecord:GWViewRecordIcons] ?: @""];
   return key != nil ? [key integerValue] : -1;
+}
+
+/* The Sort By item that carries the check mark: in the list the column it
+ * is sorted by, in the column view its sort key, else the arrangement
+ * (S-VIEW-016, S-VIEW-109). */
+- (NSInteger)checkedSortTag
+{
+  if ([_viewType isEqualToString:GWViewTypeList]) {
+    /* A column that is no sort key (Version, say) checks nothing. */
+    NSNumber *key = [SortKeyNames() objectForKey:_listLayout.sortColumn ?: @""];
+    return key != nil ? [key integerValue] : -2;
+  }
+  if ([_viewType isEqualToString:GWViewTypeColumn]) {
+    return _columnLayout.sortKey;
+  }
+  NSInteger arrangement = [self arrangementKey];
+  return arrangement >= 0 ? arrangement : GWCommandTagNone;
 }
 
 - (NSArray *)filteredItems
@@ -1723,8 +1745,7 @@ static NSString *StoreStamp(NSString *folder)
     state = _spatial;
   }
   else if (sel_isEqual(action, @selector(sortBy:))) {
-    NSInteger arrangement = [self arrangementKey];
-    state = arrangement >= 0 ? [item tag] == arrangement : [item tag] == GWCommandTagNone;
+    state = [item tag] == [self checkedSortTag];
   }
   else if (sel_isEqual(action, @selector(toggleViewerFullScreen:))) {
     [item setTitle:_fullScreen ? @"Exit Full Screen" : @"Enter Full Screen"];
@@ -2005,17 +2026,15 @@ static NSString *StoreStamp(NSString *folder)
     [self setViewOption:@"none" forKey:@"arrangeBy" ofRecord:GWViewRecordIcons];
     return;
   }
-  NSDictionary *codes = @{
-    @(GWSortByName) : @"name",
-    @(GWSortByKind) : @"kind",
-    @(GWSortByDateModified) : @"dateModified",
-    @(GWSortByDateCreated) : @"dateCreated",
-    @(GWSortBySize) : @"size",
-    @(GWSortByLabel) : @"label"
-  };
+  /* The list is sorted by its column, as a click on the header would. */
+  NSString *code = [[SortKeyNames() allKeysForObject:@(tag)] firstObject];
+  if ([_viewType isEqualToString:GWViewTypeList]) {
+    [self setListSortColumn:code];
+    return;
+  }
   /* Kept for this window's folder only, not for the shared model
    * (S-VIEW-016). */
-  [self setViewOption:[codes objectForKey:@(tag)] forKey:@"arrangeBy" ofRecord:GWViewRecordIcons];
+  [self setViewOption:code forKey:@"arrangeBy" ofRecord:GWViewRecordIcons];
 }
 
 - (void)togglePathBar:(id)sender
