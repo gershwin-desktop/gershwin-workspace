@@ -619,9 +619,13 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   test.
 - **S-VIEW-117** A right click on an unselected row makes it the only
   selection before the menu is built; Control-click is the context menu.  A
-  press on any row starts a drag in any direction without selecting first.
-  Cards: Q-C-0109, Q-C-0167, Q-A-0258.  Test: Viewers/t_Browsing.m
-  (Q-C-0167); Viewers/t_NeedsWTP.m (Q-C-0109).
+  drag from a row's Name column drags the item, whether it was selected or
+  not.  A drag that starts in another column selects the rows it passes over,
+  and one that starts below the rows is a selection band: a list row is as wide
+  as the window, so dragging is how a range is picked (the old app does the
+  same).  Cards: Q-C-0109, Q-C-0167, Q-A-0258.  Test: Viewers/t_Browsing.m
+  (Q-C-0167), Viewers/t_ListSweep.m, Workspace/t_ItemCollection.m;
+  Viewers/t_NeedsWTP.m (Q-C-0109).
 - **S-VIEW-127** Look of the list (T-040, from the old application).  The
   column titles are the scroll view's header, 17 points tall, drawn with the
   theme's table header cells, the sort column's cell highlighted with its

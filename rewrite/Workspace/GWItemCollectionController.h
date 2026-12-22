@@ -65,6 +65,8 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
 /* NO when the press was on an item: the drag is a drag-and-drop session
  * the layout runs itself. */
 - (BOOL)dragTo:(NSPoint)point;
+/* Selects the range from anchor to item, as a drag across list rows does. */
+- (void)sweepFrom:(GWItem *)anchor to:(GWItem *)item;
 - (void)releaseAt:(NSPoint)point;
 /* Selects as a right click there does and builds its menu (S-CORE-062). */
 - (NSMenu *)contextMenuAt:(NSPoint)point;

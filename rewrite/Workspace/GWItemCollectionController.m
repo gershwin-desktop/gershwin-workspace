@@ -240,8 +240,11 @@ static __weak GWItemCollectionController *RenamingCollection;
   if (!_banding) {
     return _pressItem == nil;
   }
-  NSRect band = NSMakeRect(MIN(point.x, _bandStart.x), MIN(point.y, _bandStart.y),
-                           fabs(point.x - _bandStart.x), fabs(point.y - _bandStart.y));
+  /* A drag straight up or down has no width, and an empty rectangle
+   * intersects nothing: the band is at least a point each way. */
+  NSRect band =
+      NSMakeRect(MIN(point.x, _bandStart.x), MIN(point.y, _bandStart.y),
+                 MAX(1, fabs(point.x - _bandStart.x)), MAX(1, fabs(point.y - _bandStart.y)));
   NSArray *touched = [[_layout itemsInRect:band] valueForKey:@"identity"];
   NSMutableArray *chosen = [NSMutableArray arrayWithArray:touched];
   if (_pressModifiers & (NSShiftKeyMask | NSCommandKeyMask)) {
@@ -275,6 +278,14 @@ static __weak GWItemCollectionController *RenamingCollection;
     [(id)_layout setBandRect:band];
   }
   return YES;
+}
+
+- (void)sweepFrom:(GWItem *)anchor to:(GWItem *)item
+{
+  [_selection beginGesture];
+  [_selection selectOnly:anchor.identity];
+  [_selection extendTo:item.identity];
+  [_selection endGesture];
 }
 
 - (void)releaseAt:(NSPoint)point

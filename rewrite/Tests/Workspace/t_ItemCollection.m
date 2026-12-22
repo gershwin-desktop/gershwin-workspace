@@ -276,6 +276,17 @@ int main(void)
   PASS_EQUAL(Names([list selectedItems]), (@[ @"a.txt", @"b.txt", @"c.txt", @"e.txt" ]),
              "in a list it adds");
   [list releaseAt:NSMakePoint(290, 30)];
+  [collection selectItems:@[]];
+  NSPoint inA = [layout pointInItemAtIndex:0];
+  [collection pressAt:NSMakePoint(inA.x, 95) clickCount:1 modifiers:0];
+  [collection dragTo:inA];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"a.txt" ]),
+             "a band dragged straight down, with no width, still selects what it crosses");
+  [collection releaseAt:inA];
+
+  [collection sweepFrom:[items objectAtIndex:0] to:[items objectAtIndex:2]];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"a.txt", @"b.txt", @"c.txt" ]),
+             "S-VIEW-117 a sweep across list rows selects the range");
   END_SET("S-CORE-061 the band")
 
   START_SET("S-CORE-062 the menu")

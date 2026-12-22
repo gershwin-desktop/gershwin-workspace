@@ -173,6 +173,9 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   NSPoint _pressPoint;
   BOOL _pressOnItem;
   BOOL _dragStarted;
+  /* The row a press outside the Name column began on: a drag from it selects
+   * rows rather than moving the file. */
+  GWItem *_sweepAnchor;
 }
 
 @synthesize collection = _collection;
@@ -1012,6 +1015,8 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   _pressPoint = point;
   _pressOnItem = pressed != nil;
   _dragStarted = NO;
+  BOOL plain = ([event modifierFlags] & (NSShiftKeyMask | NSCommandKeyMask)) == 0;
+  _sweepAnchor = plain && ![[self columnAtX:point.x] isEqualToString:@"name"] ? pressed : nil;
   [_collection pressAt:point clickCount:[event clickCount] modifiers:[event modifierFlags]];
 }
 
@@ -1029,6 +1034,16 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
 - (void)mouseDragged:(NSEvent *)event
 {
   NSPoint point = [self localPoint:event];
+  if (_sweepAnchor != nil) {
+    if (_dragStarted || hypot(point.x - _pressPoint.x, point.y - _pressPoint.y) > DragThreshold) {
+      _dragStarted = YES;
+      CGFloat last = [_rows count] * [self rowHeight] - 1;
+      GWItem *over = [self itemAtPoint:NSMakePoint(point.x, MIN(MAX(point.y, 0), last))];
+      [_collection sweepFrom:_sweepAnchor to:over];
+      [self autoscroll:event];
+    }
+    return;
+  }
   if (_pressOnItem) {
     if (!_dragStarted && hypot(point.x - _pressPoint.x, point.y - _pressPoint.y) > DragThreshold) {
       _dragStarted = YES;
