@@ -5,14 +5,17 @@
 
 /* t_Administrator.m - an operation on an item the user may not change asks
  * whether to go on as an administrator before anything moves, and Cancel
- * leaves everything where it was (S-OPS-012).  The test never answers
- * Authenticate: nothing here runs as root. */
+ * leaves everything where it was (S-OPS-012).  The same question comes for
+ * a drop on such a folder and for New Folder, Paste and Make Alias in it,
+ * which stay on offer.  The test never answers Authenticate: nothing here
+ * runs as root. */
 
-#import <Foundation/Foundation.h>
+#import "../Shell/ShellHelpers.h"
+#import "ItemsSupport.h"
 #import "Testing.h"
 #import "WTPClient.h"
 #import "WTPExpect.h"
-#import "ItemsSupport.h"
+#import <Foundation/Foundation.h>
 #include <sys/stat.h>
 
 static NSNumber *AModal(WTPClient *c, NSTimeInterval timeout)
@@ -37,6 +40,71 @@ static NSNumber *AModal(WTPClient *c, NSTimeInterval timeout)
     }
   while ([deadline timeIntervalSinceNow] > 0);
   return nil;
+}
+
+/* Waits for the question and cancels it; NO when none came. */
+static BOOL CancelQuestion(WTPClient *c)
+{
+  NSNumber *modal = AModal(c, 5.0);
+  BOOL cancelled;
+
+  if (modal == nil) {
+    return NO;
+  }
+  cancelled = [WTPClient succeeded:[c.app pressButton:@"Cancel" inWindow:modal]];
+  if (!cancelled) {
+    [c.app pressButton:@"OK" inWindow:modal];
+  }
+  [c waitUntilIdle:20.0];
+  [NSThread sleepForTimeInterval:1.0];
+  return cancelled;
+}
+
+/* A command that may raise a question answers late. */
+static void Guarded(WTPClient *c, void (^command)(void))
+{
+  [[(NSDistantObject *)c.app connectionForProxy] setReplyTimeout:4.0];
+  NS_DURING
+  command();
+  NS_HANDLER
+  NS_ENDHANDLER
+  [[(NSDistantObject *)c.app connectionForProxy] setReplyTimeout:60.0];
+}
+
+static BOOL MenuEnabled(WTPClient *c, NSString *menu, NSString *title)
+{
+  NSArray *items = [NSArray arrayWithArray:[c.app menuItemsUnder:menu]];
+  NSUInteger i;
+
+  for (i = 0; i < [items count]; i++) {
+    NSDictionary *d = [NSDictionary dictionaryWithDictionary:[items objectAtIndex:i]];
+
+    if ([[d objectForKey:WTPMenuTitle] isEqual:title]) {
+      return [[d objectForKey:WTPMenuEnabled] boolValue];
+    }
+  }
+  return NO;
+}
+
+/* A drag with the real pointer, from one icon onto another (screen
+ * coordinates of the protocol have y up). */
+static void PointerDrag(NSString *from, NSString *to, int height)
+{
+  NSRect a = NSRectFromString(from);
+  NSRect b = NSRectFromString(to);
+  int x1 = NSMidX(a), y1 = height - NSMidY(a);
+  int x2 = NSMidX(b), y2 = height - NSMidY(b);
+  int i;
+
+  ShX([NSString stringWithFormat:@"mousemove %d %d mousedown 1", x1, y1]);
+  [NSThread sleepForTimeInterval:0.3];
+  for (i = 1; i <= 10; i++) {
+    ShX([NSString
+        stringWithFormat:@"mousemove %d %d", x1 + (x2 - x1) * i / 10, y1 + (y2 - y1) * i / 10]);
+    [NSThread sleepForTimeInterval:0.05];
+  }
+  [NSThread sleepForTimeInterval:0.3];
+  ShX(@"mouseup 1");
 }
 
 int main(void)
@@ -106,6 +174,97 @@ int main(void)
     chmod([locked fileSystemRepresentation], 0755);
     [fm removeItemAtPath: root error: NULL];
   END_SET("Items: an item the user may not change")
+
+  START_SET("Items: a drop on a folder the user may not change")
+  NSString *desk = [ShHome() stringByAppendingPathComponent:@"Desktop"];
+  NSString *locked = [desk stringByAppendingPathComponent:@"wtp-locked"];
+  NSString *file = [desk stringByAppendingPathComponent:@"wtp-dropme.txt"];
+  NSString *geometry;
+  NSNumber *dn;
+  NSArray *desks;
+  int height;
+
+  client = [WTPClient connectWithTimeout:3.0];
+  if (client == nil || geteuid() == 0) {
+    SKIP("no application, or permissions do not bind root")
+  }
+  geometry = [ShX(@"getdisplaygeometry")
+      stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  if ([geometry length] == 0) {
+    SKIP("xdotool cannot reach the display of the application")
+  }
+  height = [[[geometry componentsSeparatedByString:@" "] lastObject] intValue];
+  [fm createDirectoryAtPath:locked withIntermediateDirectories:YES attributes:nil error:NULL];
+  ShWrite(file, @"d");
+  chmod([locked fileSystemRepresentation], 0555);
+  [NSThread sleepForTimeInterval:1.5];
+  [client waitUntilIdle:20.0];
+  desks = ShWindowsOfKind(client, WTPKindDesktop);
+  dn = [desks count] > 0 ? [[desks objectAtIndex:0] objectForKey:WTPWindowNumber] : nil;
+  PASS(dn != nil && ShItemNamed(client, dn, @"wtp-locked") != nil &&
+           ShItemNamed(client, dn, @"wtp-dropme.txt") != nil,
+       "the desktop shows the file and the locked folder")
+  if (dn != nil) {
+    PointerDrag([ShItemNamed(client, dn, @"wtp-dropme.txt") objectForKey:WTPItemIconFrame],
+                [ShItemNamed(client, dn, @"wtp-locked") objectForKey:WTPItemIconFrame], height);
+  }
+  PASS(CancelQuestion(client),
+       "S-OPS-012 a drop on a folder the user may not change asks to authenticate")
+  PASS([fm fileExistsAtPath:file] &&
+           ![fm fileExistsAtPath:[locked stringByAppendingPathComponent:@"wtp-dropme.txt"]],
+       "S-OPS-012 and after Cancel the file stays on the desktop")
+  chmod([locked fileSystemRepresentation], 0755);
+  [fm removeItemAtPath:locked error:NULL];
+  [fm removeItemAtPath:file error:NULL];
+  END_SET("Items: a drop on a folder the user may not change")
+
+  START_SET("Items: New Folder, Paste and Make Alias in a folder the user may not change")
+  NSString *root, *locked, *other;
+  NSNumber *w, *source;
+
+  client = [WTPClient connectWithTimeout:3.0];
+  if (client == nil || geteuid() == 0) {
+    SKIP("no application, or permissions do not bind root")
+  }
+  root = ItemsTempRoot(@"admin-new");
+  locked = [root stringByAppendingPathComponent:@"locked"];
+  other = [root stringByAppendingPathComponent:@"other"];
+  [fm createDirectoryAtPath:locked withIntermediateDirectories:YES attributes:nil error:NULL];
+  ItemsWrite([locked stringByAppendingPathComponent:@"in.txt"], @"i");
+  [fm createDirectoryAtPath:other withIntermediateDirectories:YES attributes:nil error:NULL];
+  ItemsWrite([other stringByAppendingPathComponent:@"out.txt"], @"o");
+  chmod([locked fileSystemRepresentation], 0555);
+
+  source = ItemsOpen(client, other);
+  [client.app selectItems:[NSArray arrayWithObject:@"out.txt"] inWindow:source];
+  [client waitUntilIdle:20.0];
+  PASS([[[client.app performMenuItem:@"Edit > Copy"] objectForKey:@"enabled"] boolValue],
+       "the file to paste is copied")
+  [client waitUntilIdle:20.0];
+
+  w = ItemsOpen(client, locked);
+  PASS(MenuEnabled(client, @"File", @"New Folder"),
+       "S-OPS-012 New Folder stays on offer in a folder the user may not change")
+  PASS(MenuEnabled(client, @"Edit", @"Paste"), "S-OPS-012 and so does Paste")
+  Guarded(client, ^{
+    [client.app performMenuItem:@"File > New Folder"];
+  });
+  PASS(CancelQuestion(client), "S-OPS-012 New Folder asks to authenticate")
+  Guarded(client, ^{
+    [client.app performMenuItem:@"Edit > Paste"];
+  });
+  PASS(CancelQuestion(client), "S-OPS-012 Paste asks to authenticate")
+  [client.app selectItems:[NSArray arrayWithObject:@"in.txt"] inWindow:w];
+  [client waitUntilIdle:20.0];
+  PASS(MenuEnabled(client, @"File", @"Make Alias"), "S-OPS-012 Make Alias stays on offer too")
+  PASS([[fm contentsOfDirectoryAtPath:locked error:NULL] count] == 1,
+       "S-OPS-012 and nothing was made in the folder")
+
+  ItemsClose(client, w);
+  ItemsClose(client, source);
+  chmod([locked fileSystemRepresentation], 0755);
+  [fm removeItemAtPath:root error:NULL];
+  END_SET("Items: New Folder, Paste and Make Alias in a folder the user may not change")
 
   [pool release];
   return 0;

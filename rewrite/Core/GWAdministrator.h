@@ -30,6 +30,11 @@ NSString *GWPathNeedingAdministrator(GWOperationRequest *request, GWTrash *trash
  * anything. */
 BOOL GWPathIsOnReadOnlyVolume(NSString *path);
 
+/* Whether items can be put into folder: by the user, or by authenticating
+ * as an administrator, which the operation asks for (S-OPS-012).  Reads the
+ * disk: not for the main thread's frequent questions. */
+BOOL GWFolderTakesItems(NSString *folder);
+
 /* The flag that starts the application as the administrator side; defined
  * with the channel (GWPrivilegedChannel.h). */
 extern const char *const GWFileOperationHelperFlag;

@@ -2888,8 +2888,11 @@ static BOOL IsKeepable(NSString *path)
       return NSDragOperationDelete;
     }
     case GWDockTileFolder:
-      return GWFolderDropOperation(paths, tile.path, [[NSApp currentEvent] modifierFlags], NO,
-                                   GWMountsOfDragSession([info draggingSequenceNumber]));
+      /* A tile takes only what the user can put there themselves (S-DOCK-041). */
+      return GWPathIsWritable(tile.path)
+                 ? GWFolderDropOperation(paths, tile.path, [[NSApp currentEvent] modifierFlags], NO,
+                                         GWMountsOfDragSession([info draggingSequenceNumber]))
+                 : NSDragOperationNone;
     case GWDockTileApplication:
       return [self allPaths:paths pass:IsOpenableFile] ? NSDragOperationCopy : NSDragOperationNone;
     default:

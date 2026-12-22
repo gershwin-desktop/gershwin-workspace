@@ -1644,10 +1644,10 @@ static NSDictionary *SortKeyNames(void)
     return [_collection pathOfOnlySelectedFolder] != nil;
   }
   if (sel_isEqual(action, @selector(paste:))) {
-    return [GWOperations hasPasteContent] && _model.writable;
+    return [GWOperations hasPasteContent] && _model.takesItems;
   }
   if (sel_isEqual(action, @selector(newFolder:))) {
-    return _model.writable;
+    return _model.takesItems;
   }
   if (sel_isEqual(action, @selector(goBack:))) {
     return [_search isActive] || (!_spatial && [_history canStep:-1 searchActive:NO]);
@@ -1676,7 +1676,7 @@ static NSDictionary *SortKeyNames(void)
     return [_collection hasSelectedItems];
   }
   if (sel_isEqual(action, @selector(makeAlias:))) {
-    return [_collection hasSelectedItems] && _model.writable;
+    return [_collection hasSelectedItems] && _model.takesItems;
   }
   if (sel_isEqual(action, @selector(showOriginal:))) {
     /* Not +[GWAlias canShowOriginalForPaths:], which reads the file. */

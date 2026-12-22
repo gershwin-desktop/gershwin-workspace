@@ -8,6 +8,7 @@
 
 #include "GWInteractionRules.m"
 #import "Testing.h"
+#import <GWCore/GWAdministrator.h>
 #include <unistd.h>
 
 int main(void)
@@ -43,6 +44,11 @@ int main(void)
   PASS(GWFolderDropOperation(paths, from, 0, NO, noMounts) == NSDragOperationNone,
        "a folder an item is already in takes nothing");
   if (getuid() != 0) {
+    chmod([to fileSystemRepresentation], 0555);
+    PASS(GWFolderDropOperation(paths, to, 0, NO, noMounts) ==
+             (GWElevationToolPath() != nil ? NSDragOperationMove : NSDragOperationNone),
+         "S-OPS-012 a locked folder takes the drop where an administrator could");
+    chmod([to fileSystemRepresentation], 0755);
     chmod([from fileSystemRepresentation], 0555);
     PASS(GWFolderDropOperation(paths, to, 0, NO, noMounts) == NSDragOperationCopy,
          "an item that cannot leave its folder is copied instead");

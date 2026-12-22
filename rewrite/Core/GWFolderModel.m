@@ -4,11 +4,12 @@
  */
 
 #import "GWFolderModel.h"
+#import "GWAdministrator.h"
+#import "GWEventsChangeSource.h"
 #import "GWFolderListing.h"
 #import "GWHiddenPolicy.h"
 #import "GWItem.h"
 #import "GWItemPrivate.h"
-#import "GWEventsChangeSource.h"
 #import "GWPollingChangeSource.h"
 #import "GWSettings.h"
 
@@ -306,7 +307,7 @@ static BOOL AgeingScheduled;
     NSArray *entries = [GWFolderListing itemsInFolder:path];
     NSArray *result = @[
       [job objectAtIndex:1], entries ?: [NSNull null], [GWFolderListing hiddenNamesInFolder:path],
-      @(FolderIsWritable(path))
+      @(FolderIsWritable(path)), @(GWFolderTakesItems(path))
     ];
     [self performSelectorOnMainThread:@selector(finishListing:) withObject:result waitUntilDone:NO];
   }
@@ -319,6 +320,7 @@ static BOOL AgeingScheduled;
     return;
   }
   _writable = [[result objectAtIndex:3] boolValue];
+  _takesItems = [[result objectAtIndex:4] boolValue];
   [self applyEntries:[result objectAtIndex:1] hiddenNames:[result objectAtIndex:2]];
 }
 
@@ -340,6 +342,7 @@ static BOOL AgeingScheduled;
   _folderHiddenNames = [GWFolderListing hiddenNamesInFolder:_path];
   _entries = entries ?: @[];
   _writable = FolderIsWritable(_path);
+  _takesItems = GWFolderTakesItems(_path);
   NSArray *sorted = GWSortedItems([self shownEntries], _sortKey, _ascending);
   [self installItems:sorted];
   _listedThisTurn = YES;
@@ -397,6 +400,7 @@ static BOOL AgeingScheduled;
   _generation++;
   NSArray *entries = [GWFolderListing itemsInFolder:_path];
   _writable = FolderIsWritable(_path);
+  _takesItems = GWFolderTakesItems(_path);
   [self applyEntries:entries ?: (id)[NSNull null]
          hiddenNames:[GWFolderListing hiddenNamesInFolder:_path]];
 }

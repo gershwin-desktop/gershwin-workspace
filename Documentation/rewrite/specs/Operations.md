@@ -151,14 +151,24 @@ history.
   remove the sources, or for a cross-volume move or a delete, remove every
   file in the trees, scanning to a bounded depth and count).  If something
   is not allowed and an administrator route exists, one alert says "You
-  don't have permission to change "name"." with "To go on, authenticate as
-  an administrator." and the buttons Authenticate and Cancel.  Authenticate
+  don’t have permission to change "name"." with "To go on, authenticate as
+  an administrator." and the buttons Authenticate and Cancel.  The name is
+  the folder that would get entries, or the item that may not be taken out
+  of its folder or renamed.  The password window names "Workspace" as the
+  one asking (the elevation is told so).  A drop on a folder the user may
+  not change is taken all the same where an administrator could, and New
+  Folder, Paste and Make Alias stay on offer there, so that the question
+  can be asked; a Dock tile still refuses (S-DOCK-041).  A Move to Trash,
+  move, delete or rename on a read-only volume is refused once, up front,
+  with "You do not have write permission for "name".": nothing could be
+  done item by item, and no progress row appears.  Authenticate
   runs the whole operation as the administrator through the system's
   password prompt for graphical applications; Cancel ends the operation
-  with nothing done.  Where nobody could do it (a read-only volume) or
-  there is no administrator route, no question is asked: the operation runs
-  as the user and reports what it cannot do item by item (S-OPS-013).
-  Cards: Q-A-0109, Q-A-0110.  Test: unit `rewrite/Tests/Core/t_OpsAdministrator.m`, `rewrite/Tests/Workspace/t_OperationWords.m`.
+  with nothing done.  Where nobody could do it (a read-only volume, for
+  the operations not refused above) or there is no administrator route, no
+  question is asked: the operation runs as the user and reports what it
+  cannot do item by item (S-OPS-013).
+  Cards: Q-A-0109, Q-A-0110.  Test: unit `rewrite/Tests/Core/t_OpsAdministrator.m`, `rewrite/Tests/Workspace/t_OperationWords.m`, `rewrite/Tests/Workspace/t_DropOperation.m`; contract `Items/t_Administrator.m`.
 - **S-OPS-013** When the administrator run is refused (no password, or the
   wrong one three times) the operation ends silently, because the password
   prompt has already said so.  When the administrator side ends early for

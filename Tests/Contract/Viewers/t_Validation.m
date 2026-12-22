@@ -7,6 +7,7 @@
  * selection, also when the folder's permissions change under an open
  * window. */
 
+#include <unistd.h>
 #import "ViewersCommon.h"
 
 int main(void)
@@ -47,8 +48,21 @@ int main(void)
          "a plain file has none")
 
     chmod([d fileSystemRepresentation], 0555);
-    WTP_PASS_FIXED(VPOLL(10.0, !VMenuEnabled(client, @"File > New Folder")), "S-CORE-038",
-                   "New Folder is withdrawn once the folder is read-only");
+    /* With a way to authenticate New Folder stays and asks for it (S-VIEW-311);
+     * without one, or as root, nothing could make the folder. */
+    if (geteuid() != 0 && (access("/usr/bin/sudo", X_OK) == 0
+                           || access("/usr/local/bin/sudo", X_OK) == 0
+                           || access("/usr/sbin/sudo", X_OK) == 0))
+      {
+        [NSThread sleepForTimeInterval: 2.0];
+        PASS(VMenuEnabled(client, @"File > New Folder"),
+             "S-VIEW-311 New Folder stays in a read-only folder, asking to authenticate")
+      }
+    else
+      {
+        PASS(VPOLL(10.0, !VMenuEnabled(client, @"File > New Folder")),
+             "S-VIEW-311 New Folder is withdrawn once the folder is read-only")
+      }
     chmod([d fileSystemRepresentation], 0755);
     PASS(VPOLL(10.0, VMenuEnabled(client, @"File > New Folder")),
          "and offered again once it can be written")

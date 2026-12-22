@@ -405,6 +405,7 @@ int main(void)
     RemoveFolder(kept);
     RemoveFolder(target);
     PASS(model.writable && linked.leadsToFolder, "and not read again at the next asking")
+    PASS(model.takesItems, "S-OPS-012 whether it takes items is kept with them")
     RemoveFolder(parent);
     END_SET("S-CORE-038 what menus ask about a folder is kept")
   }

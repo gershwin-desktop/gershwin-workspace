@@ -196,6 +196,18 @@ NSString *GWPathNeedingAdministrator(GWOperationRequest *request, GWTrash *trash
   return (blocked != nil && !GWPathIsOnReadOnlyVolume(blocked)) ? blocked : nil;
 }
 
+BOOL GWFolderTakesItems(NSString *folder)
+{
+  static int elevates = -1;
+  if (access([folder fileSystemRepresentation], W_OK) == 0) {
+    return YES;
+  }
+  if (elevates < 0) {
+    elevates = geteuid() != 0 && GWElevationToolPath() != nil;
+  }
+  return elevates && !GWPathIsOnReadOnlyVolume(folder);
+}
+
 NSString *GWElevationToolPath(void)
 {
   for (NSString *path in @[ @"/usr/bin/sudo", @"/usr/local/bin/sudo", @"/usr/sbin/sudo" ]) {

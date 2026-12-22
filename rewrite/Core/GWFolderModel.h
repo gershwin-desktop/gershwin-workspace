@@ -76,6 +76,10 @@ typedef void (^GWChangeHandler)(NSSet *changedNames);
  * asks on every event, which must not wait for a slow disk. */
 @property (nonatomic, readonly, getter=isWritable) BOOL writable;
 
+/* Whether new items can be put into the folder, as an administrator where
+ * the user alone may not (GWFolderTakesItems), as of the last listing. */
+@property (nonatomic, readonly) BOOL takesItems;
+
 /* The shown items in the folder's order (S-CORE-002). */
 @property (nonatomic, readonly, copy) NSArray *items;
 @property (nonatomic) GWSortKey sortKey;

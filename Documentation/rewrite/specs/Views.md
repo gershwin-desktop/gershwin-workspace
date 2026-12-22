@@ -969,14 +969,15 @@ is persisted; everything else is shared.
   same validation.  Items revalidate after any change, also one that arrives
   without an event in the window (a menu command, a history step, a
   selection change).  Menus are validated on every event, so validation
-  answers from what is already known (whether the folder can be written as
-  of its last listing, the selected items' kind and alias flag) and does not
+  answers from what is already known (whether the folder can be written, or
+  takes items as S-VIEW-311 says, as of its last listing, the selected items' kind and alias flag) and does not
   wait for the disk.  Cards: Q-C-0123, Q-C-0124, Q-C-0092.  Test:
   Viewers/t_NeedsWTP.m, Viewers/t_Validation.m, unit
   `rewrite/Tests/Core/t_FolderModel.m`, `rewrite/Tests/Workspace/t_ItemCollection.m`.
 - **S-VIEW-311** Back is enabled when there is an earlier item, Forward when
   there is a later one; Get Info, Delete and Look Inside need a selection,
-  New Folder needs a writable folder.  The search field's text is read from
+  New Folder needs a folder that takes items: a writable one, or one an
+  administrator could change (S-OPS-012).  The search field's text is read from
   the field itself.  The path menu is rebuilt only when the window shows
   another folder, so an open menu is not replaced under the pointer.  The
   Action button and the Path button open their menus when the mouse goes
@@ -990,7 +991,7 @@ is persisted; everything else is shared.
   several), Duplicate, Make Alias, Look Inside, separator, Copy, separator,
   Clean Up, Show View Options, with no shortcuts shown.  With nothing
   selected Open, Move to Trash, Compress, Duplicate, Make Alias and Copy are
-  dimmed; New Folder needs a writable folder, Clean Up the icon view, and
+  dimmed; New Folder needs a folder that takes items (S-VIEW-311), Clean Up the icon view, and
   Get Info and Look Inside are always enabled (Look Inside only toggles the
   panel, S-LOOK-001, S-LOOK-011).  The toolbar's own Look Inside button is
   dimmed with nothing selected, unlike the menu item (S-LOOK-011).  The spatial and Desktop windows have no such button.

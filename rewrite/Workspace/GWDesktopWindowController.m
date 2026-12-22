@@ -854,7 +854,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
     /* The alias of a disk goes beside it, where the engine asks to
      * authenticate when it must. */
     return
-        [[self selectedDisks] count] > 0 || ([[self selectedFiles] count] > 0 && _model.writable);
+        [[self selectedDisks] count] > 0 || ([[self selectedFiles] count] > 0 && _model.takesItems);
   }
   if (sel_isEqual(action, @selector(showOriginal:))) {
     NSArray *files = [self selectedFiles];
@@ -863,10 +863,10 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   if (sel_isEqual(action, @selector(paste:))) {
     /* Only with something cut or copied to put here, as in the old
      * application. */
-    return [GWOperations hasPasteContent] && _model.writable;
+    return [GWOperations hasPasteContent] && _model.takesItems;
   }
   if (sel_isEqual(action, @selector(newFolder:))) {
-    return _model.writable;
+    return _model.takesItems;
   }
   return [self respondsToSelector:action];
 }

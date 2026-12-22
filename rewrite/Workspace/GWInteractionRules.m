@@ -4,6 +4,7 @@
  */
 
 #import "GWInteractionRules.h"
+#import <GWCore/GWAdministrator.h>
 #import <GWCore/GWSettings.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -152,7 +153,7 @@ static NSDragOperation ComputeDropOperation(NSArray *paths, NSString *destinatio
   BOOL folder = NO;
   if ([paths count] == 0 ||
       ![[NSFileManager defaultManager] fileExistsAtPath:destination isDirectory:&folder] ||
-      !folder || !GWPathIsWritable(destination) || GWSpringPathIsDragged(destination, paths)) {
+      !folder || !GWFolderTakesItems(destination) || GWSpringPathIsDragged(destination, paths)) {
     return NSDragOperationNone;
   }
   BOOL canLeave = YES;
