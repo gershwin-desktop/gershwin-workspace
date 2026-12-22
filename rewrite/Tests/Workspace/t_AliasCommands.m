@@ -7,7 +7,10 @@
  * and how Make Alias groups its items (S-ALIAS-201).  The commands are the
  * application's own source; the engine and the windows are stand-ins. */
 
+#import "../Platform/ApplicationTestSupport.h"
 #import "GWAliasCommands.h"
+#import "GWImageDrawing.h"
+#import "GWLinkArrow.h"
 #import "GWOperations.h"
 #import "Testing.h"
 #import <GWCore/GWCore.h>
@@ -147,6 +150,29 @@ int main(void)
   END_SET("S-ALIAS-201 Make Alias groups by folder")
 
   [fm removeItemAtPath:root error:NULL];
+  START_SET("S-ALIAS-206 the arrow is a small grey-framed tile in the lower left corner")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  NSBitmapImageRep *arrow = GWBitmapByDrawing(NSMakeSize(48, 48), ^{
+    GWDrawLinkArrow(NSMakeRect(0, 0, 48, 48));
+  });
+  NSInteger maxX = 0, minY = 48;
+  for (NSInteger x = 0; x < 48; x++) {
+    for (NSInteger y = 0; y < 48; y++) {
+      if ([[arrow colorAtX:x y:y] alphaComponent] > 0.5) {
+        maxX = MAX(maxX, x);
+        minY = MIN(minY, y);
+      }
+    }
+  }
+  PASS(maxX == 14 && minY == 33, "it covers the lower left 14 points of a 48 point icon (%d %d)",
+       (int)maxX, (int)minY);
+  NSColor *edge = [[arrow colorAtX:maxX y:40] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+  PASS(fabs([edge redComponent] - 0.4) < 0.05, "its frame is grey, not black (%g)",
+       (double)[edge redComponent]);
+  END_SET("S-ALIAS-206 the arrow is a small grey-framed tile in the lower left corner")
+
   [pool release];
   return 0;
 }

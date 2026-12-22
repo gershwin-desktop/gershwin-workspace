@@ -5,18 +5,19 @@
 
 #import "GWLinkArrow.h"
 
-/* A white tile with a curved arrow. */
+/* A small white tile with a grey frame and a curved arrow. */
 void GWDrawLinkArrow(NSRect icon)
 {
-  CGFloat s = MAX(8, floor(NSWidth(icon) * 0.4));
+  CGFloat s = MAX(8, floor(NSWidth(icon) * 0.3));
   NSRect tile = NSMakeRect(NSMinX(icon) + 1, NSMinY(icon) + 1, s, s);
   CGFloat line = MAX(1, s / 12);
   NSBezierPath *frame = [NSBezierPath bezierPathWithRect:NSInsetRect(tile, line / 2, line / 2)];
   [[NSColor whiteColor] set];
   [frame fill];
-  [[NSColor blackColor] set];
+  [[NSColor colorWithCalibratedWhite:0.4 alpha:1.0] set];
   [frame setLineWidth:line];
   [frame stroke];
+  [[NSColor blackColor] set];
   CGFloat x = NSMinX(tile);
   CGFloat y = NSMinY(tile);
   NSBezierPath *shaft = [NSBezierPath bezierPath];
