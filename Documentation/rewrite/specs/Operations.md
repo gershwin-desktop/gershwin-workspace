@@ -840,7 +840,8 @@ the user browses on.
   are open is remembered for all windows in `InfoWindowOpenSections`, stored
   with the English section titles whatever the language shown; the first
   time only General is open.  Cards: Q-A-0085.  Test: unit `rewrite/Tests/Workspace/t_InfoWindowSections.m`.
-- **S-INSP-006** Closing a window first writes a pending comment edit and
+- **S-INSP-006** Escape leaves an Info window open (it is no dialog;
+  Shell/t_PanelPlace.m).  Closing a window first writes a pending comment edit and
   cancels a running size calculation.  An item that vanishes or can no
   longer be read closes its window.  Cards: Q-A-0080.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m` (the cancelled count only).
 

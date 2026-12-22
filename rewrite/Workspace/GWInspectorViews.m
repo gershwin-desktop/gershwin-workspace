@@ -21,6 +21,16 @@ static const CGFloat ControlWidth = 184;
 static const CGFloat CheckboxHeight = 19;
 static const CGFloat WindowWidth = 300;
 
+@implementation GWInspectorPanel
+/* NSPanel closes on Escape, which an edit in progress does not reach. */
+- (void)keyDown:(NSEvent *)event
+{
+  if (![[event charactersIgnoringModifiers] isEqualToString:@"\e"]) {
+    [super keyDown:event];
+  }
+}
+@end
+
 @implementation GWInspectorFlippedView
 - (BOOL)isFlipped
 {

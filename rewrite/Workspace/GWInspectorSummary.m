@@ -31,7 +31,7 @@ static const CGFloat RowGap = 6;
 
 - (instancetype)init
 {
-  NSPanel *panel = [[NSPanel alloc]
+  NSPanel *panel = [[GWInspectorPanel alloc]
       initWithContentRect:NSMakeRect(0, 0, WindowWidth, 200)
                 styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask
                   backing:NSBackingStoreBuffered

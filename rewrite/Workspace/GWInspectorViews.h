@@ -21,6 +21,11 @@
 @property (nonatomic, getter=isReadOnly) BOOL readOnly;
 @end
 
+/* The panel of an Info window: unlike a dialog it stays open on Escape
+ * (S-INSP-006). */
+@interface GWInspectorPanel : NSPanel
+@end
+
 /* The content view of an Info window. */
 @interface GWInspectorSurface : GWInspectorFlippedView
 @end

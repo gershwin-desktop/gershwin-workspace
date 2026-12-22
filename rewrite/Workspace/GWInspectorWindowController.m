@@ -88,7 +88,7 @@ static NSString *SectionTitle(NSUInteger index)
   if (info == nil) {
     return nil;
   }
-  NSPanel *panel = [[NSPanel alloc]
+  NSPanel *panel = [[GWInspectorPanel alloc]
       initWithContentRect:NSMakeRect(0, 0, WindowWidth, 200)
                 styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask
                   backing:NSBackingStoreBuffered
