@@ -149,6 +149,30 @@ int main(void)
   [window close];
   END_SET("S-LOOK-003 Q-C-0206 full screen leaves the window level alone")
 
+  START_SET("S-LOOK-004 the panel shows its items on a light background")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  GWLookInsidePanel *panel = [GWLookInsidePanel sharedPreviewPanel];
+  source.items = @[];
+  panel.dataSource = source;
+  [panel open];
+  NSView *content = [[panel window] contentView];
+  [content lockFocus];
+  [content drawRect:[content bounds]];
+  NSBitmapImageRep *rep =
+      [[[NSBitmapImageRep alloc] initWithFocusedViewRect:[content bounds]] autorelease];
+  [content unlockFocus];
+  NSColor *corner = [[rep colorAtX:4 y:4] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+  /* A dark picture, or one with transparent parts, must not vanish into
+   * the backdrop, as it would on a dark one. */
+  PASS(corner != nil && [corner redComponent] > 0.7 && [corner greenComponent] > 0.7 &&
+           [corner blueComponent] > 0.7,
+       "the backdrop is light, as the old application's (%g)",
+       corner != nil ? [corner redComponent] : -1.0);
+  [[panel window] close];
+  END_SET("S-LOOK-004 the panel shows its items on a light background")
+
   [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
   [pool release];
   return 0;

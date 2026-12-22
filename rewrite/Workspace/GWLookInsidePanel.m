@@ -87,7 +87,9 @@ static NSFont *StripFont(void)
 
 - (void)drawRect:(NSRect)dirty
 {
-  [[NSColor colorWithCalibratedWhite:0.15 alpha:1] set];
+  /* The window's own light background, as the old application's: a dark
+   * picture, or the transparent parts of one, would vanish into a dark one. */
+  [[NSColor windowBackgroundColor] set];
   NSRectFill(dirty);
   if (_overviewPaths == nil) {
     return;
@@ -106,7 +108,7 @@ static NSFont *StripFont(void)
     [item.displayName drawInRect:NSMakeRect(NSMinX(cell), NSMaxY(cell) - 14, NSWidth(cell), 14)
                   withAttributes:@{
                     NSFontAttributeName : StripFont(),
-                    NSForegroundColorAttributeName : [NSColor whiteColor],
+                    NSForegroundColorAttributeName : [NSColor controlTextColor],
                     NSParagraphStyleAttributeName : centred
                   }];
   }
@@ -210,7 +212,7 @@ static GWLookInsidePanel *SharedPanel;
   [_position setSelectable:NO];
   [_position setBordered:NO];
   [_position setDrawsBackground:NO];
-  [_position setTextColor:[NSColor whiteColor]];
+  [_position setTextColor:[NSColor controlTextColor]];
   [_position setAlignment:NSCenterTextAlignment];
   [_content addSubview:_position];
 }

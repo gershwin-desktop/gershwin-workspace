@@ -501,8 +501,11 @@ thumbnails and their store.
   window, not a borderless one, titled with the shown item's name, so the
   window manager plays its birth and close animations from and to the item's
   icon exactly as for a folder window, requested through the same window
-  property.  Cards: Q-C-0205 (isolate-external, WindowManager draft W4).  Test:
-  missing.
+  property.  It shows its items on the window's own light background, as
+  the old application does, so a dark picture or the transparent parts of
+  one stay visible.  Cards: Q-C-0205 (isolate-external, WindowManager draft
+  W4).  Test: unit `rewrite/Tests/Workspace/t_LookInsidePanel.m` (the
+  background; the animations are missing).
 - **S-LOOK-005** An open panel follows the selection of the window it was
   opened from, and also a selection made in another folder window or on the
   Desktop: a click on another item, an arrow key or a rubber-band changes
