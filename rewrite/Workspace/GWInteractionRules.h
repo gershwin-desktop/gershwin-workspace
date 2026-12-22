@@ -71,6 +71,12 @@ NSUInteger GWDragModifiers(NSDragOperation sourceMask, BOOL commandDown);
  * does not name (a Control move, a Command link) is answered with the mask;
  * the drop itself runs the real operation (S-CORE-088). */
 NSDragOperation GWDragAnswer(NSDragOperation operation, NSDragOperation sourceMask);
+/* The keys info is held with.  A drag from another program carries them in
+ * the current event; one of ours only in the narrowed offer (S-CORE-088). */
+NSUInteger GWModifiersOfDrag(id<NSDraggingInfo> info);
+/* What a drop target answers the toolkit for operation, worked out with the
+ * keys of GWModifiersOfDrag: a drag of ours gets GWDragAnswer. */
+NSDragOperation GWAnswerForDrag(id<NSDraggingInfo> info, NSDragOperation operation);
 /* The mount table (GWMountEntry) for mounts, read once per drag session:
  * the dragged paths do not change during a drag, so the many updates of one
  * drag (sequence is the dragging info's sequence number) share one reading

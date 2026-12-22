@@ -1093,18 +1093,6 @@ static NSString *DraggedLink(NSPasteboard *board)
                    paths:[[info draggingPasteboard] propertyListForType:NSFilenamesPboardType]];
 }
 
-/* The keys the drag is held with.  A drag from another program carries them
- * in the current event; our own only in the narrowed offer. */
-- (NSUInteger)modifiersOfDrag:(id<NSDraggingInfo>)info
-{
-  if ([info draggingSource] == nil) {
-    return [[NSApp currentEvent] modifierFlags];
-  }
-  NSDragOperation mask = [info draggingSourceOperationMask];
-  return GWDragModifiers(mask, mask == NSDragOperationCopy &&
-                                   [[GWWindowServer sharedServer] commandKeyIsDown]);
-}
-
 /* What a drop of info onto destination runs. */
 - (NSDragOperation)dropOperationForDrag:(id<NSDraggingInfo>)info onto:(NSString *)destination
 {
@@ -1119,7 +1107,7 @@ static NSString *DraggedLink(NSPasteboard *board)
   NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
   return [self operationForPaths:paths
                  ontoDestination:destination
-                       modifiers:[self modifiersOfDrag:info]
+                       modifiers:GWModifiersOfDrag(info)
                           mounts:GWMountsOfDragSession([info draggingSequenceNumber])];
 }
 
@@ -1139,7 +1127,7 @@ static NSString *DraggedLink(NSPasteboard *board)
   else {
     [[NSCursor dragCopyCursor] set];
   }
-  return GWDragAnswer(operation, [info draggingSourceOperationMask]);
+  return GWAnswerForDrag(info, operation);
 }
 
 - (void)highlightItem:(GWItem *)item
@@ -1210,9 +1198,7 @@ static NSString *DraggedLink(NSPasteboard *board)
   }
   /* (T-035) S-ISO-005: one image dropped on a volume's icon is written to
    * its disk after the erase question; with Option it is copied. */
-  if ([self writeImagePaths:paths
-            ontoDestination:destination
-                  modifiers:[self modifiersOfDrag:info]]) {
+  if ([self writeImagePaths:paths ontoDestination:destination modifiers:GWModifiersOfDrag(info)]) {
     return YES;
   }
   _dropOffsets = [info draggingSource] != nil ? DragOffsets : nil;

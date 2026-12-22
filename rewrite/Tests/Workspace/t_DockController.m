@@ -211,6 +211,11 @@ extern NSString *const GWOperationsActivityNotification;
 {
   return location;
 }
+/* A drag from another program: its keys are those of the current event. */
+- (id)draggingSource
+{
+  return nil;
+}
 /* What a drag from the desktop or a window offers. */
 - (NSDragOperation)draggingSourceOperationMask
 {

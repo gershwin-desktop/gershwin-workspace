@@ -7,6 +7,7 @@
 #import <GWCore/GWAdministrator.h>
 #import <GWCore/GWSettings.h>
 #import <GWPlatform/GWImageWrite.h>
+#import <GWPlatform/GWWindowServer.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -241,6 +242,24 @@ NSDragOperation GWDragAnswer(NSDragOperation operation, NSDragOperation sourceMa
     return NSDragOperationNone;
   }
   return (operation & sourceMask) != 0 ? (operation & sourceMask) : sourceMask;
+}
+
+NSUInteger GWModifiersOfDrag(id<NSDraggingInfo> info)
+{
+  if ([info draggingSource] == nil) {
+    return [[NSApp currentEvent] modifierFlags];
+  }
+  NSDragOperation mask = [info draggingSourceOperationMask];
+  return GWDragModifiers(mask, mask == NSDragOperationCopy &&
+                                   [[GWWindowServer sharedServer] commandKeyIsDown]);
+}
+
+NSDragOperation GWAnswerForDrag(id<NSDraggingInfo> info, NSDragOperation operation)
+{
+  if ([info draggingSource] == nil) {
+    return operation;
+  }
+  return GWDragAnswer(operation, [info draggingSourceOperationMask]);
 }
 
 #pragma mark - Drag picture

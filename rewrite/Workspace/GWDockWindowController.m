@@ -205,12 +205,12 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info
 {
-  return [_controller dropOperation:info];
+  return GWAnswerForDrag(info, [_controller dropOperation:info]);
 }
 
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info
 {
-  return [_controller dropOperation:info];
+  return GWAnswerForDrag(info, [_controller dropOperation:info]);
 }
 
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)info
@@ -2979,11 +2979,11 @@ static BOOL ApplicationTakes(NSString *app, NSString *path)
   return NO;
 }
 
-- (BOOL)tile:(GWDockTile *)tile takes:(NSArray *)paths
+- (BOOL)tile:(GWDockTile *)tile takes:(NSArray *)paths modifiers:(NSUInteger)modifiers
 {
   /* Command and Option together try it anyway. */
   NSUInteger both = NSCommandKeyMask | NSAlternateKeyMask;
-  BOOL forced = ([[NSApp currentEvent] modifierFlags] & both) == both;
+  BOOL forced = (modifiers & both) == both;
   for (NSString *path in paths) {
     if (!IsOpenableFile(path) ||
         !(forced || (tile.path != nil && ApplicationTakes(tile.path, path)))) {
@@ -3052,7 +3052,7 @@ static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
    * path: the answer of one drag session over one tile is kept. */
   NSArray *question = @[
     @([info draggingSequenceNumber]), @(tile != nil ? (NSInteger)tile.kind : -1), tile.path ?: @"",
-    @([[NSApp currentEvent] modifierFlags])
+    @(GWModifiersOfDrag(info))
   ];
   if (![question isEqualToArray:_dropQuestion]) {
     _dropQuestion = question;
@@ -3101,11 +3101,12 @@ static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
     case GWDockTileFolder:
       /* A tile takes only what the user can put there themselves (S-DOCK-041). */
       return GWPathIsWritable(tile.path)
-                 ? GWFolderDropOperation(paths, tile.path, [[NSApp currentEvent] modifierFlags], NO,
+                 ? GWFolderDropOperation(paths, tile.path, GWModifiersOfDrag(info), NO,
                                          GWMountsOfDragSession([info draggingSequenceNumber]))
                  : NSDragOperationNone;
     case GWDockTileApplication:
-      return [self tile:tile takes:paths] ? NSDragOperationCopy : NSDragOperationNone;
+      return [self tile:tile takes:paths modifiers:GWModifiersOfDrag(info)] ? NSDragOperationCopy
+                                                                            : NSDragOperationNone;
     default:
       return NSDragOperationNone;
   }
