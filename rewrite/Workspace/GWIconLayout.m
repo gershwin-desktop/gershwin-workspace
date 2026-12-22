@@ -1021,6 +1021,14 @@ static int CompareIndexes(const void *a, const void *b)
   return [self convertPoint:[event locationInWindow] fromView:nil];
 }
 
+/* The first click into a window that is not key selects at once
+ * (S-CORE-056). */
+- (BOOL)acceptsFirstMouse:(NSEvent *)event
+{
+  [_collection noteActivatingEvent:event];
+  return YES;
+}
+
 - (void)mouseDown:(NSEvent *)event
 {
   [[self window] makeFirstResponder:self];

@@ -445,6 +445,12 @@ static const CGFloat ListIconSize = 16;
   return [self convertPoint:[event locationInWindow] fromView:nil];
 }
 
+- (BOOL)acceptsFirstMouse:(NSEvent *)event
+{
+  [_collection noteActivatingEvent:event];
+  return YES;
+}
+
 - (void)mouseDown:(NSEvent *)event
 {
   [[self window] makeFirstResponder:self];

@@ -446,8 +446,11 @@ Cards: none.  Test: unit `rewrite/Tests/Core/t_Selection.m`.
 
 **S-CORE-056** A plain click selects only the clicked item and makes it anchor and
 cursor.  A press on empty space deselects everything, unless Shift or Command is
-held, in which case the selection is left alone.
-Cards: Q-A-0194.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
+held, in which case the selection is left alone.  A click into a folder window
+that is not key selects at once, and a drag starting there starts, in icon, list
+and column view (the old column view only activates; the classic convention
+selects).
+Cards: Q-A-0194.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`; contract `Viewers/t_SelectionPointer.m`.
 
 **S-CORE-057** Command-click toggles the clicked item.  Even a click that
 deselects it moves the anchor there, so the next Shift range starts from it.
@@ -576,8 +579,8 @@ with no second press; or Return or Enter is pressed with one item selected.  A
 second click inside the interval opens the item instead and cancels the rename.
 A key typed meanwhile also cancels it.  The interval is the toolkit's
 double-click interval; a toolkit that reports none (GNUstep answers 0) counts
-as 0.5 seconds.
-Cards: Q-A-0198, Q-A-0197.  Test: Items/t_Rename.m.
+as 0.5 seconds.  The click that brings a window forward starts no rename.
+Cards: Q-A-0198, Q-A-0197.  Test: Items/t_Rename.m; contract `Viewers/t_SelectionPointer.m`.
 
 **S-CORE-076** While editing, the name is in a text field placed over the item's
 name, sized for the theme's bezel and font.  Only one rename session exists

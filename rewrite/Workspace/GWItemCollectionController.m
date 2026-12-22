@@ -41,6 +41,7 @@ static __weak GWItemCollectionController *Highlighting;
   BOOL _banding;
   NSPoint _bandStart;
   NSArray *_bandBase;
+  NSEvent *_activatingEvent; /* the press that brought its window forward */
   NSTextField *_editor;
   GWItem *_renamed;
   /* The press may start a rename once the double-click interval has passed
@@ -240,7 +241,7 @@ static __weak GWItemCollectionController *Highlighting;
   /* Only a single click on the name of the only selected item, with no
    * modifier but Option, renames; the name is hit in the item's own part
    * rectangle (T-034, S-CORE-064, S-CORE-075). */
-  _pressRenames = item != nil && clicks == 1 &&
+  _pressRenames = item != nil && clicks == 1 && ![self isActivatingPress] &&
                   (modifiers & (NSCommandKeyMask | NSShiftKeyMask)) == 0 &&
                   [[self selectedItems] count] == 1 && [self isSelected:item] &&
                   NSPointInRect(point, [_layout rectOfPart:GWItemPartLabel forItem:item]);
@@ -329,6 +330,16 @@ static __weak GWItemCollectionController *Highlighting;
   [_selection endGesture];
 }
 
+- (void)noteActivatingEvent:(NSEvent *)event
+{
+  _activatingEvent = event;
+}
+
+/* The click that brings a window forward selects, and no more (S-CORE-075). */
+- (BOOL)isActivatingPress
+{
+  return _activatingEvent != nil && [NSApp currentEvent] == _activatingEvent;
+}
 - (void)releaseAt:(NSPoint)point
 {
   if (_banding) {

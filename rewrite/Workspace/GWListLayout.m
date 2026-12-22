@@ -992,6 +992,12 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   return nil;
 }
 
+- (BOOL)acceptsFirstMouse:(NSEvent *)event
+{
+  [_collection noteActivatingEvent:event];
+  return YES;
+}
+
 - (void)mouseDown:(NSEvent *)event
 {
   [[self window] makeFirstResponder:self];
