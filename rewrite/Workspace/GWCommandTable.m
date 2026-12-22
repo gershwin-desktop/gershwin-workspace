@@ -110,7 +110,7 @@
     { @"File", @"Eject", @"e", cmd, "eject:", 0 },
     { @"File", @"Write Image to Disk...", @"", 0, "writeImageToDisk:", 0 },
     { @"Edit", @"Undo", @"z", cmd, "undoFileOperation:", 0 },
-    { @"Edit", @"Redo", @"z", cmd | shift, "redoFileOperation:", 0 },
+    { @"Edit", @"Redo", @"Z", cmd | shift, "redoFileOperation:", 0 },
     { @"Edit", @"-", @"", 0, NULL, 0 },
     { @"Edit", @"Cut", @"x", cmd, "cut:", 0 },
     { @"Edit", @"Copy", @"c", cmd, "copy:", 0 },
