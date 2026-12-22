@@ -407,6 +407,16 @@ static const CGFloat ListIconSize = 16;
   }
 }
 
+- (NSArray *)previewLines
+{
+  GWItem *item = _previewed;
+  return item == nil ? @[] : @[
+    item.displayName ?: @"", item.kindDescription ?: @"", GWSizeText(item.spaceTaken),
+    [@"Created " stringByAppendingString:GWDateText(item.creationDate, YES)],
+    [@"Modified " stringByAppendingString:GWDateText(item.modificationDate, YES)]
+  ];
+}
+
 /* The picture or large icon, then Name, Kind, Size, Created and Modified
  * (S-VIEW-214). */
 - (void)drawPreviewInColumn:(NSUInteger)column attributes:(NSDictionary *)attributes
@@ -422,12 +432,7 @@ static const CGFloat ListIconSize = 16;
     GWDrawImageUpright(GWIconForItem(item, size),
                        NSMakeRect(x + (_columnWidth - size) / 2, 16, size, size), 1.0);
   }
-  NSArray *lines = @[
-    item.displayName ?: @"", item.kindDescription ?: @"", GWSizeText(item.size),
-    [@"Created " stringByAppendingString:GWDateText(item.creationDate, NO)],
-    [@"Modified " stringByAppendingString:GWDateText(item.modificationDate, NO)]
-  ];
-  for (NSString *line in lines) {
+  for (NSString *line in [self previewLines]) {
     [line drawInRect:NSMakeRect(x + 8, y, _columnWidth - 16, 16) withAttributes:attributes];
     y += 17;
   }

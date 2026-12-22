@@ -39,6 +39,8 @@
 
 /* Left to right: path, preview (BOOL) and frame (document coordinates). */
 - (NSArray *)columnDescriptions;
+/* The facts under the preview column's picture, empty without a preview. */
+- (NSArray *)previewLines;
 /* The items of the rightmost listing column, which the test protocol
  * reports; -rectOfPart:forItem: finds them too. */
 - (NSArray *)lastListingItems;

@@ -85,7 +85,7 @@ static NSDictionary *DefaultRecord(NSString *code)
     @"showIconPreview" : @YES,
     @"sortColumn" : @"name",
     @"textSize" : @12.0,
-    @"useRelativeDates" : @NO,
+    @"useRelativeDates" : @YES,
     @"viewOptionsVersion" : @0
   };
 }

@@ -206,7 +206,8 @@ int main(void)
   list.columns = @{@"size" : @{@"width" : @40}};
   [list reloadItems];
   NSDictionary *face = @{NSFontAttributeName : [NSFont systemFontOfSize:list.textSize]};
-  CGFloat text = ceil([@"999 bytes" sizeWithAttributes:face].width);
+  CGFloat text =
+      ceil([[[list cellsOfItem:wideItem] objectForKey:@"size"] sizeWithAttributes:face].width);
   PASS([list widthOf:@"size"] >= text + 27,
        "a narrow stored width grows to the text and its insets");
   list.columns = @{@"size" : @{@"width" : @300}};
@@ -380,6 +381,10 @@ int main(void)
   [pane reloadItems];
   PASS([GWStubPreviewRequests() count] == 0 && [[pane subviews] count] == 0,
        "a file with no content picture asks for none and shows its large icon");
+  NSArray *facts = [pane previewLines];
+  PASS([facts count] == 5 && [[facts objectAtIndex:3] hasPrefix:@"Created Today "] &&
+           [[facts objectAtIndex:4] hasPrefix:@"Modified Today "],
+       "S-VIEW-118 the preview column reads relative dates (%s)", [[facts description] UTF8String]);
   GWStubSelectedItems = [@[ notes ] retain];
   [pane reloadItems];
   NSArray *asked = [GWStubPreviewRequests() lastObject];

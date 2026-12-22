@@ -640,14 +640,17 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
 
 ### 2.4 Dates
 
-- **S-VIEW-118** Dates are plain by default: a short date and time in the
-  user's language without seconds or weekday.  With relative dates on, today
+- **S-VIEW-118** Dates are relative by default, as in the old app (the list
+  option "use relative dates" is on until the user turns it off): a short date
+  and time in the user's language without seconds or weekday, and with relative
+  dates off the plain form for every date.  With relative dates on, today
   reads "Today" plus the time, yesterday "Yesterday" plus the time (the words
   come from the localization), and every other date, including future
   dates, the plain short form.  Date and time are joined by a space, never
   a comma, as the old app shows them.  The three date columns share the
-  wording (E22).  Cards: T-040.  Test: unit
-  `rewrite/Tests/Core/t_CollectionRules.m`.
+  wording (E22).  The column view's preview lines read the same.  Cards:
+  T-040.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m`,
+  `rewrite/Tests/Core/t_FolderViewState.m` (the default), Viewers/t_ListParity.m.
 - **S-VIEW-119** A date cell too narrow for its text drops the time first,
   then shows the numeric short date (`GWDateTextFitting`, used where the
   list draws dates).  Cards: Q-A-0233, Q-A-0232.  Test: unit

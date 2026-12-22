@@ -253,6 +253,8 @@ int main(void)
          "a folder without records has the default value but no stored one")
     PASS([s iconSizeWithDefault:48] == 48,
          "and shows the application's icon size, as the options panel does")
+    PASS([[s option:@"useRelativeDates" ofRecord:GWViewRecordList] boolValue],
+         "S-VIEW-118 a folder without list options shows relative dates")
     [s setWindowFrame:NSMakeRect(10, 10, 300, 200)];
     [s setOption:@96 forKey:@"iconSize" ofRecord:GWViewRecordIcons];
     PASS([s hasStoredOption:@"iconSize" ofRecord:GWViewRecordIcons], "a value set counts as stored")
