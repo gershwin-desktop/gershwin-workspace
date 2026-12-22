@@ -643,6 +643,18 @@ static const long sourceApplication = 1;
       value = (long)[self atom:@"_NET_WM_WINDOW_TYPE_DOCK"];
       states = @[ @"SKIP_TASKBAR", @"SKIP_PAGER", @"STICKY" ];
       break;
+    case GWWindowTypeOverlay: {
+      /* A window the window manager does not manage gets no frame and no
+       * drop shadow; a shadow would outline the whole rectangle of a
+       * shaped overlay, not the pictures in it.  Only takes effect for a
+       * window that is not mapped yet. */
+      XSetWindowAttributes attributes;
+      attributes.override_redirect = True;
+      [self beginTrap];
+      XChangeWindowAttributes(_display, window, CWOverrideRedirect, &attributes);
+      [self endTrap];
+      return YES;
+    }
     default:
       return NO;
   }

@@ -154,6 +154,12 @@ NSArray *GWTrashFlightPlan(NSArray *sources, NSArray *paths)
   [_overlay setLevel:NSScreenSaverWindowLevel];
   [_overlay setIgnoresMouseEvents:YES];
   [_overlay setBackgroundColor:[NSColor clearColor]];
+  [_overlay setOpaque:NO];
+  [_overlay setHasShadow:NO];
+  /* Before it is first shown: a managed window would get a drop shadow
+   * around its whole rectangle, the bounds of the flight path. */
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  [server setType:GWWindowTypeOverlay forWindow:[server windowIDForWindow:_overlay]];
   _view =
       [[GWTrashFlightView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(bounds), NSHeight(bounds))];
   _view.images = images;

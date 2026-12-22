@@ -78,6 +78,20 @@ int main(void)
     PASS([ShapeOf(observer, window, ShapeInput) count] == 0, "and still takes no input");
     END_SET("S-PLAT-312 the flight window is shaped to the icons")
 
+    START_SET("S-PLAT-312 the flight window is left alone by the window manager")
+    {
+      XWindowAttributes attributes;
+
+      PASS([server setType:GWWindowTypeOverlay forWindow:window], "the overlay type is set");
+      XSync(observer, False);
+      XGetWindowAttributes(observer, window, &attributes);
+      /* Override redirect: the window manager neither frames nor casts a
+       * shadow around a window it does not manage, which would outline
+       * the whole flight path. */
+      PASS(attributes.override_redirect, "the window is not managed (override redirect)");
+    }
+    END_SET("S-PLAT-312 the flight window is left alone by the window manager")
+
     START_SET("S-PLAT-102 the input shape is set again only when it changed")
     {
       XRectangle other = { 0, 0, 7, 7 };

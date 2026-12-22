@@ -29,7 +29,8 @@ typedef unsigned long GWWindowID;
 typedef NS_ENUM(NSInteger, GWWindowType) {
   GWWindowTypeNormal,  /* S-PLAT-105: left to the toolkit */
   GWWindowTypeDesktop, /* S-PLAT-101 */
-  GWWindowTypeDock     /* S-PLAT-102 */
+  GWWindowTypeDock,    /* S-PLAT-102 */
+  GWWindowTypeOverlay  /* S-PLAT-312 */
 };
 
 /* The decoration sizes the window manager reports (S-PLAT-204). */
@@ -135,7 +136,8 @@ typedef struct {
 
 /* S-PLAT-101, S-PLAT-102, S-PLAT-105: type, initial states (state names
  * without the _NET_WM_STATE_ prefix), all workspaces for desktop and dock,
- * and the process id. */
+ * and the process id.  S-PLAT-312: an overlay is left out of the window
+ * manager's care (override redirect), set before the window is shown. */
 - (BOOL)setType:(GWWindowType)type forWindow:(GWWindowID)window;
 - (BOOL)setPid:(int)pid forWindow:(GWWindowID)window;
 

@@ -1308,7 +1308,12 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   above all windows that is never a click target and is reshaped on every frame
   to the current icon rectangles, because the icons shrink; the shape is
   applied before the first display (an unshaped first display leaves the pixels
-  of the whole window) and again on each change.  Cards: Q-B-0247.  Test: unit `rewrite/Tests/Platform/t_WindowShape.m`.
+  of the whole window) and again on each change.  The window is left out of the
+  window manager's care (override redirect, set before it is first shown), so
+  the window manager casts no drop shadow around its rectangle, which would
+  outline the whole flight path.  Cards: Q-B-0247.  Test: unit
+  `rewrite/Tests/Platform/t_WindowShape.m`; contract
+  `Tests/Contract/Shell/t_TrashFlightShadow.m`.
 
 ## 3.5 Pointer (4xx)
 

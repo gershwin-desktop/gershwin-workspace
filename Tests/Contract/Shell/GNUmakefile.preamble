@@ -40,3 +40,6 @@ t_DiskImages_OBJC_FILES += ../WTPClient.m
 # which uses zlib.
 t_AppImage_OBJC_FILES += ../WTPClient.m
 t_AppImage_TOOL_LIBS += -lz
+
+t_TrashFlightShadow_OBJC_FILES += ../WTPClient.m
+t_TrashFlightShadow_TOOL_LIBS += -lX11
