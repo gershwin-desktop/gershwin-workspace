@@ -276,7 +276,23 @@ static NSString *StoreStamp(NSString *folder)
    * a stored content rectangle was given the real frame extents by
    * getStoredFrame:, so no title bar is taken off a second time
    * (S-VIEW-348). */
-  return GWWindowPlaceFit(rect, [[NSScreen mainScreen] visibleFrame], 0);
+  return GWWindowPlaceFit(rect, [self freeArea], 0);
+}
+
+/* The screen without the menu bar and the Dock's edge, which the window
+ * manager's work area leaves out (S-VIEW-348).  A window larger than that
+ * is taken by the window manager for one too large for the screen. */
+- (NSRect)freeArea
+{
+  NSRect screen = [[NSScreen mainScreen] visibleFrame];
+  NSRect work;
+  if ([[GWWindowServer sharedServer] getWorkArea:&work]) {
+    NSRect shared = NSIntersectionRect(screen, [[self monitors] screenRectForRootRect:work]);
+    if (!NSIsEmptyRect(shared)) {
+      return shared;
+    }
+  }
+  return screen;
 }
 
 /* The scale the stored points are multiplied by to get this application's
@@ -323,17 +339,7 @@ static NSString *StoreStamp(NSString *folder)
 
 - (NSRect)cascadedFrameFrom:(NSWindow *)window spatial:(BOOL)spatial
 {
-  NSRect screen = [[NSScreen mainScreen] visibleFrame];
-  /* The free area leaves out the Dock's edge as the window manager's work
-   * area tells (S-VIEW-348). */
-  NSRect work;
-  NSRect free = screen;
-  if ([[GWWindowServer sharedServer] getWorkArea:&work]) {
-    NSRect shared = NSIntersectionRect(screen, [[self monitors] screenRectForRootRect:work]);
-    if (!NSIsEmptyRect(shared)) {
-      free = shared;
-    }
-  }
+  NSRect free = [self freeArea];
   NSSize content = spatial ? SpatialContentSize : BrowsingContentSize;
   NSSize size = [NSWindow frameRectForContentRect:NSMakeRect(0, 0, content.width, content.height)
                                         styleMask:ViewerStyleMask]

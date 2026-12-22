@@ -1209,11 +1209,14 @@ is persisted; everything else is shared.
   and border), measured from the real window geometry, not a tracked frame
   that can be a few pixels off; restore adds the real frame extents so that
   closing and reopening never makes the window drift or grow.  Only a mapped,
-  framed window is saved.  A stored rectangle is moved in from the screen
-  edges it hangs over and shrunk only when larger than the screen including
-  its title bar (`GWWindowPlaceFit`).  Cards: Q-C-0100, Q-C-0101, Q-C-0104,
+  framed window is saved.  A stored rectangle is moved in from the edges of
+  the free area (the screen without the menu bar and the Dock) it hangs over
+  and shrunk only when larger than it including its title bar
+  (`GWWindowPlaceFit`); a window manager takes a larger one for too large for
+  the screen and shrinks it to a fraction.  Cards: Q-C-0100, Q-C-0101, Q-C-0104,
   Q-C-0071.  Test: Viewers/t_ViewStateStore.m (Q-C-0071, Q-C-0100),
-  `rewrite/Tests/Workspace/t_WindowPlace.m` (Q-C-0104), `Tests/window_placement.uitest`.
+  `rewrite/Tests/Workspace/t_WindowPlace.m` (Q-C-0104),
+  Viewers/t_WindowParity.m (a large window), `Tests/window_placement.uitest`.
 - **S-VIEW-331** The same folder opens at the same frame on every open of a
   session, including the first.  Frame extents come from the window manager's
   live `_NET_FRAME_EXTENTS` after framing; when it has not set them (zeros)
