@@ -23,6 +23,22 @@ static NSDictionary *Viewer(WTPClient *c, NSNumber *number)
   return nil;
 }
 
+/* Names the user sees in a folder.  The application may also write hidden
+ * bookkeeping files there (window layout and the like) at its own pace, so
+ * counting every entry would measure that instead of the alias. */
+static NSArray *Visible(NSString *dir)
+{
+  NSMutableArray *out = [NSMutableArray array];
+
+  for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:dir
+                                                                             error:NULL]) {
+    if (![name hasPrefix:@"."]) {
+      [out addObject:name];
+    }
+  }
+  return out;
+}
+
 static void Press(WTPClient *c, NSString *chord)
 {
   ShX([@"key " stringByAppendingString:chord]);
@@ -92,13 +108,13 @@ int main(void)
   /* Redo: undo and redo an alias. */
   [client.app selectItems:@[ @"a.txt" ] inWindow:w];
   [client waitUntilIdle:10.0];
-  NSUInteger before = [[fm contentsOfDirectoryAtPath:root error:NULL] count];
+  NSUInteger before = [Visible(root) count];
   Press(client, @"alt+l");
-  NSUInteger linked = [[fm contentsOfDirectoryAtPath:root error:NULL] count];
+  NSUInteger linked = [Visible(root) count];
   Press(client, @"alt+z");
-  NSUInteger undone = [[fm contentsOfDirectoryAtPath:root error:NULL] count];
+  NSUInteger undone = [Visible(root) count];
   Press(client, @"alt+shift+z");
-  NSUInteger redone = [[fm contentsOfDirectoryAtPath:root error:NULL] count];
+  NSUInteger redone = [Visible(root) count];
   PASS(linked == before + 1 && undone == before && redone == linked,
        "S-DESK-047 Command-Z undoes and Command-Shift-Z redoes (%d %d %d %d)", (int)before,
        (int)linked, (int)undone, (int)redone);
