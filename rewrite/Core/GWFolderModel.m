@@ -78,6 +78,10 @@ static BOOL FolderIsWritable(NSString *path)
   return access([path fileSystemRepresentation], W_OK) == 0;
 }
 
+@interface GWFolderModel ()
+- (void)folderUnreadable;
+@end
+
 @implementation GWFolderModel {
   NSArray *_entries; /* every listed item, hidden or not */
   NSSet *_folderHiddenNames;
@@ -626,6 +630,14 @@ static BOOL AgeingScheduled;
   for (id<GWFolderModelObserver> observer in [self liveObservers]) {
     if ([observer respondsToSelector:@selector(folderModel:didMoveFromPath:)]) {
       [observer folderModel:self didMoveFromPath:oldPath];
+    }
+  }
+  /* A rename further up raises no event on the folders below it: they are
+   * told to look where they went (S-CORE-043). */
+  NSString *below = [oldPath stringByAppendingString:@"/"];
+  for (GWFolderModel *model in AllLiveModels()) {
+    if ([model.path hasPrefix:below]) {
+      [model folderUnreadable];
     }
   }
 }

@@ -316,6 +316,32 @@ int main(void)
     PASS([model itemNamed:@"made.txt"] == nil, "and so is a removal")
     END_SET("changes the application made")
 
+#if defined(__linux__)
+    START_SET("an ancestor that moves")
+    NSString *top = MakeTempFolder();
+    NSString *sub = [top stringByAppendingPathComponent:@"sub"];
+    MakeFolder(top, @"sub");
+    MakeFolder(sub, @"deeper");
+    NSString *deeper = [sub stringByAppendingPathComponent:@"deeper"];
+    NSString *renamed = [top stringByAppendingString:@"-renamed"];
+    GWFolderModel *upper = [GWFolderModel modelForPath:top];
+    GWFolderModel *lower = [GWFolderModel modelForPath:deeper];
+    RecordingObserver *upperSees = [[RecordingObserver alloc] init];
+    RecordingObserver *lowerSees = [[RecordingObserver alloc] init];
+    [upper addObserver:upperSees];
+    [lower addObserver:lowerSees];
+    [[NSFileManager defaultManager] moveItemAtPath:top toPath:renamed error:NULL];
+    [source fire:[NSSet set] forPath:top];
+    Flush();
+    PASS([lower.path isEqualToString:[renamed stringByAppendingPathComponent:@"sub/deeper"]] &&
+             [lowerSees.movedFrom isEqualToArray:@[ deeper ]] && lowerSees.vanishCount == 0,
+         "S-CORE-043 a model below a renamed folder follows it (%s)", [lower.path UTF8String])
+    [upper removeObserver:upperSees];
+    [lower removeObserver:lowerSees];
+    [[NSFileManager defaultManager] removeItemAtPath:renamed error:NULL];
+    END_SET("an ancestor that moves")
+#endif
+
     START_SET("a folder that moves or vanishes")
     NSString *moved = [folder stringByAppendingString:@"-moved"];
 #if defined(__linux__)

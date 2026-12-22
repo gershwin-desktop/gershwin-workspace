@@ -77,6 +77,40 @@ int main(void)
     [client waitUntilIdle: 30.0];
   END_SET("Q-A-0153 removed folder")
 
+  START_SET("S-VIEW-045 a renamed folder above open windows")
+  NSString *root, *docs, *deep;
+  NSNumber *outer = nil, *inner = nil;
+  NSArray *all;
+  NSUInteger i, stale = 0;
+
+  if (client == nil) {
+    SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+  }
+  root = MSFreshRoot(@"renamed");
+  docs = [root stringByAppendingPathComponent:@"docs"];
+  deep = [docs stringByAppendingPathComponent:@"sub/deeper"];
+  [fm createDirectoryAtPath:deep withIntermediateDirectories:YES attributes:nil error:NULL];
+  MSOpen(client, docs, YES, &outer);
+  MSOpen(client, deep, YES, &inner);
+  [fm moveItemAtPath:docs toPath:[root stringByAppendingPathComponent:@"docs9"] error:NULL];
+  [client waitUntilIdle:30.0];
+  MS_POLL(!viewerShows(deep) && !viewerShows(docs), 10.0);
+  all = MSPlain([client.app windows]);
+  for (i = 0; i < [all count]; i++) {
+    NSDictionary *w = [all objectAtIndex:i];
+    NSString *path = [w objectForKey:WTPWindowPath];
+
+    if ([[w objectForKey:WTPWindowKind] isEqual:WTPKindViewer] && [path hasPrefix:root]) {
+      if (![fm fileExistsAtPath:path]) {
+        stale++;
+      }
+      [client.app closeWindow:[w objectForKey:WTPWindowNumber]];
+    }
+  }
+  PASS(stale == 0, "S-VIEW-045 no window keeps a path that is gone (%lu)", (unsigned long)stale)
+  [client waitUntilIdle:30.0];
+  END_SET("S-VIEW-045 a renamed folder above open windows")
+
   START_SET("Q-A-0160 drop lands where released")
     NSString *root, *sub1, *sub2;
     NSNumber *win = nil;
