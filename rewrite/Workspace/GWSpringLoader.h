@@ -24,5 +24,17 @@
 /* A drop is about to run in the collection's window: it stays open, every
  * other window opened for the drag closes. */
 - (void)dropInCollection:(GWItemCollectionController *)collection;
+/* A drag of our own items starts and has ended: without a drop there, a
+ * window a folder sprang open in goes back to the folder it showed and the
+ * opened windows close (S-CORE-096). */
+- (void)dragBegan;
+- (void)dragEnded;
+/* A drag update over a folder that is no item of the collection's view (a
+ * sidebar place), flashed at rect of view; nil item for none. */
+- (void)dragOverCollection:(GWItemCollectionController *)collection
+                     place:(GWItem *)item
+                     paths:(NSArray *)paths
+                      view:(NSView *)view
+                      rect:(NSRect)rect;
 
 @end

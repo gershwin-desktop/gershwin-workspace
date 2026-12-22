@@ -59,6 +59,11 @@ static const NSTimeInterval LeaveCloses = 0.3;
    * pointer was last over each. */
   NSMutableArray *_sprung;
   NSMapTable *_lastSeen;
+  /* The folder each collection showed before this drag sprang it. */
+  NSMapTable *_origins;
+  /* Set for a sidebar place: where it flashes. */
+  __weak NSView *_placeView;
+  NSRect _placeRect;
 }
 
 + (GWSpringLoader *)sharedLoader
@@ -76,6 +81,7 @@ static const NSTimeInterval LeaveCloses = 0.3;
   if (self != nil) {
     _sprung = [NSMutableArray array];
     _lastSeen = [NSMapTable strongToStrongObjectsMapTable];
+    _origins = [NSMapTable strongToStrongObjectsMapTable];
     _flashStep = -1;
   }
   return self;
@@ -125,13 +131,22 @@ static NSUserDefaults *Defaults(void)
                       item:(GWItem *)item
                      paths:(NSArray *)paths
 {
+  [self dragOverCollection:collection place:item paths:paths view:nil rect:NSZeroRect];
+}
+
+- (void)dragOverCollection:(GWItemCollectionController *)collection
+                     place:(GWItem *)item
+                     paths:(NSArray *)paths
+                      view:(NSView *)view
+                      rect:(NSRect)rect
+{
   if (!GWSpringEnabledFromValue([Defaults() objectForKey:@"SpringLoadedFolders"])) {
     return;
   }
   NSTimeInterval now = Now();
   _lastUpdate = now;
   _lastPointer = [NSEvent mouseLocation];
-  _updateWindow = [self windowOf:collection];
+  _updateWindow = view != nil ? [view window] : [self windowOf:collection];
   if (_updateWindow != nil) {
     [_lastSeen setObject:@(now) forKey:_updateWindow];
   }
@@ -142,12 +157,35 @@ static NSUserDefaults *Defaults(void)
     _since = now;
     _qualifies = [self qualifies:item paths:paths];
   }
+  _placeView = view;
+  _placeRect = rect;
   [self startTimer];
 }
 
 - (void)dropInCollection:(GWItemCollectionController *)collection
 {
+  [_origins removeObjectForKey:collection];
   [self endDragKeeping:[self windowOf:collection]];
+  [self showOrigins];
+}
+
+- (void)dragBegan
+{
+  [_origins removeAllObjects];
+}
+
+- (void)dragEnded
+{
+  [self endDragKeeping:nil];
+  [self showOrigins];
+}
+
+- (void)showOrigins
+{
+  for (GWItemCollectionController *collection in [[_origins keyEnumerator] allObjects]) {
+    [collection.owner collectionShowFolder:[_origins objectForKey:collection]];
+  }
+  [_origins removeAllObjects];
 }
 
 - (void)startTimer
@@ -210,8 +248,10 @@ static NSUserDefaults *Defaults(void)
     [_flash removeFromSuperview];
     return;
   }
-  NSView *document = [_collection.layout documentView];
-  NSRect rect = [_collection.layout rectOfPart:GWItemPartIcon forItem:_candidate];
+  NSView *document = _placeView ?: [_collection.layout documentView];
+  NSRect rect = _placeView != nil
+                    ? _placeRect
+                    : [_collection.layout rectOfPart:GWItemPartIcon forItem:_candidate];
   if (document == nil || NSIsEmptyRect(rect)) {
     return;
   }
@@ -241,7 +281,13 @@ static NSUserDefaults *Defaults(void)
   NSUInteger index = [_sprung indexOfObject:from];
   [self closeSprungFrom:index == NSNotFound ? 0 : index + 1 keeping:nil];
   NSArray *before = [[NSApp windows] copy];
+  NSString *shown = [collection.owner collectionFolderPath];
   [collection.owner collectionOpenItems:@[ item ]];
+  if (![[collection.owner collectionFolderPath] isEqual:shown] &&
+      [_origins objectForKey:collection] == nil &&
+      [collection.owner respondsToSelector:@selector(collectionShowFolder:)]) {
+    [_origins setObject:shown forKey:collection];
+  }
   NSTimeInterval now = Now();
   for (NSWindow *window in [NSApp windows]) {
     if (![before containsObject:window] && [window isVisible] &&

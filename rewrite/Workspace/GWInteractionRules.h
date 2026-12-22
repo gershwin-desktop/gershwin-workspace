@@ -60,6 +60,17 @@ BOOL GWPathIsWritable(NSString *folder);
  * copies, Command links, Command with Option links with Generic set. */
 NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSUInteger modifiers,
                                       BOOL destinationIsTrash, NSArray *mounts);
+/* The keys a drag of our own items is held with, told from the operations
+ * the toolkit leaves its source: during a drag its events carry no flags, it
+ * narrows the offer instead (Copy for Option, Link for Control, Generic for
+ * Command).  Command with Option leaves Copy too, so commandDown is asked of
+ * the keyboard then (S-CORE-088). */
+NSUInteger GWDragModifiers(NSDragOperation sourceMask, BOOL commandDown);
+/* What a view answers the toolkit for operation: the toolkit drops only what
+ * its narrowed source mask shares with the answer, so an operation the mask
+ * does not name (a Control move, a Command link) is answered with the mask;
+ * the drop itself runs the real operation (S-CORE-088). */
+NSDragOperation GWDragAnswer(NSDragOperation operation, NSDragOperation sourceMask);
 /* The mount table (GWMountEntry) for mounts, read once per drag session:
  * the dragged paths do not change during a drag, so the many updates of one
  * drag (sequence is the dragging info's sequence number) share one reading

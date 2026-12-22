@@ -30,6 +30,9 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
 /* A drop from outside landed; positions of new icons are remembered. */
 - (void)collectionWillReceiveNames:(NSArray *)names atPoint:(NSPoint)point;
 @optional
+/* The window shows path again: a folder a drag sprang open is left when
+ * the drag ends without a drop there (S-CORE-096). */
+- (void)collectionShowFolder:(NSString *)path;
 /* (T-035) YES while the items are not a folder's, so nothing may be
  * dropped among them: search results (S-SRCH-006, S-SRCH-402). */
 - (BOOL)collectionRefusesDrops;
@@ -115,13 +118,24 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
 /* The destination of a drop at point: a folder icon or the window's folder. */
 - (NSString *)destinationAtPoint:(NSPoint)point;
 
+/* Drops on a folder that is no item of the view (the sidebar's places): the
+ * answer for the toolkit, and the drop itself.  Spring-loading hears of the
+ * place through the caller. */
+- (NSDragOperation)operationForDrag:(id<NSDraggingInfo>)info ontoFolder:(NSString *)folder;
+- (BOOL)performDrag:(id<NSDraggingInfo>)info ontoFolder:(NSString *)folder;
+/* The drag has left the view. */
+- (void)dragLeft;
+
 /* Drag and drop for the layouts, points in the document view.  The drag
  * carries the selection as file names; a drop runs as negotiated above. */
 - (void)beginDragFromView:(NSView *)view event:(NSEvent *)event imageAt:(NSPoint)point;
 - (NSDragOperation)operationForDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point;
-/* A drag update that a layout answers itself; spring-loading still hears
- * of it (T-034). */
+/* A drag update that a view answers itself; spring-loading still hears of
+ * it (T-034). */
 - (void)noteDragOver:(id<NSDraggingInfo>)info atPoint:(NSPoint)point;
+/* A drag of the view's own items over its own background, which only moves
+ * them there; spring-loading still hears of it (T-034, S-CORE-087). */
+- (NSDragOperation)operationForMoveInside:(id<NSDraggingInfo>)info atPoint:(NSPoint)point;
 - (BOOL)performDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point;
 
 @end

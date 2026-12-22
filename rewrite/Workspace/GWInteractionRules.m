@@ -224,6 +224,25 @@ NSString *GWRootEjectRefusalText(NSString *name)
       stringWithFormat:@"\"%@\" cannot be ejected, because the system runs from it.", name];
 }
 
+NSUInteger GWDragModifiers(NSDragOperation sourceMask, BOOL commandDown)
+{
+  if (sourceMask == NSDragOperationCopy) {
+    return NSAlternateKeyMask | (commandDown ? NSCommandKeyMask : 0);
+  }
+  if (sourceMask == NSDragOperationGeneric) {
+    return NSCommandKeyMask;
+  }
+  return sourceMask == NSDragOperationLink ? NSControlKeyMask : 0;
+}
+
+NSDragOperation GWDragAnswer(NSDragOperation operation, NSDragOperation sourceMask)
+{
+  if (operation == NSDragOperationNone) {
+    return NSDragOperationNone;
+  }
+  return (operation & sourceMask) != 0 ? (operation & sourceMask) : sourceMask;
+}
+
 #pragma mark - Drag picture
 
 NSRect GWDragPictureFrame(NSArray *iconRects, CGFloat margin)

@@ -645,8 +645,10 @@ Cards: Q-A-0199, Q-A-0200, Q-A-0201.  Test: unit `rewrite/Tests/Core/t_CoreSpecP
 
 **S-CORE-084** Dragging from an item that is part of the selection drags the whole
 selection; dragging an unselected item drags that item (and makes it the
-selection).  The drag offers a list of file paths, and permits move, copy and link.
-Cards: Q-A-0144.  Test: unit `rewrite/Tests/Workspace/t_DragSource.m` (what the drag carries) and `rewrite/Tests/Workspace/t_DragMask.m` (move, copy and link offered).
+selection).  The drag offers a list of file paths, and permits move, copy, link and
+generic (what the toolkit leaves of the offer while Command is held).  Dropped on
+a terminal it arrives as the quoted path and nothing is moved.
+Cards: Q-A-0144.  Test: unit `rewrite/Tests/Workspace/t_DragSource.m` (what the drag carries) and `rewrite/Tests/Workspace/t_DragMask.m` (the offer); Misc/t_TerminalDrop.m.
 
 **S-CORE-085** The drag picture shows the dragged icons.  It keeps a clear margin so
 that a compositor does not draw a shadow around the whole square.  It is hidden
@@ -654,15 +656,16 @@ before a drop begins running, so that it never floats over a confirmation panel
 that the drop may raise; a press that becomes a drag keeps its window in front.
 The picture holds at most 32 icons, drawn at three quarters opacity where they
 sit in the view, inside a clear margin of 4 points.  A drop answers the drag at
-once and starts its file operation after the drag has ended.
-Cards: Q-A-0158, Q-A-0161.  Test: unit `rewrite/Tests/Workspace/t_DragPicture.m` (the hold-back of the picture before a drop needs a drag that can be held; Items/WTP-NEEDS.md).
+once and starts its file operation after the drag has ended.  The picture is held
+where the items were grabbed, although the drag starts a few points later.
+Cards: Q-A-0158, Q-A-0161.  Test: unit `rewrite/Tests/Workspace/t_DragPicture.m`; Misc/t_DragGestures.m (the picture under a real pointer).
 
 **S-CORE-086** The pointer shows the operation: a plus badge for copy, a bent arrow
-for link, no badge for move, nothing for a refused drop.  The badge follows the
+for link, no badge for move (the plain arrow), nothing for a refused drop.  The badge follows the
 current answer (S-CORE-088), not the keys alone.  On GNUstep the toolkit draws
 these badges (its drag copy and drag link cursors) from the operation the
 target answers, so the view only has to answer correctly.
-Cards: Q-A-0144, Q-A-0155.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m` (S-CORE-088 set: the answer the view gives, which the toolkit badges; the cursor itself is not unit-testable).
+Cards: Q-A-0144, Q-A-0155.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m` (S-CORE-088 set: the answer the view gives, which the toolkit badges); Misc/t_DragGestures.m (a move keeps the arrow).
 
 **S-CORE-087** Moving icons to another place inside the same free-position view
 repositions them and starts no file operation, and records the new positions in the
@@ -690,8 +693,13 @@ the same keys is worked out once; unit `rewrite/Tests/Workspace/t_DropOperation.
 - Items dragged out of the Trash are put back (a move to where they came from); with
   no source folder the drop is a plain operation.
 - A link dragged to become a location file is always a copy whatever the keys.
+- Control held changes nothing.
+- The toolkit's drag events carry no keys; it narrows the offer instead (Copy for
+  Option, Link for Control, Generic for Command).  The keys are read from that, and
+  Command from the keyboard when the offer is Copy.  The view answers an operation
+  the offer shares, or the toolkit would refuse the drop, and runs the real one.
 Cards: Q-A-0144, Q-A-0145, Q-A-0146, Q-A-0156.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m` (the answer for each
-key and place; the drag itself needs WTP).
+key and place), `rewrite/Tests/Workspace/t_DropOperation.m` and `t_DragSource.m` (the narrowed offer); Misc/t_DragGestures.m (keys held during a real drag).
 
 **S-CORE-089** The answer is settled when the drag enters a place and kept until it
 leaves; held keys may change the operation while the offer stays.  Each view behind
@@ -707,8 +715,10 @@ parent).
 
 **S-CORE-091** A drop does not create icons itself.  It starts a file operation;
 the icons appear when the model reports the new names, at the positions remembered
-at drop time (S-CORE-042).
-Cards: Q-A-0178.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m`.
+at drop time (S-CORE-042).  Several items keep their places relative to each
+other (the classic convention; the old application puts them on its grid), and the
+items dropped into a window's own folder are selected there as they appear.
+Cards: Q-A-0178.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m`; Misc/t_DragGestures.m (selection and formation).
 
 **S-CORE-092** A URL or text dropped from another application onto a folder creates
 a location file named after the URL without its scheme and slashes; for an ftp
@@ -742,10 +752,13 @@ Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m`.
 **S-CORE-096** When the drop happens, the window it lands in stays open (including
 every level of a browsing window that moved down), and every window opened for the
 drag elsewhere closes.  If the drag ends without a drop (refused, dropped on another
-application, cancelled) all windows opened for it close.  A drop ends the rest
-time too: the folder dropped on does not spring open afterwards.
+application, cancelled) all windows opened for it close, and a browsing window
+that a folder sprang open in shows its folder again.  A drop ends the rest
+time too: the folder dropped on does not spring open afterwards.  Escape cancels
+a drag at once: nothing is dropped anywhere, also not on release.
 Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m`; contract
-`Shell/t_DesktopLook.m` (a drop on a desktop folder opens no window).
+`Shell/t_DesktopLook.m` (a drop on a desktop folder opens no window),
+`Misc/t_DragGestures.m` (Escape).
 
 **S-CORE-112** One rule decides a package: a folder whose name ends in a package
 extension (app, bundle, framework, plugin, service, prefpane), or that carries the
@@ -774,6 +787,10 @@ from the end of the opening, so a slow open does not look like a finished drag.
 Cards: Q-A-0306 (isolate-external, platform fact), Q-A-0307.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m` (silence only after the pointer moved, 0.6 s; the 30 ms repeat is the toolkit's).
 
 ### 2.9 Cut dimming and Escape
+
+**S-CORE-116** The folder a drag would drop into is highlighted like a selected item
+while the pointer is over it.
+Cards: none.  Test: Misc/t_DragGestures.m.
 
 **S-CORE-098** Edit > Cut puts the selected paths on the pasteboard and dims them in
 every window showing them; Edit > Copy puts them on the pasteboard and clears any

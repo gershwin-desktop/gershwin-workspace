@@ -24,6 +24,7 @@
 #import "GWRecentFolders.h"
 #import "GWSavedSearchCommands.h"
 #import "GWSearchController.h"
+#import "GWSpringLoader.h"
 #import "GWTopSeparator.h"
 #import "GWViewOptionsPanel.h"
 #import "GWViewerEffects.h"
@@ -1537,6 +1538,11 @@ static NSDictionary *SortKeyNames(void)
   [_iconLayout moveItems:items by:offset];
 }
 
+- (void)collectionShowFolder:(NSString *)path
+{
+  [self showFolder:path selecting:nil];
+}
+
 - (void)collectionWillReceiveNames:(NSArray *)names atPoint:(NSPoint)point
 {
   if ([_viewType isEqualToString:GWViewTypeIcon]) {
@@ -1604,6 +1610,25 @@ static NSDictionary *SortKeyNames(void)
     return;
   }
   [self showFolder:folder selecting:name != nil ? @[ name ] : @[]];
+}
+
+- (NSDragOperation)dragFromChrome:(id<NSDraggingInfo>)info
+                       overFolder:(NSString *)path
+                           inView:(NSView *)view
+                             rect:(NSRect)rect
+{
+  [[GWSpringLoader sharedLoader]
+      dragOverCollection:_collection
+                   place:[GWItem itemAtPath:path]
+                   paths:[[info draggingPasteboard] propertyListForType:NSFilenamesPboardType]
+                    view:view
+                    rect:rect];
+  return [_collection operationForDrag:info ontoFolder:path];
+}
+
+- (BOOL)dropFromChrome:(id<NSDraggingInfo>)info intoFolder:(NSString *)path
+{
+  return [_collection performDrag:info ontoFolder:path];
 }
 
 - (void)showFolderFromChrome:(NSString *)path

@@ -32,6 +32,11 @@
   /* A view registers for drops with at least one type. */
   return @[ NSFilenamesPboardType ];
 }
+- (NSDragOperation)operationForMoveInside:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
+{
+  return NSDragOperationMove;
+}
+
 - (BOOL)isSelected:(GWItem *)item
 {
   return NO;

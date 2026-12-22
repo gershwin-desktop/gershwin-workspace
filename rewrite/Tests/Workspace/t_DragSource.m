@@ -72,6 +72,8 @@
 /* The little of a dragging session the controller reads. */
 @interface FakeDrag : NSObject
 @property (nonatomic, strong) NSPasteboard *board;
+@property (nonatomic, assign) id source;
+@property (nonatomic) NSDragOperation mask;
 @end
 
 @implementation FakeDrag
@@ -86,6 +88,14 @@
 - (NSInteger)draggingSequenceNumber
 {
   return 1;
+}
+- (id)draggingSource
+{
+  return _source;
+}
+- (NSDragOperation)draggingSourceOperationMask
+{
+  return _mask;
 }
 @end
 
@@ -208,6 +218,23 @@ int main(void)
   [entered noteDragOver:(id<NSDraggingInfo>)drag atPoint:NSMakePoint(50, 50)];
   PASS([LoaderCalls count] == 2, "a layout that answers the drag itself reports it the same way");
   method_setImplementation(method, original);
+  /* S-CORE-088: the view answers something the narrowed offer shares, so
+   * the toolkit does not refuse the drag (Option, Command, Control). */
+  GWItemCollectionController *plain = [[[GWItemCollectionController alloc] init] autorelease];
+  GWFakeLayout *plainLayout = [[[GWFakeLayout alloc] init] autorelease];
+  plainLayout.items = items;
+  plain.layout = plainLayout;
+  DragOwner *elsewhere = [[[DragOwner alloc] init] autorelease];
+  plain.owner = elsewhere;
+  plain.items = items;
+  drag.source = view;
+  NSDragOperation masks[] = { NSDragOperationCopy, NSDragOperationGeneric, NSDragOperationLink };
+  for (NSUInteger i = 0; i < 3; i++) {
+    drag.mask = masks[i];
+    PASS(([plain operationForDrag:(id<NSDraggingInfo>)drag atPoint:NSMakePoint(90, 90)] &
+          masks[i]) != 0,
+         "a drag narrowed to %lu is not refused", (unsigned long)masks[i]);
+  }
   [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
   END_SET("S-CORE-089 Q-A-0145 every view behind a drag is told, whatever it answers")
 

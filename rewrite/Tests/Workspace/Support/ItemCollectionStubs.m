@@ -169,6 +169,19 @@ NSMutableArray *GWStubRenameRequests(void)
                      paths:(NSArray *)paths
 {
 }
+- (void)dragOverCollection:(GWItemCollectionController *)collection
+                     place:(GWItem *)item
+                     paths:(NSArray *)paths
+                      view:(NSView *)view
+                      rect:(NSRect)rect
+{
+}
+- (void)dragBegan
+{
+}
+- (void)dragEnded
+{
+}
 - (void)dropInCollection:(GWItemCollectionController *)collection
 {
 }

@@ -62,6 +62,9 @@ NSColor *GWSelectionTextColor(BOOL active);
 - (GWItem *)disclosureTargetForKey:(GWDirection)direction onItem:(GWItem *)item plain:(BOOL)plain;
 /* The rubber band of a selection drag, NSZeroRect when it ends. */
 - (void)setBandRect:(NSRect)band;
+/* The folder item a drag would drop into, highlighted; nil for none
+ * (S-CORE-116). */
+- (void)setDropTargetItem:(GWItem *)item;
 @end
 
 /* The picture of an item at a square size; cached by kind and extension

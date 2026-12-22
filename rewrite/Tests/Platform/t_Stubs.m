@@ -74,8 +74,8 @@ int main(void)
            "the birth and close animations are off");
       PASS(![server getPointerLocation:&point] &&
                ![server pointerIsOverForeignWindowOfPid:1 skipping:nil] &&
-               ![server optionKeyIsDown] &&
-               [[server clientWindowsForTaskbar:YES] count] == 0 &&
+               ![server optionKeyIsDown] && ![server commandKeyIsDown] &&
+               ![server escapeKeyIsDown] && [[server clientWindowsForTaskbar:YES] count] == 0 &&
                [[server clientWindowsForTaskbar:NO] count] == 0,
            "no pointer ownership and no client list");
     }

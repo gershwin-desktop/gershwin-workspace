@@ -1227,21 +1227,43 @@ static const long sourceApplication = 1;
 
 - (BOOL)optionKeyIsDown
 {
-  char keys[32];
-  KeyCode code;
+  KeySym keysym = XK_Alt_R;
 
   if (_display == NULL) {
     return NO;
   }
-  code = XKeysymToKeycode(_display, XK_Alt_R);
-  if (code == 0) {
-    code = XKeysymToKeycode(_display, XK_Mode_switch);
+  if (XKeysymToKeycode(_display, keysym) == 0) {
+    keysym = XK_Mode_switch;
   }
+  return [self keysymIsDown:keysym];
+}
+
+- (BOOL)keysymIsDown:(KeySym)keysym
+{
+  char keys[32];
+  KeyCode code = _display == NULL || keysym == NoSymbol ? 0 : XKeysymToKeycode(_display, keysym);
+
   if (code == 0) {
     return NO;
   }
   XQueryKeymap(_display, keys);
   return (keys[code / 8] & (1 << (code % 8))) != 0;
+}
+
+/* The toolkit's Command keys: the ones its settings name, else the left Alt. */
+- (BOOL)commandKeyIsDown
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSString *first = [defaults stringForKey:@"GSFirstCommandKey"];
+  NSString *second = [defaults stringForKey:@"GSSecondCommandKey"];
+
+  return [self keysymIsDown:first != nil ? XStringToKeysym([first UTF8String]) : XK_Alt_L] ||
+         (second != nil && [self keysymIsDown:XStringToKeysym([second UTF8String])]);
+}
+
+- (BOOL)escapeKeyIsDown
+{
+  return [self keysymIsDown:XK_Escape];
 }
 
 /* The process that claims window or one of its descendants (a frame of a
@@ -1653,6 +1675,16 @@ static const long sourceApplication = 1;
 }
 
 - (BOOL)optionKeyIsDown
+{
+  return NO;
+}
+
+- (BOOL)commandKeyIsDown
+{
+  return NO;
+}
+
+- (BOOL)escapeKeyIsDown
 {
   return NO;
 }

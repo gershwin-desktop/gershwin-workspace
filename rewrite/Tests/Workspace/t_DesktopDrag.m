@@ -31,6 +31,11 @@ static NSUInteger OverCount;
   LastOver = point;
   OverCount++;
 }
+- (NSDragOperation)operationForMoveInside:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
+{
+  [self noteDragOver:info atPoint:point];
+  return NSDragOperationMove;
+}
 @end
 
 /* Records the move; a file operation would go through the collection's

@@ -13,6 +13,14 @@
 - (void)showFolderFromChrome:(NSString *)path;
 /* (T-036) A search the sidebar lists under "Search For" (S-SRCH-001). */
 - (void)showSearchFromChrome:(GWSearchSpec *)spec title:(NSString *)title;
+@optional
+/* A drag over the place at path, shown at rect of view, and its drop: the
+ * answer of a folder window, spring-loading included (S-VIEW-373). */
+- (NSDragOperation)dragFromChrome:(id<NSDraggingInfo>)info
+                       overFolder:(NSString *)path
+                           inView:(NSView *)view
+                             rect:(NSRect)rect;
+- (BOOL)dropFromChrome:(id<NSDraggingInfo>)info intoFolder:(NSString *)path;
 @end
 
 /* Posted when the mounted volumes change, so every sidebar lists them

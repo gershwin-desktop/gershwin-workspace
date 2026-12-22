@@ -215,6 +215,8 @@ static void FillTriangle(NSRect box, BOOL open)
   NSArray *_rows;
   /* Titles of folded sections, shared by every window of the session. */
   NSMutableSet *_folded;
+  /* The place a drag is over. */
+  NSString *_dropPath;
 }
 
 static NSMutableSet *FoldedSections(void)
@@ -231,6 +233,7 @@ static NSMutableSet *FoldedSections(void)
   self = [super initWithFrame:frame];
   if (self != nil) {
     _folded = FoldedSections();
+    [self registerForDraggedTypes:@[ NSFilenamesPboardType, NSURLPboardType, NSStringPboardType ]];
     [self rebuild];
     /* (T-036) Listing or unlisting a saved search, and mounting or
      * unmounting a volume, update every sidebar (S-SRCH-505, S-VIEW-313). */
@@ -349,6 +352,57 @@ static NSMutableSet *FoldedSections(void)
   }
 }
 
+#pragma mark - Drops
+
+/* The folder of the place row at the drag, nil on a title or a search. */
+- (NSString *)placeAtDrag:(id<NSDraggingInfo>)info
+{
+  NSDictionary *row = [self rowAtPoint:[self convertPoint:[info draggingLocation] fromView:nil]];
+  return [row objectForKey:@"saved"] == nil ? [row objectForKey:@"path"] : nil;
+}
+
+- (void)setDropPath:(NSString *)path
+{
+  if (path != _dropPath && ![path isEqualToString:_dropPath]) {
+    _dropPath = [path copy];
+    [self setNeedsDisplay:YES];
+  }
+}
+
+- (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info
+{
+  NSString *path = [self placeAtDrag:info];
+  if (path == nil || ![_target respondsToSelector:@selector(dragFromChrome:
+                                                                overFolder:inView:rect:)]) {
+    [self setDropPath:nil];
+    return NSDragOperationNone;
+  }
+  NSPoint point = [self convertPoint:[info draggingLocation] fromView:nil];
+  NSRect row = NSMakeRect(RowIconX, [self rowIndex:[self rowAtPoint:point]] * RowHeight,
+                          RowIconSize, RowHeight);
+  NSDragOperation operation = [_target dragFromChrome:info overFolder:path inView:self rect:row];
+  [self setDropPath:operation != NSDragOperationNone ? path : nil];
+  return operation;
+}
+
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info
+{
+  return [self draggingUpdated:info];
+}
+
+- (void)draggingExited:(id<NSDraggingInfo>)info
+{
+  [self setDropPath:nil];
+}
+
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)info
+{
+  NSString *path = [self placeAtDrag:info];
+  [self setDropPath:nil];
+  return path != nil && [_target respondsToSelector:@selector(dropFromChrome:intoFolder:)] &&
+         [_target dropFromChrome:info intoFolder:path];
+}
+
 - (NSMenu *)menuForEvent:(NSEvent *)event
 {
   NSDictionary *row = [self rowAtPoint:[self convertPoint:[event locationInWindow] fromView:nil]];
@@ -398,7 +452,7 @@ static NSMutableSet *FoldedSections(void)
     /* (T-036) Only places highlight; saved searches never do (S-SRCH-005). */
     NSString *path = [row objectForKey:@"path"];
     if (path != nil && [row objectForKey:@"saved"] == nil &&
-        [path isEqualToString:_highlightedPath]) {
+        ([path isEqualToString:_highlightedPath] || [path isEqualToString:_dropPath])) {
       [[NSColor selectedControlColor] set];
       NSRectFill(box);
     }

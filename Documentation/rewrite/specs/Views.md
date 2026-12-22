@@ -1007,6 +1007,10 @@ is persisted; everything else is shared.
   sidebar.  Cards: Q-C-0067, Q-C-0068, Q-C-0114, Q-C-0116, Q-C-0117,
   Q-C-0120.  Test: Viewers/t_Browsing.m (Q-C-0116), Viewers/t_NeedsWTP.m
   (Q-C-0117, Q-C-0120), `Tests/FileViewer/t_GWSidebarPlaces.m` (white-box).
+- **S-VIEW-373** A drag onto a place of the sidebar drops into that folder with the
+  operations of a folder window (S-CORE-088), highlights the row, and resting on
+  it opens the folder in the window (spring-loading, S-CORE-093).  Test:
+  Misc/t_DragGestures.m.
 - **S-VIEW-372** The sidebar's volumes section lists the system disk and the
   disks of this user, by name: a mount that is held on a device (`/dev/...`),
   lies in a volume folder (S-PLAT-602) and not in another user's folder

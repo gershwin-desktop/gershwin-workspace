@@ -10,6 +10,8 @@
 #import "GWOpenAnimation.h"
 #import "GWOperations.h"
 #import "GWSpringLoader.h"
+#import <GNUstepGUI/GSDisplayServer.h>
+#import <GWPlatform/GWWindowServer.h>
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -22,6 +24,14 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 @interface GWItemCollectionController () <NSTextFieldDelegate>
 @end
+
+/* The drag of our own items under way: where the dragged icons sit relative
+ * to the pressed one, and whether Escape cancelled it. */
+static NSDictionary *DragOffsets;
+static BOOL DragCancelled;
+/* The view showing a drop target highlight, so a drag that ends elsewhere
+ * can clear it. */
+static __weak GWItemCollectionController *Highlighting;
 
 @implementation GWItemCollectionController {
   GWTypeSelect *_typeSelect;
@@ -39,6 +49,10 @@ static __weak GWItemCollectionController *RenamingCollection;
   /* The item a slow second click renames once the double-click time is
    * over; a cancel must name it, as the request was made with it. */
   GWItemIdentity *_renameAfterClick;
+  NSPoint _pressPoint;
+  /* The names a drop brought here, selected as they appear (S-CORE-091). */
+  NSMutableSet *_arriving;
+  NSDictionary *_dropOffsets;
 }
 
 - (instancetype)init
@@ -63,6 +77,7 @@ static __weak GWItemCollectionController *RenamingCollection;
   if (_renamed != nil && ![[_items valueForKey:@"identity"] containsObject:_renamed.identity]) {
     [self endRename:NO];
   }
+  [self selectArrivals];
 }
 
 /* The rows of expanded folders take part in the selection like the
@@ -71,6 +86,30 @@ static __weak GWItemCollectionController *RenamingCollection;
 {
   _shownItems = [shownItems copy];
   [_selection setOrderedIdentities:[[self allShownItems] valueForKey:@"identity"]];
+  [self selectArrivals];
+}
+
+/* Dropped items are selected in the folder they land in as the model reports
+ * them; a press or a key of the user ends that. */
+- (void)selectArrivals
+{
+  if ([_arriving count] == 0) {
+    return;
+  }
+  NSMutableArray *arrived = [NSMutableArray array];
+  NSUInteger found = 0;
+  for (GWItem *item in [self allShownItems]) {
+    if ([_arriving containsObject:item.name]) {
+      [arrived addObject:item];
+      found++;
+    }
+  }
+  if (found > 0) {
+    [self selectItems:arrived];
+  }
+  if (found == [_arriving count]) {
+    _arriving = nil;
+  }
 }
 
 - (NSArray *)allShownItems
@@ -188,6 +227,8 @@ static __weak GWItemCollectionController *RenamingCollection;
   if (_renamed != nil) {
     [self endRename:YES];
   }
+  _pressPoint = point;
+  _arriving = nil;
   GWItem *item = [_layout itemAtPoint:point];
   if (modifiers & NSControlKeyMask) {
     /* Control leaves the selection to the menu (S-CORE-059). */
@@ -473,6 +514,7 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 - (BOOL)handleKeyDown:(NSEvent *)event
 {
+  _arriving = nil;
   /* Typing cancels a rename the click would start (T-034). */
   [self cancelRenameAfterClick];
   NSUInteger modifiers = [event modifierFlags];
@@ -861,15 +903,31 @@ static __weak GWItemCollectionController *RenamingCollection;
     return NO;
   }
   if (point != nil) {
-    /* The icons appear when the folder reports the names, where they were
-     * dropped (S-CORE-091, S-VIEW-035 b). */
-    [_owner collectionWillReceiveNames:[paths valueForKey:@"lastPathComponent"]
-                               atPoint:[point pointValue]];
+    [self expectArrivalOfPaths:paths atPoint:[point pointValue]];
   }
   return [[GWOperations sharedOperations] transferPaths:paths
                                                toFolder:destination
                                               operation:operation
                                                   error:error];
+}
+
+/* The icons appear when the folder reports the names, where they were
+ * dropped and in the formation they were dragged in (S-CORE-091,
+ * S-VIEW-035 b). */
+- (void)expectArrivalOfPaths:(NSArray *)paths atPoint:(NSPoint)point
+{
+  NSArray *names = [paths valueForKey:@"lastPathComponent"];
+  _arriving = [NSMutableSet setWithArray:names];
+  if ([_dropOffsets count] == 0) {
+    [_owner collectionWillReceiveNames:names atPoint:point];
+    return;
+  }
+  for (NSString *name in names) {
+    NSSize offset = [[_dropOffsets objectForKey:name] sizeValue];
+    [_owner
+        collectionWillReceiveNames:@[ name ]
+                           atPoint:NSMakePoint(point.x + offset.width, point.y + offset.height)];
+  }
 }
 
 - (BOOL)dropLink:(NSString *)link
@@ -942,13 +1000,89 @@ static NSString *DraggedLink(NSPasteboard *board)
   NSPoint origin = point;
   NSImage *picture =
       view == [_layout documentView] ? GWDragPictureOfItems(selected, _layout, &origin) : nil;
+  if (picture == nil) {
+    origin = point;
+  }
+  else if (event != nil) {
+    /* The toolkit keeps the picture at the offset it has from this event,
+     * which is already past the drag threshold: shift the picture by as
+     * much, so it is held where the items were grabbed (S-CORE-085). */
+    NSPoint now = [view convertPoint:[event locationInWindow] fromView:nil];
+    origin.x += now.x - _pressPoint.x;
+    origin.y += now.y - _pressPoint.y;
+  }
+  DragOffsets = [self offsetsOfItems:selected];
+  DragCancelled = NO;
+  [[GWSpringLoader sharedLoader] dragBegan];
+  NSTimer *watch = [NSTimer timerWithTimeInterval:0.03
+                                           target:self
+                                         selector:@selector(watchForEscape:)
+                                         userInfo:[view window]
+                                          repeats:YES];
+  [[NSRunLoop currentRunLoop] addTimer:watch forMode:NSEventTrackingRunLoopMode];
   [view dragImage:picture ?: GWIconForItem([selected firstObject], 32)
-               at:picture != nil ? origin : point
+               at:origin
            offset:NSZeroSize
             event:event
        pasteboard:board
            source:view
         slideBack:YES];
+  [watch invalidate];
+  if (DragCancelled) {
+    /* The Escape itself must not reach the window afterwards. */
+    [NSApp discardEventsMatchingMask:NSKeyDownMask | NSKeyUpMask beforeEvent:nil];
+  }
+  DragOffsets = nil;
+  [Highlighting dragLeft];
+  [[GWSpringLoader sharedLoader] dragEnded];
+}
+
+/* The toolkit's drag loop takes no key events, so Escape is looked for on
+ * the keyboard: the offer is withdrawn and the drag ended as a release
+ * would, so nothing is dropped anywhere (S-CORE-096). */
+- (void)watchForEscape:(NSTimer *)timer
+{
+  if (DragCancelled || ![[GWWindowServer sharedServer] escapeKeyIsDown]) {
+    return;
+  }
+  DragCancelled = YES;
+  [(NSObject *)[GSCurrentServer() dragInfo] setValue:@0 forKey:@"dragMask"];
+  NSWindow *window = [timer userInfo];
+  [NSApp postEvent:[NSEvent mouseEventWithType:NSLeftMouseUp
+                                      location:[window mouseLocationOutsideOfEventStream]
+                                 modifierFlags:0
+                                     timestamp:0
+                                  windowNumber:[window windowNumber]
+                                       context:nil
+                                   eventNumber:0
+                                    clickCount:1
+                                      pressure:0]
+           atStart:NO];
+}
+
+/* Each item's icon centre relative to the pressed item's, by name. */
+- (NSDictionary *)offsetsOfItems:(NSArray *)items
+{
+  GWItem *pressed = [_layout itemAtPoint:_pressPoint] ?: [items firstObject];
+  NSRect held = [_layout rectOfPart:GWItemPartIcon forItem:pressed];
+  NSMutableDictionary *offsets = [NSMutableDictionary dictionary];
+  for (GWItem *item in items) {
+    NSRect rect = [_layout rectOfPart:GWItemPartIcon forItem:item];
+    if (NSIsEmptyRect(rect) || NSIsEmptyRect(held)) {
+      return nil;
+    }
+    [offsets setObject:[NSValue valueWithSize:NSMakeSize(NSMidX(rect) - NSMidX(held),
+                                                         NSMidY(rect) - NSMidY(held))]
+                forKey:item.name];
+  }
+  return offsets;
+}
+
+- (NSDragOperation)operationForMoveInside:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
+{
+  [self noteDragOver:info atPoint:point];
+  [self highlightItem:nil];
+  return [self answer:NSDragOperationMove forDrag:info];
 }
 
 - (void)noteDragOver:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
@@ -959,46 +1093,118 @@ static NSString *DraggedLink(NSPasteboard *board)
                    paths:[[info draggingPasteboard] propertyListForType:NSFilenamesPboardType]];
 }
 
+/* The keys the drag is held with.  A drag from another program carries them
+ * in the current event; our own only in the narrowed offer. */
+- (NSUInteger)modifiersOfDrag:(id<NSDraggingInfo>)info
+{
+  if ([info draggingSource] == nil) {
+    return [[NSApp currentEvent] modifierFlags];
+  }
+  NSDragOperation mask = [info draggingSourceOperationMask];
+  return GWDragModifiers(mask, mask == NSDragOperationCopy &&
+                                   [[GWWindowServer sharedServer] commandKeyIsDown]);
+}
+
+/* What a drop of info onto destination runs. */
+- (NSDragOperation)dropOperationForDrag:(id<NSDraggingInfo>)info onto:(NSString *)destination
+{
+  if (DragCancelled) {
+    return NSDragOperationNone;
+  }
+  if (DraggedLink([info draggingPasteboard]) != nil) {
+    /* A link becomes a location file: a copy whatever the keys (S-CORE-088). */
+    return GWPathIsWritable(destination) && ![self refusesDrops] ? NSDragOperationCopy
+                                                                 : NSDragOperationNone;
+  }
+  NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
+  return [self operationForPaths:paths
+                 ontoDestination:destination
+                       modifiers:[self modifiersOfDrag:info]
+                          mounts:GWMountsOfDragSession([info draggingSequenceNumber])];
+}
+
+/* The toolkit's answer for operation, with the pointer showing the operation
+ * itself: a move keeps the plain arrow (S-CORE-086). */
+- (NSDragOperation)answer:(NSDragOperation)operation forDrag:(id<NSDraggingInfo>)info
+{
+  if ([info draggingSource] == nil || operation == NSDragOperationNone) {
+    return operation;
+  }
+  if (operation == NSDragOperationMove) {
+    [[NSCursor arrowCursor] set];
+  }
+  else if (operation & NSDragOperationLink) {
+    [[NSCursor dragLinkCursor] set];
+  }
+  else {
+    [[NSCursor dragCopyCursor] set];
+  }
+  return GWDragAnswer(operation, [info draggingSourceOperationMask]);
+}
+
+- (void)highlightItem:(GWItem *)item
+{
+  if ([(id)_layout respondsToSelector:@selector(setDropTargetItem:)]) {
+    [_layout setDropTargetItem:item];
+  }
+  Highlighting = item != nil ? self : nil;
+}
+
+- (void)dragLeft
+{
+  [self highlightItem:nil];
+}
+
 - (NSDragOperation)operationForDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
 {
   /* Spring-loading hears every update (T-034, S-CORE-093). */
   [self noteDragOver:info atPoint:point];
-  return [self operationOfDrag:info atPoint:point];
+  NSString *destination = [self destinationAtPoint:point];
+  NSDragOperation operation = [self dropOperationForDrag:info onto:destination];
+  BOOL onFolder = ![destination isEqualToString:[_owner collectionFolderPath]];
+  [self highlightItem:onFolder && operation != NSDragOperationNone ? [_layout itemAtPoint:point]
+                                                                   : nil];
+  return [self answer:operation forDrag:info];
 }
 
-- (NSDragOperation)operationOfDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
+- (NSDragOperation)operationForDrag:(id<NSDraggingInfo>)info ontoFolder:(NSString *)folder
 {
-  if (DraggedLink([info draggingPasteboard]) != nil) {
-    /* A link becomes a location file: a copy whatever the keys (S-CORE-088). */
-    return GWPathIsWritable([self destinationAtPoint:point]) && ![self refusesDrops]
-               ? NSDragOperationCopy
-               : NSDragOperationNone;
-  }
-  NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
-  return [self operationForPaths:paths
-                 ontoDestination:[self destinationAtPoint:point]
-                       modifiers:[[NSApp currentEvent] modifierFlags]
-                          mounts:GWMountsOfDragSession([info draggingSequenceNumber])];
+  return [self answer:[self dropOperationForDrag:info onto:folder] forDrag:info];
 }
 
 - (BOOL)performDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
 {
   /* This window stays, the others opened for the drag close (T-034, S-CORE-096). */
   [[GWSpringLoader sharedLoader] dropInCollection:self];
+  [self highlightItem:nil];
   NSString *destination = [self destinationAtPoint:point];
+  BOOL onBackground = [destination isEqualToString:[_owner collectionFolderPath]];
+  return [self performDrag:info
+                      onto:destination
+                   atPoint:onBackground ? [NSValue valueWithPoint:point] : nil];
+}
+
+- (BOOL)performDrag:(id<NSDraggingInfo>)info ontoFolder:(NSString *)folder
+{
+  [[GWSpringLoader sharedLoader] dropInCollection:self];
+  return [self performDrag:info onto:folder atPoint:nil];
+}
+
+/* Runs the drop of info onto destination; point is where new icons land,
+ * nil for a folder that is not the window's own. */
+- (BOOL)performDrag:(id<NSDraggingInfo>)info onto:(NSString *)destination atPoint:(NSValue *)point
+{
   NSString *link = DraggedLink([info draggingPasteboard]);
   if (link != nil) {
-    BOOL onFolder = ![destination isEqualToString:[_owner collectionFolderPath]];
-    return [self dropLink:link
-          ontoDestination:destination
-                  atPoint:onFolder ? nil : [NSValue valueWithPoint:point]
-                    error:NULL];
+    return !DragCancelled && [self dropLink:link
+                                 ontoDestination:destination
+                                         atPoint:point
+                                           error:NULL];
   }
   NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
-  BOOL onBackground = [destination isEqualToString:[_owner collectionFolderPath]];
   /* Not as an update: that would start the rest time again, and the folder
    * dropped on would spring open after the drop. */
-  NSDragOperation operation = [self operationOfDrag:info atPoint:point];
+  NSDragOperation operation = [self dropOperationForDrag:info onto:destination];
   if (operation == NSDragOperationNone || [paths count] == 0) {
     return NO;
   }
@@ -1006,16 +1212,14 @@ static NSString *DraggedLink(NSPasteboard *board)
    * its disk after the erase question; with Option it is copied. */
   if ([self writeImagePaths:paths
             ontoDestination:destination
-                  modifiers:[[NSApp currentEvent] modifierFlags]]) {
+                  modifiers:[self modifiersOfDrag:info]]) {
     return YES;
   }
+  _dropOffsets = [info draggingSource] != nil ? DragOffsets : nil;
   /* The drop runs once the drag has ended, so the drag picture is gone
    * before any question the drop raises (T-034, S-CORE-085). */
   [self performSelector:@selector(runDrop:)
-             withObject:@[
-               paths, destination, @(operation),
-               onBackground ? [NSValue valueWithPoint:point] : [NSNull null]
-             ]
+             withObject:@[ paths, destination, @(operation), point ?: (id)[NSNull null] ]
              afterDelay:0];
   return YES;
 }
@@ -1028,6 +1232,7 @@ static NSString *DraggedLink(NSPasteboard *board)
             operation:[[drop objectAtIndex:2] unsignedIntegerValue]
               atPoint:point == [NSNull null] ? nil : point
                 error:NULL];
+  _dropOffsets = nil;
 }
 
 @end

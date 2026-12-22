@@ -66,6 +66,24 @@ int main(void)
        "another drag looks again")
   END_SET("S-CORE-088 the motions of one drag do not look at the disks again")
 
+  START_SET("S-CORE-088 a drag of our own tells the keys by the offer the toolkit narrowed")
+  NSDragOperation all =
+      NSDragOperationMove | NSDragOperationCopy | NSDragOperationLink | NSDragOperationGeneric;
+  PASS(GWDragModifiers(all, NO) == 0, "the whole offer: no key");
+  PASS(GWDragModifiers(NSDragOperationCopy, NO) == NSAlternateKeyMask, "Copy alone: Option");
+  PASS(GWDragModifiers(NSDragOperationCopy, YES) == (NSAlternateKeyMask | NSCommandKeyMask),
+       "Copy with Command down: Command and Option");
+  PASS(GWDragModifiers(NSDragOperationGeneric, YES) == NSCommandKeyMask, "Generic: Command");
+  PASS(GWDragModifiers(NSDragOperationLink, NO) == NSControlKeyMask, "Link: Control");
+  PASS(GWDragAnswer(NSDragOperationCopy, NSDragOperationCopy) == NSDragOperationCopy,
+       "an operation the offer names is answered as it is");
+  PASS(GWDragAnswer(NSDragOperationMove, NSDragOperationLink) == NSDragOperationLink,
+       "a Control move is answered with what the offer shares, so it is dropped");
+  PASS(GWDragAnswer(NSDragOperationLink, NSDragOperationGeneric) == NSDragOperationGeneric,
+       "a Command link likewise");
+  PASS(GWDragAnswer(NSDragOperationNone, all) == NSDragOperationNone, "a refusal stays one");
+  END_SET("S-CORE-088 a drag of our own tells the keys by the offer the toolkit narrowed")
+
   [fm removeItemAtPath:root error:NULL];
   [pool release];
   return 0;

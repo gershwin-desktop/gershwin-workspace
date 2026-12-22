@@ -218,6 +218,10 @@ typedef struct {
  * the right Alt key, or the key that stands in for it when that one is on
  * no key.  NO whenever it cannot tell. */
 - (BOOL)optionKeyIsDown;
+/* S-PLAT-403: the same for Command (the keys the toolkit's settings name,
+ * else the left Alt) and for Escape, which a drag session never delivers. */
+- (BOOL)commandKeyIsDown;
+- (BOOL)escapeKeyIsDown;
 /* S-PLAT-401: whether the pointer is over a window that a process other
  * than pid owns.  ownWindows are this process's pointer-transparent
  * windows, skipped by hand.  NO whenever it cannot tell. */

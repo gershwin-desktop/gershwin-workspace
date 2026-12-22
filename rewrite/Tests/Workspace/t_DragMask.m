@@ -20,7 +20,10 @@ int main(void)
   if (!StartApplicationServer()) {
     SKIP("no Xvfb could start")
   }
-  NSDragOperation all = NSDragOperationMove | NSDragOperationCopy | NSDragOperationLink;
+  /* Generic is what the toolkit leaves of the offer while Command is held;
+   * without it a Command drag is refused. */
+  NSDragOperation all =
+      NSDragOperationMove | NSDragOperationCopy | NSDragOperationLink | NSDragOperationGeneric;
   GWIconLayout *icons =
       [[[GWIconLayout alloc] initWithFrame:NSMakeRect(0, 0, 400, 400)] autorelease];
   GWListLayout *list =

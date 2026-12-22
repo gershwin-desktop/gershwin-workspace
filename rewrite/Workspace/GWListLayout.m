@@ -1079,7 +1079,8 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
 
 - (NSDragOperation)draggingSourceOperationMaskForLocal:(BOOL)local
 {
-  return NSDragOperationMove | NSDragOperationCopy | NSDragOperationLink;
+  /* Generic is what the toolkit leaves of the offer while Command is held. */
+  return NSDragOperationMove | NSDragOperationCopy | NSDragOperationLink | NSDragOperationGeneric;
 }
 
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info

@@ -304,6 +304,7 @@ static int CompareIndexes(const void *a, const void *b)
   BOOL _pressOnItem;
   BOOL _dragStarted;
   NSPoint _dragOrigin;
+  GWItem *_dropTarget;
 }
 
 @synthesize collection = _collection;
@@ -936,7 +937,8 @@ static int CompareIndexes(const void *a, const void *b)
     if ([_flyingPaths containsObject:item.path]) {
       continue;
     }
-    BOOL selected = [_collection isSelected:item];
+    /* The folder a drag would drop into looks selected (S-CORE-116). */
+    BOOL selected = [_collection isSelected:item] || item == _dropTarget;
     /* A cut item is drawn dimmed (S-CORE-031). */
     CGFloat fraction = item.cut ? 0.4 : 1.0;
     NSRect icon = _geometry[indexes[n]].icon;
@@ -1078,7 +1080,8 @@ static int CompareIndexes(const void *a, const void *b)
 
 - (NSDragOperation)draggingSourceOperationMaskForLocal:(BOOL)local
 {
-  return NSDragOperationMove | NSDragOperationCopy | NSDragOperationLink;
+  /* Generic is what the toolkit leaves of the offer while Command is held. */
+  return NSDragOperationMove | NSDragOperationCopy | NSDragOperationLink | NSDragOperationGeneric;
 }
 
 /* A drag of icons onto the background of their own window moves them
@@ -1094,8 +1097,7 @@ static int CompareIndexes(const void *a, const void *b)
 {
   NSPoint point = [self convertPoint:[info draggingLocation] fromView:nil];
   if ([self isMoveInside:info point:point]) {
-    [_collection noteDragOver:info atPoint:point];
-    return NSDragOperationMove;
+    return [_collection operationForMoveInside:info atPoint:point];
   }
   return [_collection operationForDrag:info atPoint:point];
 }
@@ -1103,6 +1105,19 @@ static int CompareIndexes(const void *a, const void *b)
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info
 {
   return [self draggingUpdated:info];
+}
+
+- (void)draggingExited:(id<NSDraggingInfo>)info
+{
+  [self setDropTargetItem:nil];
+}
+
+- (void)setDropTargetItem:(GWItem *)item
+{
+  if (item != _dropTarget) {
+    _dropTarget = item;
+    [self setNeedsDisplay:YES];
+  }
 }
 
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)info
