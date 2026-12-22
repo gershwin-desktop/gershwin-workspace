@@ -1020,7 +1020,9 @@ is persisted; everything else is shared.
   selected", followed by ", X available" when the disk reports free space and
   nothing when it does not.  Visibility is global ("Show Status Bar").  It
   tracks the folder: items that appear or vanish without a selection change
-  update the count.  With the toolbar hidden the text moves under the title
+  update the count.  The free space is read off the main thread once the
+  folder is shown, so selecting never waits for a slow disk (unit
+  `rewrite/Tests/Workspace/t_StatusBarText.m`).  With the toolbar hidden the text moves under the title
   bar (E13).  Cards: Q-C-0084, Q-C-0093.  Test: Viewers/t_Browsing.m
   (Q-C-0093); text format: unit `rewrite/Tests/Workspace/t_StatusBarText.m`.
 - **S-VIEW-316** The three bar flags in a folder's `bwsp` are a snapshot of

@@ -45,6 +45,30 @@ int main(void)
        "and the count stands alone, without a dangling comma");
   END_SET("Q-C-0084 S-VIEW-315 the status line and the free space")
 
+  START_SET("S-VIEW-315 a selection never waits for the disk")
+  NSString *gone = [folder stringByAppendingPathComponent:@"gw-status-gone"];
+  [[NSFileManager defaultManager] createDirectoryAtPath:gone
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  GWStatusBar *bar = [[GWStatusBar alloc] initWithFrame:NSMakeRect(0, 0, 300, 20)];
+  [bar showCount:3 selected:0 folder:gone];
+  PASS([[bar text] hasPrefix:@"3 item"] &&
+           [[bar text] rangeOfString:@"available"].location == NSNotFound,
+       "a new folder shows its count at once, without waiting for its disk");
+  NSDate *until = [NSDate dateWithTimeIntervalSinceNow:5.0];
+  while (![[bar text] hasSuffix:@" available"] && [until timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  }
+  PASS([[bar text] hasSuffix:@" available"], "and the room left once the disk has answered");
+  [[NSFileManager defaultManager] removeItemAtPath:gone error:NULL];
+  [bar showCount:3 selected:2 folder:gone];
+  PASS([[bar text] hasPrefix:@"2 of 3 selected"] && [[bar text] hasSuffix:@" available"],
+       "the room known from before is shown at once");
+  [bar release];
+  END_SET("S-VIEW-315 a selection never waits for the disk")
+
   [pool release];
   return 0;
 }

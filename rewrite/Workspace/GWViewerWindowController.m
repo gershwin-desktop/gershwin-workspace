@@ -518,9 +518,7 @@ static BOOL GlobalFlag(NSString *key)
 - (void)updateChrome
 {
   NSArray *selected = [_collection selectedItems];
-  [_statusBar setText:[GWStatusBar textForCount:[_collection.items count]
-                                       selected:[selected count]
-                                         folder:_path]];
+  [_statusBar showCount:[_collection.items count] selected:[selected count] folder:_path];
   [_pathBar setPath:_path selectedItem:[selected count] == 1 ? [selected firstObject] : nil];
   if ([self showsTrashFolder]) {
     [_trashHeader setEmptyEnabled:[[GWOperations sharedOperations] trashHasItems]];

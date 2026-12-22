@@ -63,6 +63,10 @@ extern NSString *const GWToolbarBackForwardLabel;
 + (NSString *)textForCount:(NSUInteger)count
                   selected:(NSUInteger)selected
                     folder:(NSString *)folder;
+/* Shows that line.  Only a folder not shown before is asked for its room
+ * on the calling thread; later calls show what is known and ask again off
+ * the main thread, so a selection never waits for a slow disk. */
+- (void)showCount:(NSUInteger)count selected:(NSUInteger)selected folder:(NSString *)folder;
 @end
 
 /* The bar over the Trash's items: its name and the Empty button, which the

@@ -421,21 +421,76 @@ NSArray *GWToolbarAllowedIdentifiers(void)
 
 #pragma mark - Status bar
 
-@implementation GWStatusBar
+static NSNumber *FreeSizeOfFolder(NSString *folder)
+{
+  return [[[NSFileManager defaultManager] attributesOfFileSystemForPath:folder error:NULL]
+      objectForKey:NSFileSystemFreeSize];
+}
 
-+ (NSString *)textForCount:(NSUInteger)count selected:(NSUInteger)selected folder:(NSString *)folder
+static NSString *StatusText(NSUInteger count, NSUInteger selected, NSNumber *free)
 {
   NSString *text = selected > 0
                        ? [NSString stringWithFormat:@"%lu of %lu selected", (unsigned long)selected,
                                                     (unsigned long)count]
                        : GWItemCountText(count);
-  NSNumber *free = [[[NSFileManager defaultManager] attributesOfFileSystemForPath:folder error:NULL]
-      objectForKey:NSFileSystemFreeSize];
   if (free != nil) {
     text =
         [text stringByAppendingFormat:@", %@ available", GWSizeText([free unsignedLongLongValue])];
   }
   return text;
+}
+
+@implementation GWStatusBar {
+  NSString *_folder;
+  NSNumber *_free;
+  NSUInteger _count;
+  NSUInteger _selected;
+  BOOL _reading;
+}
+
++ (NSString *)textForCount:(NSUInteger)count selected:(NSUInteger)selected folder:(NSString *)folder
+{
+  return StatusText(count, selected, FreeSizeOfFolder(folder));
+}
+
+- (void)showCount:(NSUInteger)count selected:(NSUInteger)selected folder:(NSString *)folder
+{
+  _count = count;
+  _selected = selected;
+  /* Free space is read off the main thread, so a disk that stops answering
+   * leaves the window usable; another folder shows none until it is read. */
+  if (![folder isEqualToString:_folder]) {
+    _folder = [folder copy];
+    _free = nil;
+  }
+  if (!_reading) {
+    _reading = YES;
+    [NSThread detachNewThreadSelector:@selector(readFreeSize:) toTarget:self withObject:_folder];
+  }
+  [self setText:StatusText(_count, _selected, _free)];
+}
+
+- (void)readFreeSize:(NSString *)folder
+{
+  @autoreleasepool {
+    [self performSelectorOnMainThread:@selector(freeSizeRead:)
+                           withObject:@[ folder, FreeSizeOfFolder(folder) ?: [NSNull null] ]
+                        waitUntilDone:NO];
+  }
+}
+
+- (void)freeSizeRead:(NSArray *)result
+{
+  _reading = NO;
+  if (![[result objectAtIndex:0] isEqualToString:_folder]) {
+    /* The window moved on to another folder while this one was read. */
+    _reading = YES;
+    [NSThread detachNewThreadSelector:@selector(readFreeSize:) toTarget:self withObject:_folder];
+    return;
+  }
+  id free = [result objectAtIndex:1];
+  _free = free == [NSNull null] ? nil : free;
+  [self setText:StatusText(_count, _selected, _free)];
 }
 
 - (void)setText:(NSString *)text
