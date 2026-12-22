@@ -284,6 +284,11 @@ static BOOL IsPlainFolder(NSString *path)
   /* The open stack and the tile it belongs to (S-DOCK-045). */
   GWDockStack *_stack;
   GWDockTile *_stackTile;
+  /* A file drag is over the Dock: it stays at rest, and where applications
+   * or folders would be kept a tile's room opens (S-DOCK-039). */
+  BOOL _fileDragOver;
+  NSUInteger _gapIndex;
+  BOOL _gapBeforeDivider;
   /* A file drag resting on a tile (S-DOCK-043). */
   GWDockTile *_springTile;
   GWDockTile *_flashTile;
@@ -332,6 +337,7 @@ static BOOL IsPlainFolder(NSString *path)
   _restFrames = [NSMutableArray array];
   _frames = [NSMutableArray array];
   _edge = GWScreenEdgeBottom;
+  _gapIndex = NSNotFound;
   double scale = [[GWSettings sharedSettings] scaleFactor];
   _monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer]
                                                  scale:scale > 0 ? scale : 1.0];
@@ -1410,7 +1416,10 @@ static BOOL IsPlainFolder(NSString *path)
   /* A tile growing in takes part of its place, so the others slide apart
    * (S-DOCK-044). */
   CGFloat grown[count];
-  CGFloat total = DividerLength;
+  /* The room a dragged file would take; the rest layout, which decides
+   * places, never has it. */
+  NSUInteger gap = frames == _frames ? _gapIndex : NSNotFound;
+  CGFloat total = DividerLength + (gap != NSNotFound ? rest : 0);
   for (NSUInteger i = 0; i < count; i++) {
     grown[i] = [self growthOf:[_tiles objectAtIndex:i]];
     total += rest * grown[i];
@@ -1419,7 +1428,7 @@ static BOOL IsPlainFolder(NSString *path)
   CGFloat starts[count], centres[count], lengths[count];
   CGFloat next = barStart;
   for (NSUInteger i = 0; i < count; i++) {
-    starts[i] = next + (i == divider ? DividerLength : 0);
+    starts[i] = next + (i == divider ? DividerLength : 0) + (i == gap ? rest : 0);
     next = starts[i] + rest * grown[i];
     centres[i] = starts[i] + rest * grown[i] / 2;
   }
@@ -1442,7 +1451,7 @@ static BOOL IsPlainFolder(NSString *path)
     }
   }
   CGFloat start = barStart - GWDockGrowthBefore(starts, lengths, count, rest, pointer);
-  CGFloat span = DividerLength;
+  CGFloat span = DividerLength + (gap != NSNotFound ? rest : 0);
   for (NSUInteger i = 0; i < count; i++) {
     span += lengths[i];
   }
@@ -1450,11 +1459,17 @@ static BOOL IsPlainFolder(NSString *path)
   [frames removeAllObjects];
   CGFloat along = start;
   for (NSUInteger i = 0; i < count; i++) {
+    if (i == gap && _gapBeforeDivider) {
+      along += rest;
+    }
     if (i == divider) {
       if (frames == _restFrames) {
         _dividerAlong = along;
       }
       along += DividerLength;
+    }
+    if (i == gap && !_gapBeforeDivider) {
+      along += rest;
     }
     [frames addObject:[NSValue valueWithRect:[self rectAlong:along length:lengths[i]]]];
     along += lengths[i];
@@ -1692,10 +1707,11 @@ static BOOL IsPlainFolder(NSString *path)
   _lastPointer = pointer;
   _lastRead = now;
   BOOL over = NSPointInRect(pointer, bar);
-  CGFloat target = over ? 1 : 0;
+  /* Tiles keep still under anything being dragged, so it can be aimed. */
+  CGFloat target = over && !_dragging && !_fileDragOver ? 1 : 0;
   CGFloat along = [self alongOfPoint:pointer];
-  BOOL moved = over && fabs(along - _pointerAlong) >= 0.5;
-  if (over) {
+  BOOL moved = target > 0 && fabs(along - _pointerAlong) >= 0.5;
+  if (target > 0) {
     _pointerAlong = along;
   }
   CGFloat step = elapsed / EaseTime;
@@ -2882,8 +2898,22 @@ static BOOL IsPlainFolder(NSString *path)
   }
 }
 
+- (void)openGapAt:(NSUInteger)index beforeDivider:(BOOL)before
+{
+  if (index == _gapIndex && (index == NSNotFound || before == _gapBeforeDivider)) {
+    return;
+  }
+  _gapIndex = index;
+  _gapBeforeDivider = before;
+  [self computeFramesInto:_frames progress:_progress];
+  [_view setNeedsDisplay:YES];
+  [self touch];
+}
+
 - (void)dragEnded
 {
+  _fileDragOver = NO;
+  [self openGapAt:NSNotFound beforeDivider:NO];
   [self showEjectOnTrash:NO];
   [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(spring) object:nil];
   [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(springOpen) object:nil];
@@ -2968,6 +2998,18 @@ static BOOL IsKeepable(NSString *path)
   return IsApplicationPath(path) || IsPlainFolder(path);
 }
 
+/* Where a tile kept by a drop at along would go: the first place in its
+ * section whose resting middle lies further on. */
+- (NSUInteger)insertionIndexForApplication:(BOOL)application atAlong:(CGFloat)along
+{
+  NSUInteger first = application ? 1 : [self applicationSectionEnd];
+  NSUInteger end = application ? [self applicationSectionEnd] : [self folderSectionEnd];
+  NSUInteger place = first;
+  while (place < end && [self restAlongOfTileAtIndex:place] < along) {
+    place++;
+  }
+  return place;
+}
 /* A drag from a window offers to move, copy or link, never to delete, and a
  * drop answered with what was not offered never arrives: the Trash and an
  * eject answer with a move then. */
@@ -2981,8 +3023,22 @@ static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
 - (NSDragOperation)dropOperation:(id<NSDraggingInfo>)info
 {
   [self hideLabel];
+  _fileDragOver = YES;
   NSArray *paths = [self draggedPaths:info];
   GWDockTile *tile = [self tileForDrop:info];
+  NSUInteger gap = NSNotFound;
+  BOOL application = NO;
+  if (tile == nil && [self allPaths:paths pass:IsKeepable]) {
+    NSPoint point = [_view convertPoint:[info draggingLocation] fromView:nil];
+    application = IsApplicationPath([paths firstObject]);
+    gap = [self insertionIndexForApplication:application atAlong:[self alongOfPoint:point]];
+  }
+  else if ((tile.kind == GWDockTileWorkspace || tile.kind == GWDockTileApplication) &&
+           [self allPaths:paths pass:IsApplicationPath]) {
+    application = YES;
+    gap = [_tiles indexOfObjectIdenticalTo:tile] + 1;
+  }
+  [self openGapAt:gap beforeDivider:application];
   [self showEjectOnTrash:[paths count] > 0 &&
                          GWPathsAreAllMountPoints(
                              paths, GWMountsOfDragSession([info draggingSequenceNumber]))];

@@ -932,6 +932,28 @@ int main(void)
        "a folder between icons would be kept");
   PASS(OperationFor(dock, @[ note ], gap) == NSDragOperationNone,
        "a file between icons is never kept");
+  {
+    NSUInteger last = [Tiles(dock) count] - 1;
+    NSRect (^frameAt)(NSUInteger) = ^NSRect(NSUInteger index) {
+      return [[[dock valueForKey:@"_frames"] objectAtIndex:index] rectValue];
+    };
+    NSRect rest = frameAt(last);
+    /* Along the bar, whichever edge it is on. */
+    CGFloat apart =
+        fabs(NSMinX(rest) - NSMinX(frameAt(0))) + fabs(NSMinY(rest) - NSMinY(frameAt(0)));
+    FakeDrag *drag = [[[FakeDrag alloc] init] autorelease];
+    drag.board = [[[FakePasteboard alloc] init] autorelease];
+    drag.board.paths = @[ more ];
+    drag.location = [[dock valueForKey:@"_view"] convertPoint:gap toView:nil];
+    [dock dropOperation:(id<NSDraggingInfo>)drag];
+    NSRect open = frameAt(last);
+    CGFloat opened =
+        fabs(NSMinX(open) - NSMinX(frameAt(0))) + fabs(NSMinY(open) - NSMinY(frameAt(0)));
+    PASS(opened == apart + NSWidth(rest) && NSWidth(open) == NSWidth(rest),
+         "while a folder is held between icons a tile's room opens for it (%g, %g)", apart, opened);
+    [dock dragEnded];
+    PASS(NSEqualRects(frameAt(last), rest), "and closes when the drag is gone");
+  }
   PASS(OperationFor(dock, @[ more, note ], gap) == NSDragOperationNone, "nor folders with a file");
   PASS(OperationFor(dock, @[ more ], CentreOf(dock, TileNamed(dock, @"Docs"))) ==
            NSDragOperationMove,
@@ -1015,6 +1037,24 @@ int main(void)
   NSPoint overAlpha = CentreOf(dock, alphaTile);
   PASS(OperationFor(dock, @[ gamma ], overAlpha) == NSDragOperationCopy,
        "an application is taken by an application tile, to be kept");
+  {
+    NSUInteger next = [Tiles(dock) indexOfObjectIdenticalTo:TileNamed(dock, @"Alpha")] + 1;
+    NSRect (^frameAt)(NSUInteger) = ^NSRect(NSUInteger index) {
+      return [[[dock valueForKey:@"_frames"] objectAtIndex:index] rectValue];
+    };
+    CGFloat apart = fabs(NSMinX(frameAt(next)) - NSMinX(frameAt(next - 1))) +
+                    fabs(NSMinY(frameAt(next)) - NSMinY(frameAt(next - 1)));
+    FakeDrag *drag = [[[FakeDrag alloc] init] autorelease];
+    drag.board = [[[FakePasteboard alloc] init] autorelease];
+    drag.board.paths = @[ gamma ];
+    drag.location = [[dock valueForKey:@"_view"] convertPoint:overAlpha toView:nil];
+    [dock dropOperation:(id<NSDraggingInfo>)drag];
+    CGFloat opened = fabs(NSMinX(frameAt(next)) - NSMinX(frameAt(next - 1))) +
+                     fabs(NSMinY(frameAt(next)) - NSMinY(frameAt(next - 1)));
+    PASS(opened > apart, "a tile's room opens after it while the application is held (%g, %g)",
+         apart, opened);
+    [dock dragEnded];
+  }
   PASS(OperationFor(dock, @[ gamma, note ], overAlpha) == NSDragOperationNone,
        "an application with a file is not");
   PASS(OperationFor(dock, @[ docs ], overAlpha) == NSDragOperationNone, "a folder is refused");
@@ -1041,8 +1081,8 @@ int main(void)
   START_SET("S-DOCK-044 Q-B-0170 a new tile grows in")
   dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
   [dock showDock];
-  NSRect windowBefore = [dock windowFrame];
   [dock keepPaths:@[ gamma ] atAlong:5000];
+  NSRect windowBefore = [dock windowFrame];
   GWDockTile *grower = TileNamed(dock, @"Gamma");
   NSMapTable *growing = [dock valueForKey:@"_growing"];
   PASS([growing objectForKey:grower] != nil, "a tile added to a shown Dock grows in");

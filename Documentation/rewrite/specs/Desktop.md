@@ -911,6 +911,8 @@ not a separate process.
   Workspace and Trash tiles cannot be dragged.  Cards: Q-B-0143, Q-B-0197.
   Test: Shell/t_Dock.m (drag the first kept application behind the last; the
   order is on disk right after the drag).
+  The Dock does not magnify while a tile or files are dragged over it, so
+  that they can be aimed.  Test: Shell/t_Dock.m, Shell/t_DockDrop.m.
 - **S-DOCK-037** An item never leaves the Dock by being dragged.  Wherever
   the drag ends (on the Dock, on the desktop, on the Trash, on a window, on
   nothing, however far out) the tile stays where the Dock has it; "Remove
@@ -932,6 +934,9 @@ not a separate process.
   the place it is dropped.  The middle of a folder tile takes the items into
   that folder (S-DOCK-041) and the middle of the Trash discards them
   (S-DOCK-040); between icons nothing opens.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
+  While the drag is held there, and while applications are held over an
+  application tile (they will be kept after it), a tile's room is open at the
+  landing place.  Test: Shell/t_DockDrop.m.
 - **S-DOCK-040** The Trash tile takes dropped items: they are recycled by the
   same operation as "Move to Trash" but without the flight animation (the
   dragged icons were already carried there).  The Trash refuses items that
