@@ -232,13 +232,15 @@ jobs:
         # (it has its own application and framework names): parity means
         # every check passes here (PLAN section 8, P8).
         run: |
+          pacman -S --noconfirm gdb
+          apt-get -y install gdb
           . /System/Library/Makefiles/GNUstep.sh
           make -C gershwin-workspace/rewrite install
           mkdir -p "$GITHUB_WORKSPACE/contract-logs-next"
           chmod a+rwx "$GITHUB_WORKSPACE/contract-logs-next"
           display=$(sh gershwin-workspace/Tests/ci-contract-xorg.sh "$GITHUB_WORKSPACE/contract-logs-next")
           runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs-next" \
-            CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext CONTRACT_APP=new \
+            CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext CONTRACT_APP=new CONTRACT_GDB=1 \
             CONTRACT_DISPLAY="$display" sh gershwin-workspace/Tests/run-contract.sh
 
       - name: Multi-monitor check of the rewrite
@@ -382,7 +384,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/contract-logs-next"
           chmod a+rwx "$GITHUB_WORKSPACE/contract-logs-next"
           runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs-next" \
-            CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext CONTRACT_APP=new \
+            CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext CONTRACT_APP=new CONTRACT_GDB=1 \
             sh gershwin-workspace/Tests/run-contract.sh
 
       - name: Multi-monitor check of the rewrite
