@@ -317,7 +317,9 @@ history.
   "Moving "x" to "y"", "Moving "x" to the Trash", "Duplicating "x"", "Linking
   "x" into "y"", "Making an alias of "x"", "Deleting "x"", "Emptying the
   Trash".  A one-item request that turns out to be a folder of many items
-  uses the counted form.  Otherwise: "Copying 12 of 340 items to
+  uses the counted form, counting the items inside the folder and not the
+  folder itself, as the old application does (a folder of 20000 files is
+  "of 20000 items").  Otherwise: "Copying 12 of 340 items to
   "Documents"" and the same pattern for the others ("Duplicating 3 of 9
   items", "Emptying the Trash: 5 of 20 items").  The count names the item
   being worked on, so the first item shows "1 of 3", never "0 of 3" and
@@ -1036,7 +1038,7 @@ the user browses on.
   kind, "Folder: 1", sorted; links count as "symbolic link"), the Label pop-up and, where locking is
   supported, Locked ("Yes", "No", "Mixed").  The counting runs in the
   background: Size and the Label pop-up show "Calculating..." and the pop-up
-  is disabled until the walk is done.  Cards: Q-A-0080.  Test: unit `rewrite/Tests/Workspace/t_InfoSummary.m` (kinds, Locked row).
+  is disabled until the walk is done.  Cards: Q-A-0080.  Test: unit `rewrite/Tests/Workspace/t_InfoSummary.m` (the icon, kinds, Locked row).
 - **S-INSP-402** Choosing a label applies it to every item through the one
   labelling writer; items that fail are counted and one alert says "The
   label could not be set on N items."  The pop-up shows the label the items

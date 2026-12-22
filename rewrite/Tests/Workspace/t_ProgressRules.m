@@ -63,9 +63,16 @@ int main(void)
              @"Deleting " Q("x"), "delete")
   PASS_EQUAL(GWProgressTitle(GWOperationKindEmptyTrash, one, nil, run, Counters(0, 1)),
              @"Emptying the Trash", "Empty Trash")
-  PASS_EQUAL(GWProgressTitle(GWOperationKindCopy, one, @"/d/y", run, Counters(3, 340)),
+  /* The totals count the folder itself and its 340 entries; the title
+   * counts what is inside it, as the old application does (a folder of
+   * 20000 files is "of 20000 items"); the folder is done last. */
+  PASS_EQUAL(GWProgressTitle(GWOperationKindCopy, one, @"/d/y", run, Counters(3, 341)),
              @"Copying 4 of 340 items to " Q("y"),
-             "a one-item request that is a folder of many uses the counted form")
+             "a one-item request that is a folder of many counts the items inside it")
+  PASS_EQUAL(GWProgressTitle(GWOperationKindCopy, one, @"/d/y", run, Counters(0, 341)),
+             @"Copying 1 of 340 items to " Q("y"), "it starts at 1")
+  PASS_EQUAL(GWProgressTitle(GWOperationKindCopy, one, @"/d/y", run, Counters(341, 341)),
+             @"Copying 340 of 340 items to " Q("y"), "and never passes the items inside")
   END_SET("S-OPS-205 titles of one item")
 
   START_SET("S-OPS-205 titles of several items")

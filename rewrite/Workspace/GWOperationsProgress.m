@@ -83,6 +83,11 @@ NSString *GWProgressTitle(GWOperationKind kind, NSArray *names, NSString *destin
         break;
     }
   }
+  /* One folder counts the items inside it, not itself, as the old
+   * application does: a folder of 20000 files is "of 20000 items". */
+  if ([names count] == 1 && total > 1) {
+    total -= 1;
+  }
   NSUInteger current = MAX((NSUInteger)1, MIN(done + 1, MAX(total, (NSUInteger)1)));
   NSUInteger all = MAX(total, current);
   switch (kind) {

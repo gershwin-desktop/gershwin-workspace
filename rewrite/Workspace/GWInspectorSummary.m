@@ -13,6 +13,16 @@ static const CGFloat WindowWidth = 360;
 static const CGFloat Margin = 12;
 static const CGFloat RowGap = 6;
 
+NSImage *GWSummaryPicture(NSArray *paths)
+{
+  /* Several items wear the theme's stack of documents, as in the old
+   * application; the toolkit has no picture of its own for many files. */
+  if ([paths count] > 1) {
+    return [NSImage imageNamed:NSImageNameMultipleDocuments];
+  }
+  return [[NSWorkspace sharedWorkspace] iconForFile:[paths firstObject]];
+}
+
 @implementation GWInspectorSummary {
   NSArray *_paths;
   NSArray *_infos; /* nil until the items have been read */
@@ -159,9 +169,7 @@ static const CGFloat RowGap = 6;
   NSView *content = [[self window] contentView];
   [content setSubviews:@[]];
   NSImageView *icon = [[NSImageView alloc] initWithFrame:NSMakeRect(24, 14, 48, 48)];
-  NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
-  /* Where the system has no picture for many items, the first one's. */
-  [icon setImage:[workspace iconForFiles:_paths] ?: [workspace iconForFile:[_paths firstObject]]];
+  [icon setImage:GWSummaryPicture(_paths)];
   [content addSubview:icon];
   NSTextField *count = GWInspectorLabel([NSFont boldSystemFontOfSize:13], NSLeftTextAlignment);
   [count setStringValue:[NSString stringWithFormat:@"%lu items", (unsigned long)[_paths count]]];

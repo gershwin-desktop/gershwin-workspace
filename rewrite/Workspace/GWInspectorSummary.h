@@ -8,6 +8,10 @@
 
 #import <AppKit/AppKit.h>
 
+/* The picture at the top (S-INSP-401): the multiple-selection picture for
+ * several items, the item's own for one. */
+NSImage *GWSummaryPicture(NSArray *paths);
+
 @interface GWInspectorSummary : NSWindowController <NSWindowDelegate>
 + (instancetype)sharedSummary;
 /* Shows the totals of paths, reusing the window. */

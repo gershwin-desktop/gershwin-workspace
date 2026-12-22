@@ -18,6 +18,7 @@ extern NSInteger ShimCommonLabel(id summary);
 extern NSArray *ShimKindLines(id summary);
 extern NSString *ShimLockText(id summary);
 extern void ShimChooseLabel(id summary, NSInteger tag);
+extern NSImage *GWSummaryPicture(NSArray *paths);
 
 /* An item with the facts the summary reads, set by the test. */
 @interface FakeInfo : GWItemInfo {
@@ -96,6 +97,13 @@ int main(void)
       @[ Fake(GWLabelRed, @"Document", NO, NO), Fake(GWLabelBlue, @"Document", NO, NO) ]);
   PASS(ShimCommonLabel(mixed) == -1, "the mixed state when they differ")
   END_SET("S-INSP-402 Q-A-0082 the label the items have in common")
+
+  START_SET("S-INSP-401 the multiple-selection icon")
+  NSImage *picture = GWSummaryPicture(@[ @"/a", @"/b" ]);
+  PASS(picture != nil && picture == [NSImage imageNamed:NSImageNameMultipleDocuments],
+       "several items show the theme's multiple-selection picture, not one document (%s)",
+       [[picture name] UTF8String]);
+  END_SET("S-INSP-401 the multiple-selection icon")
 
   START_SET("S-INSP-401 the kinds, one line each with its count, sorted")
   id kinds = ShimSummary(@[ @"/a", @"/b", @"/c" ], @[
