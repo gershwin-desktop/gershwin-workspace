@@ -109,8 +109,11 @@ for discovery: the window opens at once and fills as servers are found.
   application's own (in its per-user temporary folder), so it is an ordinary
   folder to every view: icons, list and columns all show it, and entries
   appear and go through the folder model as hosts come and go.  With no
-  discovery running it is simply empty, and it never blocks.  Cards:
-  Q-C-0116.  Test: Viewers/t_Browsing.m (Q-C-0116).
+  discovery running it is simply empty, and it never blocks.  The sidebar's
+  Network row (the `/Network` domain) is highlighted while a window shows
+  this folder, as the old application highlights it for its `/Network`.
+  Cards: Q-C-0116.  Test: Viewers/t_Browsing.m (Q-C-0116), unit
+  `rewrite/Tests/Workspace/t_SidebarHighlight.m` (the highlight).
 - **S-NET-102** An entry is named after the host (a slash in the name becomes
   a hyphen; not a colon, which GNUstep takes for a drive letter at the start
   of a name) and records the host's services as links.  An entry is rewritten

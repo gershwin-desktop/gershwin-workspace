@@ -10,6 +10,7 @@
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWSidebar.h"
 #import "Testing.h"
+#import <GWPlatform/GWNetwork.h>
 
 static NSString *const SavedPath = @"/tmp/gw-sidebar-highlight-test.savedSearch";
 
@@ -116,6 +117,18 @@ int main(void)
            fabs(GrayAt(rep, savedRow) - plainSaved) < 0.005,
        "with no path to highlight, as while results show, nothing is highlighted");
   END_SET("S-SRCH-005 Q-C-0117 saved searches and results highlight no place")
+
+  START_SET("S-NET-101 the Network window highlights the Network place")
+  NSString *network = [GWNetworkFolder defaultPath];
+  PASS(GWSidebarRowShows(@"/Network", network),
+       "the Network row stands for the folder Go > Network shows, as the old /Network did");
+  PASS(GWSidebarRowShows(@"/Network", @"/Network"), "and for /Network itself");
+  PASS(!GWSidebarRowShows(@"/Network", @"/System") && !GWSidebarRowShows(@"/System", network),
+       "no other row stands for either");
+  PASS(GWSidebarRowShows(NSHomeDirectory(), NSHomeDirectory()) &&
+           !GWSidebarRowShows(NSHomeDirectory(), nil),
+       "any other row stands for its own path only");
+  END_SET("S-NET-101 the Network window highlights the Network place")
   [pool release];
   return 0;
 }

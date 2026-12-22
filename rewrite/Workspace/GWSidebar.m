@@ -192,6 +192,14 @@ NSArray *GWSidebarSections(void)
   ];
 }
 
+BOOL GWSidebarRowShows(NSString *rowPath, NSString *shownPath)
+{
+  if ([rowPath isEqualToString:shownPath]) {
+    return YES;
+  }
+  return [rowPath isEqualToString:@"/Network"] && GWPathIsNetworkPlace(shownPath);
+}
+
 /* A small solid triangle in a flipped view: pointing down when open,
  * right when folded. */
 static void FillTriangle(NSRect box, BOOL open)
@@ -458,7 +466,7 @@ static NSMutableSet *FoldedSections(void)
     /* (T-036) Only places highlight; saved searches never do (S-SRCH-005). */
     NSString *path = [row objectForKey:@"path"];
     if (path != nil && [row objectForKey:@"saved"] == nil &&
-        ([path isEqualToString:_highlightedPath] || [path isEqualToString:_dropPath])) {
+        (GWSidebarRowShows(path, _highlightedPath) || [path isEqualToString:_dropPath])) {
       [[NSColor selectedControlColor] set];
       NSRectFill(box);
     }

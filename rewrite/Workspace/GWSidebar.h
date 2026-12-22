@@ -62,6 +62,11 @@ NSArray *GWSidebarVolumeRows(NSArray *volumes);
  * that holds path, the deepest; nil when path is on no such volume. */
 GWVolume *GWUserVolumeOfPath(NSString *path, NSArray *volumes);
 
+/* Whether the row of a place stands for the folder shown: its own path, and
+ * for the Network domain row also the folder Go > Network shows (S-NET-101),
+ * which takes the place the old /Network had. */
+BOOL GWSidebarRowShows(NSString *rowPath, NSString *shownPath);
+
 /* Places, then domains, volumes, network and searches (S-VIEW-312,
  * S-VIEW-345, S-SRCH-505). */
 @interface GWSidebar : NSView
