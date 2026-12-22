@@ -512,7 +512,8 @@ history.
 - **S-OPS-405** Delete Immediately (Command-Option-Delete) deletes the
   selected items without the Trash after the question of S-OPS-009.  It also
   applies to items inside the Trash.  It cannot be undone.  Cards: Q-A-0100.
-  Test: unit `rewrite/Tests/Core/t_Trash.m`.
+  Test: unit `rewrite/Tests/Core/t_Trash.m`; contract `Items/t_FileAlerts.m`
+  (Cancel keeps, Delete removes, for one item and for several).
 - **S-OPS-406** Empty Trash (Finder menu, Dock Trash menu) is enabled only
   when the Trash holds something the user can see (the store file and other
   reserved entries do not count).  It asks (S-OPS-009), then erases every

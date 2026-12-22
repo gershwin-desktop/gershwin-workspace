@@ -10,5 +10,5 @@ ADDITIONAL_INCLUDE_DIRS += -I..
 # Every test links the client; the store tests also link the store reader.
 ITEMS_TESTS = StoreLayout StoreCarry Alias FileOps FolderModel Search LookInside Gestures Rename
 # (T-036) Operations as an administrator.
-ITEMS_TESTS += Administrator
+ITEMS_TESTS += Administrator FileAlerts
 $(foreach t,$(ITEMS_TESTS),$(eval t_$(t)_OBJC_FILES += ../WTPClient.m))
