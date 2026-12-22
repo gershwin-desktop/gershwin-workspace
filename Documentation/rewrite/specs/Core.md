@@ -737,8 +737,10 @@ Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m`.
 **S-CORE-096** When the drop happens, the window it lands in stays open (including
 every level of a browsing window that moved down), and every window opened for the
 drag elsewhere closes.  If the drag ends without a drop (refused, dropped on another
-application, cancelled) all windows opened for it close.
-Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m`.
+application, cancelled) all windows opened for it close.  A drop ends the rest
+time too: the folder dropped on does not spring open afterwards.
+Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m`; contract
+`Shell/t_DesktopLook.m` (a drop on a desktop folder opens no window).
 
 **S-CORE-112** One rule decides a package: a folder whose name ends in a package
 extension (app, bundle, framework, plugin, service, prefpane), or that carries the

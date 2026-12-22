@@ -936,6 +936,11 @@ static NSString *DraggedLink(NSPasteboard *board)
 {
   /* Spring-loading hears every update (T-034, S-CORE-093). */
   [self noteDragOver:info atPoint:point];
+  return [self operationOfDrag:info atPoint:point];
+}
+
+- (NSDragOperation)operationOfDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
+{
   if (DraggedLink([info draggingPasteboard]) != nil) {
     /* A link becomes a location file: a copy whatever the keys (S-CORE-088). */
     return GWPathIsWritable([self destinationAtPoint:point]) && ![self refusesDrops]
@@ -964,7 +969,9 @@ static NSString *DraggedLink(NSPasteboard *board)
   }
   NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
   BOOL onBackground = [destination isEqualToString:[_owner collectionFolderPath]];
-  NSDragOperation operation = [self operationForDrag:info atPoint:point];
+  /* Not as an update: that would start the rest time again, and the folder
+   * dropped on would spring open after the drop. */
+  NSDragOperation operation = [self operationOfDrag:info atPoint:point];
   if (operation == NSDragOperationNone || [paths count] == 0) {
     return NO;
   }
