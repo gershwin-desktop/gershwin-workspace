@@ -85,6 +85,24 @@ int main(void)
     PASS(observer.reports == before + 1, "a gesture reports once, at its end")
     END_SET("gestures")
 
+    START_SET("S-CORE-058 Shift after Command-click keeps the rest")
+    [selection selectOnly:ids[0]];
+    [selection toggle:ids[5]];
+    [selection extendTo:ids[7]];
+    PASS_EQUAL([selection identities], (@[ ids[0], ids[5], ids[6], ids[7] ]),
+               "the range is added to what was selected apart from it")
+    [selection extendTo:ids[6]];
+    PASS_EQUAL([selection identities], (@[ ids[0], ids[5], ids[6] ]),
+               "a new range takes the place of the last one only")
+    [selection extendTo:ids[3]];
+    PASS_EQUAL([selection identities], (@[ ids[0], ids[3], ids[4], ids[5] ]),
+               "also on the other side of the anchor")
+    [selection moveCursorTo:ids[9]];
+    PASS([selection.cursor isEqual:ids[9]] && [[selection identities] count] == 4,
+         "the cursor moves alone")
+    [selection clear];
+    END_SET("S-CORE-058 Shift after Command-click keeps the rest")
+
     START_SET("order changes")
     [selection selectOnly:ids[3]];
     [selection extendTo:ids[5]];

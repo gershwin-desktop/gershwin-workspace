@@ -39,6 +39,8 @@
 - (void)selectOnly:(GWItemIdentity *)identity;
 - (void)toggle:(GWItemIdentity *)identity;
 - (void)extendTo:(GWItemIdentity *)identity;
+/* Moves the cursor without changing what is selected. */
+- (void)moveCursorTo:(GWItemIdentity *)identity;
 - (void)selectAll;
 - (void)clear;
 

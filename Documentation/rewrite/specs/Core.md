@@ -460,7 +460,7 @@ Cards: Q-A-0191.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
 anchor to the clicked item; a second Shift-click replaces the range added by the
 first and leaves every other selected item alone.  Shift-click in an icon view
 toggles the clicked item.
-Cards: Q-A-0191, Q-A-0189.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
+Cards: Q-A-0191, Q-A-0189.  Test: unit `rewrite/Tests/Core/t_Selection.m`, `Workspace/t_ItemCollection.m`; contract `Viewers/t_SelectionPointer.m`.
 
 **S-CORE-059** Control does not change the selection: a Control-click (or
 right-click) on an item acts through the menu only.  Option-click is a plain click.
@@ -522,13 +522,13 @@ Measured on the old application.
 Cards: Q-A-0191, Q-A-0193.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`, `t_ListColumnLayout.m`; contract `Keys/t_KeyRules.m`.
 
 **S-CORE-067** Shift plus an arrow extends the selection.  In an icon view it adds
-the item moved to; in a list it moves the end of a range anchored at the anchor
+the item moved to (onto an item already selected only the cursor moves there); in a list it moves the end of a range anchored at the anchor
 item, so moving back gives rows up again.  In a list Left and Right open and close
 folders whatever the modifiers: Right on a closed folder opens it and keeps the
 selection on it, Left on an open one closes it.  A plain Right on an open folder
 selects its first row and a plain Left on a row selects its folder; with Shift or
 Option the selection stays.  Left and Right on a file do nothing.
-Cards: Q-A-0191.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`, `t_ListColumnLayout.m`; contract `Keys/t_KeyRules.m`.
+Cards: Q-A-0191.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`, `t_ListColumnLayout.m`; contract `Keys/t_KeyRules.m`, `Viewers/t_SelectionPointer.m`.
 
 **S-CORE-068** Tab selects the next item and Shift-Tab the previous one in name
 order (the order views sort by name in), stopping at the ends.  Tab never leaves the

@@ -477,7 +477,11 @@ static __weak GWItemCollectionController *Highlighting;
     [_selection extendTo:target.identity];
   }
   else if (extend) {
-    if (![self isSelected:target]) {
+    /* Onto a selected icon only the cursor moves on (S-CORE-067). */
+    if ([self isSelected:target]) {
+      [_selection moveCursorTo:target.identity];
+    }
+    else {
       [_selection toggle:target.identity];
     }
   }

@@ -10,6 +10,7 @@
   NSArray *_ordered;        /* every identity, in model order */
   NSDictionary *_positions; /* identity -> NSNumber index: constant time lookup */
   NSMutableSet *_selected;
+  GWItemIdentity *_extent; /* where the last Shift range ended */
   NSInteger _gestureDepth;
   BOOL _dirty;
 }
@@ -105,6 +106,7 @@
   /* Positions mean nothing in a new order. */
   _anchor = nil;
   _cursor = nil;
+  _extent = nil;
   NSMutableSet *kept = [NSMutableSet setWithCapacity:[_selected count]];
   for (GWItemIdentity *identity in _selected) {
     if ([positions objectForKey:identity] != nil) {
@@ -122,6 +124,7 @@
     return;
   }
   _anchor = _cursor = identity;
+  _extent = nil;
   [self replaceSelectionWith:[NSSet setWithObject:identity]];
 }
 
@@ -138,6 +141,7 @@
     [_selected addObject:identity];
   }
   _anchor = _cursor = identity;
+  _extent = nil;
   _dirty = YES;
   [self reportIfSettled];
 }
@@ -160,10 +164,29 @@
   if (_anchor == nil) {
     _anchor = [_ordered objectAtIndex:(NSUInteger)start];
   }
-  NSInteger low = MIN(start, end), high = MAX(start, end);
-  NSRange range = NSMakeRange((NSUInteger)low, (NSUInteger)(high - low + 1));
-  _cursor = identity;
-  [self replaceSelectionWith:[NSSet setWithArray:[_ordered subarrayWithRange:range]]];
+  /* The new range takes the place of the last one from this anchor; what
+   * was selected apart from it stays (S-CORE-058). */
+  NSInteger last = [self positionOf:_extent];
+  NSMutableSet *selected = [_selected mutableCopy];
+  if (last >= 0) {
+    [selected minusSet:[self identitiesFrom:start to:last]];
+  }
+  [selected unionSet:[self identitiesFrom:start to:end]];
+  _cursor = _extent = identity;
+  [self replaceSelectionWith:selected];
+}
+
+- (NSSet *)identitiesFrom:(NSInteger)first to:(NSInteger)last
+{
+  NSRange range = NSMakeRange((NSUInteger)MIN(first, last), (NSUInteger)labs(last - first) + 1);
+  return [NSSet setWithArray:[_ordered subarrayWithRange:range]];
+}
+
+- (void)moveCursorTo:(GWItemIdentity *)identity
+{
+  if ([self positionOf:identity] >= 0) {
+    _cursor = identity;
+  }
 }
 
 - (void)selectAll
@@ -173,7 +196,7 @@
 
 - (void)clear
 {
-  _anchor = _cursor = nil;
+  _anchor = _cursor = _extent = nil;
   [self replaceSelectionWith:[NSSet set]];
 }
 
@@ -186,7 +209,7 @@
     }
   }
   /* Set from outside: the Shift range starts afresh (S-CORE-053). */
-  _anchor = _cursor = nil;
+  _anchor = _cursor = _extent = nil;
   [self replaceSelectionWith:known];
 }
 

@@ -329,6 +329,11 @@ int main(void)
   [collection handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey], NSShiftKeyMask)];
   PASS_EQUAL(Names([collection selectedItems]), (@[ @"b.txt", @"c.txt" ]),
              "an icon view adds the item moved to");
+  NSString *left = [NSString stringWithFormat:@"%C", (unichar)NSLeftArrowFunctionKey];
+  [collection handleKeyDown:KeyEvent(left, NSShiftKeyMask)];
+  [collection handleKeyDown:KeyEvent(left, NSShiftKeyMask)];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"a.txt", @"b.txt", @"c.txt" ]),
+             "onto a selected icon only the cursor moves, and on from there");
   [list pressAt:[listLayout pointInItemAtIndex:1] clickCount:1 modifiers:0];
   [list releaseAt:[listLayout pointInItemAtIndex:1]];
   [list handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey], NSShiftKeyMask)];
