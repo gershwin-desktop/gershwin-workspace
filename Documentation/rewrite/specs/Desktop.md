@@ -181,6 +181,11 @@ Dock and the menu bar.
   which GNUstep reads itself, so nothing is converted.  Cards: none (old
   application's A/B shots).  Test: unit
   `rewrite/Tests/Workspace/t_VolumePictures.m`.
+- **S-DESK-051** Close Window closes the window that has the keyboard: a panel
+  in front (Preferences, About, History, View Options, Get Info) goes and the
+  folder window behind it stays.  The modal Go to Folder dialog has no close
+  box, so Command-W leaves it and the window behind it as they are.  Test:
+  Keys/t_KeyCommands.m, unit `rewrite/Tests/Workspace/t_CloseTarget.m`.
 - **S-DESK-018** A volume's icon reads its label again when it is shown, so
   a rename made since is visible.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_Volumes.m` (a rename shows at once).
 

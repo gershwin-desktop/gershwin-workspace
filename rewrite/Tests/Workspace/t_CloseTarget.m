@@ -120,6 +120,13 @@ int main(void)
        "an icon without a rectangle is a fade");
   END_SET("S-VIEW-338 where a closing window shrinks to")
 
+  START_SET("S-DESK-051 which window Close Window closes")
+  PASS_EQUAL(GWCloseWindowTarget(@"panel", @"viewer"), @"panel",
+             "a key panel goes before the folder window");
+  PASS_EQUAL(GWCloseWindowTarget(nil, @"viewer"), @"viewer", "with no key window, the own one");
+  PASS(GWCloseWindowTarget(nil, nil) == nil, "and nothing when there is neither");
+  END_SET("S-DESK-051 which window Close Window closes")
+
   [pool drain];
   return 0;
 }

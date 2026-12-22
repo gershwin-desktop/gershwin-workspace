@@ -1776,7 +1776,7 @@ static NSString *StoreStamp(NSString *folder)
 
 - (void)closeViewerWindow:(id)sender
 {
-  [[self window] performClose:sender];
+  [GWCloseWindowTarget([NSApp keyWindow], [self window]) performClose:sender];
 }
 
 - (void)newFolder:(id)sender
@@ -2064,8 +2064,14 @@ static NSString *StoreStamp(NSString *folder)
 - (void)showViewOptions:(id)sender
 {
   GWViewOptionsPanel *panel = [GWViewOptionsPanel sharedPanel];
+  /* The same key puts it away again (S-PREF-300). */
+  if ([panel isVisible]) {
+    [panel close];
+    return;
+  }
   [panel followViewer:self];
-  [panel orderFront:sender];
+  /* Key, so that Close Window closes it and not this window. */
+  [panel makeKeyAndOrderFront:sender];
 }
 
 - (void)toggleViewerFullScreen:(id)sender

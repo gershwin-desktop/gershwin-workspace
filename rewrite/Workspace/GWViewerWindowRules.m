@@ -5,6 +5,11 @@
 
 #import "GWViewerWindowRules.h"
 
+id GWCloseWindowTarget(id keyWindow, id own)
+{
+  return keyWindow != nil ? keyWindow : own;
+}
+
 BOOL GWViewerOpensSpatial(NSInteger storedShowToolbar, BOOL defaultSpatial)
 {
   return storedShowToolbar < 0 ? defaultSpatial : storedShowToolbar == 0;

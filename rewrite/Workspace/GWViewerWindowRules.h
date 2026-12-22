@@ -18,6 +18,12 @@ BOOL GWViewerOpensSpatial(NSInteger storedShowToolbar, BOOL defaultSpatial);
  * its starting point, is what counts. */
 BOOL GWViewerPathIsOnGoneMount(NSString *path, NSArray *mounts);
 
+/* Which window Close Window closes: the key window, so that a panel in front
+ * of a folder window goes first, and own when nothing else is key
+ * (S-DESK-051).  A window without a close box, such as a modal dialog,
+ * refuses and only beeps. */
+id GWCloseWindowTarget(id keyWindow, id own);
+
 /* A window that can be the target of a close animation (S-VIEW-338): the
  * desktop or a folder window. */
 @protocol GWCloseTargetSource <NSObject>

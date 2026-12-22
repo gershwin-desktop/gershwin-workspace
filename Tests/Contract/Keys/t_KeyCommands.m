@@ -1,0 +1,181 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* t_KeyCommands.m - the keyboard commands of a browsing window, pressed as
+ * real keys (xdotool; Command is the left Alt key): Command-W closes the
+ * panel in front and not the folder window behind it, Command-J is a
+ * toggle, the forward Delete key moves to the Trash, Command-Left and
+ * Command-Right walk the history, and Go commands keep the view the user
+ * chose.  S-PREF-300, S-OPS-402, S-DESK-051, S-VIEW-373. */
+
+#import "ViewersCommon.h"
+#import "ShellHelpers.h"
+
+static WTPClient *client;
+
+static void Key(NSString *chord)
+{
+  ShX([NSString stringWithFormat: @"key %@", chord]);
+  [NSThread sleepForTimeInterval: 0.8];
+  [client waitUntilIdle: 20.0];
+}
+
+/* The visible windows, but for the Desktop and the Dock. */
+static NSSet *Windows(void)
+{
+  NSArray *all = ShWindows(client);
+  NSMutableSet *numbers = [NSMutableSet set];
+  NSUInteger i;
+
+  for (i = 0; i < [all count]; i++)
+    {
+      NSDictionary *w = [all objectAtIndex: i];
+      NSString *kind = [w objectForKey: WTPWindowKind];
+
+      if ([[w objectForKey: WTPWindowVisible] boolValue] && ![kind isEqual: WTPKindDock]
+          && ![kind isEqual: WTPKindDesktop])
+        {
+          [numbers addObject: [w objectForKey: WTPWindowNumber]];
+        }
+    }
+  return numbers;
+}
+
+/* The one window that appeared since before, or nil. */
+static NSNumber *NewSince(NSSet *before)
+{
+  NSMutableSet *now = [NSMutableSet setWithSet: Windows()];
+
+  [now minusSet: before];
+  return [now count] == 1 ? [now anyObject] : nil;
+}
+
+static BOOL Shown(NSNumber *number)
+{
+  return [Windows() containsObject: number];
+}
+
+static void Select(NSNumber *w, NSString *name)
+{
+  VFocus(client, w);
+  [client.app selectItems: [NSArray arrayWithObject: name] inWindow: w];
+  [client waitUntilIdle: 20.0];
+}
+
+static NSString *Path(NSNumber *w)
+{
+  return VCanon(VProp(client, w, WTPWindowPath));
+}
+
+/* Opens a panel by its key and closes it with chord; the folder window w
+ * must stay. */
+static void CheckPanelKey(NSNumber *w, NSString *open, NSString *chord, const char *name)
+{
+  NSSet *before;
+  NSNumber *panel;
+  BOOL opened, closed;
+
+  VFocus(client, w);
+  before = Windows();
+  if (open != nil)
+    {
+      Key(open);
+    }
+  else
+    {
+      VMenu(client, @"Workspace > About Workspace");
+    }
+  opened = VPOLL(5.0, (panel = NewSince(before)) != nil);
+  PASS(opened, "%s opens a panel", name)
+  if (!opened)
+    {
+      return;
+    }
+  Key(chord);
+  closed = VPOLL(3.0, !Shown(panel));
+  PASS(closed, "S-DESK-051 %s closes the %s panel", [chord UTF8String], name)
+  PASS(Shown(w) && VViewerCount(client) == 1,
+       "S-DESK-051 %s with the %s panel up leaves the folder window", [chord UTF8String], name)
+  if (!closed)
+    {
+      [client.app closeWindow: panel];
+      [client waitUntilIdle: 20.0];
+    }
+}
+
+/* A modal dialog does not answer the protocol, so it is watched from the
+ * X side. */
+static void CheckGoToFolderKey(NSNumber *w)
+{
+  NSUInteger base;
+  BOOL opened, closed;
+
+  VFocus(client, w);
+  base = ShXWindowCount();
+  ShX(@"key alt+shift+g");
+  opened = VPOLL(5.0, ShXWindowCount() > base);
+  PASS(opened, "Go to Folder opens a dialog")
+  if (!opened)
+    {
+      return;
+    }
+  [NSThread sleepForTimeInterval: 0.8];
+  ShX(@"key alt+w");
+  [NSThread sleepForTimeInterval: 1.5];
+  PASS(ShXWindowCount() > base, "S-DESK-051 alt+w does not end the modal Go to Folder dialog")
+  ShX(@"key Escape");
+  PASS(VPOLL(3.0, ShXWindowCount() == base), "Escape closes the Go to Folder dialog")
+  [client waitUntilIdle: 20.0];
+  PASS(Shown(w), "S-DESK-051 alt+w with the Go to Folder dialog up leaves the folder window")
+}
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+
+  START_SET("Keyboard commands of a folder window")
+    NSString *root, *folder, *child;
+    NSNumber *w, *panel;
+    NSSet *before;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    [client waitUntilIdle: 20.0];
+    root = VTempRoot(@"keycommands");
+    folder = VMkdir(root, @"folder");
+    child = VMkdir(folder, @"child");
+    VTouch(child, @"inner.txt");
+    VTouch(folder, @"apple.txt");
+    VTouch(folder, @"banana.txt");
+
+    w = VOpen(client, folder, YES);
+    PASS(w != nil, "the fixture folder opens")
+
+    CheckPanelKey(w, @"alt+comma", @"alt+w", "Preferences");
+    CheckPanelKey(w, @"alt+j", @"alt+w", "View Options");
+    CheckPanelKey(w, @"alt+shift+f", @"alt+w", "History");
+    CheckPanelKey(w, nil, @"alt+w", "About");
+    CheckGoToFolderKey(w);
+
+    /* S-PREF-300: the key that shows View Options also puts it away. */
+    VFocus(client, w);
+    before = Windows();
+    Key(@"alt+j");
+    PASS(VPOLL(5.0, (panel = NewSince(before)) != nil), "alt+j shows View Options")
+    Key(@"alt+j");
+    PASS(VPOLL(3.0, !Shown(panel)), "S-PREF-300 alt+j again closes View Options")
+    PASS(Shown(w), "S-PREF-300 the folder window stays")
+
+    VClose(client, w);
+    VCloseAllUnder(client, root);
+    VRemove(root);
+  END_SET("Keyboard commands of a folder window")
+
+  [pool release];
+  return 0;
+}

@@ -19,6 +19,7 @@
 #import "GWSidebar.h"
 #import "GWViewerEffects.h"
 #import "GWViewerWindowController.h"
+#import "GWViewerWindowRules.h"
 #import "GWVolumePictures.h"
 #import <GNUstepGUI/GSTheme.h>
 #import <GWPlatform/GWPlatform.h>
@@ -886,7 +887,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)closeViewerWindow:(id)sender
 {
-  [[self frontmostViewerWindow] performClose:sender];
+  NSWindow *key = [NSApp keyWindow] == [self window] ? nil : [NSApp keyWindow];
+  [GWCloseWindowTarget(key, [self frontmostViewerWindow]) performClose:sender];
 }
 
 - (void)openSelection:(id)sender
