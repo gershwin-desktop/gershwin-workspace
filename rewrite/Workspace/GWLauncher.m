@@ -5,6 +5,7 @@
 
 #import "GWLauncher.h"
 #import "GWStationery.h"
+#import "GWTerminalChoice.h"
 #import <AppKit/AppKit.h>
 #import <GWCore/GWCore.h>
 #import <GWPlatform/GWPlatform.h>
@@ -381,6 +382,110 @@ static NSDictionary *URLEnvironment = nil;
                              task:NULL];
 }
 
+#pragma mark - Program files
+
++ (GWDesktopEntry *)desktopEntryOfFile:(NSString *)path
+{
+  /* Only the executable bit makes a launcher of it (S-SHELL-140): a
+   * downloaded file must not run under a name and picture of its choice. */
+  return [[path pathExtension] isEqualToString:@"desktop"] &&
+                 [[NSFileManager defaultManager] isExecutableFileAtPath:path]
+             ? [GWDesktopEntry entryAtPath:path desktopID:nil]
+             : nil;
+}
+
+/* The type is followed through links, and only a plain file is read. */
++ (BOOL)isRegularFile:(NSString *)path
+{
+  struct stat info;
+  return stat([path fileSystemRepresentation], &info) == 0 && S_ISREG(info.st_mode);
+}
+
++ (BOOL)isProgramFile:(NSString *)path
+{
+  if (![self isRegularFile:path]) {
+    return NO;
+  }
+  GWDesktopEntry *entry = [self desktopEntryOfFile:path];
+  if (entry != nil) {
+    return GWDesktopLaunchCommand(entry, [[NSProcessInfo processInfo] environment]) != nil;
+  }
+  return [[NSFileManager defaultManager] isExecutableFileAtPath:path] &&
+         GWClassifyExecutableAtPath(path, NULL) != GWBinaryKindOther;
+}
+
++ (BOOL)opensAsText:(NSString *)path
+{
+  if (![self isRegularFile:path]) {
+    return NO;
+  }
+  if ([[path pathExtension] isEqualToString:@"desktop"]) {
+    return YES;
+  }
+  NSFileHandle *file = [NSFileHandle fileHandleForReadingAtPath:path];
+  NSData *head = [file readDataOfLength:2];
+  [file closeFile];
+  return [head length] == 2 && memcmp([head bytes], "#!", 2) == 0;
+}
+
++ (int)runProgramFile:(NSString *)path
+{
+  NSString *name = [path lastPathComponent];
+  NSString *program = path;
+  NSArray *arguments = @[];
+  NSString *directory = nil;
+  GWDesktopEntry *entry = [self desktopEntryOfFile:path];
+  if (entry != nil) {
+    name = [name stringByDeletingPathExtension];
+    NSArray *words = GWDesktopLaunchCommand(entry, [[NSProcessInfo processInfo] environment]);
+    if (words == nil) {
+      return 0;
+    }
+    BOOL folder = NO;
+    if ([entry workingPath] != nil &&
+        [[NSFileManager defaultManager] fileExistsAtPath:[entry workingPath] isDirectory:&folder] &&
+        folder) {
+      directory = [entry workingPath];
+    }
+    if ([entry terminal]) {
+      NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+      NSString *preference = [defaults stringForKey:@"defxterm"];
+      program = GWTerminalProgram(preference);
+      if (program == nil) {
+        [self scheduleAlertWithTitle:GWLaunchFailureTitle(name)
+                             message:[NSString
+                                         stringWithFormat:@"The terminal program \"%@\" cannot be "
+                                                          @"found.",
+                                                          GWTerminalProgramName(preference)]];
+        return 0;
+      }
+      NSArray *terminal = GWTerminalArguments([defaults stringForKey:@"defaultxtermargs"]);
+      arguments = [[terminal arrayByAddingObject:@"-e"] arrayByAddingObjectsFromArray:words];
+    }
+    else {
+      program = [words objectAtIndex:0];
+      arguments = [words subarrayWithRange:NSMakeRange(1, [words count] - 1)];
+    }
+  }
+  NSTask *task = nil;
+  if ([self startProgramAtPath:program
+                          name:name
+                     arguments:arguments
+                     directory:directory
+                          task:&task] != GWLaunchStarted) {
+    return 0;
+  }
+  return [task processIdentifier];
+}
+
++ (void)decorateLauncher:(GWItem *)item
+{
+  GWDesktopEntry *entry = [self desktopEntryOfFile:item.path];
+  item.launcherName = [entry name];
+  item.launcherIcon = GWDesktopIconPath(
+      [entry icon], GWXDGDataDirectories([[NSProcessInfo processInfo] environment]));
+}
+
 #pragma mark - Applications
 
 + (NSString *)bundlePathOfApplication:(NSString *)application
@@ -448,6 +553,9 @@ static NSDictionary *URLEnvironment = nil;
 
 + (BOOL)launchApplication:(NSString *)application
 {
+  if ([self isProgramFile:application]) {
+    return [self runProgramFile:application] > 0;
+  }
   NSString *bundle = [self bundlePathOfApplication:application];
   if (bundle == nil) {
     return NO;
@@ -477,9 +585,22 @@ static NSDictionary *URLEnvironment = nil;
     return NO;
   }
   NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
+  /* An application opened as a file starts like one, watched (S-SHELL-100). */
+  BOOL folder = NO;
+  if (application == nil && [[path pathExtension] isEqualToString:@"app"] &&
+      [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] && folder) {
+    return [self launchApplication:path];
+  }
   if (application == nil) {
+    if ([self isProgramFile:path]) {
+      return [self runProgramFile:path] > 0;
+    }
     NSString *claimed = nil, *type = nil;
     [workspace getInfoForFile:path application:&claimed type:&type];
+    /* A script or a desktop file nobody claims is read, not run. */
+    if (claimed == nil && [self opensAsText:path]) {
+      claimed = [workspace getBestAppInRole:nil forExtension:@"txt"];
+    }
     if (claimed == nil) {
       /* Nobody claims it: the system's own handling of such files. */
       return [workspace openFile:path];

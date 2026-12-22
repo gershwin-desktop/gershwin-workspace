@@ -116,9 +116,11 @@ int main(void)
     PASS(RunSh(@"echo first >&2; echo boom happened >&2; exit 3") == GWLaunchStarted,
          "a failing program starts");
     PASS(WaitFor(AlertSeen, 5), "its early failure raises an alert");
-    PASS(Contains([[Alerts firstObject] objectAtIndex:0], @"sh"), "the title names it");
     PASS(Contains(AlertMessage(), @"boom happened"), "the message shows its stderr");
-    PASS(Contains(AlertMessage(), @"status 3"), "and the exit status");
+    PASS_EQUAL([[Alerts firstObject] objectAtIndex:0], @"Application Error",
+               "with the classic title");
+    PASS(Contains(AlertMessage(), @"The application \"sh\" exited with status 3."),
+         "and the exit status");
     NSString *log = [GWLauncher logPathForProgramNamed:@"sh"];
     PASS([[NSFileManager defaultManager] fileExistsAtPath:log], "the stderr stays in a log");
     [Alerts removeAllObjects];
@@ -204,6 +206,15 @@ int main(void)
     Spin(1.5);
     PASS([Alerts count] == 0, "and no alert was raised");
     PASS(![GWLauncher launchApplication:@"/nonexistent/Quokka.app"], "a missing application fails");
+    NSString *bad = [dir stringByAppendingPathComponent:@"Numbat.app"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:bad
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+    WriteExecutable([bad stringByAppendingPathComponent:@"Numbat"], @"#!/bin/sh\nexit 4\n");
+    PASS([GWLauncher openFile:bad], "opening the bundle itself starts it");
+    PASS(WaitFor(AlertSeen, 5) && Contains(AlertMessage(), @"\"Numbat\" exited with status 4."),
+         "with the launcher watching it");
     END_SET("applications (S-SHELL-104, S-SHELL-105)")
 
     START_SET("S-VIEW-365 every file open of a stationery pad opens a copy")
@@ -230,6 +241,39 @@ int main(void)
          "and is given the copy, not the pad (%s)", [Slurp(padArgs) UTF8String]);
     PASS([[NSFileManager defaultManager] fileExistsAtPath:copy], "which exists beside the pad");
     END_SET("S-VIEW-365 every file open of a stationery pad opens a copy")
+
+    START_SET("programs and desktop entries (S-SHELL-108, S-SHELL-109, S-SHELL-140)")
+    NSString *mark = [dir stringByAppendingPathComponent:@"ran"];
+    NSString *script = [dir stringByAppendingPathComponent:@"script.sh"];
+    WriteExecutable(script, [NSString stringWithFormat:@"#!/bin/sh\necho x > %@\n", mark]);
+    PASS(![GWLauncher isProgramFile:script] && [GWLauncher opensAsText:script],
+         "a script is opened as text, not run");
+    PASS(![GWLauncher opensAsText:@"/bin/sh"], "a binary program is no script");
+    PASS([GWLauncher isProgramFile:@"/bin/sh"], "a program of this system runs");
+    PASS(![GWLauncher isProgramFile:dir], "a folder is no program");
+    NSString *entry = [dir stringByAppendingPathComponent:@"thing.desktop"];
+    [[NSString stringWithFormat:@"[Desktop Entry]\nType=Application\nName=Thing\n"
+                                @"Exec=%@ %%U\n",
+                                script] writeToFile:entry
+                                         atomically:NO
+                                           encoding:NSUTF8StringEncoding
+                                              error:NULL];
+    PASS(![GWLauncher isProgramFile:entry] && [GWLauncher opensAsText:entry],
+         "a desktop entry without the executable bit is only text");
+    chmod([entry fileSystemRepresentation], 0755);
+    PASS([GWLauncher isProgramFile:entry], "an executable desktop entry with a program is one");
+    PASS([GWLauncher runProgramFile:entry] > 0, "running it starts its command");
+    PASS(WaitForFile(mark), "which runs");
+    NSString *missing = [dir stringByAppendingPathComponent:@"missing.desktop"];
+    [@"[Desktop Entry]\nType=Application\nName=Gone\nTryExec=no-such-program-x1\nExec=true\n"
+        writeToFile:missing
+         atomically:NO
+           encoding:NSUTF8StringEncoding
+              error:NULL];
+    chmod([missing fileSystemRepresentation], 0755);
+    PASS(![GWLauncher isProgramFile:missing] && [GWLauncher opensAsText:missing],
+         "an entry whose TryExec is missing is no program");
+    END_SET("programs and desktop entries (S-SHELL-108, S-SHELL-109, S-SHELL-140)")
 
     START_SET("addresses (S-SHELL-317, S-SHELL-318)")
     [Alerts removeAllObjects];

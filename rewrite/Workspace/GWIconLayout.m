@@ -87,6 +87,13 @@ static NSImage *BareIconForItem(GWItem *item, CGFloat size, BOOL preview)
   if (custom != nil) {
     return custom;
   }
+  if ([item.launcherIcon length] > 0) {
+    NSImage *own = [[NSImage alloc] initWithContentsOfFile:item.launcherIcon];
+    [own setSize:NSMakeSize(size, size)];
+    if (own != nil) {
+      return own;
+    }
+  }
   /* (T-035) An AppImage wears its own icon from the store (S-LOOK-411). */
   NSImage *appImage =
       [item conformsToProtocol:@protocol(GWItemPicture)] ? nil : GWAppImageIconForItem(item, size);

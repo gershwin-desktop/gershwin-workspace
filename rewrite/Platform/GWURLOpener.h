@@ -47,11 +47,23 @@ NSArray *GWXDGDataDirectories(NSDictionary *environment);   /* home first */
 - (NSArray *)argumentsForURL:(NSString *)url;
 @end
 
+/* S-SHELL-140: the command of an entry started on its own: every file and
+ * address code expands to nothing and the program is looked up on PATH of
+ * environment (an absolute path as it is); nil when the line is refused or
+ * the program is missing. */
+NSArray *GWDesktopLaunchCommand(GWDesktopEntry *entry, NSDictionary *environment);
+
+/* The picture file of an Icon value: an absolute path as it is, else the
+ * icon of that name in the icon folders of the data directories; nil when
+ * there is none. */
+NSString *GWDesktopIconPath(NSString *icon, NSArray *directories);
+
 /* S-SHELL-312: the words of an Exec value (already free of string escapes)
- * with url as the single document.  nil when refused (an unquoted reserved
- * character, an unclosed quote, a field code inside quotes, an unknown
- * field code, a first word that is a field code).  *takesURL says whether
- * a code that carries the URL (%u, %U, %f, %F) was found and used. */
+ * with url as the single document, or no document when url is nil. nil when
+ * refused (an unquoted reserved character, an unclosed quote, a field code
+ * inside quotes, an unknown field code, a first word that is a field code).
+ * *takesURL says whether a code that carries the URL (%u, %U, %f, %F) was
+ * found and used. */
 NSArray *GWDesktopExecWords(NSString *exec, NSString *url, NSString *name, NSString *icon,
                             NSString *location, BOOL *takesURL);
 

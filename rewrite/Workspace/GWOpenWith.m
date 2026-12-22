@@ -244,11 +244,11 @@ static BOOL IsDocument(NSString *path)
   }
   NSString *application = nil, *type = nil;
   [Workspace() getInfoForFile:path application:&application type:&type];
-  BOOL executable = [[NSFileManager defaultManager] isExecutableFileAtPath:path];
+  BOOL runsOrReads = [GWLauncher isProgramFile:path] || [GWLauncher opensAsText:path];
   if ([[path pathExtension] isEqualToString:@"app"]) {
     [self noteApplication:path];
   }
-  if (application == nil && IsDocument(path) && !executable) {
+  if (application == nil && IsDocument(path) && !runsOrReads) {
     /* Nobody claims it: the user is asked, as with Other.... */
     [self chooseApplicationForPaths:@[ path ]];
     return NO;

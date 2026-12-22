@@ -38,10 +38,6 @@ NSArray *GWDockProgramGroups(NSArray *windows, NSSet *ownedPids, NSSet *bundleCl
 GWDesktopEntry *GWDockEntryForClass(NSString *windowClass, NSString *instance,
                                     NSArray *directories);
 
-/* The file of a desktop entry's Icon value: an absolute path, else looked
- * up in the icon folders of directories; nil when there is none. */
-NSString *GWDockIconFile(NSString *icon, NSArray *directories);
-
 /* The image of a _NET_WM_ICON property (width, height and ARGB pixels,
  * repeated) as premultiplied RGBA: keys "width", "height" and "pixels"; the
  * smallest one of at least 128 pixels, else the largest.  nil when the

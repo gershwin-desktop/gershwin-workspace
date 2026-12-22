@@ -107,39 +107,6 @@ GWDesktopEntry *GWDockEntryForClass(NSString *windowClass, NSString *instance, N
   return best;
 }
 
-NSString *GWDockIconFile(NSString *icon, NSArray *directories)
-{
-  NSFileManager *files = [NSFileManager defaultManager];
-  if ([icon length] == 0) {
-    return nil;
-  }
-  if ([icon isAbsolutePath]) {
-    return [files fileExistsAtPath:icon] ? icon : nil;
-  }
-  /* Icon names often have dots; only a picture type is a file name. */
-  NSArray *names =
-      [@[ @"png", @"xpm" ] containsObject:[[icon pathExtension] lowercaseString]] ? @[ icon ] : @[
-        [icon stringByAppendingPathExtension:@"png"],
-        [icon stringByAppendingPathExtension:@"xpm"]
-      ];
-  NSArray *folders = @[
-    @"icons/hicolor/128x128/apps", @"icons/hicolor/256x256/apps", @"icons/hicolor/64x64/apps",
-    @"icons/hicolor/48x48/apps", @"icons/hicolor/32x32/apps", @"pixmaps", @"icons"
-  ];
-  for (NSString *folder in folders) {
-    for (NSString *directory in directories) {
-      for (NSString *name in names) {
-        NSString *path =
-            [[directory stringByAppendingPathComponent:folder] stringByAppendingPathComponent:name];
-        if ([files fileExistsAtPath:path]) {
-          return path;
-        }
-      }
-    }
-  }
-  return nil;
-}
-
 NSDictionary *GWDockWindowIcon(NSArray *cardinals)
 {
   NSUInteger count = [cardinals count];
@@ -255,7 +222,7 @@ NSArray *GWDockReadPrograms(GWWindowServer *server, NSArray *windows, NSDictiona
         break;
       }
     }
-    NSString *file = GWDockIconFile(entry.icon, directories);
+    NSString *file = GWDesktopIconPath(entry.icon, directories);
     if (file != nil) {
       [group setObject:file forKey:GWProgramIcon];
     }

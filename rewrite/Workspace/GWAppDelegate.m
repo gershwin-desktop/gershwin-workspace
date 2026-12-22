@@ -120,6 +120,9 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
                                                                        : @[];
          }];
   [[GWOpenWith sharedOpenWith] startListening];
+  [GWItem setLauncherDecorator:^(GWItem *item) {
+    [GWLauncher decorateLauncher:item];
+  }];
   [[GWSettings sharedSettings] observeExternalChanges];
 }
 

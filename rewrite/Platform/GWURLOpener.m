@@ -398,7 +398,7 @@ NSArray *GWDesktopExecWords(NSString *exec, NSString *url, NSString *name, NSStr
     *takesURL = NO;
   }
   NSString *filePath = nil;
-  NSURL *parsed = [NSURL URLWithString:url];
+  NSURL *parsed = url != nil ? [NSURL URLWithString:url] : nil;
   if ([parsed isFileURL]) {
     filePath = [parsed path];
   }
@@ -475,15 +475,15 @@ NSArray *GWDesktopExecWords(NSString *exec, NSString *url, NSString *name, NSStr
           break;
         case 'u':
         case 'U':
-          [word appendString:url];
+          [word appendString:url ?: @""];
           usedURL = hadCode = YES;
           break;
         case 'f':
         case 'F':
-          if (filePath == nil) {
+          if (filePath == nil && url != nil) {
             return nil;
           }
-          [word appendString:filePath];
+          [word appendString:filePath ?: @""];
           usedURL = hadCode = YES;
           break;
         case 'i':
@@ -722,6 +722,54 @@ GWDesktopEntry *GWURLHandlerForURL(NSString *url, NSDictionary *environment, NSA
       *argv = full;
     }
     return entry;
+  }
+  return nil;
+}
+
+NSArray *GWDesktopLaunchCommand(GWDesktopEntry *entry, NSDictionary *environment)
+{
+  NSArray *words =
+      GWDesktopExecWords([entry exec], nil, [entry name], [entry icon], [entry filePath], NULL);
+  NSString *program =
+      words != nil ? GWShortcutResolveProgram([words objectAtIndex:0], ProgramPathList(environment))
+                   : nil;
+  if (program == nil) {
+    return nil;
+  }
+  NSMutableArray *full = [words mutableCopy];
+  [full replaceObjectAtIndex:0 withObject:program];
+  return full;
+}
+
+NSString *GWDesktopIconPath(NSString *icon, NSArray *directories)
+{
+  NSFileManager *files = [NSFileManager defaultManager];
+  if ([icon length] == 0) {
+    return nil;
+  }
+  if ([icon isAbsolutePath]) {
+    return [files fileExistsAtPath:icon] ? icon : nil;
+  }
+  /* Icon names often have dots; only a picture type is a file name. */
+  NSArray *names =
+      [@[ @"png", @"xpm" ] containsObject:[[icon pathExtension] lowercaseString]] ? @[ icon ] : @[
+        [icon stringByAppendingPathExtension:@"png"],
+        [icon stringByAppendingPathExtension:@"xpm"]
+      ];
+  NSArray *folders = @[
+    @"icons/hicolor/128x128/apps", @"icons/hicolor/256x256/apps", @"icons/hicolor/64x64/apps",
+    @"icons/hicolor/48x48/apps", @"icons/hicolor/32x32/apps", @"pixmaps", @"icons"
+  ];
+  for (NSString *folder in folders) {
+    for (NSString *directory in directories) {
+      for (NSString *name in names) {
+        NSString *path =
+            [[directory stringByAppendingPathComponent:folder] stringByAppendingPathComponent:name];
+        if ([files fileExistsAtPath:path]) {
+          return path;
+        }
+      }
+    }
   }
   return nil;
 }

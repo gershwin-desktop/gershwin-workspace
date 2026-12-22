@@ -85,6 +85,19 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   executable) fails without an alert; the caller decides what to show (the
   Dock drops the tile's running state, Run beeps and keeps the dialog).
 
+- **S-SHELL-107** Applications opened as files.  Opening an application
+  bundle (double click, Open) starts it through this launcher, with its
+  watch and alert.  Test: Workspace/t_Launcher.m.
+- **S-SHELL-108** Programs.  Opening a file that is an ELF executable runs
+  it (a foreign one is refused, S-SHELL-111).  Test: Workspace/t_Launcher.m,
+  Contract Shell/t_Opening.m.
+- **S-SHELL-109** Scripts.  A file starting with "#!" is never run by
+  opening it: the application that claims it opens it, else the text
+  editor, whether or not it is executable (classic convention; Run or a
+  terminal runs it).  A `.desktop` file that is no launcher (S-SHELL-140)
+  opens the same way.  Test: Workspace/t_Launcher.m, Contract
+  Shell/t_Opening.m.
+
 ## 1.2 Binaries (11x)
 
 - **S-SHELL-110** Classification.  A file whose first bytes are an ELF
@@ -182,6 +195,21 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   Card: Q-B-0042.
 - **S-SHELL-132** On systems other than Linux nothing is written.  Card:
   Q-B-0041.
+
+## 1.5 Desktop entries (14x)
+
+- **S-SHELL-140** A `.desktop` file that has the executable bit, is of Type
+  Application and whose program exists (S-SHELL-310, TryExec included) is a
+  launcher.  It is shown under its Name
+  with its Icon (an absolute path, or the name in the hicolor theme or
+  pixmaps).  Opening it runs its Exec with every file and address field code
+  expanded to nothing, in its Path folder, in the terminal program of the
+  preferences when Terminal=true.  A file that fails these checks is an
+  ordinary text file: it keeps its file name and picture, and opens in the
+  text editor unless an application claims it.  Reason for the executable
+  bit (user decision): a downloaded file must not run under a name and
+  picture of its own choosing.  Test: Platform/t_URLOpener.m, Workspace/t_Launcher.m,
+  Contract Shell/t_Opening.m.
 
 ## Cards covered and left out
 

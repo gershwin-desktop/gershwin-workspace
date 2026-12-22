@@ -77,10 +77,10 @@ int main(void)
   PASS_EQUAL([GWDockEntryForClass(@"Viewer", @"viewer", directories) name], @"Picture Viewer",
              "a reverse domain id names the class in its last part");
   PASS(GWDockEntryForClass(@"XClock", @"xclock", directories) == nil, "none for an unknown class");
-  PASS_EQUAL(GWDockIconFile(@"mini.xterm", directories),
+  PASS_EQUAL(GWDesktopIconPath(@"mini.xterm", directories),
              [root stringByAppendingPathComponent:@"pixmaps/mini.xterm.xpm"],
              "an icon name is looked up in the icon folders");
-  PASS(GWDockIconFile(@"nothing", directories) == nil, "a missing icon is none");
+  PASS(GWDesktopIconPath(@"nothing", directories) == nil, "a missing icon is none");
   [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
   END_SET("S-DOCK-068 the desktop entry of a class")
 

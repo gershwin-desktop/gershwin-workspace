@@ -83,6 +83,12 @@ typedef NS_ENUM(NSInteger, GWLabel) {
 @property (nonatomic, readonly) BOOL decorationLoaded;
 - (void)loadDecoration;
 
+/* The name and picture file a launcher gives itself, read with the other
+ * decoration by the block +setLauncherDecorator: installs. */
+@property (nonatomic, copy) NSString *launcherName;
+@property (nonatomic, copy) NSString *launcherIcon;
++ (void)setLauncherDecorator:(void (^)(GWItem *item))decorator;
+
 /* A Finder alias file (alias flag in its Finder information attribute) or
  * a symbolic link: what the views badge with the alias arrow
  * (S-ALIAS-206).  Read with the other decoration. */

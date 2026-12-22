@@ -51,6 +51,7 @@ int main(void)
   @autoreleasepool {
     Root = [NSTemporaryDirectory()
         stringByAppendingPathComponent:[NSString stringWithFormat:@"urlopener%d", getpid()]];
+
     [[NSFileManager defaultManager] removeItemAtPath:Root error:NULL];
 
     START_SET("S-SHELL-301 folders")
@@ -301,6 +302,30 @@ int main(void)
     PASS(GWURLHandlerForURL(@"foo://x", rel, &argv) == nil,
          "a relative PATH entry is never searched (Q-B-0059)");
     END_SET("S-SHELL-308 handler for a URL")
+
+    START_SET("S-SHELL-140 launching a desktop entry")
+    GWDesktopEntry *plain =
+        [GWDesktopEntry entryWithText:@"[Desktop Entry]\nType=Application\nName=N\nIcon=ic\n"
+                                      @"Exec=prog --a %f %u %F %U %i -- %c\n"
+                             filePath:@"/x/n.desktop"
+                            desktopID:nil];
+    PASS_EQUAL(GWDesktopLaunchCommand(plain, Env()),
+               (@[ Path(@"bin/prog"), @"--a", @"--icon", @"ic", @"--", @"N" ]),
+               "the file and address codes expand to nothing, the program is found on PATH");
+    PASS(GWDesktopLaunchCommand([GWDesktopEntry entryWithText:Entry(@"nothere")
+                                                     filePath:nil
+                                                    desktopID:nil],
+                                Env()) == nil,
+         "an entry whose program is missing cannot be launched");
+    Write(@"home/.local/share/icons/hicolor/48x48/apps/ic.png", @"x");
+    PASS_EQUAL(GWDesktopIconPath(@"ic", GWXDGDataDirectories(Env())),
+               Path(@"home/.local/share/icons/hicolor/48x48/apps/ic.png"),
+               "a named icon is found in the icon theme");
+    PASS_EQUAL(GWDesktopIconPath(Path(@"bin/prog"), GWXDGDataDirectories(Env())), Path(@"bin/prog"),
+               "an absolute icon path is used as it is");
+    PASS(GWDesktopIconPath(@"nothing", GWXDGDataDirectories(Env())) == nil,
+         "an unknown name has no file");
+    END_SET("S-SHELL-140 launching a desktop entry")
 
     [[NSFileManager defaultManager] removeItemAtPath:Root error:NULL];
   }

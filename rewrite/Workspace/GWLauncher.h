@@ -24,6 +24,9 @@
 
 #import <Foundation/Foundation.h>
 
+@class GWDesktopEntry;
+@class GWItem;
+
 typedef NS_ENUM(NSInteger, GWLaunchOutcome) {
   /* The process was started. */
   GWLaunchStarted = 0,
@@ -40,6 +43,26 @@ typedef NS_ENUM(NSInteger, GWLaunchOutcome) {
 + (GWLaunchOutcome)launchProgramAtPath:(NSString *)path
                              arguments:(NSArray *)arguments
                              directory:(NSString *)directory;
+
+/* YES for a file that opening runs rather than shows (S-SHELL-108,
+ * S-SHELL-140): a program of this or another system, or a desktop entry
+ * whose program exists.  Scripts are text and are not. */
++ (BOOL)isProgramFile:(NSString *)path;
+
+/* YES for a script ("#!") and for a .desktop file: read in the text editor
+ * when no application claims them and they are no launcher (S-SHELL-109,
+ * S-SHELL-140). */
++ (BOOL)opensAsText:(NSString *)path;
+
+/* Runs such a file; the process id, or 0 when nothing was started (the
+ * user was told why). */
++ (int)runProgramFile:(NSString *)path;
+
+/* The entry of a .desktop file that may start a program, else nil. */
++ (GWDesktopEntry *)desktopEntryOfFile:(NSString *)path;
+
+/* Fills in the name and picture a desktop entry gives itself. */
++ (void)decorateLauncher:(GWItem *)item;
 
 /* Starts the application (a name or a path) unless it is running, in which
  * case it comes to the front.  YES when it runs or was started. */

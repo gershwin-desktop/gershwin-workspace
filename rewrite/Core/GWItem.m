@@ -78,6 +78,8 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
 
 @end
 
+static void (^LauncherDecorator)(GWItem *);
+
 @implementation GWItem {
   NSString *_folder;
   BOOL _attributesLoaded;
@@ -265,6 +267,9 @@ static NSString *KindOfExtension(NSString *extension)
 
 - (NSString *)displayName
 {
+  if ([_launcherName length] > 0) {
+    return _launcherName;
+  }
   GWExtensionDisplayMode mode = [[GWSettings sharedSettings] extensionDisplayMode];
   if (_displayName != nil && _displayNameMode == mode) {
     return _displayName;
@@ -313,6 +318,15 @@ static NSString *KindOfExtension(NSString *extension)
     _hasCustomIcon = (flags & GWFinderFlagHasCustomIcon) != 0;
     _hasBundle = (flags & GWFinderFlagHasBundle) != 0;
   }
+  if (LauncherDecorator != nil && _kind == GWItemKindFile &&
+      [[_name pathExtension] isEqualToString:@"desktop"]) {
+    LauncherDecorator(self);
+  }
+}
+
++ (void)setLauncherDecorator:(void (^)(GWItem *))decorator
+{
+  LauncherDecorator = [decorator copy];
 }
 
 - (BOOL)decorationLoaded
