@@ -352,22 +352,46 @@ static inline NSString *ShAppPid(void)
   return [p stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
 }
 
-/* Number of mapped X windows of the application.  A modal dialog does not
- * answer the test protocol, so tests watch it from the X side. */
-static inline NSUInteger ShXWindowCount(void)
+/* The mapped X windows of the application.  A modal dialog does not answer
+ * the test protocol, so tests watch it from the X side. */
+static inline NSSet *ShXWindowIds(void)
 {
   NSString *out = ShX([NSString stringWithFormat: @"search --onlyvisible --pid %@", ShAppPid()]);
   NSArray *lines = [out componentsSeparatedByString: @"\n"];
-  NSUInteger i, n = 0;
+  NSMutableSet *ids = [NSMutableSet set];
+  NSUInteger i;
 
   for (i = 0; i < [lines count]; i++)
     {
       if ([[lines objectAtIndex: i] length] > 0)
         {
-          n++;
+          [ids addObject: [lines objectAtIndex: i]];
         }
     }
-  return n;
+  return ids;
+}
+
+static inline NSUInteger ShXWindowCount(void)
+{
+  return [ShXWindowIds() count];
+}
+
+/* Waits until none of the given windows is mapped (or timeout).  Other
+ * windows of the application may come and go meanwhile. */
+static inline BOOL ShWaitXWindowsGone(NSSet *ids, NSTimeInterval timeout)
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
+
+  do
+    {
+      if (![ids intersectsSet: ShXWindowIds()])
+        {
+          return YES;
+        }
+      [NSThread sleepForTimeInterval: 0.1];
+    }
+  while ([deadline timeIntervalSinceNow] > 0);
+  return NO;
 }
 
 /* Waits until the count of mapped windows differs from base (or timeout). */

@@ -21,6 +21,8 @@ int main(void)
 
   START_SET("Shell: Help > Workspace Help")
     NSUInteger before;
+    NSSet *beforeIds;
+    NSMutableSet *panel;
     BOOL answers = NO;
 
     client = [WTPClient connectWithTimeout: 3.0];
@@ -29,7 +31,8 @@ int main(void)
         SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
       }
     [client waitUntilIdle: 10.0];
-    before = ShXWindowCount();
+    beforeIds = ShXWindowIds();
+    before = [beforeIds count];
     ShSetReplyTimeout(client, 8.0);
     NS_DURING
       [client.app performMenuItem: @"Help > Workspace Help"];
@@ -38,8 +41,12 @@ int main(void)
     PASS(ShWaitXCountChange(before, 6.0) && ShXWindowCount() > before,
          "S-DESK-048 Help > Workspace Help shows a panel (%lu windows, %lu before)",
          (unsigned long)ShXWindowCount(), (unsigned long)before)
+    /* Other windows of the application may close meanwhile (a window an
+     * earlier test closed can still be unmapping), so watch the panel's own. */
+    panel = [[ShXWindowIds() mutableCopy] autorelease];
+    [panel minusSet: beforeIds];
     ShX(@"key Return");
-    PASS(ShWaitXCountChange(before + 1, 6.0) && ShXWindowCount() == before,
+    PASS([panel count] > 0 && ShWaitXWindowsGone(panel, 6.0),
          "S-DESK-048 its OK button closes it (%lu windows)", (unsigned long)ShXWindowCount())
     ShSetReplyTimeout(client, 60.0);
     NS_DURING
