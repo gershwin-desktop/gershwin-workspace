@@ -301,6 +301,10 @@ static BOOL IsPlainFolder(NSString *path)
    * (S-DOCK-062). */
   BOOL _startupScanned;
   BOOL _showWaiting;
+  /* The windows Hide put away, which get no miniature, and those of them
+   * the window manager has listed since. */
+  NSMutableSet *_hiddenWindows;
+  NSMutableSet *_hiddenListed;
   BOOL _liveMiniatures;
   NSUInteger _miniatureLimit;
   /* The name label and the tile it is for (S-DOCK-056). */
@@ -2446,6 +2450,33 @@ static BOOL IsPlainFolder(NSString *path)
 /* An application that announces itself hides itself; one that does not
  * gets its windows minimized or restored, and Workspace records the state
  * because it is not reported (S-PLAT-305). */
+- (void)noteHiddenWindows:(NSArray *)windows
+{
+  if (_hiddenWindows == nil) {
+    _hiddenWindows = [NSMutableSet set];
+    _hiddenListed = [NSMutableSet set];
+  }
+  [_hiddenWindows addObjectsFromArray:windows];
+}
+
+/* A hidden application has no miniature.  A window that was listed and is
+ * no more was brought back: minimized again, it gets one. */
+- (NSArray *)miniaturesWithoutHidden:(NSArray *)show
+{
+  NSMutableArray *kept = [NSMutableArray arrayWithArray:show];
+  for (NSNumber *window in [_hiddenWindows allObjects]) {
+    if ([show containsObject:window]) {
+      [_hiddenListed addObject:window];
+      [kept removeObject:window];
+    }
+    else if ([_hiddenListed containsObject:window]) {
+      [_hiddenWindows removeObject:window];
+      [_hiddenListed removeObject:window];
+    }
+  }
+  return kept;
+}
+
 - (void)hideTile:(NSMenuItem *)sender
 {
   GWDockTile *tile = [sender representedObject];
@@ -2453,6 +2484,10 @@ static BOOL IsPlainFolder(NSString *path)
     return;
   }
   NSRunningApplication *app = [self runningApplicationOf:tile];
+  BOOL hidden = app != nil ? [app isHidden] : [_hiddenPids containsObject:@(tile.pid)];
+  if (!hidden) {
+    [self noteHiddenWindows:[self windowIDsOfTile:tile]];
+  }
   if (app != nil) {
     if ([app isHidden]) {
       [app unhide];
@@ -3014,7 +3049,7 @@ static BOOL IsKeepable(NSString *path)
 - (void)updateMiniatureTiles
 {
   NSUInteger limit = (_liveMiniatures && _shown && !_hidden) ? _miniatureLimit : 0;
-  NSArray *show = [_miniatures windowsToShowWithLimit:limit];
+  NSArray *show = [self miniaturesWithoutHidden:[_miniatures windowsToShowWithLimit:limit]];
   NSMutableArray *old = [NSMutableArray array];
   for (GWDockTile *tile in _tiles) {
     if (tile.kind == GWDockTileMiniature) {

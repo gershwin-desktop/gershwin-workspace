@@ -164,6 +164,8 @@ static void UseMemoryDefaults(void)
 - (void)growIn:(GWDockTile *)tile;
 - (CGFloat)growthOf:(GWDockTile *)tile;
 - (NSRect)windowFrame;
+- (void)noteHiddenWindows:(NSArray *)windows;
+- (NSArray *)miniaturesWithoutHidden:(NSArray *)show;
 - (NSRect)restBar;
 - (NSRect)currentBar;
 - (CGFloat)restThickness;
@@ -1050,6 +1052,16 @@ int main(void)
   PASS(NSEqualRects([dock windowFrame], windowBefore),
        "the Dock window keeps its whole size while the bar inside grows");
   END_SET("S-DOCK-044 Q-B-0170 a new tile grows in")
+
+  START_SET("S-DOCK-061 a hidden application has no miniature")
+  dock = MakeDock(@{});
+  [dock noteHiddenWindows:@[ @7 ]];
+  PASS_EQUAL(([dock miniaturesWithoutHidden:@[ @7, @8 ]]), (@[ @8 ]),
+             "the window Hide put away is left out");
+  PASS_EQUAL(([dock miniaturesWithoutHidden:@[ @8 ]]), (@[ @8 ]), "it was brought back");
+  PASS_EQUAL(([dock miniaturesWithoutHidden:@[ @7, @8 ]]), (@[ @7, @8 ]),
+             "minimized again, it has its miniature");
+  END_SET("S-DOCK-061 a hidden application has no miniature")
 
   START_SET("S-DOCK-011 a long operation shows on the Workspace tile")
   dock = MakeDock(@{});

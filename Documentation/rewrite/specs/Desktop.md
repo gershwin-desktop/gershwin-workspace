@@ -1177,6 +1177,8 @@ not a separate process.
   `rewrite/Tests/Platform/t_LiveMiniatures.m` (plays the window manager on a
   private X server; old unit: Tests/Dock/t_DockMiniatures.m,
   Tests/Dock/t_DockPoll.m).
+  An application put away by "Hide" gets no miniature for the windows that
+  were hidden.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-064** A miniature tile stands after the folder tiles, before the
   Trash.  The Dock draws a frame for it and the window manager paints the
   window inside.  A click on it, or Restore in its menu, brings the window
