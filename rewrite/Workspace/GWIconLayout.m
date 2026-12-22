@@ -959,47 +959,79 @@ static int CompareIndexes(const void *a, const void *b)
     [[GWExtensionsManager sharedManager] drawBadgesForPath:item.path
                                                 inIconRect:icon
                                                    flipped:[self isFlipped]];
-    NSRect plate = _geometry[indexes[n]].label;
-    NSColor *text = _lightNames ? [NSColor whiteColor] : [NSColor textColor];
-    if (selected) {
-      text = GWSelectionTextColor(active);
-    }
-    if (item.cut) {
-      text = [text colorWithAlphaComponent:0.4];
-    }
-    NSDictionary *attributes = @{
-      NSFontAttributeName : [[self textAttributes] objectForKey:NSFontAttributeName],
-      NSForegroundColorAttributeName : text,
-      NSParagraphStyleAttributeName : centred
-    };
-    CGFloat y = NSMinY(plate);
-    NSMutableArray *lines = [[self plateFor:item]->_lines mutableCopy];
-    NSString *info = [self infoLineFor:item];
-    if (info != nil) {
-      [lines addObject:info];
-    }
-    if (selected) {
-      [self drawPillsBehind:lines in:plate active:active];
-    }
-    /* A light name is drawn over a dark copy one point lower: the toolkit
-     * draws no shadow under text (S-DESK-025). */
-    NSMutableDictionary *shadow = nil;
-    if (_lightNames && !selected) {
-      shadow = [attributes mutableCopy];
-      [shadow setObject:[NSColor colorWithCalibratedWhite:0 alpha:item.cut ? 0.2 : 0.5]
-                 forKey:NSForegroundColorAttributeName];
-    }
-    for (NSString *line in lines) {
-      NSRect row =
-          GWPlateTitleRect(NSMakeRect(NSMinX(plate), y, NSWidth(plate), [self lineHeight]));
-      if (shadow != nil) {
-        [line drawInRect:NSOffsetRect(row, 0, 1) withAttributes:shadow];
-      }
-      [line drawInRect:row withAttributes:attributes];
-      y += [self lineHeight];
-    }
+    [self drawNameOfItem:item
+                 inPlate:_geometry[indexes[n]].label
+                selected:selected
+                  active:active
+               alignment:centred];
   }
   GWDrawBand(_band);
+}
+
+/* The name of item under its icon, its lines in plate (S-VIEW-005). */
+- (void)drawNameOfItem:(GWItem *)item
+               inPlate:(NSRect)plate
+              selected:(BOOL)selected
+                active:(BOOL)active
+             alignment:(NSParagraphStyle *)centred
+{
+  NSColor *text = _lightNames ? [NSColor whiteColor] : [NSColor textColor];
+  if (selected) {
+    text = GWSelectionTextColor(active);
+  }
+  if (item.cut) {
+    text = [text colorWithAlphaComponent:0.4];
+  }
+  NSDictionary *attributes = @{
+    NSFontAttributeName : [[self textAttributes] objectForKey:NSFontAttributeName],
+    NSForegroundColorAttributeName : text,
+    NSParagraphStyleAttributeName : centred
+  };
+  NSMutableArray *lines = [[self plateFor:item]->_lines mutableCopy];
+  NSString *info = [self infoLineFor:item];
+  if (info != nil) {
+    [lines addObject:info];
+  }
+  if (selected) {
+    [self drawPillsBehind:lines in:plate active:active];
+  }
+  /* A light name is drawn over a dark copy one point lower: the toolkit
+   * draws no shadow under text (S-DESK-025). */
+  NSMutableDictionary *shadow = nil;
+  if (_lightNames && !selected) {
+    shadow = [attributes mutableCopy];
+    [shadow setObject:[NSColor colorWithCalibratedWhite:0 alpha:item.cut ? 0.2 : 0.5]
+               forKey:NSForegroundColorAttributeName];
+  }
+  for (NSUInteger i = 0; i < [lines count]; i++) {
+    NSString *line = [lines objectAtIndex:i];
+    NSRect row = GWPlateTitleRect([self rowOfLine:i inPlate:plate]);
+    if (shadow != nil) {
+      /* One point lower on the screen, whichever way y runs. */
+      [line drawInRect:NSOffsetRect(row, 0, [[NSView focusView] isFlipped] ? 1 : -1)
+          withAttributes:shadow];
+    }
+    [line drawInRect:row withAttributes:attributes];
+  }
+}
+
+/* The row of the index-th line of a name, counted from the top of plate in
+ * the drawing at hand: the view's, flipped, or the drag picture's, which is
+ * not (S-CORE-085). */
+- (NSRect)rowOfLine:(NSUInteger)index inPlate:(NSRect)plate
+{
+  CGFloat height = [self lineHeight];
+  CGFloat y = [[NSView focusView] isFlipped] ? NSMinY(plate) + index * height
+                                             : NSMaxY(plate) - (index + 1) * height;
+  return NSMakeRect(NSMinX(plate), y, NSWidth(plate), height);
+}
+
+/* The drag picture shows the names as they show selected (S-CORE-085). */
+- (void)drawDragNameOfItem:(GWItem *)item inRect:(NSRect)rect
+{
+  NSMutableParagraphStyle *centred = [[NSMutableParagraphStyle alloc] init];
+  [centred setAlignment:_labelOnRight ? NSLeftTextAlignment : NSCenterTextAlignment];
+  [self drawNameOfItem:item inPlate:rect selected:YES active:YES alignment:centred];
 }
 
 /* One pill per line of the name, each as wide as its own text. */
@@ -1007,13 +1039,14 @@ static int CompareIndexes(const void *a, const void *b)
 {
   [GWSelectionColor(active) set];
   CGFloat height = [self lineHeight] + 2;
-  CGFloat y = NSMinY(plate) - 1;
-  for (NSString *line in lines) {
+  for (NSUInteger i = 0; i < [lines count]; i++) {
+    NSString *line = [lines objectAtIndex:i];
     CGFloat width = ceil([line sizeWithAttributes:[self textAttributes]].width);
     CGFloat x = _labelOnRight ? NSMinX(GWPlateTitleRect(plate)) : NSMidX(plate) - width / 2;
-    NSRect pill = NSMakeRect(x - PillPadding, y, width + 2 * PillPadding, height);
+    /* A point past the line's row above and below. */
+    NSRect pill = NSMakeRect(x - PillPadding, NSMinY([self rowOfLine:i inPlate:plate]) - 1,
+                             width + 2 * PillPadding, height);
     [[NSBezierPath bezierPathWithRoundedRect:pill xRadius:height / 2 yRadius:height / 2] fill];
-    y += [self lineHeight];
   }
 }
 

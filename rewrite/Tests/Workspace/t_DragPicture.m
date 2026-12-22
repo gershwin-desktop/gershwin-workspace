@@ -39,6 +39,57 @@
 }
 @end
 
+/* One icon over its name, in a flipped view as the icon view is.  The name
+ * is drawn blue in its upper half and green in its lower half, so the test
+ * sees it the right way up. */
+@interface NamedLayout : NSObject <GWLayoutView>
+@property (nonatomic, strong) NSView *view;
+@end
+
+@interface FlippedView : NSView
+@end
+
+@implementation FlippedView
+- (BOOL)isFlipped
+{
+  return YES;
+}
+@end
+
+@implementation NamedLayout
+@dynamic collection;
+- (NSView *)documentView
+{
+  if (_view == nil) {
+    _view = [[FlippedView alloc] initWithFrame:NSMakeRect(0, 0, 400, 400)];
+  }
+  return _view;
+}
+- (NSRect)rectOfPart:(GWItemPart)part forItem:(GWItem *)item
+{
+  if (part == GWItemPartIcon) {
+    return NSMakeRect(40, 20, 32, 32);
+  }
+  if (part == GWItemPartLabel) {
+    return NSMakeRect(36, 56, 40, 20);
+  }
+  return NSMakeRect(36, 20, 40, 56);
+}
+- (void)drawDragNameOfItem:(GWItem *)item inRect:(NSRect)rect
+{
+  /* The top half is where y is smallest only in a flipped drawing. */
+  BOOL flipped = [[NSView focusView] isFlipped];
+  NSRect top = NSMakeRect(NSMinX(rect), flipped ? NSMinY(rect) : NSMidY(rect), NSWidth(rect),
+                          NSHeight(rect) / 2);
+  NSRect bottom = NSMakeRect(NSMinX(rect), flipped ? NSMidY(rect) : NSMinY(rect), NSWidth(rect),
+                             NSHeight(rect) / 2);
+  [[NSColor blueColor] set];
+  NSRectFill(top);
+  [[NSColor greenColor] set];
+  NSRectFill(bottom);
+}
+@end
+
 /* Opaque red, whatever the item. */
 NSImage *GWIconForItem(GWItem *item, CGFloat size)
 {
@@ -111,6 +162,33 @@ int main(void)
        "an icon is drawn at three quarters opacity");
   PASS(GWDragPictureOfItems(@[], layout, &origin) == nil, "nothing dragged, no picture");
   END_SET("S-CORE-085 the drag picture")
+
+  START_SET("S-CORE-085 the drag picture of the icon view shows the names")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  NamedLayout *named = [[[NamedLayout alloc] init] autorelease];
+  NSPoint origin = NSZeroPoint;
+  NSImage *picture = GWDragPictureOfItems(Items(1), named, &origin);
+  /* The icon from 20 and the name to 76, both inside the margin. */
+  PASS(picture != nil && NSEqualSizes([picture size], NSMakeSize(40 + 8, 56 + 8)),
+       "the picture holds the icon and its name (%s)",
+       [NSStringFromSize([picture size]) UTF8String]);
+  PASS(NSEqualPoints(origin, NSMakePoint(32, 80)), "and sits where they sit (%s)",
+       [NSStringFromPoint(origin) UTF8String]);
+  NSBitmapImageRep *rep =
+      [[[NSBitmapImageRep alloc] initWithData:[picture TIFFRepresentation]] autorelease];
+  /* Bitmap row 0 is the top: the icon (rows 4 to 35), then the name (40 to
+   * 59), blue above green. */
+  NSColor *icon = [[rep colorAtX:20 y:20] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+  NSColor *upper = [[rep colorAtX:24 y:44] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+  NSColor *lower = [[rep colorAtX:24 y:55] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+  PASS([icon redComponent] > 0.9 && [icon blueComponent] < 0.1, "the icon is on top");
+  PASS([upper blueComponent] > 0.9 && [upper greenComponent] < 0.1 && [upper alphaComponent] > 0.9,
+       "the name is under it, drawn opaque (%s)", [[upper description] UTF8String]);
+  PASS([lower greenComponent] > 0.9 && [lower blueComponent] < 0.1, "and the right way up (%s)",
+       [[lower description] UTF8String]);
+  END_SET("S-CORE-085 the drag picture of the icon view shows the names")
 
   [pool release];
   return 0;

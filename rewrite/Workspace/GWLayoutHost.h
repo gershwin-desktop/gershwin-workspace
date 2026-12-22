@@ -65,6 +65,14 @@ NSColor *GWSelectionTextColor(BOOL active);
 /* The folder item a drag would drop into, highlighted; nil for none
  * (S-CORE-116). */
 - (void)setDropTargetItem:(GWItem *)item;
+/* The name of item as it shows selected, in rect, a rectangle the size of its
+ * label part in the drawing of the drag picture.  That drawing is not
+ * flipped: the name is drawn the right way up whichever way y runs in the
+ * focused view.
+ * Only a view whose drag picture shows the names has it: the icon view's
+ * shows them, the list's and the column view's the icons alone
+ * (S-CORE-085). */
+- (void)drawDragNameOfItem:(GWItem *)item inRect:(NSRect)rect;
 @end
 
 /* The picture of an item at a square size; cached by kind and extension

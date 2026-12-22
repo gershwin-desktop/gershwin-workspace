@@ -4,7 +4,8 @@
  */
 
 /* The picture a drag of items shows (S-CORE-085): the dragged icons where
- * they sit in the view, inside a clear margin. */
+ * they sit in the view, with their names where the view draws them for it,
+ * inside a clear margin. */
 
 #import "GWLayoutHost.h"
 
