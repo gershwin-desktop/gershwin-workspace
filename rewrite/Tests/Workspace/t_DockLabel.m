@@ -19,6 +19,9 @@
 #import <objc/runtime.h>
 #include <unistd.h>
 
+extern NSString *ShimDockServiceName(void);
+extern void ShimIsolateFromSession(void);
+
 /* Defaults that live in memory only, so a test never touches the user's.
  * What the test has not set is read from the global domain, as it would
  * be: the menu font comes from there. */
@@ -148,6 +151,7 @@ int main(void)
   NSFileManager *manager = [NSFileManager defaultManager];
   [manager removeItemAtPath:root error:NULL];
   UseMemoryDefaults();
+  ShimIsolateFromSession();
 
   START_SET("S-DOCK-056 Q-B-0171 Q-B-0173 the name label")
   if (!StartApplicationServer()) {
@@ -165,7 +169,8 @@ int main(void)
       @"1" : @{ @"name" : @"Beta", @"path" : beta }
     }
   }];
-  GWDockWindowController *dock = [[[GWDockWindowController alloc] init] autorelease];
+  GWDockWindowController *dock =
+      [[[GWDockWindowController alloc] initWithIconServiceName:ShimDockServiceName()] autorelease];
   [dock setValue:@YES forKey:@"_startupScanned"];
   [dock layOut];
   [dock showDock];

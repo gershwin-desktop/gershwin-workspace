@@ -22,6 +22,8 @@
 
 extern BOOL ShimIsApplicationPath(NSString *path);
 extern BOOL ShimIsPlainFolder(NSString *path);
+extern NSString *ShimDockServiceName(void);
+extern void ShimIsolateFromSession(void);
 extern NSMutableArray *GWStubTrashed(void);
 extern NSMutableArray *GWStubNotedApplications(void);
 
@@ -246,7 +248,8 @@ static GWDockWindowController *MakeDock(NSDictionary *settings)
 {
   [Memory.store removeAllObjects];
   [Memory.store addEntriesFromDictionary:settings];
-  GWDockWindowController *dock = [[GWDockWindowController alloc] init];
+  GWDockWindowController *dock =
+      [[GWDockWindowController alloc] initWithIconServiceName:ShimDockServiceName()];
   /* Most tests are not about the start-up wait (S-DOCK-062). */
   [dock setValue:@YES forKey:@"_startupScanned"];
   [dock layOut];
@@ -458,6 +461,7 @@ int main(void)
   NSFileManager *manager = [NSFileManager defaultManager];
   [manager removeItemAtPath:root error:NULL];
   UseMemoryDefaults();
+  ShimIsolateFromSession();
 
   NSString *alpha = P(root, @"apps/Alpha.app");
   NSString *beta = P(root, @"apps/Beta.app");

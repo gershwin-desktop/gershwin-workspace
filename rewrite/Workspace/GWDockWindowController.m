@@ -447,6 +447,11 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (instancetype)init
 {
+  return [self initWithIconServiceName:GWDockIconServiceName];
+}
+
+- (instancetype)initWithIconServiceName:(NSString *)serviceName
+{
   self = [super initWithWindow:nil];
   if (self == nil) {
     return nil;
@@ -491,7 +496,7 @@ static BOOL IsPlainFolder(NSString *path)
 
   /* Applications change their own tiles through this (S-PLAT-705). */
   _iconService = [[GWDockIconService alloc] initWithDelegate:self];
-  if (![_iconService registerName:GWDockIconServiceName]) {
+  if (![_iconService registerName:serviceName]) {
     NSLog(@"WorkspaceNext: the Dock icon service name is taken");
     _iconService = nil;
   }

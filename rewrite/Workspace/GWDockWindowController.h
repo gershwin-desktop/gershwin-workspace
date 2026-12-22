@@ -21,7 +21,11 @@
 @end
 
 @interface GWDockWindowController : NSWindowController
+/* Vends the icon service under GWDockIconServiceName. */
 - (instancetype)init;
+/* Vends it under serviceName instead: the name is one per user, so a
+ * second Dock in the same session (a test) needs a name of its own. */
+- (instancetype)initWithIconServiceName:(NSString *)serviceName;
 
 @property (nonatomic, weak) id<GWDockOwner> dockOwner;
 /* When something last changed on screen; the idle check waits for quiet. */
