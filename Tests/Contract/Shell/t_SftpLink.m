@@ -171,14 +171,35 @@ int main(void)
         }
     }
 
-    Send(@"sftp://ada:secret@pi.local");
-    window = ModalWindow(client, 8.0);
-    PASS(window != nil && ![WTPClient succeeded: [client.app pressButton: @"Cancel"
-                                                                inWindow: window]]
-             && [WTPClient succeeded: [client.app pressButton: @"OK" inWindow: window]],
-         "S-NET-206 a link carrying a password is refused with an alert, not the dialog")
-    [client waitUntilIdle: 20.0];
-    PASS(ModalEnded(client, 5.0), "S-NET-206 and OK closes that")
+    {
+      BOOL refused = NO, closed = NO;
+
+      /* The old application sometimes stops answering the test protocol
+       * while this alert is up, so no call may wait for long, and the
+       * alert is closed with a key if the protocol could not close it:
+       * left open, it would block the files that run after this one. */
+      Send(@"sftp://ada:secret@pi.local");
+      ShSetReplyTimeout(client, 8.0);
+      NS_DURING
+        window = ModalWindow(client, 8.0);
+        refused = window != nil
+                  && ![WTPClient succeeded: [client.app pressButton: @"Cancel"
+                                                           inWindow: window]]
+                  && [WTPClient succeeded: [client.app pressButton: @"OK" inWindow: window]];
+        [client waitUntilIdle: 20.0];
+        closed = ModalEnded(client, 5.0);
+      NS_HANDLER
+      NS_ENDHANDLER
+      if (!closed)
+        {
+          ShX(@"key Return");
+          [NSThread sleepForTimeInterval: 1.0];
+        }
+      ShSetReplyTimeout(client, 60.0);
+      WTP_PASS_FIXED(refused, "S-NET-206",
+                     "a link carrying a password is refused with an alert, not the dialog");
+      WTP_PASS_FIXED(closed, "S-NET-206", "and OK closes that");
+    }
   END_SET("S-NET-206 sftp links open the Connect to Server dialog")
 
   [pool release];
