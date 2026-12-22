@@ -930,7 +930,8 @@ For each pane: what it shows, what each control does and its key.  Defaults
 and types are those in Core 3.3 unless stated.
 
 - **S-PREF-100** Editor.  Shows the default editor application's icon and
-  name (or "No Default Editor") and a Choose button.  Choose opens a file
+  name (or "No Default Editor") in a box titled "Default Editor", with a
+  Choose button below it.  Choose opens a file
   panel on the system applications folder that accepts application bundles
   (`app`, `debug`, `profile`) and refuses anything that is not a valid
   application with a message "is not a valid application!".  The choice is
@@ -940,7 +941,7 @@ and types are those in Core 3.3 unless stated.
   application shows the "seems not a valid application!" message and the
   placeholder.  Cards: none.  Test: unit
   `rewrite/Tests/Core/t_SearchSpecPins.m` (key, notice; the file panel needs
-  a window).
+  a window), `rewrite/Tests/Workspace/t_PreferencesWindow.m` (the layout).
 - **S-PREF-101** Terminal.  A checkbox "Use Terminal service" and two text
   fields: the program and its arguments, plus a Set button.  While the service
   is used the fields are not selectable and Set is disabled.  A program name

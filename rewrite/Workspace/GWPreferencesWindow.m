@@ -130,6 +130,8 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   NSButton *_useImage;
   NSTextField *_imageName;
   NSPopUpButton *_imageStyle;
+  /* Editor: the icon of the default editor. */
+  NSImageView *_editorIcon;
   /* Sharing: Cloud Storage on or off (S-PREF-111). */
   NSButton *_cloud;
   BOOL _updating;
@@ -500,15 +502,31 @@ static NSString *CloudSettingsPath(void)
       return NSMaxY([field frame]);
     }
     case GWSettingApplication: {
+      /* The editor shows as a framed icon and name with Choose below, centred in the pane. */
+      static const CGFloat BoxWidth = 196, BoxHeight = 110, IconSide = 48;
+      CGFloat top = y + 32;
+      NSBox *box = [[NSBox alloc]
+          initWithFrame:NSMakeRect((PaneWidth - BoxWidth) / 2, top, BoxWidth, BoxHeight)];
+      [box setTitle:[self localized:@"Default Editor"]];
+      [box setTitleFont:PaneFont()];
+      [box setContentViewMargins:NSZeroSize];
+      NSSize inside = [[box contentView] frame].size;
+      _editorIcon = [[NSImageView alloc]
+          initWithFrame:NSMakeRect((inside.width - IconSide) / 2, inside.height - IconSide - 14,
+                                   IconSide, IconSide)];
+      [_editorIcon setImageScaling:NSImageScaleProportionallyUpOrDown];
+      [[box contentView] addSubview:_editorIcon];
       NSTextField *name = [self labelWithText:@"No Default Editor"];
-      [name setFrame:NSMakeRect(x, y + 4, width - 100, 18)];
-      [_pane addSubview:name];
-      NSButton *choose = [self buttonTitled:@"Choose..." action:@selector(chooseApplication:)];
-      [choose setFrameOrigin:NSMakePoint(PaneWidth - Margin - NSWidth([choose frame]), y)];
-      [choose setAutoresizingMask:NSViewMinXMargin];
+      [name setAlignment:NSCenterTextAlignment];
+      [name setFrame:NSMakeRect(8, 8, inside.width - 16, 18)];
+      [[box contentView] addSubview:name];
+      [_pane addSubview:box];
+      NSButton *choose = [self buttonTitled:@"Choose" action:@selector(chooseApplication:)];
+      [choose setFrameOrigin:NSMakePoint((PaneWidth - NSWidth([choose frame])) / 2,
+                                         NSMaxY([box frame]) + 10)];
       [self remember:name for:setting];
       [_settingsByControl setObject:setting forKey:choose];
-      return MAX(NSMaxY([choose frame]), NSMaxY([name frame]));
+      return NSMaxY([choose frame]);
     }
     case GWSettingPathList:
       return [self addPathListFor:setting x:x y:y width:width];
@@ -709,6 +727,7 @@ static NSString *CloudSettingsPath(void)
         break;
       case GWSettingApplication: {
         NSString *path = [[NSWorkspace sharedWorkspace] fullPathForApplication:value];
+        [_editorIcon setImage:path == nil ? nil : [[NSWorkspace sharedWorkspace] iconForFile:path]];
         [control
             setStringValue:[value length] == 0 ? @"No Default Editor"
                            : path == nil

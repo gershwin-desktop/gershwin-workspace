@@ -81,6 +81,28 @@ int main(void)
   PASS(allMapBack, "and each control maps back to the setting it was made for");
   END_SET("S-PREF-003 controls are found by the setting they stand for")
 
+  START_SET("S-PREF-100 the Editor pane frames the icon and name, with Choose below")
+  [prefs showPane:@"Editor"];
+  NSView *pane = FieldOf(prefs, "_pane");
+  NSBox *box = nil;
+  NSButton *choose = nil;
+  for (NSView *view in [pane subviews]) {
+    if ([view isKindOfClass:[NSBox class]]) {
+      box = (NSBox *)view;
+    }
+    if ([view isKindOfClass:[NSButton class]] && [[(NSButton *)view title] isEqual:@"Choose"]) {
+      choose = (NSButton *)view;
+    }
+  }
+  PASS_EQUAL([box title], @"Default Editor", "a box titled Default Editor");
+  BOOL hasIcon = NO;
+  for (NSView *view in [[box contentView] subviews]) {
+    hasIcon = hasIcon || [view isKindOfClass:[NSImageView class]];
+  }
+  PASS(hasIcon, "it holds the editor's icon");
+  PASS(choose != nil && NSMinY([choose frame]) >= NSMaxY([box frame]), "Choose sits below it");
+  END_SET("S-PREF-100 the Editor pane frames the icon and name, with Choose below")
+
   START_SET("S-PREF-003 dependent controls sit indented and disabled with their switch")
   [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"SpringLoadedFolders" : @NO}];
   [prefs showPane:@"Spring-loading"];
