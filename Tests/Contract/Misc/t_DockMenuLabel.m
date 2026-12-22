@@ -80,6 +80,8 @@ int main(void)
     NSString *root, *name;
     NSArray *tiles;
     NSUInteger i, menus = 0;
+    NSNumber *w;
+    int round;
 
     client = [WTPClient connectWithTimeout: 3.0];
     if (client == nil)
@@ -90,7 +92,7 @@ int main(void)
 
     /* A minimized viewer window gives the Dock a miniature tile. */
     root = ShFixture(@"docklabel");
-    [client.app openFolder: root newBrowser: YES];
+    w = [[client.app openFolder: root newBrowser: YES] objectForKey: WTPKeyWindow];
     [client waitUntilIdle: 10.0];
     ShX([NSString stringWithFormat: @"search --name %@ windowminimize",
                                     [root lastPathComponent]]);
@@ -112,6 +114,15 @@ int main(void)
     PASS(menus >= 2, "a miniature and the Trash tile at least were tried (%lu tiles)",
          (unsigned long)menus)
     ShX(@"mousemove 400 200");
+    /* The minimized window's tile stands beside the Trash; later tests find the Dock as it was. */
+    [client.app closeWindow: w];
+    [client waitUntilIdle: 10.0];
+    for (round = 0; round < 25 && ShTileNamed(client, [root lastPathComponent]) != nil; round++)
+      {
+        [NSThread sleepForTimeInterval: 0.2];
+      }
+    PASS(ShTileNamed(client, [root lastPathComponent]) == nil,
+         "closing the minimized window takes its tile out of the Dock")
     [[NSFileManager defaultManager] removeItemAtPath: root error: NULL];
   END_SET("Misc: dock label over a menu")
 
