@@ -22,7 +22,7 @@ static NSPoint XPoint(NSRect r)
 
 /* The centre of a named item's icon; in a row of text a point near its
  * start, which the name covers. */
-static NSPoint ItemPoint(WTPClient *c, NSNumber *w, NSString *name)
+static NSPoint ItemPointNow(WTPClient *c, NSNumber *w, NSString *name)
 {
   NSDictionary *item = ShItemNamed(c, w, name);
 
@@ -31,6 +31,27 @@ static NSPoint ItemPoint(WTPClient *c, NSNumber *w, NSString *name)
   }
   NSRect row = NSRectFromString([item objectForKey:WTPItemFrame]);
   return NSMakePoint(NSMinX(row) + 30, Height - NSMidY(row));
+}
+
+/* Where an item is once its window has stopped laying it out: after a
+ * resize or a change of view the icons are placed again, and a point read
+ * before that may lie on another item or outside the window. */
+static NSPoint ItemPoint(WTPClient *c, NSNumber *w, NSString *name)
+{
+  NSPoint last = ItemPointNow(c, w, name);
+  int round;
+
+  for (round = 0; round < 20; round++) {
+    NSPoint now;
+
+    [NSThread sleepForTimeInterval:0.15];
+    now = ItemPointNow(c, w, name);
+    if (NSEqualPoints(now, last)) {
+      break;
+    }
+    last = now;
+  }
+  return last;
 }
 
 static void Pause(WTPClient *c)
