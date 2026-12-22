@@ -665,7 +665,8 @@ unit `rewrite/Tests/Workspace/t_GroupMove.m` (the edges).
 
 ### 2.7 Drop target
 
-**S-CORE-088** What a drop does:
+**S-CORE-088** What a drop does (the answer for one drag over one destination with
+the same keys is worked out once; unit `rewrite/Tests/Workspace/t_DropOperation.m`):
 
 - Nothing dragged, a folder dropped into itself or into its own descendant, or items
   dropped into the folder they already are in: refused.  A drop into a folder that

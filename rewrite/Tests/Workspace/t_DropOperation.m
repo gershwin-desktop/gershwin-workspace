@@ -50,6 +50,16 @@ int main(void)
   }
   END_SET("Q-A-0156 the held keys choose the drop operation, move first")
 
+  START_SET("S-CORE-088 the motions of one drag do not look at the disks again")
+  NSArray *session = [NSMutableArray array];
+  PASS(GWFolderDropOperation(paths, to, 0, NO, session) == NSDragOperationMove, "the first motion")
+  [fm removeItemAtPath:to error:NULL];
+  PASS(GWFolderDropOperation(paths, to, 0, NO, session) == NSDragOperationMove,
+       "a later one over the same folder answers from what is known")
+  PASS(GWFolderDropOperation(paths, to, 0, NO, [NSMutableArray array]) == NSDragOperationNone,
+       "another drag looks again")
+  END_SET("S-CORE-088 the motions of one drag do not look at the disks again")
+
   [fm removeItemAtPath:root error:NULL];
   [pool release];
   return 0;

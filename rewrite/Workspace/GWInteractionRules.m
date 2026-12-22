@@ -145,8 +145,9 @@ NSArray *GWMountsOfDragSession(NSInteger sequence)
   return held;
 }
 
-NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSUInteger modifiers,
-                                      BOOL destinationIsTrash, NSArray *mounts)
+static NSDragOperation ComputeDropOperation(NSArray *paths, NSString *destination,
+                                            NSUInteger modifiers, BOOL destinationIsTrash,
+                                            NSArray *mounts)
 {
   BOOL folder = NO;
   if ([paths count] == 0 ||
@@ -178,6 +179,24 @@ NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSU
   }
   return ((modifiers & NSAlternateKeyMask) || !canLeave) ? NSDragOperationCopy
                                                          : NSDragOperationMove;
+}
+
+NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSUInteger modifiers,
+                                      BOOL destinationIsTrash, NSArray *mounts)
+{
+  /* A drag asks on every pointer motion.  mounts is read once per drag
+   * session, so it names the session: the same question within it gets the
+   * same answer without looking at the disks again. */
+  static NSArray *asked;
+  static NSDragOperation answer;
+  static id askedMounts;
+  NSArray *question = @[ paths ?: @[], destination ?: @"", @(modifiers), @(destinationIsTrash) ];
+  if (mounts != askedMounts || ![question isEqualToArray:asked]) {
+    askedMounts = mounts;
+    asked = question;
+    answer = ComputeDropOperation(paths, destination, modifiers, destinationIsTrash, mounts);
+  }
+  return answer;
 }
 
 #pragma mark - Drag picture

@@ -301,6 +301,8 @@ static BOOL IsPlainFolder(NSString *path)
   NSPoint _labelPointer;
   /* Tiles growing in, to when they were added (S-DOCK-044). */
   NSMapTable *_growing;
+  NSArray *_dropQuestion;
+  NSDragOperation _dropAnswer;
 }
 
 - (instancetype)init
@@ -2602,6 +2604,23 @@ static BOOL IsKeepable(NSString *path)
   if ([paths count] == 0) {
     return NSDragOperationNone;
   }
+  /* Asked on every pointer motion, and answering looks at every dragged
+   * path: the answer of one drag session over one tile is kept. */
+  NSArray *question = @[
+    @([info draggingSequenceNumber]), @(tile != nil ? (NSInteger)tile.kind : -1), tile.path ?: @"",
+    @([[NSApp currentEvent] modifierFlags])
+  ];
+  if (![question isEqualToArray:_dropQuestion]) {
+    _dropQuestion = question;
+    _dropAnswer = [self operationForPaths:paths onTile:tile info:info];
+  }
+  return _dropAnswer;
+}
+
+- (NSDragOperation)operationForPaths:(NSArray *)paths
+                              onTile:(GWDockTile *)tile
+                                info:(id<NSDraggingInfo>)info
+{
   /* Applications dropped on an application tile or on the Workspace tile
    * are kept after it, wherever on the tile the pointer is, as in the old
    * Dock (S-DOCK-038). */
