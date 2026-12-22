@@ -128,6 +128,8 @@ static NSString *RecordTitle(NSString *prefix, GWUndoRecord *record)
   return title;
 }
 
+NSString *const GWOperationsActivityNotification = @"GWOperationsActivity";
+
 @implementation GWOperations {
   /* What to do once an operation has ended, by operation. */
   NSMapTable *_completions;
@@ -935,12 +937,30 @@ static BOOL ShowsProgress(GWOperationKind kind)
   }
   if (ShowsProgress(operation.kind)) {
     [[GWOperationsProgress sharedProgress] addOperation:operation];
+    [self announceActivityWithout:nil];
   }
 }
 
 - (void)operationDidUpdateProgress:(GWOperation *)operation
 {
   [[GWOperationsProgress sharedProgress] updateOperation:operation];
+  [self announceActivityWithout:nil];
+}
+
+- (void)announceActivityWithout:(GWOperation *)ended
+{
+  double sum = 0;
+  NSUInteger count = 0;
+  for (GWOperation *operation in _queue.operations) {
+    if (operation != ended && ShowsProgress(operation.kind)) {
+      sum += [[[operation status] objectForKey:GWOperationProgressKey] doubleValue];
+      count++;
+    }
+  }
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:GWOperationsActivityNotification
+                    object:self
+                  userInfo:count > 0 ? @{ @"progress" : @(sum / count) } : @{}];
 }
 
 /* What Duplicate, a pasted copy, a put back and an undo or redo made is
@@ -976,6 +996,7 @@ static BOOL ShowsProgress(GWOperationKind kind)
 {
   _lastEnd = [NSDate timeIntervalSinceReferenceDate];
   [[GWOperationsProgress sharedProgress] removeOperation:operation];
+  [self announceActivityWithout:operation];
   /* The windows show the result as soon as the operation ends, not when
    * the change service gets round to it. */
   GWOperationRequest *request = operation.request;

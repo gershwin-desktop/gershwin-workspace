@@ -16,6 +16,7 @@
 NSString *const GWDockReservationDidChangeNotification = @"GWDockReservationDidChange";
 NSString *const GWDockEdgeKey = @"edge";
 NSString *const GWDockThicknessKey = @"thickness";
+NSString *const GWOperationsActivityNotification = @"GWOperationsActivity";
 
 NSMutableArray *GWStubTrashed(void)
 {

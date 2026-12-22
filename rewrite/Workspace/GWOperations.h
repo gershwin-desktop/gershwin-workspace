@@ -27,6 +27,11 @@
 - (void)operationsDidStartTrashingPaths:(NSArray *)paths;
 @end
 
+/* How far the operations that show progress have come: "progress" (0 to 1,
+ * their mean), absent when none runs.  The Dock shows it on the Workspace
+ * tile. */
+extern NSString *const GWOperationsActivityNotification;
+
 @interface GWOperations : NSObject <GWOperationDelegate>
 
 + (instancetype)sharedOperations;

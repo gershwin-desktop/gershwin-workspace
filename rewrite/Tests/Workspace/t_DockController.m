@@ -191,6 +191,8 @@ static void UseMemoryDefaults(void)
 }
 @end
 
+extern NSString *const GWOperationsActivityNotification;
+
 @interface FakeDrag : NSObject
 @property (nonatomic, retain) FakePasteboard *board;
 @property (nonatomic) NSPoint location;
@@ -1048,6 +1050,22 @@ int main(void)
   PASS(NSEqualRects([dock windowFrame], windowBefore),
        "the Dock window keeps its whole size while the bar inside grows");
   END_SET("S-DOCK-044 Q-B-0170 a new tile grows in")
+
+  START_SET("S-DOCK-011 a long operation shows on the Workspace tile")
+  dock = MakeDock(@{});
+  GWDockTile *own = [Tiles(dock) firstObject];
+  [[NSNotificationCenter defaultCenter] postNotificationName:GWOperationsActivityNotification
+                                                      object:nil
+                                                    userInfo:@{
+                                                      @"progress" : @0.25
+                                                    }];
+  PASS(own.indicators.progressVisible && own.indicators.progress == 0.25,
+       "the bar shows how far it has come");
+  [[NSNotificationCenter defaultCenter] postNotificationName:GWOperationsActivityNotification
+                                                      object:nil
+                                                    userInfo:@{}];
+  PASS(!own.indicators.progressVisible, "and goes when nothing runs");
+  END_SET("S-DOCK-011 a long operation shows on the Workspace tile")
 
   START_SET("S-DOCK-050 Q-B-0148 the effect fits the room beside the bar")
   /* On the right edge the bar runs along the screen's height, 768 points: 11

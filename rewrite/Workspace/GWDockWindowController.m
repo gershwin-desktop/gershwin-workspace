@@ -391,6 +391,10 @@ static BOOL IsPlainFolder(NSString *path)
                  name:GWSettingsDidChangeNotification
                object:nil];
   [center addObserver:self
+             selector:@selector(operationsActivity:)
+                 name:GWOperationsActivityNotification
+               object:nil];
+  [center addObserver:self
              selector:@selector(screenChanged:)
                  name:NSApplicationDidChangeScreenParametersNotification
                object:nil];
@@ -1094,6 +1098,18 @@ static BOOL IsPlainFolder(NSString *path)
 }
 
 #pragma mark - Badges, progress and urgency
+
+/* A long copy shows on Workspace's own tile as well as in its window. */
+- (void)operationsActivity:(NSNotification *)note
+{
+  id progress = [[note userInfo] objectForKey:@"progress"];
+  NSDictionary *properties =
+      @{ GWDockProgressKey : progress ?: @0, GWDockProgressVisibleKey : @(progress != nil) };
+  if ([[[_tiles firstObject] indicators] applyProperties:properties]) {
+    [_view setNeedsDisplay:YES];
+    [self touch];
+  }
+}
 
 /* Workspace's own count comes from the toolkit's standard tile, so any
  * code in Workspace can set it without the service (S-DOCK-011). */

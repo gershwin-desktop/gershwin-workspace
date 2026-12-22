@@ -683,6 +683,9 @@ not a separate process.
   The tile carries the running dot, as Workspace is running (T-039).
   Cards: Q-B-0169, Q-B-0153.  Test: Shell/t_Look.m (first tile,
   running), rewrite/Tests/Workspace/t_AppIcon.m.
+  While an operation with a progress row runs, the tile carries a progress
+  bar with the mean of their progress.  Test: unit
+  `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-012** Workspace's own application never gets a second tile, and an
   application that asks for none gets none: `GSSuppressAppIcon` set in its
   bundle's information (the window manager declares it there) or in its
