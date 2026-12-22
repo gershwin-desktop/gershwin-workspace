@@ -95,6 +95,11 @@ static const NSTimeInterval SuggestionDelay = 0.15;
   if (key == NSRightArrowFunctionKey && [self acceptSuggestion]) {
     return;
   }
+  /* A field editor ends the editing on Tab before -insertTab: is asked. */
+  if (key == NSTabCharacter && ([event modifierFlags] & NSShiftKeyMask) == 0) {
+    [self insertTab:nil];
+    return;
+  }
   [super keyDown:event];
 }
 

@@ -88,6 +88,52 @@ int main(void)
          "Q-C-0007 no suggestion is added while the caret is inside the text")
     ShCloseViewersUnder(client, root);
 
+    /* Q-C-0006: Return while the grey rest still shows acts on the typed
+     * text alone, which names no folder. */
+    base = ShXWindowCount();
+    OpenDialog(client, root);
+    ShX([NSString stringWithFormat: @"type --delay 5 %@/quok", root]);
+    [NSThread sleepForTimeInterval: 1.0];
+    ShX(@"key Return");
+    [NSThread sleepForTimeInterval: 1.0];
+    PASS(ShXWindowCount() > base, "Q-C-0006 Return does not take the grey suggestion")
+    /* Q-C-0006: Tab takes it over (the steps of Tests/completion.uitest),
+     * and Return then opens the folder. */
+    ShX(@"key Escape");
+    [NSThread sleepForTimeInterval: 0.5];
+    PASS(ShViewerFor(client, target, 1.0) == nil, "Q-C-0006 no folder was opened for it")
+    ShCloseViewersUnder(client, root);
+
+    OpenDialog(client, root);
+    ShX([NSString stringWithFormat: @"type --delay 5 %@/quok", root]);
+    [NSThread sleepForTimeInterval: 1.0];
+    ShX(@"key Tab");
+    [NSThread sleepForTimeInterval: 0.3];
+    ShX(@"key Return");
+    w = ShViewerFor(client, target, 6.0);
+    PASS(w != nil, "Q-C-0006 Tab accepts the suggestion and Return opens the folder")
+    if (w == nil)
+      {
+        ShX(@"key Escape");
+        [NSThread sleepForTimeInterval: 0.5];
+      }
+    ShCloseViewersUnder(client, root);
+
+    /* Tab does not wait for the pause the grey rest appears after. */
+    OpenDialog(client, root);
+    ShX([NSString stringWithFormat: @"type --delay 5 %@/quok", root]);
+    ShX(@"key Tab");
+    [NSThread sleepForTimeInterval: 0.5];
+    ShX(@"key Return");
+    w = ShViewerFor(client, target, 6.0);
+    PASS(w != nil, "Q-C-0006 Tab typed at once completes too")
+    if (w == nil)
+      {
+        ShX(@"key Escape");
+        [NSThread sleepForTimeInterval: 0.5];
+      }
+    ShCloseViewersUnder(client, root);
+
     /* Q-C-0010: a path that does not exist is refused without a second window. */
     OpenDialog(client, root);
     ShX([NSString stringWithFormat: @"type --delay 5 %@/does-not-exist-here", root]);
