@@ -183,7 +183,17 @@ static BOOL haveLastFramedExtents;
 
 - (void)close
 {
-  [[NSNotificationCenter defaultCenter] removeObserver:self];
+  /* Only the one observation -startWatchingSocket made, and only if it made
+   * it.  The Dock reads client windows on a worker thread with a
+   * connection of its own, closed there; the catch-all -removeObserver:
+   * retains and autoreleases every observer in the process on the calling
+   * thread, so that thread could end up freeing a window the main thread
+   * is still drawing, and the application crashed. */
+  if (_socket != nil) {
+    [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                    name:NSFileHandleDataAvailableNotification
+                                                  object:_socket];
+  }
   _socket = nil;
   _keyHandler = nil;
   [_grabs removeAllObjects];
