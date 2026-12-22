@@ -13,6 +13,7 @@
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 #import "ShellHelpers.h"
+#import "../DockSupport.h"
 #import "WTPExpect.h"
 
 static NSString *InDesktop(NSString *name)
@@ -181,7 +182,7 @@ int main(void)
     NSDictionary *viewer;
     NSRect stack = NSZeroRect, frame;
     NSPoint empty;
-    int height, i;
+    int height;
 
     client = [WTPClient connectWithTimeout: 3.0];
     if (client == nil)
@@ -207,32 +208,9 @@ int main(void)
              && DesktopItem(client, @"sc-picked.txt", 20.0) != nil,
          "the desktop shows the fixtures")
 
-    /* The folder is kept in the Dock by a drag beside the Trash. */
-    if (ShTileNamed(client, @"sc-stack") == nil)
-      {
-        NSRect from = NSRectFromString([DesktopItem(client, @"sc-stack", 10.0)
-                                           objectForKey: WTPItemIconFrame]);
-        NSRect trash = TileFrame(client, @"Trash");
-        int x1 = (int)NSMidX(from), y1 = height - (int)NSMidY(from);
-        int x2 = (int)NSMinX(trash) - 6, y2 = height - (int)NSMidY(trash);
-        NSMutableString *chain = [NSMutableString stringWithFormat:
-            @"mousemove %d %d sleep 0.4 mousedown 1 sleep 0.2", x1, y1];
-
-        for (i = 1; i <= 16; i++)
-          {
-            [chain appendFormat: @" mousemove %d %d sleep 0.06",
-                   i <= 8 ? x1 + (x2 - x1) * i / 8 : x2,
-                   i <= 8 ? y1 + (300 - y1) * i / 8 : 300 + (y2 - 300) * (i - 8) / 8];
-          }
-        [chain appendString: @" sleep 0.6 mouseup 1 sleep 0.6 mousemove 400 300"];
-        ShX(chain);
-        Settle(client);
-        for (i = 0; i < 25 && ShTileNamed(client, @"sc-stack") == nil; i++)
-          {
-            [NSThread sleepForTimeInterval: 0.2];
-          }
-      }
-    PASS(ShTileNamed(client, @"sc-stack") != nil, "the folder has a tile in the Dock")
+    /* The folder is kept in the Dock by a drag to the divider. */
+    PASS(DKKeepInDock(client, DesktopNumber(client), @"sc-stack"),
+         "the folder has a tile in the Dock")
     if (ShTileNamed(client, @"sc-stack") == nil)
       {
         SKIP("without a folder tile there is no stack to open")
@@ -304,6 +282,9 @@ int main(void)
     [fm removeItemAtPath: picked error: NULL];
     [fm removeItemAtPath: elsewhere error: NULL];
     [client waitUntilIdle: 10.0];
+    /* The tile of a removed folder leaves the Dock (S-DOCK-015), so later
+     * tests find the Dock as it was. */
+    PASS(DKWaitTileGone(client, @"sc-stack", 10.0), "the folder's tile leaves the Dock again")
   END_SET("a press that puts a Dock stack away")
 
   [pool release];

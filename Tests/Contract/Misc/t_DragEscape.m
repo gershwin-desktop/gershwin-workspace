@@ -8,7 +8,7 @@
  * nothing (S-CORE-096).  A drag from each kind of view, from the Desktop,
  * out of an open Dock stack and onto the Trash in the Dock. */
 
-#import "../DragSupport.h"
+#import "../DockSupport.h"
 #import "MiscSupport.h"
 #import "Testing.h"
 #import "WTPExpect.h"
@@ -115,34 +115,6 @@ static NSNumber *DesktopNumber(WTPClient *c)
     }
   }
   return nil;
-}
-
-/* Keeps a folder shown on the Desktop in the Dock, with a drag of it to
- * beside the Trash; whether it has a tile. */
-static BOOL KeepInDock(WTPClient *c, NSString *name)
-{
-  NSNumber *dn = DesktopNumber(c);
-  NSRect trash = NSRectFromString([TrashTile(c) objectForKey:WTPTileFrame]);
-  int i;
-
-  for (i = 0; i < 50 && dn != nil && NSIsEmptyRect(DGItemRect(c, dn, name, WTPItemIconFrame)); i++) {
-    usleep(200000);
-  }
-  if (TileNamed(c, name) == nil && dn != nil) {
-    NSPoint from = DGItemPoint(c, dn, name);
-    NSPoint beside = NSMakePoint(NSMinX(trash) - 6, NSMidY(trash));
-
-    DGPressAndMove(from, NSMakePoint(400, DGScreenHeight() - 300));
-    DGMoveTo(NSMakePoint(400, DGScreenHeight() - 300), beside);
-    usleep(600000);
-    DGRelease();
-    DGXdo(@"mousemove 400 300");
-    [c waitUntilIdle:10.0];
-  }
-  for (i = 0; i < 25 && TileNamed(c, name) == nil; i++) {
-    usleep(200000);
-  }
-  return TileNamed(c, name) != nil;
 }
 
 static NSSet *WindowNumbers(WTPClient *c)
@@ -267,7 +239,8 @@ int main(void)
   [fm createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL];
   MSWriteFile(folder, @"s.txt", @"s");
   [client waitUntilIdle:20.0];
-  PASS(KeepInDock(client, @"dragesc-stack"), "the folder has a tile in the Dock")
+  PASS(DKKeepInDock(client, DesktopNumber(client), @"dragesc-stack"),
+       "the folder has a tile in the Dock")
   b = Open(client, to, WTPViewTypeIcon, NSMakeRect(2, DGScreenHeight() - 380, 380, 300));
   usleep(800000);
   plain = WindowNumbers(client);
@@ -299,6 +272,9 @@ int main(void)
   }
   Close(client, b);
   [fm removeItemAtPath:folder error:NULL];
+  /* The tile of a removed folder leaves the Dock (S-DOCK-015), so later
+   * tests find the Dock as it was. */
+  PASS(DKWaitTileGone(client, @"dragesc-stack", 10.0), "the folder's tile leaves the Dock again")
   /* Whatever a failed check left there, so the next sets start clean. */
   for (NSString *n in [fm contentsOfDirectoryAtPath:to error:NULL]) {
     [fm removeItemAtPath:[to stringByAppendingPathComponent:n] error:NULL];
