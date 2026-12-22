@@ -74,6 +74,17 @@ static BOOL GlobalFlag(NSString *key)
                                         GWSearchHost>
 @end
 
+static NSString *StoreStamp(NSString *folder)
+{
+  struct stat st;
+  NSString *store = [folder stringByAppendingPathComponent:@".DS_Store"];
+  if (stat([store fileSystemRepresentation], &st) != 0) {
+    return @"";
+  }
+  return [NSString stringWithFormat:@"%llu:%lld:%lld", (unsigned long long)st.st_ino,
+                                    (long long)st.st_size, (long long)st.st_mtime];
+}
+
 @implementation GWViewerWindowController {
   GWFolderModel *_model;
   GWFolderViewState *_state;
@@ -98,6 +109,7 @@ static BOOL GlobalFlag(NSString *key)
   NSPoint _restoredScroll;
   NSString *_storeStamp;
   NSTimer *_pollTimer;
+  BOOL _polling;
   BOOL _closing;
   /* A search shown in this window, and the view it replaced (S-SRCH-002). */
   GWSearchController *_search;
@@ -612,7 +624,7 @@ static BOOL GlobalFlag(NSString *key)
   [self applyListOptions];
   _columnLayout.folderPath = path;
   [self publishPath];
-  _storeStamp = [self storeStamp];
+  _storeStamp = StoreStamp(_path);
   NSMutableArray *chosen = [NSMutableArray array];
   for (NSString *name in names) {
     GWItem *item = [_collection itemNamed:name];
@@ -1033,23 +1045,36 @@ static BOOL GlobalFlag(NSString *key)
   [self touch];
 }
 
-- (NSString *)storeStamp
-{
-  struct stat st;
-  NSString *store = [_path stringByAppendingPathComponent:@".DS_Store"];
-  if (stat([store fileSystemRepresentation], &st) != 0) {
-    return @"";
-  }
-  return [NSString stringWithFormat:@"%llu:%lld:%lld", (unsigned long long)st.st_ino,
-                                    (long long)st.st_size, (long long)st.st_mtime];
-}
-
 /* Another program replaced the folder's store: its positions show
- * (S-VIEW-332). */
+ * (S-VIEW-332).  Looked at off the main thread, so a disk that stops
+ * answering leaves the window usable. */
 - (void)pollStore:(NSTimer *)timer
 {
-  NSString *stamp = [self storeStamp];
-  if ([stamp isEqualToString:_storeStamp]) {
+  if (!_polling) {
+    _polling = YES;
+    [NSThread detachNewThreadSelector:@selector(readStoreStamp:)
+                             toTarget:self
+                           withObject:@[ _path, _storeStamp ?: @"" ]];
+  }
+}
+
+- (void)readStoreStamp:(NSArray *)asked
+{
+  @autoreleasepool {
+    [self performSelectorOnMainThread:@selector(storeStampRead:)
+                           withObject:[asked arrayByAddingObject:StoreStamp([asked firstObject])]
+                        waitUntilDone:NO];
+  }
+}
+
+- (void)storeStampRead:(NSArray *)result
+{
+  _polling = NO;
+  NSString *stamp = [result objectAtIndex:2];
+  /* The window may meanwhile show another folder or have saved its own. */
+  if (_closing || ![[result objectAtIndex:0] isEqualToString:_path] ||
+      ![[result objectAtIndex:1] isEqualToString:_storeStamp ?: @""] ||
+      [stamp isEqualToString:_storeStamp]) {
     return;
   }
   _storeStamp = stamp;
@@ -1106,7 +1131,7 @@ static BOOL GlobalFlag(NSString *key)
     @"ShowStatusBar" : @(GlobalFlag(ShowStatusBarKey)),
     @"ShowSidebar" : @(!_spatial)
   }];
-  _storeStamp = [self storeStamp];
+  _storeStamp = StoreStamp(_path);
   _frameChanged = NO;
 }
 
