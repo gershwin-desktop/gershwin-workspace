@@ -22,3 +22,5 @@ t_ViewOptionsPanel_OBJC_FILES += ../WTPClient.m
 t_ViewOptionsPanel_TOOL_LIBS += -lDSStore -lgnustep-gui -lX11
 t_QuestionPlacement_OBJC_FILES += ../WTPClient.m
 t_QuestionPlacement_TOOL_LIBS += -lDSStore -lgnustep-gui
+t_DockMenuLabel_OBJC_FILES += ../WTPClient.m
+t_DockMenuLabel_TOOL_LIBS += -lDSStore -lgnustep-gui

@@ -1080,7 +1080,7 @@ not a separate process.
   side, 8 points from the tile, with an arrow 6 points deep; it takes no
   clicks and stays inside the screen with its border.  Without magnification
   the pointer is read once a frame while a label is up and four times a
-  second otherwise.  Cards: Q-B-0171, Q-B-0172, Q-B-0173.  Test: unit `rewrite/Tests/Workspace/t_InteractionRules.m`.
+  second otherwise.  Cards: Q-B-0171, Q-B-0172, Q-B-0173.  Test: Misc/t_DockMenuLabel.m (no label over a tile's menu), unit `rewrite/Tests/Workspace/t_InteractionRules.m`.
 
 ### 2.10 Badges, progress and urgency
 

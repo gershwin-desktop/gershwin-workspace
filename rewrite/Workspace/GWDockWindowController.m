@@ -131,6 +131,7 @@ static BOOL IsPlainFolder(NSString *path)
 - (void)dragTo:(NSPoint)point;
 - (void)releaseAt:(NSPoint)point clicks:(NSInteger)clicks;
 - (NSMenu *)menuAt:(NSPoint)point;
+- (void)setMenuOpen:(BOOL)open;
 - (NSPoint)menuLocationFor:(NSMenu *)menu at:(NSPoint)point;
 - (void)dragEnded;
 - (NSDragOperation)dropOperation:(id<NSDraggingInfo>)info;
@@ -194,7 +195,9 @@ static BOOL IsPlainFolder(NSString *path)
   NSPoint point = [self localPoint:event];
   NSMenu *menu = [_controller menuAt:point];
   if (menu != nil) {
+    [_controller setMenuOpen:YES];
     GWDockPopUpMenu(menu, [_controller menuLocationFor:menu at:point], self);
+    [_controller setMenuOpen:NO];
   }
 }
 
@@ -270,6 +273,8 @@ static BOOL IsPlainFolder(NSString *path)
   GWDockTile *_pressed;
   NSPoint _pressPoint;
   BOOL _dragging;
+  /* A tile's menu is being tracked: no label is shown over it (S-DOCK-056). */
+  BOOL _menuOpen;
 
   /* Badges and progress of applications (S-DOCK-057). */
   GWDockIconService *_iconService;
@@ -1604,7 +1609,7 @@ static BOOL IsPlainFolder(NSString *path)
  * the pointer leaves, a drag begins or a menu opens. */
 - (void)updateLabel:(NSTimeInterval)now
 {
-  if (!_shown || _hidden || _dragging || _springTile != nil || _flashTile != nil) {
+  if (!_shown || _hidden || _dragging || _menuOpen || _springTile != nil || _flashTile != nil) {
     [self hideLabel];
     return;
   }
@@ -2017,6 +2022,12 @@ static BOOL IsPlainFolder(NSString *path)
   [item setRepresentedObject:tile];
   [menu addItem:item];
   return item;
+}
+
+- (void)setMenuOpen:(BOOL)open
+{
+  _menuOpen = open;
+  [self hideLabel];
 }
 
 - (NSMenu *)menuAt:(NSPoint)point
