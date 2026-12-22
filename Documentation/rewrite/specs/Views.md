@@ -1043,8 +1043,10 @@ is persisted; everything else is shared.
   solid triangle between components two points above the middle, a
   darker line at the top and a lighter one at the bottom.  A disc and a
   share wear their own pictures there (S-DESK-050) and the Network window's
-  bar holds only the Network place (S-NET-110).  Cards: T-040.
-  Test: unit `rewrite/Tests/Workspace/t_SidebarLook.m`.
+  bar holds only the Network place (S-NET-110).  On a mounted volume the path
+  starts at the volume, under the volume's name.  Cards: T-040.
+  Test: unit `rewrite/Tests/Workspace/t_SidebarLook.m`,
+  the volume of a path in the same file, Shell/t_SystemVolumes.m.
 - **S-VIEW-315** Status bar.  Under the contents: "N items" or "N of M
   selected", followed by ", X available" when the disk reports free space and
   nothing when it does not.  Visibility is global ("Show Status Bar").  It

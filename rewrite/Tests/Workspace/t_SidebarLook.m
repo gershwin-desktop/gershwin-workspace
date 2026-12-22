@@ -232,6 +232,31 @@ int main(void)
        "only the user's own disks are listed, by name, and they can be ejected");
   END_SET("S-VIEW-312, S-VIEW-372 volume rows with an eject button")
 
+  START_SET("S-VIEW-346 the volume a path is on")
+  NSArray *entries =
+      [NSArray arrayWithObjects:[[[GWMountEntry alloc] initWithMountPoint:@"/"
+                                                                   device:@"/dev/sda1"
+                                                           fileSystemType:@"ext4"
+                                                                  options:@"rw"] autorelease],
+                                [[[GWMountEntry alloc] initWithMountPoint:@"/media/ada/STICK"
+                                                                   device:@"/dev/sdb1"
+                                                           fileSystemType:@"vfat"
+                                                                  options:@"rw"] autorelease],
+                                nil];
+  GWVolumeClassifier *classifier =
+      [[[GWVolumeClassifier alloc] initWithSystem:GWSystemLinux
+                                             user:@"ada"
+                                 labelDirectories:[NSArray array]] autorelease];
+  NSArray *volumes = [classifier volumesFromEntries:entries];
+  PASS_EQUAL(GWUserVolumeOfPath(@"/media/ada/STICK/a/b", volumes).mountPoint, @"/media/ada/STICK",
+             "a folder on a volume");
+  PASS_EQUAL(GWUserVolumeOfPath(@"/media/ada/STICK", volumes).mountPoint, @"/media/ada/STICK",
+             "the volume itself");
+  PASS(GWUserVolumeOfPath(@"/tmp", volumes) == nil &&
+           GWUserVolumeOfPath(@"/media/ada/STICKY", volumes) == nil,
+       "the startup disk is no such volume, nor a folder with a longer name");
+  END_SET("S-VIEW-346 the volume a path is on")
+
   [pool release];
   return 0;
 }

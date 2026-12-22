@@ -420,6 +420,20 @@ static NSMutableSet *FoldedSections(void)
 
 #pragma mark - Path bar
 
+GWVolume *GWUserVolumeOfPath(NSString *path, NSArray *volumes)
+{
+  GWVolume *found = nil;
+  for (GWVolume *volume in volumes) {
+    NSString *root = volume.mountPoint;
+    if (volume.userMounted && !volume.ofAnotherUser &&
+        ([path isEqualToString:root] || [path hasPrefix:[root stringByAppendingString:@"/"]]) &&
+        [root length] > [found.mountPoint length]) {
+      found = volume;
+    }
+  }
+  return found;
+}
+
 @implementation GWPathBar {
   NSArray *_components; /* {title, path, image, frame} */
   GWItem *_selected;
@@ -439,9 +453,11 @@ static NSMutableSet *FoldedSections(void)
   _path = [path copy];
   _selected = item;
   NSMutableArray *chain = [NSMutableArray array];
+  /* On a mounted volume the path starts at the volume (S-VIEW-346). */
+  GWVolume *volume = GWUserVolumeOfPath(path, [[GWVolumes systemVolumes] currentVolumes]);
   for (NSString *p = path;[p length] > 0;) {
     [chain insertObject:p atIndex:0];
-    if ([p isEqualToString:@"/"]) {
+    if ([p isEqualToString:@"/"] || [p isEqualToString:volume.mountPoint]) {
       break;
     }
     p = [p stringByDeletingLastPathComponent];
@@ -455,7 +471,7 @@ static NSMutableSet *FoldedSections(void)
   NSMutableArray *components = [NSMutableArray array];
   CGFloat x = PathLeft;
   for (NSString *p in chain) {
-    NSString *title = PlaceTitle(p);
+    NSString *title = [p isEqualToString:volume.mountPoint] ? volume.name : PlaceTitle(p);
     CGFloat width = PathIconSize + PathIconGap + ceil([title sizeWithAttributes:attributes].width);
     NSMutableDictionary *component = [NSMutableDictionary dictionary];
     [component setObject:title forKey:@"title"];

@@ -48,6 +48,12 @@ NSArray *GWSidebarSections(void);
  * when it can be ejected. */
 NSArray *GWSidebarVolumeRows(NSArray *volumes);
 
+@class GWVolume;
+
+/* The mount point of the volume of volumes (GWVolume) that a user mounts and
+ * that holds path, the deepest; nil when path is on no such volume. */
+GWVolume *GWUserVolumeOfPath(NSString *path, NSArray *volumes);
+
 /* Places, then domains, volumes, network and searches (S-VIEW-312,
  * S-VIEW-345, S-SRCH-505). */
 @interface GWSidebar : NSView
