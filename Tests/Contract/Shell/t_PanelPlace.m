@@ -146,7 +146,7 @@ int main(void)
     [client.app performMenuItem:@"Workspace > Preferences..."];
     for (tries = 0; tries < 50 && prefs == nil; tries++) {
       [client waitUntilIdle:5.0];
-      for (NSDictionary *window in [client.app windows]) {
+      for (NSDictionary *window in WTPPlain([client.app windows])) {
         if ([[window objectForKey:WTPWindowTitle] isEqual:@"Workspace Preferences"]) {
           prefs = window;
         }
@@ -155,7 +155,7 @@ int main(void)
         [NSThread sleepForTimeInterval:0.1];
       }
     }
-    for (NSDictionary *tile in [client.app dockTiles]) {
+    for (NSDictionary *tile in WTPPlain([client.app dockTiles])) {
       dockTop = MAX(dockTop, NSMaxY(NSRectFromString([tile objectForKey:WTPTileFrame])));
     }
     NSRect frame = prefs != nil ? NSRectFromString([prefs objectForKey:WTPWindowFrame]) : NSZeroRect;
