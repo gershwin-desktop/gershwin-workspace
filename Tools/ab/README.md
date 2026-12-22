@@ -18,7 +18,7 @@ Results land in `Tools/ab/results/<timestamp>-<kind>/` (git-ignored) unless
 
 ## Isolation
 
-Each session is one slot (0-3): user `abrun<N>` (created on first use),
+Each session is one slot (0-11): user `abrun<N>` (created on first use),
 display `:70+N`, a private session bus, the window manager, and a scratch
 account home `/tmp/ab/run-<N>` inside the chroot.  GNUstep takes the home
 from the passwd entry and ignores `$HOME`, so the harness points the user's

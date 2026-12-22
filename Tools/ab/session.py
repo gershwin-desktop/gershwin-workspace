@@ -6,7 +6,7 @@
 One session is: a private Xvfb on a free display (:70-:89), a private D-Bus
 session bus, a scratch HOME copied from a template, a window manager and the
 Workspace binary under test started with -d.  Every session runs as its own
-unprivileged user (abrun0..abrun3) so that Distributed Objects names, message
+unprivileged user (abrun0..abrun11) so that Distributed Objects names, message
 ports and /tmp state never meet the live desktop (display :99, user tester).
 
 Only processes of the session's own user are ever signalled.
@@ -29,7 +29,7 @@ REPO_ON_HOST = os.path.realpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 RUN_BASE = "/tmp/ab"  # inside the chroot
 FIRST_DISPLAY = 70
-MAX_SLOTS = 4
+MAX_SLOTS = 12
 USER_PREFIX = "abrun"
 SYSTEM_PATH = ("/System/Library/Tools:/usr/local/sbin:/usr/local/bin:"
                "/usr/sbin:/usr/bin:/sbin:/bin")
