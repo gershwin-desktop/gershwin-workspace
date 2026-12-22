@@ -1016,8 +1016,8 @@ is persisted; everything else is shared.
   Workspace/t_ActionMenu.m (the list and titles).
 - **S-VIEW-312** Sidebar.  Sections list places (Desktop, then the home folder,
   then the standard folders that exist; the home folder is always listed),
-  disks and network services.  A mount point on the same device as its
-  parent is an empty stub and is not listed.  A network mount made outside
+  disks and disc images (S-VIEW-372) and network services.  A mount point
+  on the same device as its parent is an empty stub and is not listed.  A network mount made outside
   the app is recognized through the system mount table.  Saved searches are
   not folders and never highlight a place.  Option on a place goes to its
   counterpart in the other domain (S-VIEW-363).  Network discovery never blocks the
@@ -1032,13 +1032,18 @@ is persisted; everything else is shared.
   disks of this user, by name: a mount that is held on a device (`/dev/...`),
   lies in a volume folder (S-PLAT-602) and not in another user's folder
   (`/media/<other>/...`, `/run/media/<other>/...`; the folder is judged, not
-  the owner of the files).  A disc image or a share mounted through FUSE has
-  no device and is on the desktop only, as is a mount outside the volume
-  folders such as one under `/mnt`.  An ejectable disk has a small eject
+  the owner of the files).  A disc image this user mounted is listed too,
+  also one mounted through FUSE, which has no device (a double-clicked
+  `.iso`, S-PLAT-609), and it leaves the list when it is unmounted by any
+  route.  This is a deliberate difference: the old application lists such
+  an image on the desktop only.  A share mounted through FUSE is on the
+  desktop only, as is a mount outside the volume folders such as one under
+  `/mnt`.  An ejectable disk or image has a small eject
   glyph (`GWToolbarEject.tiff`) at the right end of its row; pressing it
   ejects the disk exactly as Eject on the disk's desktop icon does
   (S-DESK-035).  Cards: none (old application's A/B shots).  Test: unit
-  `rewrite/Tests/Workspace/t_SidebarLook.m`, `rewrite/Tests/Platform/t_Volumes.m`.
+  `rewrite/Tests/Workspace/t_SidebarLook.m`, `rewrite/Tests/Platform/t_Volumes.m`;
+  contract Shell/t_DiskImages.m (run by `Tests/run-disk-images.sh`).
 - **S-VIEW-373** A browsing window keeps its view (icons, list, columns) while
   it moves from folder to folder: entering a folder, Enclosing Folder, Back,
   Forward and the Go commands, whatever view a folder has stored.

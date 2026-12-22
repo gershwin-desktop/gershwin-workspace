@@ -10,7 +10,7 @@
  * the context menu of its icon, File > Eject, and a drag onto the Trash
  * tile of the Dock, which offers Eject for a volume (S-OPS-407,
  * S-PLAT-606, S-PLAT-608).  The same routes are taken for a writable disk,
- * which the sidebar lists too (S-VIEW-312).
+ * which the sidebar lists too (S-VIEW-372), as it lists the disc image.
  *
  * Mounting is done by the application as the user (FUSE), but the test
  * keeps every mount away from the rest of the system and needs a disk the
@@ -368,6 +368,46 @@ static BOOL SidebarBack(WTPClient *client, NSNumber *window, NSRect frame, NSStr
   return NO;
 }
 
+/* The first row of the screen where the sidebar of window differs from
+ * the grab before (a row was added there), within a few seconds; -1 when
+ * it stays the same. */
+static int SidebarAdded(WTPClient *client, NSNumber *window, NSRect frame, NSString *before,
+                        NSString *grab)
+{
+  NSDate *until = [NSDate dateWithTimeIntervalSinceNow: 5.0];
+  int row;
+
+  do
+    {
+      Raise(client, window);
+      GrabSidebar(frame, grab);
+      row = FirstDifference(before, grab, frame);
+      if (row >= 0)
+        {
+          return row;
+        }
+    }
+  while ([until timeIntervalSinceNow] > 0);
+  return -1;
+}
+
+/* Presses the eject button of the sidebar row of window that starts at
+ * the screen row row, as the grab shows it; NO when the row has none. */
+static BOOL SidebarEject(WTPClient *client, NSNumber *window, NSRect frame, NSString *grab,
+                         int row)
+{
+  int x = row >= 0 ? EjectButtonX(grab, row - (height - (int)NSMaxY(frame) + 60)) : -1;
+
+  if (x <= 0)
+    {
+      return NO;
+    }
+  Raise(client, window);
+  ShX([NSString stringWithFormat: @"mousemove %d %d click 1 mousemove 400 200",
+                (int)NSMinX(frame) + 4 + x, row + 9]);
+  return YES;
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -408,9 +448,14 @@ int main(void)
     }
 
   START_SET("a disc image opens with a double click and ejects by every route")
-    NSArray *routes = [NSArray arrayWithObjects: @"context", @"menu", @"trash", nil];
+    NSArray *routes = [NSArray arrayWithObjects: @"context", @"menu", @"trash", @"sidebar", nil];
+    NSString *before = Keep(@"wtp-iso-side-before.png");
+    NSString *after = Keep(@"wtp-iso-side-mounted.png");
+    NSString *gone = Keep(@"wtp-iso-side-ejected.png");
     NSDictionary *volume = nil;
     NSString *point = nil;
+    NSNumber *side = nil;
+    NSRect frame = NSZeroRect;
     NSUInteger r;
 
     if ([env objectForKey: @"WTP_DISK_IMAGES"] == nil)
@@ -422,6 +467,17 @@ int main(void)
         SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
       }
     PASS(ready, "the desktop shows the disc image made for the test")
+    /* A browsing window on the home folder for the whole set, whose
+     * sidebar is grabbed without the image, with it and after each eject;
+     * it stays clear of the desktop icons and of the Dock. */
+    side = [[client.app openFolder: ShHome() newBrowser: YES] objectForKey: WTPKeyWindow];
+    [client waitUntilIdle: 10.0];
+    [client.app setFrame: @"{{20, 70}, {520, 500}}" ofWindow: side];
+    [client waitUntilIdle: 10.0];
+    frame = NSRectFromString([[client windowNumbered: side] objectForKey: WTPWindowFrame]);
+    Raise(client, side);
+    Raise(client, side);
+    GrabSidebar(frame, before);
     for (r = 0; r < [routes count]; r++)
       {
         NSString *route = [routes objectAtIndex: r];
@@ -429,6 +485,7 @@ int main(void)
         NSArray *left;
         NSUInteger trashed = TrashCount();
         BOOL taken;
+        int row;
 
         DoubleClick(ShItemNamed(client, dn, @"wtp.iso"));
         volume = WaitItem(client, dn, @"wtp", YES, 20.0);
@@ -459,6 +516,22 @@ int main(void)
                                         encoding: NSUTF8StringEncoding
                                            error: NULL] isEqual: @"deep"],
              "the files of the image read as they were written")
+        row = SidebarAdded(client, side, frame, before, after);
+        WTP_PASS_FIXED(row >= 0, "S-VIEW-372",
+                       "%s: the sidebar lists the mounted disc image", [route UTF8String]);
+        if (row >= 0 && r == 0)
+          {
+            /* The new row is the image's: a click on it shows the image. */
+            ShX([NSString stringWithFormat: @"mousemove %d %d click 1 mousemove 400 200",
+                          (int)NSMinX(frame) + 70, row + 9]);
+            [NSThread sleepForTimeInterval: 1.0];
+            [client waitUntilIdle: 10.0];
+            PASS([[[client windowNumbered: side] objectForKey: WTPWindowPath] isEqual: point],
+                 "S-VIEW-372 the new row of the sidebar is the disc image (%s)",
+                 WTPStr([[client windowNumbered: side] objectForKey: WTPWindowPath]))
+            [client.app performMenuItem: @"Go > Home"];
+            [client waitUntilIdle: 10.0];
+          }
         /* The drag starts on the desktop icon, which the window would
          * cover; the other routes eject with the window open. */
         if ([route isEqual: @"trash"])
@@ -466,7 +539,20 @@ int main(void)
             [client.app closeWindow: [viewer objectForKey: WTPWindowNumber]];
             [client waitUntilIdle: 10.0];
           }
-        taken = Eject(client, dn, @"wtp", route);
+        if ([route isEqual: @"sidebar"])
+          {
+            taken = SidebarEject(client, side, frame, after, row);
+            WTP_PASS_FIXED(taken, "S-VIEW-372",
+                           "the sidebar row of the disc image has an eject button");
+            if (!taken)
+              {
+                taken = Eject(client, dn, @"wtp", @"context");
+              }
+          }
+        else
+          {
+            taken = Eject(client, dn, @"wtp", route);
+          }
         if ([route isEqual: @"menu"])
           {
             WTP_PASS_FIXED(taken, "S-PLAT-607",
@@ -476,7 +562,7 @@ int main(void)
                 taken = Eject(client, dn, @"wtp", @"context");
               }
           }
-        else
+        else if (![route isEqual: @"sidebar"])
           {
             PASS(taken, "%s: Eject is offered for the volume", [route UTF8String])
           }
@@ -494,6 +580,13 @@ int main(void)
         PASS(!AnswerAlerts(client, 1.0), "%s: an eject the user asked for raises no alert",
              [route UTF8String])
         PASS(ShItemNamed(client, dn, @"wtp.iso") != nil, "the image file stays on the desktop")
+        PASS(SidebarBack(client, side, frame, before, gone),
+             "S-VIEW-372 %s: the sidebar no longer lists the disc image", [route UTF8String])
+        [client waitUntilIdle: 10.0];
+      }
+    if (side != nil)
+      {
+        [client.app closeWindow: side];
         [client waitUntilIdle: 10.0];
       }
   END_SET("a disc image opens with a double click and ejects by every route")
@@ -621,7 +714,7 @@ int main(void)
         Raise(client, wn);
         GrabSidebar(frame, after);
         row = FirstDifference(before, after, frame);
-        PASS(row >= 0, "S-VIEW-312 %s: the sidebar lists the mounted disk", [route UTF8String])
+        PASS(row >= 0, "S-VIEW-372 %s: the sidebar lists the mounted disk", [route UTF8String])
         if (row >= 0 && r == 0)
           {
             /* The new row is the disk's: a click on it shows the disk. */
@@ -630,7 +723,7 @@ int main(void)
             [NSThread sleepForTimeInterval: 1.0];
             [client waitUntilIdle: 10.0];
             PASS([[[client windowNumbered: wn] objectForKey: WTPWindowPath] isEqual: disk],
-                 "S-VIEW-312 the new row of the sidebar is the disk (%s)",
+                 "S-VIEW-372 the new row of the sidebar is the disk (%s)",
                  WTPStr([[client windowNumbered: wn] objectForKey: WTPWindowPath]))
             [client.app performMenuItem: @"Go > Home"];
             [client waitUntilIdle: 10.0];
@@ -690,7 +783,7 @@ int main(void)
         PASS(!AnswerAlerts(client, 1.0), "%s: an eject the user asked for raises no alert",
              [route UTF8String])
         PASS(SidebarBack(client, wn, frame, before, gone),
-             "S-VIEW-312 %s: the sidebar no longer lists the disk", [route UTF8String])
+             "S-VIEW-372 %s: the sidebar no longer lists the disk", [route UTF8String])
       }
     [client.app closeWindow: wn];
     [client waitUntilIdle: 10.0];

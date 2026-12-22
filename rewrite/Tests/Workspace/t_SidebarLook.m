@@ -219,7 +219,8 @@ int main(void)
                                                    "/dev/loop6 /media/bob/His ext4 rw 0 0\n"
                                                    "fuseiso /media/ada/Disc fuse.fuseiso ro 0 0\n"
                                                    "a@h:/ /media/ada/Share fuse.sshfs rw 0 0\n"
-                                                   "/dev/sdb1 /mnt/Sys ext4 rw 0 0\n"];
+                                                   "/dev/sdb1 /mnt/Sys ext4 rw 0 0\n"
+                                                   "/dev/loop4 /mnt/Loop ext4 rw 0 0\n"];
   NSArray *rows = GWSidebarVolumeRows([rules volumesFromEntries:table]);
   NSDictionary *mine =
       [NSDictionary dictionaryWithObjectsAndKeys:@"Mine", @"title", @"/media/ada/Mine", @"path",
@@ -227,9 +228,14 @@ int main(void)
   NSDictionary *alpha =
       [NSDictionary dictionaryWithObjectsAndKeys:@"alpha", @"title", @"/media/ada/alpha", @"path",
                                                  [NSNumber numberWithBool:YES], @"eject", nil];
-  NSArray *wanted = [NSArray arrayWithObjects:alpha, mine, nil];
+  NSDictionary *disc =
+      [NSDictionary dictionaryWithObjectsAndKeys:@"Disc", @"title", @"/media/ada/Disc", @"path",
+                                                 [NSNumber numberWithBool:YES], @"eject", nil];
+  NSArray *wanted = [NSArray arrayWithObjects:alpha, disc, mine, nil];
   PASS([rows isEqual:wanted],
-       "only the user's own disks are listed, by name, and they can be ejected");
+       "only the user's own disks and disc images are listed, by name, and "
+       "they can be ejected (%s)",
+       [[rows description] UTF8String]);
   END_SET("S-VIEW-312, S-VIEW-372 volume rows with an eject button")
 
   START_SET("S-VIEW-346 the volume a path is on")

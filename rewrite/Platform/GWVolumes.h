@@ -110,9 +110,9 @@ NSUInteger GWLabelLengthLimit(NSString *fileSystemType);
 @property (nonatomic, readonly) BOOL userMounted;
 /* Under another user's volume folder (S-PLAT-602). */
 @property (nonatomic, readonly) BOOL ofAnotherUser;
-/* A volume the sidebar lists (S-VIEW-312): user mounted, of this user,
- * and held on a device.  A disc image or share mounted through FUSE has
- * none and is only on the desktop. */
+/* A volume the sidebar lists (S-VIEW-372): user mounted, of this user,
+ * and held on a device or a disc image (also one mounted through FUSE).
+ * A share mounted through FUSE is only on the desktop. */
 @property (nonatomic, readonly) BOOL listedInSidebar;
 @end
 

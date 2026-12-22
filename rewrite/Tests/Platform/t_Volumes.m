@@ -210,9 +210,10 @@ int main(void)
            "md is software RAID on Linux, a disk");
     }
     {
-      /* The sidebar lists what is on a device under this user's folders
-       * (S-VIEW-312); the old application judges the mount point, not the
-       * owner of the files, and leaves out FUSE discs and shares. */
+      /* The sidebar lists what is on a device under this user's folders,
+       * and the disc images this user mounted (S-VIEW-372); the mount
+       * point is judged, not the owner of the files, and a share through
+       * FUSE is left out. */
       GWVolumeClassifier *rules = [[[GWVolumeClassifier alloc] initWithSystem:GWSystemLinux
                                                                          user:@"ada"
                                                              labelDirectories:@[]] autorelease];
@@ -224,6 +225,9 @@ int main(void)
                                           "/dev/sdb2 /mnt/Sys ext4 rw 0 0\n"
                                           "/dev/loop9 /mnt/Loop ext4 rw 0 0\n"
                                           "fuseiso /media/ada/Disc fuse.fuseiso ro 0 0\n"
+                                          "fuseiso /run/user/1000/gershwin-images/Img "
+                                          "fuse.fuseiso ro 0 0\n"
+                                          "fuseiso /media/bob/HisDisc fuse.fuseiso ro 0 0\n"
                                           "a@h:/ /media/ada/Share fuse.sshfs rw 0 0\n"];
       NSArray *volumes = [rules volumesFromEntries:table];
       PASS([Named(volumes, @"/media/ada/Mine") listedInSidebar] &&
@@ -238,9 +242,14 @@ int main(void)
            "an image mounted outside the volume folders is a system mount, not on the desktop");
       PASS(![Named(volumes, @"/mnt/Sys") listedInSidebar],
            "a mount outside the volume folders is not");
-      PASS(![Named(volumes, @"/media/ada/Disc") listedInSidebar] &&
-               ![Named(volumes, @"/media/ada/Share") listedInSidebar],
-           "a FUSE disc and a share are not, whoever mounted them");
+      PASS([Named(volumes, @"/media/ada/Disc") listedInSidebar] &&
+               [Named(volumes, @"/media/ada/Disc") ejectable] &&
+               [Named(volumes, @"/run/user/1000/gershwin-images/Img") listedInSidebar] &&
+               [Named(volumes, @"/run/user/1000/gershwin-images/Img") ejectable],
+           "a disc image mounted through FUSE is listed, with an eject button");
+      PASS(![Named(volumes, @"/media/bob/HisDisc") listedInSidebar],
+           "another user's disc image is not");
+      PASS(![Named(volumes, @"/media/ada/Share") listedInSidebar], "a share through FUSE is not");
       PASS(GWMountPointIsOfAnotherUser(@"/media/bob/x/y", @"ada") &&
                !GWMountPointIsOfAnotherUser(@"/media/bob", @"ada") &&
                !GWMountPointIsOfAnotherUser(@"/media/ada/x", @"ada") &&

@@ -531,7 +531,10 @@ NSUInteger GWLabelLengthLimit(NSString *type)
 
 - (BOOL)listedInSidebar
 {
-  return [self userMounted] && !_ofAnotherUser && [_device hasPrefix:@"/dev/"];
+  /* A disc image is listed however it was mounted, also through FUSE,
+   * which holds it on no device; a share through FUSE is not a disk. */
+  return [self userMounted] && !_ofAnotherUser &&
+         ([_device hasPrefix:@"/dev/"] || _kind == GWVolumeKindImage);
 }
 
 - (NSString *)description
