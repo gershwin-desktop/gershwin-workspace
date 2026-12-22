@@ -53,6 +53,19 @@ static inline void GWDrawDisclosureTriangle(BOOL open, NSRect rect, NSColor *col
   [triangle fill];
 }
 
+/* The rubber band of a selection: a thin grey outline over a faint grey
+ * wash (S-CORE-061). */
+static inline void GWDrawBand(NSRect band)
+{
+  if (NSIsEmptyRect(band)) {
+    return;
+  }
+  [[NSColor colorWithCalibratedWhite:0 alpha:0.1] set];
+  NSRectFillUsingOperation(band, NSCompositeSourceOver);
+  [[NSColor colorWithCalibratedWhite:0.33 alpha:1] set];
+  NSFrameRect(band);
+}
+
 /* The pixels of what draw puts into a transparent square or rectangle of size (in the
  * coordinates of a view that is not flipped), row 0 at the top.  A bitmap is drawn through an
  * image's focus: GNUstep's backend has no bitmap context, so a context made for a bitmap

@@ -478,8 +478,10 @@ the items it covers relative to the selection at the start; in a list it adds.
 The band follows the newest pointer position only (the display server delivers
 motion faster than it can be drawn) but always applies the final position, even
 if the button came up first.  After the band, the next arrow key starts from the
-last selected item.
-Cards: Q-A-0194.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
+last selected item.  While the pointer rests outside the view, the view keeps
+scrolling and the band grows with it.  The band is a thin grey outline over a
+faint grey wash.
+Cards: Q-A-0194.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`, `t_BandLook.m`; contract `Viewers/t_SelectionPointer.m`.
 
 **S-CORE-062** A right-click or Control-click on an unselected item makes it the
 selection and opens a menu about it; on a selected item it keeps the selection and

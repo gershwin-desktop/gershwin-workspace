@@ -42,6 +42,8 @@ static __weak GWItemCollectionController *Highlighting;
   NSPoint _bandStart;
   NSArray *_bandBase;
   NSEvent *_activatingEvent; /* the press that brought its window forward */
+  NSEvent *_dragEvent;       /* the last drag of the band */
+  NSTimer *_scrollTimer;
   NSTextField *_editor;
   GWItem *_renamed;
   /* The press may start a rename once the double-click interval has passed
@@ -225,6 +227,7 @@ static __weak GWItemCollectionController *Highlighting;
   /* A second press within the interval is a double click, never a rename
    * (T-034, S-CORE-063). */
   [self cancelRenameAfterClick];
+  [self stopBandScrolling];
   if (_renamed != nil) {
     [self endRename:YES];
   }
@@ -340,8 +343,46 @@ static __weak GWItemCollectionController *Highlighting;
 {
   return _activatingEvent != nil && [NSApp currentEvent] == _activatingEvent;
 }
+
+/* The band follows the pointer, and keeps following it while it rests
+ * outside what the view shows: no drag events arrive then, so a timer
+ * scrolls (S-CORE-061). */
+- (void)dragBandWithEvent:(NSEvent *)event inView:(NSView *)view
+{
+  _dragEvent = event;
+  [self dragTo:[view convertPoint:[event locationInWindow] fromView:nil]];
+  [view autoscroll:event];
+  if (_banding && _scrollTimer == nil) {
+    _scrollTimer = [NSTimer scheduledTimerWithTimeInterval:0.05
+                                                    target:self
+                                                  selector:@selector(scrollBand:)
+                                                  userInfo:view
+                                                   repeats:YES];
+  }
+}
+
+- (void)scrollBand:(NSTimer *)timer
+{
+  NSView *view = [timer userInfo];
+  if (!_banding || [view window] == nil) {
+    [self stopBandScrolling];
+    return;
+  }
+  if ([view autoscroll:_dragEvent]) {
+    [self dragTo:[view convertPoint:[_dragEvent locationInWindow] fromView:nil]];
+  }
+}
+
+- (void)stopBandScrolling
+{
+  [_scrollTimer invalidate];
+  _scrollTimer = nil;
+  _dragEvent = nil;
+}
+
 - (void)releaseAt:(NSPoint)point
 {
+  [self stopBandScrolling];
   if (_banding) {
     /* The final position counts even when the button came up first. */
     [self dragTo:point];

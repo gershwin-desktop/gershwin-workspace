@@ -5,6 +5,7 @@
 
 #import "GWColumnLayout.h"
 #import "GWExtensionsManager.h"
+#import "GWImageDrawing.h"
 #import "GWItemCollectionController.h"
 #import "GWLookInsidePreview.h"
 
@@ -369,10 +370,7 @@ static const CGFloat ListIconSize = 16;
       }
     }
   }
-  if (!NSIsEmptyRect(_band)) {
-    [[NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.9 alpha:0.2] set];
-    NSRectFillUsingOperation(_band, NSCompositeSourceOver);
-  }
+  GWDrawBand(_band);
 }
 
 /* Images, text, rich text and PDF show their content in the preview column;

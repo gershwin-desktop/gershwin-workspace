@@ -70,6 +70,8 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
 - (BOOL)dragTo:(NSPoint)point;
 /* Selects the range from anchor to item, as a drag across list rows does. */
 - (void)sweepFrom:(GWItem *)anchor to:(GWItem *)item;
+/* A drag event of the view: the band follows and the view scrolls. */
+- (void)dragBandWithEvent:(NSEvent *)event inView:(NSView *)view;
 - (void)releaseAt:(NSPoint)point;
 /* The press about to arrive brought its window forward. */
 - (void)noteActivatingEvent:(NSEvent *)event;

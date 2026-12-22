@@ -8,6 +8,7 @@
 #import "GWAppImageIcons.h"
 #import "GWCustomIcons.h"
 #import "GWExtensionsManager.h"
+#import "GWImageDrawing.h"
 #import "GWItemCollectionController.h"
 #import "GWLabelDot.h"
 #import "GWThumbnails.h"
@@ -991,12 +992,7 @@ static int CompareIndexes(const void *a, const void *b)
       y += [self lineHeight];
     }
   }
-  if (!NSIsEmptyRect(_band)) {
-    [[NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.9 alpha:0.2] set];
-    NSRectFillUsingOperation(_band, NSCompositeSourceOver);
-    [[NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.9 alpha:0.8] set];
-    NSFrameRect(_band);
-  }
+  GWDrawBand(_band);
 }
 
 /* One pill per line of the name, each as wide as its own text. */
@@ -1052,8 +1048,7 @@ static int CompareIndexes(const void *a, const void *b)
     }
     return;
   }
-  [_collection dragTo:point];
-  [self autoscroll:event];
+  [_collection dragBandWithEvent:event inView:self];
 }
 
 - (void)mouseUp:(NSEvent *)event

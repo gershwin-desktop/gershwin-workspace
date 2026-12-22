@@ -5,6 +5,7 @@
 
 #import "GWListLayout.h"
 #import "GWExtensionsManager.h"
+#import "GWImageDrawing.h"
 #import "GWItemCollectionController.h"
 #import "GWOperations.h"
 #import <GNUstepGUI/GSTheme.h>
@@ -900,10 +901,7 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
       DrawCellText(text, cell, [column isEqualToString:@"size"], attributes);
     }
   }
-  if (!NSIsEmptyRect(_band)) {
-    [[NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.9 alpha:0.2] set];
-    NSRectFillUsingOperation(_band, NSCompositeSourceOver);
-  }
+  GWDrawBand(_band);
 }
 
 /* A classic filled triangle: pointing right when folded, down when open. */
@@ -1057,8 +1055,7 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
     }
     return;
   }
-  [_collection dragTo:point];
-  [self autoscroll:event];
+  [_collection dragBandWithEvent:event inView:self];
 }
 
 - (void)mouseUp:(NSEvent *)event
