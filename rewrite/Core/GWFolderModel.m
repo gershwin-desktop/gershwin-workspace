@@ -102,6 +102,9 @@ static BOOL FolderIsWritable(NSString *path)
    * were started in; any later listing makes them stale (S-CORE-047). */
   NSUInteger _generation;
   NSMutableSet *_hintsInFlight;
+  /* When the listing the items come from started: every item was there
+   * by then. */
+  NSDate *_listedAt;
   /* Listed in this turn of the run loop, so nothing can have been missed
    * yet: the first observer of a model just made needs no second listing
    * of what may be tens of thousands of entries. */
@@ -333,10 +336,11 @@ static BOOL AgeingScheduled;
 {
   @autoreleasepool {
     NSString *path = [job objectAtIndex:0];
+    NSDate *started = [NSDate date];
     NSArray *entries = [GWFolderListing itemsInFolder:path];
     NSArray *result = @[
       [job objectAtIndex:1], entries ?: [NSNull null], [GWFolderListing hiddenNamesInFolder:path],
-      @(FolderIsWritable(path)), @(GWFolderTakesItems(path))
+      @(FolderIsWritable(path)), @(GWFolderTakesItems(path)), started
     ];
     [self performSelectorOnMainThread:@selector(finishListing:) withObject:result waitUntilDone:NO];
   }
@@ -350,7 +354,9 @@ static BOOL AgeingScheduled;
   }
   _writable = [[result objectAtIndex:3] boolValue];
   _takesItems = [[result objectAtIndex:4] boolValue];
-  [self applyEntries:[result objectAtIndex:1] hiddenNames:[result objectAtIndex:2]];
+  [self applyEntries:[result objectAtIndex:1]
+         hiddenNames:[result objectAtIndex:2]
+            listedAt:[result objectAtIndex:5]];
 }
 
 + (BOOL)isLoading
@@ -367,6 +373,7 @@ static BOOL AgeingScheduled;
 
 - (void)loadSilently
 {
+  _listedAt = [NSDate date];
   NSArray *entries = [GWFolderListing itemsInFolder:_path];
   _folderHiddenNames = [GWFolderListing hiddenNamesInFolder:_path];
   _entries = entries ?: @[];
@@ -427,15 +434,17 @@ static BOOL AgeingScheduled;
   }
   /* (T-036) A listing read now makes one still in flight stale. */
   _generation++;
+  NSDate *started = [NSDate date];
   NSArray *entries = [GWFolderListing itemsInFolder:_path];
   _writable = FolderIsWritable(_path);
   _takesItems = GWFolderTakesItems(_path);
   [self applyEntries:entries ?: (id)[NSNull null]
-         hiddenNames:[GWFolderListing hiddenNamesInFolder:_path]];
+         hiddenNames:[GWFolderListing hiddenNamesInFolder:_path]
+            listedAt:started];
 }
 
 /* entries is NSNull when the folder could not be read. */
-- (void)applyEntries:(id)entries hiddenNames:(NSSet *)hiddenNames
+- (void)applyEntries:(id)entries hiddenNames:(NSSet *)hiddenNames listedAt:(NSDate *)listedAt
 {
   NSSet *hints = [_hintsInFlight copy];
   _hintsInFlight = nil;
@@ -446,6 +455,7 @@ static BOOL AgeingScheduled;
   _folderHiddenNames = hiddenNames;
   _entries = entries;
   [self publishDifferenceWithHints:hints];
+  _listedAt = listedAt;
 }
 
 #pragma mark - Diff
@@ -481,16 +491,28 @@ static BOOL AgeingScheduled;
     }
   }
 
-  /* The same identity under another name is a rename, not two events. */
+  /* The same identity under another name is a rename, not two events,
+   * unless the entry was written after the last listing saw the old one:
+   * then the old file went and the system gave its inode number to a new
+   * one, which must not inherit its selection, place or decoration. */
   NSMutableDictionary *renamed = [NSMutableDictionary dictionary];
+  NSMutableArray *replaced = [NSMutableArray array];
   for (GWItem *item in [inserted copy]) {
     GWItem *before = [removedByIdentity objectForKey:item.identity];
-    if (before != nil) {
+    if (before != nil && _listedAt != nil && [item wasModifiedAfter:_listedAt]) {
+      [replaced addObject:before];
+      [removedByIdentity removeObjectForKey:before.identity];
+    }
+    else if (before != nil) {
       [before copyModelDecorationTo:item];
       [renamed setObject:item forKey:before.identity];
       [removedByIdentity removeObjectForKey:before.identity];
       [inserted removeObject:item];
     }
+  }
+
+  if ([replaced count] > 0) {
+    [self publishRemovalOf:replaced];
   }
 
   NSArray *sorted = GWSortedItems(next, _sortKey, _ascending);
@@ -505,6 +527,21 @@ static BOOL AgeingScheduled;
   }
   [self installItems:sorted];
   [self publish:change];
+}
+
+/* The old items of reused inode numbers go in a change of their own: the
+ * observers key their selection by identity, so in one change with the new
+ * items the identity would never be seen to go. */
+- (void)publishRemovalOf:(NSArray *)gone
+{
+  NSMutableArray *kept = [NSMutableArray arrayWithArray:_items];
+  [kept removeObjectsInArray:gone];
+  [self installItems:kept];
+  [self publish:[[GWFolderChange alloc] initWithInserted:@[]
+                                                 removed:gone
+                                                 changed:@[]
+                                                 renamed:@{}
+                                            orderChanged:NO]];
 }
 
 /* Whether the items both lists share are in another relative order. */

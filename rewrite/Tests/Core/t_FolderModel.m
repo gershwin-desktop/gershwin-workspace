@@ -245,6 +245,44 @@ int main(void)
     PASS(change.orderChanged, "the order changed")
     END_SET("renames")
 
+    START_SET("a reused inode number")
+    /* A file deleted and a new one made before the model looks again can
+     * get the same inode number.  A hard link stands in for that: the old
+     * name goes, the new one has its number and is written after the last
+     * listing. */
+    NSString *oldPath = [folder stringByAppendingPathComponent:@"zz.txt"];
+    NSString *newPath = [folder stringByAppendingPathComponent:@"new.txt"];
+    GWItemIdentity *identity = [model itemNamed:@"zz.txt"].identity;
+    NSUInteger batches = [observer.batches count];
+    link([oldPath fileSystemRepresentation], [newPath fileSystemRepresentation]);
+    unlink([oldPath fileSystemRepresentation]);
+    FILE *file = fopen([newPath fileSystemRepresentation], "a");
+    fputs("new", file);
+    fclose(file);
+    Fire(folder, nil);
+    Flush();
+    BOOL renamed = NO, removed = NO, inserted = NO;
+    for (NSUInteger i = batches; i < [observer.batches count]; i++) {
+      GWFolderChange *batch = [observer.batches objectAtIndex:i];
+      renamed = renamed || [batch.renamedItems count] > 0;
+      removed = removed || [[batch.removedItems valueForKey:@"name"] containsObject:@"zz.txt"];
+      inserted = inserted || [[batch.insertedItems valueForKey:@"name"] containsObject:@"new.txt"];
+    }
+    PASS(!renamed, "a new file under a reused inode number is no rename")
+    PASS(removed && inserted, "the old item is removed and the new one inserted")
+    change = [observer.batches lastObject];
+    PASS(![[change.removedItems valueForKey:@"name"] containsObject:@"zz.txt"],
+         "the old item goes in a change before the one that brings the new item, so its "
+         "identity is seen to go (%lu changes)",
+         (unsigned long)([observer.batches count] - batches))
+    PASS([[model itemWithIdentity:identity].name isEqualToString:@"new.txt"],
+         "the number leads to the new item")
+    /* Back to the name the later sets expect. */
+    Rename(folder, @"new.txt", @"zz.txt");
+    Fire(folder, nil);
+    Flush();
+    END_SET("a reused inode number")
+
     START_SET("order and hidden policy")
     count = [observer.batches count];
     model.sortKey = GWSortBySize;

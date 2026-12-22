@@ -23,6 +23,11 @@ NSComparisonResult GWCompareFoldedNames(NSString *a, NSString *b);
  * Items nobody looked at cannot be stale, so they are not compared. */
 - (BOOL)isStaleComparedTo:(GWItem *)fresh;
 
+/* YES when the entry's content was last written after date.  A file
+ * renamed keeps its modification time; one made under a reused inode
+ * number has a newer one. */
+- (BOOL)wasModifiedAfter:(NSDate *)date;
+
 /* Carries the decoration only the model knows (badge, cut) over to the
  * item that replaces this one. */
 - (void)copyModelDecorationTo:(GWItem *)other;

@@ -426,6 +426,13 @@ static NSString *KindOfExtension(NSString *extension)
          c0.tv_nsec != c1.tv_nsec || _stat.st_size != fresh->_stat.st_size;
 }
 
+- (BOOL)wasModifiedAfter:(NSDate *)date
+{
+  [self loadAttributes];
+  struct timespec m = GW_MTIME(_stat);
+  return (NSTimeInterval)m.tv_sec + (NSTimeInterval)m.tv_nsec / 1e9 > [date timeIntervalSince1970];
+}
+
 - (NSString *)foldedDisplayName
 {
   NSString *shown = self.displayName;
