@@ -71,6 +71,11 @@ static void RunRewindAlert(NSString *text)
 @property (nonatomic, strong) NSArray *added;
 @end
 
+/* Looking for snapshots walks the folder's parents; menus ask on every
+ * event, so the answers are kept until the Go menu is opened again. */
+static NSString *AskedFolder;
+static BOOL FolderAvailable, ScheduleAsked, ScheduleAvailable;
+
 @implementation GWRewindGoMenu
 
 - (void)menuNeedsUpdate:(NSMenu *)goMenu
@@ -81,6 +86,8 @@ static void RunRewindAlert(NSString *text)
   }
   /* Neither item is there where there are no snapshots, so the Go menu is
    * unchanged on such systems (S-VIEW-352). */
+  AskedFolder = nil;
+  ScheduleAsked = NO;
   BOOL rewind = [GWRewindWindow isAvailableForFolder:_frontFolder()];
   BOOL schedule = [GWRewindWindow isScheduleAvailable];
   NSMutableArray *added = [NSMutableArray array];
@@ -162,12 +169,24 @@ static GWRewindGoMenu *GoMenuDelegate;
 
 + (BOOL)isAvailableForFolder:(NSString *)folder
 {
-  return folder != nil && GWRewindSnapshotRoot(folder) != nil;
+  if (folder == nil) {
+    return NO;
+  }
+  if (![folder isEqualToString:AskedFolder]) {
+    AskedFolder = [folder copy];
+    FolderAvailable = GWRewindSnapshotRoot(folder) != nil;
+  }
+  return FolderAvailable;
 }
 
 + (BOOL)isScheduleAvailable
 {
-  return [GWRewindSchedule isAvailableForHome:NSHomeDirectory() jobPath:GWRewindJobPath];
+  if (!ScheduleAsked) {
+    ScheduleAsked = YES;
+    ScheduleAvailable = [GWRewindSchedule isAvailableForHome:NSHomeDirectory()
+                                                     jobPath:GWRewindJobPath];
+  }
+  return ScheduleAvailable;
 }
 
 + (GWRewindWindow *)sharedWindow
