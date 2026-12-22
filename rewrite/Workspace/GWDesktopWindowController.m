@@ -980,11 +980,12 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)paste:(id)sender
 {
-  NSArray *cut = [[[GWCutSet sharedCutSet] paths] allObjects];
+  NSArray *cut = [[GWCutSet sharedCutSet] takePathsForPasteInto:_folder];
   GWOperations *operations = [GWOperations sharedOperations];
-  if ([cut count] > 0) {
-    [[GWCutSet sharedCutSet] clear];
-    [operations transferPaths:cut toFolder:_folder operation:NSDragOperationMove error:NULL];
+  if (cut != nil) {
+    if ([cut count] > 0) {
+      [operations transferPaths:cut toFolder:_folder operation:NSDragOperationMove error:NULL];
+    }
     return;
   }
   NSArray *paths = [[NSPasteboard generalPasteboard] propertyListForType:NSFilenamesPboardType];

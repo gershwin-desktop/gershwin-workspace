@@ -51,8 +51,23 @@ NSString *const GWCutSetPathsKey = @"paths";
   self.paths = nil;
 }
 
-- (NSArray *)takePathsForPaste
+- (NSArray *)takePathsForPasteInto:(NSString *)folder
 {
+  if ([_paths count] == 0) {
+    return nil;
+  }
+  NSString *target = [folder stringByResolvingSymlinksInPath];
+  BOOL elsewhere = NO;
+  for (NSString *path in _paths) {
+    if (![[[path stringByDeletingLastPathComponent] stringByResolvingSymlinksInPath]
+            isEqual:target]) {
+      elsewhere = YES;
+      break;
+    }
+  }
+  if (!elsewhere) {
+    return @[];
+  }
   NSArray *taken = [_paths allObjects];
   [self clear];
   return taken;

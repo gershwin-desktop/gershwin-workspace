@@ -1807,12 +1807,14 @@ static BOOL GlobalFlag(NSString *key)
 - (void)paste:(id)sender
 {
   /* Starting the paste clears the dimming (S-CORE-100). */
-  NSArray *cut = [[GWCutSet sharedCutSet] takePathsForPaste];
-  if ([cut count] > 0) {
-    [[GWOperations sharedOperations] transferPaths:cut
-                                          toFolder:_path
-                                         operation:NSDragOperationMove
-                                             error:NULL];
+  NSArray *cut = [[GWCutSet sharedCutSet] takePathsForPasteInto:_path];
+  if (cut != nil) {
+    if ([cut count] > 0) {
+      [[GWOperations sharedOperations] transferPaths:cut
+                                            toFolder:_path
+                                           operation:NSDragOperationMove
+                                               error:NULL];
+    }
     return;
   }
   NSArray *paths = [[NSPasteboard generalPasteboard] propertyListForType:NSFilenamesPboardType];

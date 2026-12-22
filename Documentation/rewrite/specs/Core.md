@@ -779,7 +779,13 @@ cut from the Trash move to where they are pasted, as any cut item does
 (S-OPS-404); Put Back is the command that returns them to where they came
 from.
 Cards: Q-A-0146.  Test: unit `rewrite/Tests/Core/t_CutPaste.m` (GWCutSet
-takePathsForPaste, which the window controllers call to start a paste).
+takePathsForPasteInto:, which the window controllers call to start a paste).
+
+**S-CORE-115** Pasting cut items into the folder they already are in does
+nothing: no alert, no operation, and the items stay cut and dimmed.  Measured on
+the old application (it raises no alert here, unlike a drag into the same folder,
+S-OPS-006).  Pasting them elsewhere is as S-CORE-100.
+Test: unit `rewrite/Tests/Core/t_CutPaste.m`; contract `Items/t_FileAlerts.m`.
 
 ### 2.10 Source cards and design notes (Selection and collection)
 

@@ -35,15 +35,31 @@ int main(void)
     NSSet *trashed = [NSSet setWithObjects:@"/home/u/.Trash/a.txt", @"/home/u/.Trash/b.txt", nil];
     cut.paths = trashed;
     NSUInteger before = watcher.posts;
-    NSArray *taken = [cut takePathsForPaste];
+    NSArray *taken = [cut takePathsForPasteInto:@"/home/u/Documents"];
     PASS([[NSSet setWithArray:taken] isEqual:trashed],
          "the items cut from the Trash are handed out as they are, to be moved")
     PASS([cut.paths count] == 0 && watcher.posts == before + 1 && [watcher.last isEqual:trashed],
          "the cut set is empty and the dimming of exactly those items is reported")
-    PASS([[cut takePathsForPaste] count] == 0 && watcher.posts == before + 1,
+    PASS([[cut takePathsForPasteInto:@"/home/u/Documents"] count] == 0 &&
+             watcher.posts == before + 1,
          "a second paste finds nothing cut and reports nothing")
     [[NSNotificationCenter defaultCenter] removeObserver:watcher];
     END_SET("S-CORE-100 starting a paste clears the dimming")
+
+    START_SET("S-CORE-115 pasting cut items into the folder they are in does nothing")
+    GWCutSet *here = [GWCutSet sharedCutSet];
+    NSSet *items =
+        [NSSet setWithObjects:@"/home/u/Documents/a.txt", @"/home/u/Documents/b.txt", nil];
+    here.paths = items;
+    NSArray *none = [here takePathsForPasteInto:@"/home/u/Documents"];
+    PASS(none != nil && [none count] == 0 && [here.paths isEqual:items],
+         "nothing is handed out and the items stay cut")
+    NSArray *moved = [here takePathsForPasteInto:@"/home/u/Other"];
+    PASS([[NSSet setWithArray:moved] isEqual:items] && [here.paths count] == 0,
+         "into another folder they are handed out as before")
+    PASS([here takePathsForPasteInto:@"/home/u/Other"] == nil,
+         "with nothing cut the answer is nil, so the caller pastes a copy")
+    END_SET("S-CORE-115 pasting cut items into the folder they are in does nothing")
   }
   return 0;
 }
