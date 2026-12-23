@@ -50,3 +50,7 @@ t_ProgramBit_OBJC_FILES += ../WTPClient.m
 # NSWorkspace.
 t_OpenQueue_OBJC_FILES += ../WTPClient.m
 t_OpenQueue_TOOL_LIBS += -lgnustep-gui
+
+# (S-SHELL-156) The launch request test asks through NSWorkspace.
+t_LaunchRequest_OBJC_FILES += ../WTPClient.m
+t_LaunchRequest_TOOL_LIBS += -lgnustep-gui

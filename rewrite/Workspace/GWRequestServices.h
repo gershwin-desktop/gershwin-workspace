@@ -26,6 +26,11 @@
 /* NSWorkspace's openTempFile: of another process (S-SHELL-155): the file
  * goes to the application that claims it as a temporary file. */
 - (BOOL)openTempFile:(NSString *)path;
+/* NSWorkspace's launchApplication: of another process (S-SHELL-156): a name
+ * or a path.  YES once there is such an application. */
+- (BOOL)launchApplication:(NSString *)application
+                 showIcon:(BOOL)showIcon
+               autolaunch:(BOOL)autolaunch;
 - (BOOL)selectFile:(NSString *)path inFileViewerRootedAtPath:(NSString *)rootPath;
 /* S-OPS-602: operation is "move", "copy", "link", "destroy", "duplicate"
  * or "recycle"; tag gets the operation's number, or -1. */

@@ -71,6 +71,9 @@ typedef NS_ENUM(NSInteger, GWLaunchOutcome) {
  * case it comes to the front.  YES when it runs or was started. */
 + (BOOL)launchApplication:(NSString *)application;
 
+/* The same; a new process gets the arguments. */
++ (BOOL)launchApplication:(NSString *)application arguments:(NSArray *)arguments;
+
 /* Opens the file in the application that claims it. */
 + (BOOL)openFile:(NSString *)path;
 

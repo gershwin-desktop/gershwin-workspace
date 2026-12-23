@@ -347,6 +347,14 @@ file but the first without a word, a defect of the old application.
   `openTempFile:` of another process is accepted under the name Workspace
   like `openFile:` (S-PLAT-704) and ends here.  Test:
   Workspace/t_OpenQueue.m ("launcher").
+- **S-SHELL-156** Launch requests.  The NSWorkspace call
+  `launchApplication:` of another process (the search of the menu bar,
+  AppGarden, `gopen`) is accepted under the name Workspace like `openFile:`
+  (S-PLAT-704) and ends in the launcher, so the application gets the
+  environment (S-SHELL-102) and the watch of one the user opens here.
+  Without an answer NSWorkspace starts it in the asking process, with
+  neither.  A name no application has is refused.  Test: Contract
+  Shell/t_LaunchRequest.m.
 
 ## Cards covered and left out
 
