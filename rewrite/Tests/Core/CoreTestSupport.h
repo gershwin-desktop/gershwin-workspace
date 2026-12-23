@@ -51,6 +51,61 @@ static inline void SpinRunLoop(NSTimeInterval seconds)
   [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
 }
 
+/* Runs a shell command; its exit status. */
+static inline int RunShell(NSString *command)
+{
+  NSTask *task = [NSTask launchedTaskWithLaunchPath:@"/bin/sh" arguments:@[ @"-c", command ]];
+  [task waitUntilExit];
+  return [task terminationStatus];
+}
+
+/* Mounts exported through sshfs, served by a local sftp server, as a
+ * network share another machine could change: the server's side is
+ * exported, this machine's is the returned folder.  The caches of sshfs
+ * and the kernel are off, as they would hide the server's changes from
+ * anybody for their lifetime.  nil where sshfs, fusermount or an sftp
+ * server is missing.  UnmountShare undoes it. */
+static inline NSString *MountShare(NSString *exported)
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *server = nil;
+  for (NSString *candidate in @[
+         @"/usr/lib/openssh/sftp-server", @"/usr/libexec/sftp-server",
+         @"/usr/lib/ssh/sftp-server", @"/usr/libexec/openssh/sftp-server"
+       ]) {
+    if ([fm isExecutableFileAtPath:candidate]) {
+      server = candidate;
+    }
+  }
+  if (server == nil || ![fm fileExistsAtPath:@"/dev/fuse"] ||
+      RunShell(@"command -v sshfs >/dev/null && command -v fusermount >/dev/null") != 0) {
+    return nil;
+  }
+  NSString *mount = MakeTempFolder();
+  NSString *ssh = [mount stringByAppendingString:@".ssh"];
+  [[NSString stringWithFormat:@"#!/bin/sh\nexec %@\n", server] writeToFile:ssh
+                                                                atomically:NO
+                                                                  encoding:NSUTF8StringEncoding
+                                                                     error:NULL];
+  [fm setAttributes:@{NSFilePosixPermissions : @0755} ofItemAtPath:ssh error:NULL];
+  if (RunShell([NSString stringWithFormat:@"sshfs -o ssh_command=%@ -o dir_cache=no "
+                                          @"-o attr_timeout=0 x:%@ %@",
+                                          ssh, exported, mount]) != 0) {
+    [fm removeItemAtPath:ssh error:NULL];
+    RemoveFolder(mount);
+    return nil;
+  }
+  return mount;
+}
+
+static inline void UnmountShare(NSString *mount)
+{
+  RunShell([NSString stringWithFormat:@"fusermount -u %@", mount]);
+  [[NSFileManager defaultManager] removeItemAtPath:[mount stringByAppendingString:@".ssh"]
+                                             error:NULL];
+  RemoveFolder(mount);
+}
+
 /* Writes a FinderInfo value with the given label; NO where the platform
  * has no extended attributes or the file system refuses them. */
 static inline BOOL WriteLabel(NSString *path, int label)

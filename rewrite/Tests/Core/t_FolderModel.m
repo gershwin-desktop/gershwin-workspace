@@ -604,6 +604,31 @@ int main(void)
     RemoveFolder(stream);
     END_SET("S-CORE-035 a folder that keeps changing while it is listed")
 
+    START_SET("S-CORE-041 items on a share that names no inode in its listing")
+    /* sshfs lists every entry under one made-up inode number; each item
+     * still has an identity of its own, the one the file itself has. */
+    NSString *exported = MakeTempFolder();
+    WriteFile(exported, @"one", 1);
+    WriteFile(exported, @"two", 2);
+    NSString *mount = MountShare(exported);
+    if (mount == nil) {
+      RemoveFolder(exported);
+      SKIP("no sshfs, fusermount or sftp server here")
+    }
+    GWFolderModel *share = [GWFolderModel modelForPath:mount];
+    GWItem *one = [share itemNamed:@"one"], *two = [share itemNamed:@"two"];
+    PASS(one != nil && two != nil && ![one.identity isEqual:two.identity],
+         "two files have two identities")
+    PASS([one.identity isEqual:[GWItem itemAtPath:one.path].identity],
+         "the same as the file itself has")
+    PASS([share indexOfItemWithIdentity:two.identity] != NSNotFound &&
+             [share itemWithIdentity:two.identity] == two,
+         "each item is found by its identity")
+    share = nil;
+    UnmountShare(mount);
+    RemoveFolder(exported);
+    END_SET("S-CORE-041 items on a share that names no inode in its listing")
+
     START_SET("S-CORE-038 what menus ask about a folder is kept")
     NSString *parent = MakeTempFolder();
     NSString *kept = [parent stringByAppendingPathComponent:@"kept"];
