@@ -90,6 +90,8 @@ WorkspaceNext_RESOURCE_FILES += Resources/Workspace.png
 # The disc, the share and the eject symbol, the old application's own
 # (S-DESK-050); GNUstep reads .icns itself, so the files ship as they are.
 WorkspaceNext_RESOURCE_FILES += Resources/CD.icns Resources/Network.icns Resources/Eject.icns
+# What launched programs of other toolkits get (S-SHELL-103).
+WorkspaceNext_RESOURCE_FILES += Resources/ToolkitEnvironment.plist
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1

@@ -104,26 +104,39 @@ int main(void)
     PASS([GWLaunchEnvironment(nil, nil, 1.0) isKindOfClass:[NSDictionary class]],
          "nil base is fine");
 
-    NSString *dir = [NSTemporaryDirectory()
-        stringByAppendingPathComponent:[NSString
-                                           stringWithFormat:@"t_LaunchEnv-%d", (int)getpid()]];
-    NSString *sub = [dir stringByAppendingPathComponent:@"Workspace"];
-    [[NSFileManager defaultManager] createDirectoryAtPath:sub
-                              withIntermediateDirectories:YES
-                                               attributes:nil
-                                                    error:NULL];
-    PASS([GWLoadToolkitTable(@[ dir ]) count] == 0, "no table file, empty table");
-    [table writeToFile:[sub stringByAppendingPathComponent:@"ToolkitEnvironment.plist"]
-            atomically:NO];
-    PASS([GWLoadToolkitTable(@[ @"/nonexistent-quokka", dir ]) count] == 5,
-         "table read from a later folder");
-    [@"junk" writeToFile:[sub stringByAppendingPathComponent:@"ToolkitEnvironment.plist"]
-              atomically:NO
-                encoding:NSUTF8StringEncoding
-                   error:NULL];
-    PASS([GWLoadToolkitTable(@[ dir ]) count] == 0, "a table that is not an array is empty");
-    [[NSFileManager defaultManager] removeItemAtPath:dir error:NULL];
+    table = @[
+      @{@"Requires" : @[ present ],
+        @"Lists" : @{ @"LD_PRELOAD" : @"/one.so" }},
+      @{@"Lists" : @{ @"LD_PRELOAD" : @"/two.so", @"BAD" : @[ @"x" ] }},
+      @{@"Requires" : @[ absent ],
+        @"Lists" : @{ @"LD_PRELOAD" : @"/absent.so" }},
+      @{ @"Lists" : @"not a dictionary" },
+    ];
+    env = GWLaunchEnvironment(@{}, table, 0);
+    PASS_EQUAL(env, @{ @"LD_PRELOAD" : @"/two.so:/one.so" },
+               "every value of a list is added, except those of an absent component");
+    PASS_EQUAL(GWLaunchEnvironment(env, table, 0), env, "but none twice");
+    env = GWLaunchEnvironment(@{ @"LD_PRELOAD" : @"/mine.so" }, table, 0);
+    PASS_EQUAL([env objectForKey:@"LD_PRELOAD"], @"/two.so:/one.so:/mine.so",
+               "and the caller's own list stays");
     END_SET("environment (S-SHELL-102 to S-SHELL-106)")
+
+    START_SET("the table of the application (S-SHELL-103)")
+    NSArray *shipped =
+        [NSArray arrayWithContentsOfFile:@"../../Workspace/Resources/ToolkitEnvironment.plist"];
+    NSUInteger preloads = 0;
+    for (NSDictionary *group in shipped) {
+      NSString *preload = [[group objectForKey:@"Lists"] objectForKey:@"LD_PRELOAD"];
+      if (preload != nil) {
+        preloads++;
+        PASS([[group objectForKey:@"Requires"] containsObject:preload],
+             "%s is only preloaded where it is installed", [preload UTF8String]);
+      }
+    }
+    PASS(preloads == 4, "it names each preload");
+    PASS_EQUAL([GWLaunchEnvironment(@{}, shipped, 0) objectForKey:@"MOZ_DEFAULT_PREFS"],
+               @"pref(\"widget.gtk.global-menu.enabled\", true);", "and Mozilla's preference");
+    END_SET("the table of the application (S-SHELL-103)")
 
     START_SET("binary classification (S-SHELL-110 to S-SHELL-114)")
     NSString *what = nil;

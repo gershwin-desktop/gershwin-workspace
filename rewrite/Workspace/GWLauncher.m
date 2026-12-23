@@ -171,8 +171,9 @@ static NSDictionary *URLEnvironment = nil;
 {
   static NSArray *table;
   if (table == nil) {
-    table = GWLoadToolkitTable(NSSearchPathForDirectoriesInDomains(
-        NSLibraryDirectory, NSUserDomainMask | NSLocalDomainMask | NSSystemDomainMask, YES));
+    table = [NSArray
+        arrayWithContentsOfFile:[[NSBundle mainBundle] pathForResource:@"ToolkitEnvironment"
+                                                                ofType:@"plist"]];
   }
   return table;
 }
