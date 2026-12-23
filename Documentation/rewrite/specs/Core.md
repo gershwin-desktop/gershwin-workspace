@@ -258,8 +258,15 @@ Cards: Q-A-0317 context.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
 removed items, the changed items, and for renames the pairing of old and new
 identity.  A batch reaches every observer before any observer acts on selection,
 and observers redraw once per batch.  A burst of file operations in the folder
-results in few batches, not one per file.
-Cards: Q-B-0017, Q-B-0211, Q-A-0200.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
+results in few batches, not one per file.  The last batch of a burst follows
+its last change as soon as the folder has been quiet for 0.05 seconds, and a
+folder that never rests still shows progress at least every 0.2 seconds; 200
+or 2000 files made or removed at once by another program are drawn within half
+a second of the last change, in every view and on the Desktop, and the
+application keeps answering meanwhile.
+Cards: Q-B-0017, Q-B-0211, Q-A-0200.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`,
+`rewrite/Tests/Core/t_EventsSource.m`, `rewrite/Tests/Workspace/t_BulkRows.m`;
+contract `Shell/t_LiveChanges.m`.
 
 **S-CORE-036** Changes to extended attributes (labels, tags, comments) count as
 changes of the item even when neither content nor modification time changes.

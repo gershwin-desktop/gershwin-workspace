@@ -21,8 +21,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/* A burst of file operations lands in one batch (S-CORE-035). */
-static const NSTimeInterval GWCoalescingDelay = 0.05;
+/* A burst of file operations lands in one batch (S-CORE-035): the change
+ * source reports a burst once it is over, so the model only gathers the
+ * reports of one turn of the run loop (the source's and the application's
+ * own for the same change) and lists at once; waiting longer would only
+ * hold back the end of the burst. */
+static const NSTimeInterval GWCoalescingDelay = 0;
 
 /* The registry holds models weakly: a model lives only while someone
  * observes it or holds it.  (A weak map table is not reliable on every
@@ -153,6 +157,9 @@ static void ReadListing(GWListingJob *job)
     NSMutableArray *shown = [NSMutableArray array];
     for (GWItem *item in entries == [NSNull null] ? @[] : entries) {
       if ([job->_policy showsItem:item folderHiddenNames:hidden]) {
+        /* The attributes and the decoration too: the diff and the views
+         * read them for every item, and the main thread reads no disk. */
+        [item loadDecoration];
         [shown addObject:item];
       }
     }

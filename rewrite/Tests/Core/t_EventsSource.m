@@ -83,6 +83,71 @@ int main(void)
     PASS([reports count] == 0, "an unwatched folder reports nothing")
     END_SET("events source")
 
+    START_SET("S-CORE-035 the end of a burst is reported once the folder is quiet")
+    if (![GWEventsChangeSource isAvailable]) {
+      SKIP("no native change events on this system")
+    }
+    /* A long collecting time, so a report that waits it out is told apart
+     * from one that follows the burst. */
+    GWEventsChangeSource *slow = [[GWEventsChangeSource alloc] init];
+    slow.latency = 0.6;
+    NSMutableArray *times = [NSMutableArray array];
+    id token = [slow watchPath:folder
+                       handler:^(NSSet *names) {
+                         [times addObject:[NSDate date]];
+                       }];
+    SpinUntil(0.8, ^BOOL {
+      return NO;
+    });
+    [times removeAllObjects];
+    WriteFile(folder, @"lead", 1);
+    SpinUntil(1.0, ^BOOL {
+      return [times count] > 0;
+    });
+    PASS([times count] == 1, "the first change after a quiet time is reported")
+    /* More changes right after it: the rest of the burst. */
+    SpinUntil(0.02, ^BOOL {
+      return NO;
+    });
+    for (int i = 0; i < 20; i++) {
+      WriteFile(folder, [NSString stringWithFormat:@"tail%d", i], 1);
+    }
+    NSDate *last = [NSDate date];
+    SpinUntil(2.0, ^BOOL {
+      return [times count] > 1;
+    });
+    NSTimeInterval after = [times count] > 1 ? [[times lastObject] timeIntervalSinceDate:last] : -1;
+    printf("burst end reported %.3f s after its last change\n", after);
+    PASS(after >= 0 && after < 0.3,
+         "the rest of a burst is reported soon after its last change, not a collecting time later")
+    SpinUntil(1.0, ^BOOL {
+      return NO;
+    });
+    PASS([times count] == 2, "and in one report")
+
+    /* Another program changing the folder every 20 ms never leaves it
+     * quiet: reports still come, at most a collecting time apart. */
+    [times removeAllObjects];
+    NSString *script = [NSString
+        stringWithFormat:@"cd '%@' && for i in $(seq 1 60); do echo $i > trickle$i; sleep 0.02; "
+                         @"done &",
+                         folder];
+    PASS(system([script UTF8String]) == 0, "a program changes the folder steadily")
+    SpinUntil(2.0, ^BOOL {
+      return NO;
+    });
+    NSUInteger during = [times count];
+    SpinUntil(0.8, ^BOOL {
+      return NO;
+    });
+    printf("trickle: %lu reports while it lasted, %lu in all\n", (unsigned long)during,
+           (unsigned long)[times count]);
+    PASS(during >= 2 && [times count] <= 12,
+         "a steady trickle of 60 changes shows progress in a few reports")
+    [slow unwatch:token];
+    [slow release];
+    END_SET("S-CORE-035 the end of a burst is reported once the folder is quiet")
+
     START_SET("the folder itself")
     if (![GWEventsChangeSource isAvailable]) {
       SKIP("no native change events on this system")

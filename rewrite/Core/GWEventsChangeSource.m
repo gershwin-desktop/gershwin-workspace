@@ -17,16 +17,33 @@
 static const NSTimeInterval GWRemoteLookInterval = 2.0;
 static const NSUInteger GWRemoteForcedLookEvery = 15;
 
+/* A burst is over once the folder has been quiet this long.  Another
+ * program writing many files changes the folder far more often; a pause
+ * this short is what ends a burst, not what interrupts one. */
+static const NSTimeInterval GWQuietPeriod = 0.05;
+
 /* One watch: the stream, or the timer source's token when the stream could
- * not start, and the remote looks' token on a volume that can stall. */
+ * not start, and the remote looks' token on a volume that can stall.  The
+ * stream hands over every change as it comes; the watch collects a burst
+ * and reports it when the folder has been quiet for GWQuietPeriod, or
+ * latency after the first change it holds, whichever is sooner: the end of
+ * a burst shows at once, and a folder that never rests still shows
+ * progress (S-CORE-035). */
 @interface GWEventsWatch : NSObject
 @property (nonatomic) FSEventStreamRef stream;
 @property (nonatomic, copy) GWChangeHandler handler;
 @property (nonatomic, strong) id fallbackToken;
 @property (nonatomic, strong) id remoteToken;
+@property (nonatomic) NSTimeInterval latency;
+- (void)changed:(NSSet *)names;
 @end
 
-@implementation GWEventsWatch
+@implementation GWEventsWatch {
+  NSTimer *_timer;
+  BOOL _held;        /* a change waits to be reported */
+  NSSet *_heldNames; /* what it names, nil for a full comparison */
+  NSTimeInterval _firstHeld, _lastChange;
+}
 
 - (void)dealloc
 {
@@ -41,7 +58,64 @@ static const NSUInteger GWRemoteForcedLookEvery = 15;
     FSEventStreamRelease(_stream);
     _stream = NULL;
   }
+  [_timer invalidate];
+  _timer = nil;
+  _held = NO;
   _handler = nil;
+}
+
+- (void)changed:(NSSet *)names
+{
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  BOOL quiet = !_held && now - _lastChange >= _latency;
+  _lastChange = now;
+  /* The first change after a quiet time is reported at once. */
+  if (quiet) {
+    [self report:names];
+    return;
+  }
+  if (!_held) {
+    _held = YES;
+    _firstHeld = now;
+    _heldNames = names;
+  }
+  /* The stream names no entries: a report is nil, a comparison, or the
+   * folder itself (an empty set), which the model reads anew whole and so
+   * covers a comparison too (S-CORE-038). */
+  else if (names != nil) {
+    _heldNames = names;
+  }
+  NSDate *due = [NSDate
+      dateWithTimeIntervalSinceReferenceDate:MIN(now + GWQuietPeriod, _firstHeld + _latency)];
+  if (_timer == nil) {
+    _timer = [[NSTimer alloc] initWithFireDate:due
+                                      interval:0
+                                        target:self
+                                      selector:@selector(due:)
+                                      userInfo:nil
+                                       repeats:NO];
+    [[NSRunLoop mainRunLoop] addTimer:_timer forMode:NSDefaultRunLoopMode];
+  }
+  else {
+    [_timer setFireDate:due];
+  }
+}
+
+- (void)due:(NSTimer *)timer
+{
+  _timer = nil;
+  if (_held) {
+    _held = NO;
+    [self report:_heldNames];
+  }
+}
+
+- (void)report:(NSSet *)names
+{
+  GWChangeHandler handler = _handler;
+  if (handler != nil) {
+    handler(names);
+  }
 }
 
 @end
@@ -64,10 +138,7 @@ static void GWEventsCallback(ConstFSEventStreamRef stream, void *info, size_t co
       (all & kFSEventStreamEventFlagRootChanged)) {
     names = [NSSet set];
   }
-  GWChangeHandler handler = watch.handler;
-  if (handler != nil) {
-    handler(names);
-  }
+  [watch changed:names];
 }
 
 @implementation GWEventsChangeSource {
@@ -98,16 +169,19 @@ static void GWEventsCallback(ConstFSEventStreamRef stream, void *info, size_t co
 {
   GWEventsWatch *watch = [[GWEventsWatch alloc] init];
   watch.handler = handler;
+  watch.latency = _latency;
   if ([GWStallGuard mayStallAtPath:path]) {
     watch.remoteToken = [_remote watchPath:path handler:handler];
   }
   /* The stream's context holds no reference: the token's owner decides how
-   * long the watch lives, and unwatch: ends the stream before it goes. */
+   * long the watch lives, and unwatch: ends the stream before it goes.  It
+   * gathers what the system reports over a fraction of the quiet period,
+   * so a burst wakes the main thread a few times, not once per file. */
   FSEventStreamContext context = { 0, (__bridge void *)watch, NULL, NULL, NULL };
-  FSEventStreamRef stream = FSEventStreamCreate(
-      GW_ALLOCATOR_DEFAULT, GWEventsCallback, &context, GW_CF_ARRAY(@[ path ]),
-      kFSEventStreamEventIdSinceNow,
-      _latency, kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot);
+  FSEventStreamRef stream =
+      FSEventStreamCreate(GW_ALLOCATOR_DEFAULT, GWEventsCallback, &context, GW_CF_ARRAY(@[ path ]),
+                          kFSEventStreamEventIdSinceNow, GWQuietPeriod / 2,
+                          kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot);
   if (stream != NULL) {
     GWEventStreamSetRecursive(stream, 0);
     FSEventStreamScheduleWithRunLoop(stream, GW_CF_RUNLOOP([NSRunLoop mainRunLoop]),
