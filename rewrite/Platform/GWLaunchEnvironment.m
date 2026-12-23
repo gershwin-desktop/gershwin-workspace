@@ -18,13 +18,15 @@ NSDictionary *GWScaleVariables(double scale)
   if (!(scale > 0)) {
     return @{};
   }
-  /* GDK takes whole numbers only; Qt takes the fraction as it is. */
+  /* GDK takes whole numbers only; the others take the fraction as it is. */
   long whole = lround(scale);
   if (whole < 1) {
     whole = 1;
   }
+  NSString *exact = [NSString stringWithFormat:@"%g", scale];
   return @{
-    @"QT_SCALE_FACTOR" : [NSString stringWithFormat:@"%g", scale],
+    @"QT_SCALE_FACTOR" : exact,
+    @"WINIT_X11_SCALE_FACTOR" : exact,
     @"GDK_SCALE" : [NSString stringWithFormat:@"%ld", whole],
   };
 }

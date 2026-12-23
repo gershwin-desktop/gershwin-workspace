@@ -64,6 +64,7 @@ int main(void)
     START_SET("scale variables (S-SHELL-101)")
     NSDictionary *v = GWScaleVariables(1.5);
     PASS([[v objectForKey:@"QT_SCALE_FACTOR"] isEqual:@"1.5"], "Qt gets the scale as it is");
+    PASS_EQUAL([v objectForKey:@"WINIT_X11_SCALE_FACTOR"], @"1.5", "and so does winit");
     PASS([[v objectForKey:@"GDK_SCALE"] isEqual:@"2"], "GDK gets it rounded to a whole number");
     PASS([[GWScaleVariables(0.4) objectForKey:@"GDK_SCALE"] isEqual:@"1"],
          "GDK_SCALE is at least 1");

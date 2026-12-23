@@ -21,7 +21,8 @@ extern const NSTimeInterval GWLaunchWatchSeconds;
 /* ---- Environment (S-SHELL-101 to S-SHELL-106) ---- */
 
 /* The variables that make toolkits other than GNUstep's use the desktop
- * scale: QT_SCALE_FACTOR with the scale as written by %g, and GDK_SCALE
+ * scale: QT_SCALE_FACTOR and WINIT_X11_SCALE_FACTOR (programs made with
+ * winit, such as PhotoCraft) with the scale as written by %g, and GDK_SCALE
  * with the scale rounded to a whole number, at least 1.  Empty for a scale
  * that is not above zero. */
 NSDictionary *GWScaleVariables(double scale);

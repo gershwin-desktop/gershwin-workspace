@@ -31,13 +31,14 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   (a single choke point is the only way to cover every launch).  Test:
   Workspace/t_Launcher.m.
 - **S-SHELL-101** Scale variables.  Toolkits that do not know the GNUstep
-  scale setting would open at 1:1.  Every launch therefore adds two
+  scale setting would open at 1:1.  Every launch therefore adds three
   variables derived from the scale factor of the Settings object: the Qt
-  variable `QT_SCALE_FACTOR` with the factor as written in shortest form
-  (1.5, 2), and the GTK variable `GDK_SCALE` with the factor rounded to a
+  variable `QT_SCALE_FACTOR` and the winit variable
+  `WINIT_X11_SCALE_FACTOR` (PhotoCraft and its siblings) with the factor as
+  written in shortest form (1.5, 2), and the GTK variable `GDK_SCALE` with the factor rounded to a
   whole number, at least 1.  A factor that is not above zero adds nothing.
   Card: Q-B-0055.  Decision: the card says "the scale variable" without
-  naming it; two are used because GTK takes whole numbers only.  Test:
+  naming it; each toolkit reads its own, and GTK takes whole numbers only.  Test:
   Platform/t_LaunchEnvironment.m ("scale variables").
 - **S-SHELL-102** Composition.  The environment is the caller's own
   environment, kept as it is (display, session bus and everything else
@@ -365,8 +366,8 @@ and belongs to a later part.
 
 ## Open questions
 
-1. The cards do not name the scale and toolkit variables.  `QT_SCALE_FACTOR`
-   and `GDK_SCALE` are chosen here.
+1. The cards do not name the scale and toolkit variables.  `QT_SCALE_FACTOR`,
+   `WINIT_X11_SCALE_FACTOR` and `GDK_SCALE` are chosen here.
 2. A terminal or editor that quits with a failure within ten seconds of
    its start (for instance a shell the user leaves with `exit 1`) shows the
    alert as well.  Say if launched terminals should be excluded.
