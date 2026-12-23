@@ -367,6 +367,7 @@ static NSValue *clientKey(id client)
       id <FSNDecorationClient> client;
       FSNode *node;
       NSInteger generation;
+      BOOL worked;
 
       [queue removeObjectAtIndex: 0];
       if ([item isFinished])
@@ -383,15 +384,21 @@ static NSValue *clientKey(id client)
       [self finishItem: item];
       RELEASE (item);
 
+      worked = NO;
       if ([client respondsToSelector: @selector(fsnDecorationGeneration)] == NO
           || [client fsnDecorationGeneration] == generation)
         {
-          [client fsnLoaderDecorateNode: node];
+        worked = [client fsnLoaderDecorateNode:node];
         }
       RELEASE (client);
       RELEASE (node);
 
-      processed++;
+      /* Only work done counts toward the items of one tick: an icon its
+       * view already decorated costs nothing, and counting it made
+       * thousands of such items take a tick for every 128. */
+      if (worked) {
+        processed++;
+      }
       if (([NSDate timeIntervalSinceReferenceDate] - start) >= FSN_LOADER_BUDGET
           || processed >= FSN_LOADER_MAX_ITEMS)
         {

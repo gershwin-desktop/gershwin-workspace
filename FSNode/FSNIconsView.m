@@ -2793,6 +2793,17 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     }
 }
 
+/* Icons just added show their picture in the same pass that placed them:
+ * left to the loader, the window was drawn again after every few of them,
+ * and on a desktop of a few thousand icons each of those draws took a
+ * tenth of a second. */
+- (void)decorateNewlyAddedIcons:(NSArray *)added
+{
+  if ([added count] > 0) {
+    [self decorateVisibleIcons];
+  }
+}
+
 - (NSInteger)fsnDecorationGeneration
 {
   return generation;
@@ -3274,6 +3285,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
   [self checkLockedReps];
   [self tile];
+  [self decorateNewlyAddedIcons:newlyAdded];
   /* Persist positions of any items added to this open window (honor views). */
   [self persistStoredPositionsForIcons: newlyAdded];
   [self setNeedsDisplay: YES];
@@ -3340,6 +3352,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
   [self sortIcons];
   [self tile];
+  [self decorateNewlyAddedIcons:newlyAdded];
   /* Persist positions of any items created in this open window (honor views). */
   [self persistStoredPositionsForIcons: newlyAdded];
   [self setNeedsDisplay: YES];
@@ -3550,9 +3563,11 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   [self addSubview: icon];
   RELEASE (icon);
 
-  /* Newly created/moved-in files: decorate through the loader (urgent -
-   * it is a handful of items at most). */
-  [[FSNIconLoader sharedLoader] enqueueNode: anode client: self urgent: YES];
+  /* Newly created/moved-in files load first.  The icon queued itself as
+   * it was made, so this moves that one item ahead: asking for the view
+   * instead queued a second item for every icon, which the view had to
+   * look up among all its icons. */
+  [[FSNIconLoader sharedLoader] enqueueNode:anode client:icon urgent:YES];
 
   return icon;
 }

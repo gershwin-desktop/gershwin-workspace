@@ -1983,6 +1983,11 @@ static NSMutableDictionary *badgeIconsByPath = nil;
 
 - (BOOL)fsnLoaderDecorateNode:(FSNode *)anode
 {
+  /* An icon its view decorated already has nothing to do; saying so keeps
+   * the loader from counting it against the work of one tick. */
+  if (decorated) {
+    return NO;
+  }
   [self decorate];
 
   return YES;
