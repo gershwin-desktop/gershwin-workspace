@@ -252,3 +252,9 @@ t_GWOpenFileQueue_OBJC_FILES += ../../Workspace/GWOpenFileQueue.m
 
 # GWLaunchEnvironment.m: what programs of other toolkits get when started.
 t_GWLaunchEnvironment_OBJC_FILES += ../../Workspace/GWLaunchEnvironment.m
+
+# GWWatchEventCoalescer.m: a burst of file changes in a folder reaches the
+# views as one change.
+t_GWWatchEventCoalescer_OBJC_FILES += ../../Workspace/GWWatchEventCoalescer.m
+# Its timer also runs in AppKit's menu tracking and modal panel modes.
+t_GWWatchEventCoalescer_TOOL_LIBS += -lgnustep-gui

@@ -125,6 +125,7 @@ GWURLSchemeRegistry.m \
 GWURLOpener.m \
 WorkspaceApplication.m \
 GWOpenFileQueue.m \
+GWWatchEventCoalescer.m \
 GWApplicationLauncher.m \
 GWScaleFactor.m \
 GWLaunchEnvironment.m \

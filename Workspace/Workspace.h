@@ -34,6 +34,7 @@
 @class FSNodeRep;
 @class GWViewersManager;
 @class GWDesktopManager;
+@class GWWatchEventCoalescer;
 @class Inspector;
 @class Operation;
 @class GWViewer;
@@ -73,6 +74,8 @@
   GWDaemonLink *fswatcherLink;
   BOOL fswnotifications;
   NSCountedSet *watchedPaths;
+  /* Gathers a burst of creations and removals into one change per folder. */
+  GWWatchEventCoalescer *watchEvents;
   
   GWDaemonLink *ddbdLink;
   GWDaemonLink *mdextractorLink;
@@ -187,6 +190,9 @@
 - (void)fileSystemWillChange:(NSNotification *)notif;
 
 - (void)fileSystemDidChange:(NSNotification *)notif;
+
+/* A change fswatcher reported, once a burst of them was gathered. */
+- (void)watchedPathChangeArrived:(NSDictionary *)info;
                       
 - (void)setSelectedPaths:(NSArray *)paths;
 

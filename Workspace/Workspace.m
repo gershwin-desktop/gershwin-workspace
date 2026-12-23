@@ -62,6 +62,7 @@
 #import "GWViewerChrome.h"
 #import "GWStationery.h"
 #import "Workspace.h"
+#import "GWWatchEventCoalescer.h"
 #import "GWScaleFactor.h"
 #import "GWModalEditMenu.h"
 
@@ -416,6 +417,7 @@ static FSNIconsArrangement GWArrangementForSortType(NSInteger sortType)
   RELEASE (trashContents);
   RELEASE (trashPath);
   RELEASE (watchedPaths);
+  RELEASE(watchEvents);
   RELEASE (history);
   RELEASE (infoPanel);
   RELEASE (openWithController);
@@ -561,6 +563,14 @@ static FSNIconsArrangement GWArrangementForSortType(NSInteger sortType)
   [self createStandardUserDirectories];
   
   watchedPaths = [[NSCountedSet alloc] initWithCapacity: 1];
+  /* __block, so the block does not retain self: the coalescer goes with it. */
+  {
+    __block Workspace *gw = self;
+
+    watchEvents = [[GWWatchEventCoalescer alloc] initWithHandler:^(NSDictionary *info) {
+      [gw watchedPathChangeArrived:info];
+    }];
+  }
   fswnotifications = YES;
   [self connectFSWatcher];
     
@@ -1932,17 +1942,30 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   NSDictionary *info = [NSUnarchiver unarchiveObjectWithData: dirinfo];
   NSString *event = [info objectForKey: @"event"];
 
+  /* Saving a folder's .DS_Store, which every view change and window close
+   * does, creates and deletes files in it that no view shows; each view
+   * would sort and lay out all its items again for them. */
+  if (([event isEqual:@"GWFileDeletedInWatchedDirectory"] ||
+       [event isEqual:@"GWFileCreatedInWatchedDirectory"]) &&
+      [FSNodeRep namesAreAllInternalMetadata:[info objectForKey:@"files"]]) {
+    RELEASE(arp);
+    return;
+  }
+  /* fswatcher sends a change for every few files it reads at once; the
+   * views get a burst of them as one. */
+  [watchEvents addEvent:info];
+  RELEASE(arp);
+}
+
+/* A change in a watched folder, as the views are to see it. */
+- (void)watchedPathChangeArrived:(NSDictionary *)info
+{
+  CREATE_AUTORELEASE_POOL(arp);
+  NSString *event = [info objectForKey:@"event"];
+
   if ([event isEqual: @"GWFileDeletedInWatchedDirectory"]
             || [event isEqual: @"GWFileCreatedInWatchedDirectory"]) {
     NSString *path = [info objectForKey: @"path"];
-
-    /* Saving a folder's .DS_Store, which every view change and window close
-     * does, creates and deletes files in it that no view shows; each view
-     * would sort and lay out all its items again for them. */
-    if ([FSNodeRep namesAreAllInternalMetadata:[info objectForKey:@"files"]]) {
-      RELEASE(arp);
-      return;
-    }
 
     if ([path isEqual: trashPath]) {
       [self _updateTrashContents];
