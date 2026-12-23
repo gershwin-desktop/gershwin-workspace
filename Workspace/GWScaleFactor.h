@@ -24,7 +24,8 @@ extern float GWScaleFactor(void);
  * parses QT_SCALE_FACTOR with a plain C strtod(), which stops at the comma. */
 extern NSString *GWScaleFactorString(void);
 
-/* A copy of `environment` with QT_SCALE_FACTOR and GSScaleFactor set to GWScaleFactorString(),
+/* A copy of `environment` with QT_SCALE_FACTOR, WINIT_X11_SCALE_FACTOR
+ * and GSScaleFactor set to GWScaleFactorString(),
  * so an application launched from the desktop comes up at the desktop's
  * scale instead of at 1:1 - the same reason GNUstep's own GSScaleFactor
  * exists, read by the toolkits that were not written for it.  A nil
