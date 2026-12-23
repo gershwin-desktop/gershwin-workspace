@@ -1025,8 +1025,10 @@ Decided (2026-12-16):
 
 Open:
 
-1. Unreadable folder (permissions removed while open).  Empty list with a
-   message, or close the window?  The old behaviour was not found in the cards.
+1. Settled: a folder made unreadable while its window is open keeps the
+   window open and shows no items until it is readable again; then the items
+   come back.  The old application keeps the window too, but goes on showing
+   the items it had.  Test: Shell/t_LiveChanges.m.
 2. Count of settings keys.  PLAN says 216 keys; this spec found about 100
    distinct key names in the product code (more exist inside per-folder
    dictionaries).  Recount when the Settings area is built.

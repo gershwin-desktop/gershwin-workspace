@@ -23,6 +23,9 @@ static FakeChangeSource *source;
  * listing on the main thread (a reload) passes. */
 static NSCondition *listingGate;
 static BOOL listingGateClosed;
+/* How long a background listing takes at least, like a large or remote
+ * folder; 0 for as fast as the disk. */
+static NSTimeInterval listingDelay;
 static NSArray *(*originalItemsInFolder)(id, SEL, NSString *);
 
 static NSArray *GatedItemsInFolder(id self, SEL _cmd, NSString *path)
@@ -32,6 +35,9 @@ static NSArray *GatedItemsInFolder(id self, SEL _cmd, NSString *path)
     [listingGate wait];
   }
   [listingGate unlock];
+  if (listingDelay > 0 && ![NSThread isMainThread]) {
+    [NSThread sleepForTimeInterval:listingDelay];
+  }
   return originalItemsInFolder(self, _cmd, path);
 }
 
@@ -546,6 +552,57 @@ int main(void)
     [opened removeObserver:watcher];
     RemoveFolder(overtaken);
     END_SET("S-CORE-047 a reload overtaking the first listing of a window")
+
+    START_SET("S-CORE-047 a change while a window's first listing is read")
+    /* The folder is watched only once its listing has landed; what changed
+     * after the listing read the folder and before the watch began must
+     * still show (a large folder takes a while to list). */
+    NSString *busy = MakeTempFolder();
+    WriteFile(busy, @"old", 0);
+    SetListingGateClosed(YES);
+    GWFolderModel *opening = [GWFolderModel modelShownForPath:busy];
+    RecordingObserver *window = [[[RecordingObserver alloc] init] autorelease];
+    [opening addObserver:window];
+    SetListingGateClosed(NO);
+    /* The worker reads the folder now; the main thread takes the result
+     * only once its run loop goes on. */
+    [NSThread sleepForTimeInterval:0.3];
+    WriteFile(busy, @"late", 0);
+    Remove(busy, @"old");
+    FlushListings();
+    SpinRunLoop(0.2);
+    FlushListings();
+    PASS([opening itemNamed:@"late"] != nil && [opening itemNamed:@"old"] == nil,
+         "what changed while the folder was being listed shows once it lands")
+    [opening removeObserver:window];
+    RemoveFolder(busy);
+    END_SET("S-CORE-047 a change while a window's first listing is read")
+
+    START_SET("S-CORE-035 a folder that keeps changing while it is listed")
+    /* Each report while a listing is read must not throw that listing
+     * away: under a steady stream of changes none would ever land. */
+    NSString *stream = MakeTempFolder();
+    GWFolderModel *streaming = [GWFolderModel modelForPath:stream];
+    RecordingObserver *viewer = [[[RecordingObserver alloc] init] autorelease];
+    [streaming addObserver:viewer];
+    listingDelay = 0.25;
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:1.5];
+    NSUInteger n = 0;
+    while ([until timeIntervalSinceNow] > 0) {
+      NSString *name = [NSString stringWithFormat:@"s%lu", (unsigned long)n++];
+      WriteFile(stream, name, 0);
+      Fire(stream, name);
+      SpinRunLoop(0.08);
+    }
+    NSUInteger landed = [viewer.batches count];
+    listingDelay = 0;
+    FlushListings();
+    PASS(landed > 0, "the folder's items land while it keeps changing (%lu batches)",
+         (unsigned long)landed)
+    PASS([streaming.items count] == n, "and all of them are there in the end")
+    [streaming removeObserver:viewer];
+    RemoveFolder(stream);
+    END_SET("S-CORE-035 a folder that keeps changing while it is listed")
 
     START_SET("S-CORE-038 what menus ask about a folder is kept")
     NSString *parent = MakeTempFolder();

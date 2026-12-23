@@ -16,6 +16,7 @@
 #import "GWStallGuard.h"
 
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -51,6 +52,8 @@ static const NSTimeInterval GWListingWait = 0.05;
   NSSet *_hiddenNames;
   BOOL _writable;
   BOOL _takesItems;
+  NSArray *_stamp;
+  BOOL _denied;
 }
 @end
 
@@ -104,15 +107,36 @@ static BOOL FolderIsWritable(NSString *path)
   return access([path fileSystemRepresentation], W_OK) == 0;
 }
 
+/* The times a folder's entries moved last: an entry added, removed or
+ * renamed changes both.  nil when the folder cannot be looked at. */
+static NSArray *FolderStamp(const struct stat *info)
+{
+#if defined(__linux__)
+  struct timespec modified = info->st_mtim, changed = info->st_ctim;
+#else
+  struct timespec modified = info->st_mtimespec, changed = info->st_ctimespec;
+#endif
+  return @[
+    @((long long)modified.tv_sec), @((long)modified.tv_nsec), @((long long)changed.tv_sec),
+    @((long)changed.tv_nsec)
+  ];
+}
+
 /* Everything a listing reads from the folder: the entries (NSNull when it
- * cannot be read), the names it hides, whether it is writable and whether
- * it takes items.  One unit, so it can be read on any thread. */
+ * cannot be read), the names it hides, whether it is writable, whether it
+ * takes items, the folder's stamp from before the entries were read and
+ * whether it is there but this user may not read it.  One unit, so it can
+ * be read on any thread. */
 static NSArray *ReadFolder(NSString *path)
 {
+  struct stat info;
+  BOOL stamped = stat([path fileSystemRepresentation], &info) == 0;
   NSArray *entries = [GWFolderListing itemsInFolder:path];
+  BOOL denied = entries == nil && stamped && (errno == EACCES || errno == EPERM);
   return @[
     entries ?: [NSNull null], [GWFolderListing hiddenNamesInFolder:path] ?: [NSSet set],
-    @(FolderIsWritable(path)), @(GWFolderTakesItems(path))
+    @(FolderIsWritable(path)), @(GWFolderTakesItems(path)),
+    stamped ? FolderStamp(&info) : (id)[NSNull null], @(denied)
   ];
 }
 
@@ -135,7 +159,11 @@ static void ReadListing(GWListingJob *job)
     (void)GWSortedItems(shown, job->_sortKey, YES);
     BOOL writable = [[read objectAtIndex:2] boolValue];
     BOOL takesItems = [[read objectAtIndex:3] boolValue];
+    id stamp = [read objectAtIndex:4];
+    BOOL denied = [[read objectAtIndex:5] boolValue];
     [job->_condition lock];
+    job->_stamp = stamp == [NSNull null] ? nil : stamp;
+    job->_denied = denied;
     job->_started = started;
     job->_entries = entries == [NSNull null] ? nil : entries;
     job->_hiddenNames = hidden;
@@ -183,6 +211,14 @@ static void ReadListing(GWListingJob *job)
   BOOL _awaitingVolume;
   BOOL _loaded;  /* a listing has landed */
   BOOL _watches; /* observed, so to be watched once the folder answers */
+  /* The folder's stamp when the listing the items come from read it: a
+   * watch that starts later compares it, so a change in between is not
+   * lost. */
+  NSArray *_listedStamp;
+  /* A report came while a listing was being read; it is listed again once
+   * that one lands, with these names as hints. */
+  BOOL _relistWhenDone;
+  NSMutableSet *_deferredHints;
 }
 
 /* Listings still being read, and reports still waiting out their
@@ -369,6 +405,12 @@ static BOOL AgeingScheduled;
   }
   _device = info.st_dev;
   _inode = info.st_ino;
+  /* The watch sees what happens from now on; what happened since the
+   * items were listed (a large folder is read for a while before its
+   * watch starts) shows in the folder's times. */
+  if (_loaded && !_listing && _listedStamp != nil && ![_listedStamp isEqual:FolderStamp(&info)]) {
+    [self sourceReported:nil];
+  }
   /* An open descriptor follows the folder when it moves (S-CORE-043), but
    * never on a volume, which it would keep busy. */
   if (!CanBeUnmounted(info.st_dev)) {
@@ -393,7 +435,12 @@ static BOOL AgeingScheduled;
     _flushScheduled = NO;
     LoadsInFlight--;
   }
+  if (_relistWhenDone) {
+    _relistWhenDone = NO;
+    LoadsInFlight--;
+  }
   _pendingNames = nil;
+  _deferredHints = nil;
 }
 
 - (void)sourceReported:(NSSet *)names
@@ -424,16 +471,31 @@ static BOOL AgeingScheduled;
  * hints wait in _hintsInFlight until a listing that is not stale lands. */
 - (void)flushPending
 {
-  if (_hintsInFlight == nil) {
-    _hintsInFlight = [NSMutableSet set];
-  }
-  [_hintsInFlight unionSet:_pendingNames ?: [NSSet set]];
+  NSSet *names = _pendingNames ?: [NSSet set];
   _pendingNames = nil;
   _flushScheduled = NO;
   LoadsInFlight--;
   if (_vanished) {
     return;
   }
+  /* A listing being read is not thrown away for a newer report: under a
+   * steady stream of changes no listing would ever land.  The folder is
+   * listed again once it has. */
+  if (_listing) {
+    if (_deferredHints == nil) {
+      _deferredHints = [NSMutableSet set];
+    }
+    [_deferredHints unionSet:names];
+    if (!_relistWhenDone) {
+      _relistWhenDone = YES;
+      LoadsInFlight++;
+    }
+    return;
+  }
+  if (_hintsInFlight == nil) {
+    _hintsInFlight = [NSMutableSet set];
+  }
+  [_hintsInFlight unionSet:names];
   [self startListing];
 }
 
@@ -472,9 +534,12 @@ static BOOL AgeingScheduled;
   _loaded = YES;
   _writable = job->_writable;
   _takesItems = job->_takesItems;
+  _listedStamp = job->_stamp;
   /* A folder that could not be read the first time shows as empty; one
-   * that stops being readable is gone or moved. */
-  [self applyEntries:job->_entries ?: (first ? @[] : (id)[NSNull null])
+   * that stops being readable is gone or moved, unless it is still there
+   * and only its permissions keep this user out: then its window stays and
+   * shows nothing, until it may be read again. */
+  [self applyEntries:job->_entries ?: (first || job->_denied ? @[] : (id)[NSNull null])
          hiddenNames:job->_hiddenNames
             listedAt:job->_started];
   /* Any listing that lands, not only the late one that was waited for:
@@ -489,6 +554,13 @@ static BOOL AgeingScheduled;
                                                    changed:nil
                                                    renamed:nil
                                               orderChanged:NO]];
+  }
+  if (_relistWhenDone && !_vanished) {
+    _relistWhenDone = NO;
+    LoadsInFlight--;
+    _hintsInFlight = _deferredHints;
+    _deferredHints = nil;
+    [self startListing];
   }
 }
 
@@ -510,12 +582,15 @@ static BOOL AgeingScheduled;
   NSArray *read = [self readFolder];
   _entries = @[];
   _folderHiddenNames = [NSSet set];
+  _listedStamp = nil;
   if (read != nil) {
     id entries = [read objectAtIndex:0];
     _entries = entries == [NSNull null] ? @[] : entries;
     _folderHiddenNames = [read objectAtIndex:1];
     _writable = [[read objectAtIndex:2] boolValue];
     _takesItems = [[read objectAtIndex:3] boolValue];
+    id stamp = [read objectAtIndex:4];
+    _listedStamp = stamp == [NSNull null] ? nil : stamp;
   }
   NSArray *sorted = GWSortedItems([self shownEntries], _sortKey, _ascending);
   [self installItems:sorted];
