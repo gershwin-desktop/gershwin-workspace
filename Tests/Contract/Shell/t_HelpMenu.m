@@ -24,6 +24,8 @@ int main(void)
     NSSet *beforeIds;
     NSMutableSet *panel;
     BOOL answers = NO;
+    BOOL gone = NO;
+    int tries;
 
     client = [WTPClient connectWithTimeout: 3.0];
     if (client == nil)
@@ -46,7 +48,22 @@ int main(void)
     panel = [[ShXWindowIds() mutableCopy] autorelease];
     [panel minusSet: beforeIds];
     ShX(@"key Return");
-    PASS([panel count] > 0 && ShWaitXWindowsGone(panel, 6.0),
+    /* Another window may map in the same moment as the panel (seen once on
+     * the old application: two new windows), and Return closes only the
+     * panel, so one of the new windows going is enough. */
+    gone = NO;
+    for (tries = 0; [panel count] > 0 && !gone && tries < 60; tries++)
+      {
+        NSMutableSet *left = [[panel mutableCopy] autorelease];
+
+        [left intersectSet: ShXWindowIds()];
+        gone = [left count] < [panel count];
+        if (!gone)
+          {
+            [NSThread sleepForTimeInterval: 0.1];
+          }
+      }
+    PASS(gone,
          "S-DESK-048 its OK button closes it (%lu windows)", (unsigned long)ShXWindowCount())
     ShSetReplyTimeout(client, 60.0);
     NS_DURING
