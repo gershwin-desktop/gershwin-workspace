@@ -22,12 +22,9 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import <unistd.h>
-#ifndef _WIN32
-#import <pthread.h>
-#endif
-#import <errno.h>
 #import "Workspace.h"
 #import "WorkspaceUITesting.h"
+#import "GWStderrCapture.h"
 
 /* Global flag to track if debug mode is enabled */
 static BOOL uiTestingEnabled = NO;
@@ -39,14 +36,6 @@ static NSMutableArray *activeHighlightOverlays = nil;
 #define LOG_BUFFER_SIZE 100
 static NSMutableArray *recentLogMessages = nil;
 static NSLock *logBufferLock = nil;
-
-/* Stderr redirection for capturing all output */
-#ifndef _WIN32
-static int originalStderr = -1;
-static int stderrPipe[2] = {-1, -1};
-static pthread_t logReaderThread;
-static BOOL logReaderRunning = NO;
-#endif
 
 /**
  * Add a message to the circular log buffer (raw, no timestamp)
@@ -81,126 +70,6 @@ static void _addToLogBuffer(NSString *message) {
   
   NSString *logLine = [NSString stringWithFormat:@"[%@] %@", timestamp, message];
   _addToLogBufferRaw(logLine);
-}
-
-/**
- * Background thread to read from stderr pipe and add to log buffer
- */
-#ifndef _WIN32
-static void* _logReaderThread(void *arg) {
-  NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
-  
-  char buffer[4096];
-  NSMutableString *lineBuffer = [[NSMutableString alloc] init];
-  
-  while (logReaderRunning) {
-    ssize_t bytesRead = read(stderrPipe[0], buffer, sizeof(buffer) - 1);
-    if (bytesRead > 0) {
-      buffer[bytesRead] = '\0';
-      NSString *chunk = [NSString stringWithUTF8String:buffer];
-      
-      /* Also write to original stderr so we can still see output */
-      if (originalStderr != -1) {
-        write(originalStderr, buffer, bytesRead);
-      }
-      
-      /* Split by newlines and add each line to buffer */
-      [lineBuffer appendString:chunk];
-      NSArray *lines = [lineBuffer componentsSeparatedByString:@"\n"];
-      
-      /* Process all complete lines (all but the last, which might be incomplete) */
-      for (NSUInteger i = 0; i < [lines count] - 1; i++) {
-        NSString *line = [lines objectAtIndex:i];
-        if ([line length] > 0) {
-          /* Add timestamp */
-          NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
-          [formatter setDateFormat:@"yyyy-MM-dd HH:mm:ss.SSS"];
-          NSString *timestamp = [formatter stringFromDate:[NSDate date]];
-          [formatter release];
-          NSString *logLine = [NSString stringWithFormat:@"[%@] %@", timestamp, line];
-          _addToLogBufferRaw(logLine);
-        }
-      }
-      
-      /* Keep the last incomplete line in the buffer */
-      [lineBuffer setString:[lines lastObject]];
-    } else if (bytesRead < 0) {
-      if (errno == EINTR) {
-        continue; /* Interrupted, try again */
-      }
-      break; /* Error or EOF */
-    } else {
-      usleep(10000); /* 10ms sleep to avoid busy-wait */
-    }
-  }
-  
-  /* Process any remaining data in line buffer */
-  if ([lineBuffer length] > 0) {
-    NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
-    [formatter setDateFormat:@"yyyy-MM-dd HH:mm:ss.SSS"];
-    NSString *timestamp = [formatter stringFromDate:[NSDate date]];
-    [formatter release];
-    NSString *logLine = [NSString stringWithFormat:@"[%@] %@", timestamp, lineBuffer];
-    _addToLogBufferRaw(logLine);
-  }
-  
-  [lineBuffer release];
-  [pool release];
-  return NULL;
-}
-#endif /* !_WIN32 */
-
-/**
- * Start capturing stderr to log buffer
- */
-static void _startStderrCapture(void) {
-#ifdef _WIN32
-  /* No POSIX pipe/dup2 on Windows: stderr is not captured. */
-  return;
-#else
-  if (originalStderr != -1) {
-    return; /* Already capturing */
-  }
-  
-  /* Create a pipe for stderr */
-  if (pipe(stderrPipe) != 0) {
-    return;
-  }
-  
-  /* Duplicate the original stderr */
-  originalStderr = dup(STDERR_FILENO);
-  if (originalStderr == -1) {
-    close(stderrPipe[0]);
-    close(stderrPipe[1]);
-    return;
-  }
-  
-  /* Redirect stderr to the pipe */
-  if (dup2(stderrPipe[1], STDERR_FILENO) == -1) {
-    close(originalStderr);
-    close(stderrPipe[0]);
-    close(stderrPipe[1]);
-    originalStderr = -1;
-    return;
-  }
-  
-  /* Make stderr unbuffered so we get output immediately */
-  setbuf(stderr, NULL);
-  
-  /* Start reader thread */
-  logReaderRunning = YES;
-  if (pthread_create(&logReaderThread, NULL, _logReaderThread, NULL) != 0) {
-    logReaderRunning = NO;
-    /* Restore stderr */
-    dup2(originalStderr, STDERR_FILENO);
-    close(originalStderr);
-    close(stderrPipe[0]);
-    close(stderrPipe[1]);
-    originalStderr = -1;
-    return;
-  }
-#endif
-  
 }
 
 /**
@@ -249,8 +118,8 @@ void WorkspaceUITestingSetEnabled(BOOL enabled)
       logBufferLock = [[NSLock alloc] init];
     }
     
-    /* Start capturing stderr */
-    _startStderrCapture();
+    /* Start capturing stderr; each line gets a timestamp. */
+    GWStderrCaptureStart(_addToLogBuffer);
     
     UITestLog(@"Workspace: UI Testing mode enabled (WorkspaceUITesting protocol)");
     if (!activeHighlightOverlays) {

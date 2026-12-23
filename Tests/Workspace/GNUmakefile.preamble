@@ -259,6 +259,10 @@ t_GWWatchEventCoalescer_OBJC_FILES += ../../Workspace/GWWatchEventCoalescer.m
 # Its timer also runs in AppKit's menu tracking and modal panel modes.
 t_GWWatchEventCoalescer_TOOL_LIBS += -lgnustep-gui
 
+# GWStderrCapture.m: the -d capture of standard error is done before exit
+# takes Foundation apart.
+t_GWStderrCapture_OBJC_FILES += ../../Workspace/GWStderrCapture.m
+
 # GWToolbarPalette.m: the Customize Toolbar palette ends with its toolbar.
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/FileViewer
 t_GWToolbarPalette_OBJC_FILES += ../../Workspace/FileViewer/GWToolbarPalette.m
