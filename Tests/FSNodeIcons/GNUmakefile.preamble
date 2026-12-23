@@ -107,3 +107,7 @@ t_FSNDragImageMargin_TOOL_LIBS += \
 include ../../InTreeLibraries.make
 t_FSNNamePlateCentered_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                     -lFSNode -lgnustep-gui
+
+# t_FSNIconsViewBulkArrival hands a real icon view many new files at once.
+t_FSNIconsViewBulkArrival_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
