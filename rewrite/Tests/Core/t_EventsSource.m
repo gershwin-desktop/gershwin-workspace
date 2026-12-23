@@ -9,6 +9,7 @@
 
 #import "CoreTestSupport.h"
 #import "GWEventsChangeSource.h"
+#import "GWStallGuard.h"
 #import "Testing.h"
 #import <Foundation/Foundation.h>
 
@@ -117,6 +118,41 @@ int main(void)
     PASS([reports count] > 0, "and it looks on a timer")
     [source unwatch:token];
     END_SET("a folder that cannot be watched")
+
+    START_SET("a folder on a network share")
+    /* The system reports only the changes made through this machine; one
+     * the server makes shows too (sshfs to a local sftp server stands in
+     * for a share another machine changes). */
+    NSString *exported = MakeTempFolder();
+    NSString *mount = MountShare(exported);
+    if (mount == nil) {
+      RemoveFolder(exported);
+      SKIP("no sshfs, fusermount or sftp server here")
+    }
+    [GWStallGuard setVolumeResolver:^NSString *(NSString *path) {
+      return [path isEqualToString:mount] || [path hasPrefix:[mount stringByAppendingString:@"/"]]
+                 ? mount
+                 : nil;
+    }];
+    NSMutableArray *reports = [NSMutableArray array];
+    id token = [source watchPath:mount
+                         handler:^(NSSet *names) {
+                           [reports addObject:@1];
+                         }];
+    SpinUntil(1.0, ^BOOL {
+      return NO;
+    });
+    [reports removeAllObjects];
+    WriteFile(exported, @"from-the-server", 3);
+    SpinUntil(10, ^BOOL {
+      return [reports count] > 0;
+    });
+    PASS([reports count] > 0, "a file the server writes is reported")
+    [source unwatch:token];
+    [GWStallGuard setVolumeResolver:nil];
+    UnmountShare(mount);
+    RemoveFolder(exported);
+    END_SET("a folder on a network share")
 
     RemoveFolder(folder);
   }

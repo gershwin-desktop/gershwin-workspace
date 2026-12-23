@@ -6,13 +6,24 @@
 #import "GWEventsChangeSource.h"
 #import "../CoreServices/GWEventStream.h"
 #import "GWPollingChangeSource.h"
+#import "GWStallGuard.h"
+
+/* On a volume that can stop answering, which is a network share or a FUSE
+ * program: the system reports the changes made through this machine, not
+ * those the server or another client makes, so the folder is also looked
+ * at on a thread of its own.  Seconds between looks, and every how many
+ * looks the folder is listed again even though its times did not move
+ * (an entry changed in place), which costs a listing over the network. */
+static const NSTimeInterval GWRemoteLookInterval = 2.0;
+static const NSUInteger GWRemoteForcedLookEvery = 15;
 
 /* One watch: the stream, or the timer source's token when the stream could
- * not start. */
+ * not start, and the remote looks' token on a volume that can stall. */
 @interface GWEventsWatch : NSObject
 @property (nonatomic) FSEventStreamRef stream;
 @property (nonatomic, copy) GWChangeHandler handler;
 @property (nonatomic, strong) id fallbackToken;
+@property (nonatomic, strong) id remoteToken;
 @end
 
 @implementation GWEventsWatch
@@ -61,6 +72,7 @@ static void GWEventsCallback(ConstFSEventStreamRef stream, void *info, size_t co
 
 @implementation GWEventsChangeSource {
   GWPollingChangeSource *_fallback;
+  GWPollingChangeSource *_remote;
 }
 
 + (BOOL)isAvailable
@@ -74,6 +86,10 @@ static void GWEventsCallback(ConstFSEventStreamRef stream, void *info, size_t co
   if (self != nil) {
     _latency = 0.2;
     _fallback = [[GWPollingChangeSource alloc] init];
+    _remote = [[GWPollingChangeSource alloc] init];
+    _remote.interval = GWRemoteLookInterval;
+    _remote.forcedLookEvery = GWRemoteForcedLookEvery;
+    _remote.detached = YES;
   }
   return self;
 }
@@ -82,6 +98,9 @@ static void GWEventsCallback(ConstFSEventStreamRef stream, void *info, size_t co
 {
   GWEventsWatch *watch = [[GWEventsWatch alloc] init];
   watch.handler = handler;
+  if ([GWStallGuard mayStallAtPath:path]) {
+    watch.remoteToken = [_remote watchPath:path handler:handler];
+  }
   /* The stream's context holds no reference: the token's owner decides how
    * long the watch lives, and unwatch: ends the stream before it goes. */
   FSEventStreamContext context = { 0, (__bridge void *)watch, NULL, NULL, NULL };
@@ -100,7 +119,10 @@ static void GWEventsCallback(ConstFSEventStreamRef stream, void *info, size_t co
     FSEventStreamInvalidate(stream);
     FSEventStreamRelease(stream);
   }
-  watch.fallbackToken = [_fallback watchPath:path handler:handler];
+  /* Where the remote looks already run, a second timer adds nothing. */
+  if (watch.remoteToken == nil) {
+    watch.fallbackToken = [_fallback watchPath:path handler:handler];
+  }
   return watch;
 }
 
@@ -110,6 +132,10 @@ static void GWEventsCallback(ConstFSEventStreamRef stream, void *info, size_t co
   if (watch.fallbackToken != nil) {
     [_fallback unwatch:watch.fallbackToken];
     watch.fallbackToken = nil;
+  }
+  if (watch.remoteToken != nil) {
+    [_remote unwatch:watch.remoteToken];
+    watch.remoteToken = nil;
   }
   [watch close];
 }

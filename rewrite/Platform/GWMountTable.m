@@ -18,7 +18,9 @@
 #include <unistd.h>
 
 #if defined(__linux__)
+#include <fcntl.h>
 #include <mntent.h>
+#include <poll.h>
 #include <sys/vfs.h>
 #elif defined(__NetBSD__)
 #include <sys/statvfs.h>
@@ -251,6 +253,27 @@ GWMountEntry *GWMountEntryOwningPath(NSString *path, NSArray *entries)
   return best;
 }
 
+/* Whether a file system was mounted or unmounted since the last time this
+ * was asked, where the system can say so without reading the table: the
+ * kernel marks its mount table when it changes, and asking takes the mark
+ * off.  Called with the table's lock held. */
+static BOOL MountTableChanged(void)
+{
+#if defined(__linux__)
+  static int table = -2;
+  if (table == -2) {
+    table = open("/proc/self/mounts", O_RDONLY | O_CLOEXEC);
+  }
+  if (table < 0) {
+    return NO;
+  }
+  struct pollfd mark = { table, POLLPRI, 0 };
+  return poll(&mark, 1, 0) > 0 && (mark.revents & (POLLERR | POLLPRI)) != 0;
+#else
+  return NO;
+#endif
+}
+
 NSString *GWStallingMountPointOfPath(NSString *path)
 {
   static NSArray *entries;
@@ -258,10 +281,13 @@ NSString *GWStallingMountPointOfPath(NSString *path)
   NSArray *table;
 
   /* Asked before many file system calls, so the table is read at most once
-   * a second; a share mounted within that second is guarded a moment
-   * later. */
+   * a second, unless the system says it changed: a folder window opened
+   * right after a share was mounted must know at once that it shows a
+   * share.  Elsewhere a share mounted within that second is guarded a
+   * moment later. */
   @synchronized([GWMountEntry class]) {
-    if (entries == nil || readAt == nil || [readAt timeIntervalSinceNow] < -1.0) {
+    BOOL changed = MountTableChanged();
+    if (entries == nil || readAt == nil || changed || [readAt timeIntervalSinceNow] < -1.0) {
       entries = [GWMountEntry currentEntries];
       readAt = [NSDate date];
     }
