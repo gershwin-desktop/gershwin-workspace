@@ -11,6 +11,7 @@
 #import "FSNodeRep.h"
 #import "GWNavigationHistory.h"
 #import "GWToolbarButton.h"
+#import "GWToolbarPalette.h"
 #import "GWViewer.h"
 #import "GWViewerToolbarModel.h"
 #import "GWViewerWindow.h"
@@ -164,6 +165,9 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
 
     toolbar = nil;
     viewer = nil;
+    /* A Customize Toolbar palette still up ends with its window, before the
+     * toolbar it points to without a reference goes (S-VIEW-309). */
+    GWCloseCustomizationPaletteOfToolbar(tb);
     /* Off the window now, it would resize the window just before its close
      * animation; the hold takes it off once the animation has played, and
      * keeps this delegate until then, as its items still come from here. */
