@@ -71,6 +71,9 @@ typedef NS_ENUM(NSInteger, GWLaunchOutcome) {
  * case it comes to the front.  YES when it runs or was started. */
 + (BOOL)launchApplication:(NSString *)application;
 
+/* The same; a new process gets the arguments. */
++ (BOOL)launchApplication:(NSString *)application arguments:(NSArray *)arguments;
+
 /* Opens the file in the application that claims it. */
 + (BOOL)openFile:(NSString *)path;
 
@@ -98,7 +101,7 @@ typedef NS_ENUM(NSInteger, GWLaunchOutcome) {
  * opener reads; nil restores the environment of the process. */
 + (void)setURLEnvironment:(NSDictionary *)environment;
 
-/* The list of the environment table, read once from the Library folders. */
+/* The table in ToolkitEnvironment.plist of the application, read once. */
 + (NSArray *)toolkitTable;
 
 /* Where the stderr of a program called name is kept. */

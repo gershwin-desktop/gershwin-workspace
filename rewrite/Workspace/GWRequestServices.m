@@ -152,6 +152,32 @@ void GWBecomeWorkspaceApplication(void)
   [GWLauncher openTempFile:path];
 }
 
+- (BOOL)launchApplication:(NSString *)application
+                 showIcon:(BOOL)showIcon
+               autolaunch:(BOOL)autolaunch
+{
+  NSString *name = nil;
+  @try {
+    if ([application isKindOfClass:[NSString class]]) {
+      name = [NSString stringWithString:application];
+    }
+  }
+  @catch (NSException *e) {
+    return NO;
+  }
+  if ([name length] == 0 || [[NSWorkspace sharedWorkspace] locateApplicationBinary:name] == nil) {
+    return NO;
+  }
+  Later(self, @selector(runLaunch:), autolaunch ? @[ name, @"-autolaunch", @"YES" ] : @[ name ]);
+  return YES;
+}
+
+- (void)runLaunch:(NSArray *)job
+{
+  [GWLauncher launchApplication:[job firstObject]
+                      arguments:[job subarrayWithRange:NSMakeRange(1, [job count] - 1)]];
+}
+
 - (BOOL)selectFile:(NSString *)path inFileViewerRootedAtPath:(NSString *)rootPath
 {
   NSString *checked = RequestPath(path);

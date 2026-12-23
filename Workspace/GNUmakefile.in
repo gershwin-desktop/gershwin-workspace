@@ -52,6 +52,7 @@ ADDITIONAL_INCLUDE_DIRS += -I../DSStore
 ADDITIONAL_INCLUDE_DIRS += -I../GWMetadata
 
 Workspace_RESOURCE_FILES = \
+  Resources/ToolkitEnvironment.plist \
   Resources/Icons/* \
   Resources/English.lproj \
   Resources/BrasilPortuguese.lproj \

@@ -245,3 +245,6 @@ t_GWMenuCommands_OBJCFLAGS += -fblocks
 # GWListenerModes.m finds NSApp's listener connection.
 t_GWListenerModes_TOOL_LIBS += -lgnustep-gui
 t_GWListenerModes_OBJC_FILES += ../../Workspace/GWListenerModes.m
+
+# GWLaunchEnvironment.m: what programs of other toolkits get when started.
+t_GWLaunchEnvironment_OBJC_FILES += ../../Workspace/GWLaunchEnvironment.m

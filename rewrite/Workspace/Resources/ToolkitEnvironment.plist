@@ -1,0 +1,77 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ *
+ * The toolkit table (S-SHELL-103): what Workspace adds to the environment of a program it starts, so that
+ * GTK, Qt, Tk, Java, egui and Mozilla programs fit into the desktop.  The
+ * session exports none of it: a program the user did not start from the
+ * desktop, or one that starts before the desktop, is left alone.  A program
+ * inherits it from the one that started it, such as a shell from Terminal.
+ *
+ * Each group applies when all paths in Requires exist, as the components are
+ * optional; a group without Requires always applies.
+ *
+ * Lists: each value goes in front of the variable's colon-separated list,
+ * unless the list has it.  They name native libraries and modules.
+ *
+ * Variables: set only when the variable is not set, so the user's own value
+ * stays.
+ */
+(
+  /* GTK 2/3/4 and Qt 5/6 programs show their menus in Menu
+     (gershwin-components Menu/ToolkitModules).  gad only starts the menu
+     module and leaves the theme to the next name of the list. */
+  {
+    Requires = ("/System/Library/Libraries/appmenu-do");
+    Lists = {
+      GTK_PATH = "/System/Library/Libraries/appmenu-do";
+      GTK_MODULES = "gtk-appmenu-do";
+      QT_PLUGIN_PATH = "/System/Library/Libraries/appmenu-do";
+      QT_QPA_PLATFORMTHEME = "gad";
+      GIO_EXTRA_MODULES = "/System/Library/Libraries/appmenu-do/gio/modules";
+    };
+  },
+  /* The next three are looked for by the program itself, because Workspace
+     cannot tell: jEdit and gitk start as shell scripts and IDLE as a Python
+     one.  In any other program they are a few kilobytes that do nothing. */
+  /* PhotoCraft, VectorCraft, WordCraft and GridCraft (ToolkitModules/egui) */
+  {
+    Requires = ("/System/Library/Libraries/appmenu-do/lib/libgad-egui.so");
+    Lists = {
+      LD_PRELOAD = "/System/Library/Libraries/appmenu-do/lib/libgad-egui.so";
+    };
+  },
+  /* Programs with a Tk menu bar: IDLE, git gui, gitk (ToolkitModules/tk) */
+  {
+    Requires = ("/System/Library/Libraries/appmenu-do/lib/libgad-tk.so");
+    Lists = {
+      LD_PRELOAD = "/System/Library/Libraries/appmenu-do/lib/libgad-tk.so";
+    };
+  },
+  /* Java programs with Swing windows (ToolkitModules/java) */
+  {
+    Requires = ("/System/Library/Libraries/appmenu-do/lib/libgad-java.so");
+    Lists = {
+      LD_PRELOAD = "/System/Library/Libraries/appmenu-do/lib/libgad-java.so";
+    };
+  },
+  /* GTK 3 windows with a header bar get the window manager's title bar
+     instead of a second one drawn by the program (gershwin-components
+     GtkNoCSD). */
+  {
+    Requires = ("/System/Library/Libraries/libgershwin-gtk-nocsd.so");
+    Lists = {
+      LD_PRELOAD = "/System/Library/Libraries/libgershwin-gtk-nocsd.so";
+    };
+  },
+  /* Firefox and Thunderbird can show their menus in Menu, but leave that
+     switched off.  This is only their default: a choice in the user's profile
+     wins, and without libdbusmenu-gtk3, which they load themselves, nothing
+     changes. */
+  {
+    Variables = {
+      MOZ_DEFAULT_PREFS = "pref(\"widget.gtk.global-menu.enabled\", true);";
+    };
+  }
+)

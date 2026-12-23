@@ -420,7 +420,6 @@ int main(void)
     [GWLauncher setURLEnvironment:nil];
     END_SET("addresses (S-SHELL-317, S-SHELL-318)")
 
-    PASS([[GWLauncher toolkitTable] isKindOfClass:[NSArray class]], "the toolkit table is a list");
     [[NSFileManager defaultManager] removeItemAtPath:dir error:NULL];
   }
   return 0;

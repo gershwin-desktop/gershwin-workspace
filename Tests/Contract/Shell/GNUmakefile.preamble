@@ -56,3 +56,7 @@ t_LiveVolumes_OBJC_FILES += ../WTPClient.m
 # The live change tests judge what is drawn by grabbing the screen.
 t_LiveChanges_TOOL_LIBS += -lX11
 t_LiveVolumes_TOOL_LIBS += -lX11
+
+# (S-SHELL-156) The launch request test asks through NSWorkspace.
+t_LaunchRequest_OBJC_FILES += ../WTPClient.m
+t_LaunchRequest_TOOL_LIBS += -lgnustep-gui

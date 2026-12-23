@@ -52,10 +52,38 @@ static BOOL GroupRequirementsMet(NSDictionary *group)
   return YES;
 }
 
+/* The names and texts under key, without entries of any other shape. */
+static NSDictionary *GroupTexts(NSDictionary *group, NSString *key)
+{
+  NSDictionary *all = [group objectForKey:key];
+  if (![all isKindOfClass:[NSDictionary class]]) {
+    return @{};
+  }
+  NSMutableDictionary *texts = [NSMutableDictionary dictionary];
+  for (id name in all) {
+    id value = [all objectForKey:name];
+    if ([name isKindOfClass:[NSString class]] && [value isKindOfClass:[NSString class]]) {
+      [texts setObject:value forKey:name];
+    }
+  }
+  return texts;
+}
+
+static void AddListItem(NSMutableDictionary *env, NSString *name, NSString *item)
+{
+  NSString *list = [env objectForKey:name];
+  if ([list length] == 0) {
+    [env setObject:item forKey:name];
+  }
+  else if (![[list componentsSeparatedByString:@":"] containsObject:item]) {
+    [env setObject:[NSString stringWithFormat:@"%@:%@", item, list] forKey:name];
+  }
+}
+
 NSDictionary *GWLaunchEnvironment(NSDictionary *base, NSArray *table, double scale)
 {
   NSMutableDictionary *env = [NSMutableDictionary dictionaryWithDictionary:base ?: @{}];
-  /* The scale first, then the table; a name that is set stays as it is. */
+  /* The scale first, then the table. */
   NSDictionary *scaleVariables = GWScaleVariables(scale);
   for (NSString *name in scaleVariables) {
     if ([env objectForKey:name] == nil) {
@@ -66,33 +94,18 @@ NSDictionary *GWLaunchEnvironment(NSDictionary *base, NSArray *table, double sca
     if (![group isKindOfClass:[NSDictionary class]] || !GroupRequirementsMet(group)) {
       continue;
     }
-    NSDictionary *variables = [group objectForKey:@"Variables"];
-    if (![variables isKindOfClass:[NSDictionary class]]) {
-      continue;
+    NSDictionary *lists = GroupTexts(group, @"Lists");
+    for (NSString *name in lists) {
+      AddListItem(env, name, [lists objectForKey:name]);
     }
-    for (id name in variables) {
-      id value = [variables objectForKey:name];
-      if ([name isKindOfClass:[NSString class]] && [value isKindOfClass:[NSString class]] &&
-          [env objectForKey:name] == nil) {
-        [env setObject:value forKey:name];
+    NSDictionary *variables = GroupTexts(group, @"Variables");
+    for (NSString *name in variables) {
+      if ([env objectForKey:name] == nil) {
+        [env setObject:[variables objectForKey:name] forKey:name];
       }
     }
   }
   return env;
-}
-
-NSArray *GWLoadToolkitTable(NSArray *libraryFolders)
-{
-  for (NSString *folder in libraryFolders) {
-    NSString *path = [[folder stringByAppendingPathComponent:@"Workspace"]
-        stringByAppendingPathComponent:@"ToolkitEnvironment.plist"];
-    if (![[NSFileManager defaultManager] fileExistsAtPath:path]) {
-      continue;
-    }
-    id table = [NSArray arrayWithContentsOfFile:path];
-    return [table isKindOfClass:[NSArray class]] ? table : @[];
-  }
-  return @[];
 }
 
 #pragma mark - Binaries

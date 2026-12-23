@@ -171,8 +171,9 @@ static NSDictionary *URLEnvironment = nil;
 {
   static NSArray *table;
   if (table == nil) {
-    table = GWLoadToolkitTable(NSSearchPathForDirectoriesInDomains(
-        NSLibraryDirectory, NSUserDomainMask | NSLocalDomainMask | NSSystemDomainMask, YES));
+    table = [NSArray
+        arrayWithContentsOfFile:[[NSBundle mainBundle] pathForResource:@"ToolkitEnvironment"
+                                                                ofType:@"plist"]];
   }
   return table;
 }
@@ -670,6 +671,11 @@ static NSDictionary *URLEnvironment = nil;
 
 + (BOOL)launchApplication:(NSString *)application
 {
+  return [self launchApplication:application arguments:nil];
+}
+
++ (BOOL)launchApplication:(NSString *)application arguments:(NSArray *)arguments
+{
   if ([self isProgramFile:application]) {
     return [self runProgramFile:application] > 0;
   }
@@ -685,7 +691,7 @@ static NSDictionary *URLEnvironment = nil;
     [self bringForward:bundle];
     return YES;
   }
-  return [self startApplication:application arguments:nil];
+  return [self startApplication:application arguments:arguments];
 }
 
 + (BOOL)openFile:(NSString *)path

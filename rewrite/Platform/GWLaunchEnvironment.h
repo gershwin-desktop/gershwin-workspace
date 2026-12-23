@@ -27,20 +27,15 @@ extern const NSTimeInterval GWLaunchWatchSeconds;
 NSDictionary *GWScaleVariables(double scale);
 
 /* The environment a launched native program gets.  base is the
- * environment of the caller (kept as it is: display, session bus and every
- * variable already set win over anything added).  The scale variables are
+ * environment of the caller; nothing in it is lost.  The scale variables are
  * added, then each group of table whose required paths all exist.
  *
- * table is an array of groups, each a dictionary with the optional key
- * "Requires" (an array of absolute paths) and the key "Variables" (a
- * dictionary of names and values).  Entries of any other shape are
- * ignored.  A variable is added only when the name is not set yet. */
+ * table is an array of groups, each a dictionary with the optional keys
+ * "Requires" (an array of absolute paths), "Lists" and "Variables" (names
+ * and values).  A value of "Lists" goes in front of the colon-separated list
+ * the variable holds, unless the list has it; one of "Variables" is set only
+ * when the name is not set yet.  Entries of any other shape are ignored. */
 NSDictionary *GWLaunchEnvironment(NSDictionary *base, NSArray *table, double scale);
-
-/* The table installed by the system package: the first file named
- * Workspace/ToolkitEnvironment.plist found in the given Library folders
- * (in order), an empty table when there is none or it is not an array. */
-NSArray *GWLoadToolkitTable(NSArray *libraryFolders);
 
 /* ---- Binaries (S-SHELL-110 to S-SHELL-114) ---- */
 

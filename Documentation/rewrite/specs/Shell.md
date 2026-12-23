@@ -42,22 +42,24 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
 - **S-SHELL-102** Composition.  The environment is the caller's own
   environment, kept as it is (display, session bus and everything else
   pass through), with the scale variables (S-SHELL-101) and then the
-  variables of the table (S-SHELL-103) added.  A name that is set already
-  is never replaced, so a user who sets a variable for Workspace has the
-  last word.  Cards: Q-B-0055, Q-B-0083.  Test: Platform/t_LaunchEnvironment.m
+  variables of the table (S-SHELL-103) added.  What is set already is never
+  lost: a single value stays as it is, and a colon-separated list keeps its
+  items behind the added ones.  Cards: Q-B-0055, Q-B-0083.  Test: Platform/t_LaunchEnvironment.m
   ("environment").
 - **S-SHELL-103** Toolkit table.  The variables that make other toolkits
   load their GNUstep menu modules, or a header-bar preload, come from one
-  table the system package installs: the first file
-  `Workspace/ToolkitEnvironment.plist` found in the Library folders of the
-  user, the local and the system domain (in that order).  The file is an
-  array of groups.  A group is a dictionary with the optional key
-  `Requires` (an array of absolute paths) and the key `Variables` (names
-  and values, all text).  A group applies only when every required path
-  exists, so an absent optional component changes nothing; a relative or
-  missing path means "not met".  Entries of any other shape are ignored.
-  No file means an empty table.  The table is read once per run.  Cards:
-  Q-B-0082.  Test: Platform/t_LaunchEnvironment.m ("environment").
+  table in the application's own resources, `ToolkitEnvironment.plist`.
+  Nothing outside Workspace holds or reads it.  The file is an array of
+  groups.  A group is a dictionary with the optional keys `Requires` (an
+  array of absolute paths), `Lists` and `Variables` (names and values, all
+  text).  A group applies only when every required path exists, so an absent
+  optional component changes nothing; a relative or missing path means "not
+  met".  A value of `Lists` goes in front of the colon-separated list the
+  variable holds unless it is in it, so several groups can each add to
+  `LD_PRELOAD`; one of `Variables` is set when the name is not set.  Entries
+  of any other shape are ignored.  The table is read once per run.  Cards:
+  Q-B-0082.  Test: Platform/t_LaunchEnvironment.m ("environment", "the table
+  of the application").
 - **S-SHELL-104** Launch paths.  These end in the launcher and nowhere
   else: opening a file or an application bundle from a viewer, the desktop,
   the Dock (its tiles and its stacks), Look Inside's Open button, Open
@@ -345,6 +347,14 @@ file but the first without a word, a defect of the old application.
   `openTempFile:` of another process is accepted under the name Workspace
   like `openFile:` (S-PLAT-704) and ends here.  Test:
   Workspace/t_OpenQueue.m ("launcher").
+- **S-SHELL-156** Launch requests.  The NSWorkspace call
+  `launchApplication:` of another process (the search of the menu bar,
+  AppGarden, `gopen`) is accepted under the name Workspace like `openFile:`
+  (S-PLAT-704) and ends in the launcher, so the application gets the
+  environment (S-SHELL-102) and the watch of one the user opens here.
+  Without an answer NSWorkspace starts it in the asking process, with
+  neither.  A name no application has is refused.  Test: Contract
+  Shell/t_LaunchRequest.m.
 
 ## Cards covered and left out
 
@@ -356,10 +366,7 @@ and belongs to a later part.
 ## Open questions
 
 1. The cards do not name the scale and toolkit variables.  `QT_SCALE_FACTOR`
-   and `GDK_SCALE` are chosen here; the toolkit table is empty until the
-   system package installs `Workspace/ToolkitEnvironment.plist`.  Which
-   groups it should hold (GTK menu module, Qt platform theme, header-bar
-   preload) is for the packaging side.
+   and `GDK_SCALE` are chosen here.
 2. A terminal or editor that quits with a failure within ten seconds of
    its start (for instance a shell the user leaves with `exit 1`) shows the
    alert as well.  Say if launched terminals should be excluded.
