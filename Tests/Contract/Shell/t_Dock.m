@@ -146,6 +146,38 @@ static NSData *SettledSettings(NSTimeInterval quiet, NSTimeInterval timeout)
   return last;
 }
 
+/* The Dock's own settings in DATA, a saved defaults file.  The file holds
+ * the whole domain, and other parts of the application (recent folders,
+ * the network host cache, viewer state) may save it at any time, so a
+ * check that the Dock wrote nothing compares these keys only. */
+static NSDictionary *DockSettingsIn(NSData *data)
+{
+  NSArray *keys = [NSArray arrayWithObjects: @"applications", @"dockposition", @"dockstyle",
+                                             @"hidedock", @"dockmagnification",
+                                             @"docklargesize", nil];
+  NSDictionary *all = nil;
+  NSMutableDictionary *out = [NSMutableDictionary dictionary];
+  NSUInteger i;
+
+  if (data != nil)
+    {
+      all = [NSPropertyListSerialization propertyListWithData: data
+                                                      options: NSPropertyListImmutable
+                                                       format: NULL
+                                                        error: NULL];
+    }
+  for (i = 0; i < [keys count]; i++)
+    {
+      id value = [all objectForKey: [keys objectAtIndex: i]];
+
+      if (value != nil)
+        {
+          [out setObject: value forKey: [keys objectAtIndex: i]];
+        }
+    }
+  return out;
+}
+
 /* Names in the saved list of kept applications, in saved order. */
 static NSArray *SavedApps(void)
 {
@@ -269,8 +301,15 @@ int main(void)
       PASS([ShTiles(client) isEqual: tiles], "Q-B-0144 the tiles return to the same layout")
     }
     after = [NSData dataWithContentsOfFile: PlistPath()];
-    PASS((before == nil && after == nil) || [before isEqualToData: after],
-         "Q-B-0137 magnifying and leaving writes no settings")
+    {
+      NSDictionary *was = DockSettingsIn(before), *is = DockSettingsIn(after);
+
+      PASS([was isEqualToDictionary: is], "Q-B-0137 magnifying and leaving writes no settings")
+      if (![was isEqualToDictionary: is])
+        {
+          NSLog(@"Dock settings before %@ after %@", was, is);
+        }
+    }
 
     /* Q-B-0143, Q-B-0149: drag the first kept application behind the last. */
     {
