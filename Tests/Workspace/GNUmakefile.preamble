@@ -249,3 +249,6 @@ t_GWListenerModes_OBJC_FILES += ../../Workspace/GWListenerModes.m
 # GWOpenFileQueue.m: files for an application that has not connected yet
 # wait for it, in order, and are given up when it ends or never connects.
 t_GWOpenFileQueue_OBJC_FILES += ../../Workspace/GWOpenFileQueue.m
+
+# GWLaunchEnvironment.m: what programs of other toolkits get when started.
+t_GWLaunchEnvironment_OBJC_FILES += ../../Workspace/GWLaunchEnvironment.m
