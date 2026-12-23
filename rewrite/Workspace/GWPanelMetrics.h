@@ -20,11 +20,13 @@ static const CGFloat GWPanelMinimumButtonWidth = 72;
 static const CGFloat GWPanelBelowMenuBar = 14;
 static const CGFloat GWPanelMenuBarHeight = 22;
 
+/* The screen and the frame are device pixels, the distances points
+ * (S-PLAT-206). */
 static inline void GWPlacePanelBelowMenuBar(NSWindow *panel)
 {
   NSRect screen = [[NSScreen mainScreen] frame];
   NSRect frame = [panel frame];
+  CGFloat below = (GWPanelMenuBarHeight + GWPanelBelowMenuBar) * [panel userSpaceScaleFactor];
   [panel setFrameOrigin:NSMakePoint(floor(NSMidX(screen) - NSWidth(frame) / 2),
-                                    NSMaxY(screen) - GWPanelMenuBarHeight - GWPanelBelowMenuBar -
-                                        NSHeight(frame))];
+                                    round(NSMaxY(screen) - below - NSHeight(frame)))];
 }

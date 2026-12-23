@@ -24,35 +24,62 @@ NSRect GWRoundRectOutward(NSRect rect)
   return NSMakeRect(minX, minY, maxX - minX, maxY - minY);
 }
 
-static NSRect scaled(NSRect rect, CGFloat factor)
-{
-  return NSMakeRect(rect.origin.x * factor, rect.origin.y * factor, rect.size.width * factor,
-                    rect.size.height * factor);
-}
-
-NSRect GWRootRectFromScreenRect(NSRect screenRect, CGFloat rootHeight, CGFloat scale)
-{
-  if (scale <= 0) {
-    scale = 1;
-  }
-  /* Scale first: the root height is in pixels, the screen rect in points. */
-  return GWRoundRectOutward(GWFlipRect(scaled(screenRect, scale), rootHeight));
-}
-
-NSRect GWScreenRectFromRootRect(NSRect rootRect, CGFloat rootHeight, CGFloat scale)
-{
-  if (scale <= 0) {
-    scale = 1;
-  }
-  return scaled(GWFlipRect(rootRect, rootHeight), 1.0 / scale);
-}
-
-const CGFloat GWStoredTitleBarHeight = 22;
-
 static CGFloat usableScale(CGFloat scale)
 {
   return scale > 0 ? scale : 1;
 }
+
+NSRect GWScaledRect(NSRect rect, CGFloat factor)
+{
+  factor = usableScale(factor);
+  return NSMakeRect(rect.origin.x * factor, rect.origin.y * factor, rect.size.width * factor,
+                    rect.size.height * factor);
+}
+
+NSRect GWRootRectFromScreenRect(NSRect screenRect, CGFloat rootHeight)
+{
+  return GWRoundRectOutward(GWFlipRect(screenRect, rootHeight));
+}
+
+NSRect GWScreenRectFromRootRect(NSRect rootRect, CGFloat rootHeight)
+{
+  return GWFlipRect(rootRect, rootHeight);
+}
+
+NSRect GWScreenRectFromViewRect(NSRect viewRect, NSPoint windowOrigin, CGFloat scale)
+{
+  return NSOffsetRect(GWScaledRect(viewRect, scale), windowOrigin.x, windowOrigin.y);
+}
+
+NSPoint GWViewPointFromScreenPoint(NSPoint screenPoint, NSPoint windowOrigin, CGFloat scale)
+{
+  scale = usableScale(scale);
+  return NSMakePoint((screenPoint.x - windowOrigin.x) / scale,
+                     (screenPoint.y - windowOrigin.y) / scale);
+}
+
+NSRect GWEdgeWindowFrame(NSRect monitor, GWScreenEdge edge, CGFloat start, CGFloat length,
+                         CGFloat thickness, CGFloat scale)
+{
+  scale = usableScale(scale);
+  /* Both ends are rounded, not the length, so neighbouring values never
+   * leave a pixel between them. */
+  CGFloat from = round(start * scale);
+  CGFloat to = round((start + length) * scale);
+  CGFloat across = round(thickness * scale);
+  switch (edge) {
+    case GWScreenEdgeLeft:
+      return NSMakeRect(NSMinX(monitor), NSMaxY(monitor) - to, across, to - from);
+    case GWScreenEdgeRight:
+      return NSMakeRect(NSMaxX(monitor) - across, NSMaxY(monitor) - to, across, to - from);
+    case GWScreenEdgeTop:
+      return NSMakeRect(NSMinX(monitor) + from, NSMaxY(monitor) - across, to - from, across);
+    default:
+      return NSMakeRect(NSMinX(monitor) + from, NSMinY(monitor), to - from, across);
+  }
+}
+
+const CGFloat GWStoredTitleBarHeight = 22;
 
 NSRect GWContentRectFromStoredBounds(NSRect stored, CGFloat scale)
 {

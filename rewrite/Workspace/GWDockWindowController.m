@@ -21,6 +21,7 @@
 #import "GWLinkArrow.h"
 #import "GWOpenWith.h"
 #import "GWOperations.h"
+#import "GWPanelMetrics.h"
 #import "GWPreferencesWindow.h"
 #import "GWVolumePictures.h"
 #import <GWCore/GWCore.h>
@@ -366,10 +367,14 @@ static BOOL IsPlainFolder(NSString *path)
   BOOL _magnify;
   CGFloat _largeIcon;
   NSInteger _appliedStyle;
+  /* The scale factor setting last applied (S-DESK-009). */
+  double _scale;
   /* The change source's token for the preferences folder (S-DOCK-067). */
   id _prefsWatch;
 
-  /* Geometry in window coordinates. */
+  /* Geometry: the tiles in the view's coordinates (points); the part of the
+   * primary monitor the Dock lies along in the toolkit's screen coordinates
+   * (device pixels). */
   CGFloat _icon;
   NSRect _monitor;
   NSMutableArray *_restFrames;
@@ -462,9 +467,8 @@ static BOOL IsPlainFolder(NSString *path)
   _frames = [NSMutableArray array];
   _edge = GWScreenEdgeBottom;
   _gapIndex = NSNotFound;
-  double scale = [[GWSettings sharedSettings] scaleFactor];
-  _monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer]
-                                                 scale:scale > 0 ? scale : 1.0];
+  _scale = [[GWSettings sharedSettings] scaleFactor];
+  _monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer]];
   GWDockPanel *panel = [[GWDockPanel alloc] initWithContentRect:NSMakeRect(0, 0, 100, 60)
                                                       styleMask:NSBorderlessWindowMask
                                                         backing:NSBackingStoreBuffered
@@ -629,11 +633,8 @@ static BOOL IsPlainFolder(NSString *path)
   }
   /* (T-035) A changed scale factor is laid out at once (S-DESK-009). */
   double scale = [[GWSettings sharedSettings] scaleFactor];
-  scale = scale > 0 ? scale : 1.0;
-  BOOL rescaled = fabs(scale - [_monitors scale]) > 0.001;
-  if (rescaled) {
-    _monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer] scale:scale];
-  }
+  BOOL rescaled = fabs(scale - _scale) > 0.001;
+  _scale = scale;
   /* A switch of Show Dock ends the wait at once (S-DOCK-062). */
   if (_showWaiting && hidden != _hidden) {
     [self presentDock];
@@ -1436,10 +1437,18 @@ static BOOL IsPlainFolder(NSString *path)
 
 #pragma mark - Geometry
 
-/* The length of the screen along the bar. */
+/* The toolkit's scale for the Dock's window: frames are device pixels, the
+ * view and the whole layout are points (S-PLAT-206). */
+- (CGFloat)scale
+{
+  CGFloat scale = [[self window] userSpaceScaleFactor];
+  return scale > 0 ? scale : 1;
+}
+
+/* The length of the screen along the bar, in points. */
 - (CGFloat)monitorLength
 {
-  return _edge == GWScreenEdgeBottom ? NSWidth(_monitor) : NSHeight(_monitor);
+  return (_edge == GWScreenEdgeBottom ? NSWidth(_monitor) : NSHeight(_monitor)) / [self scale];
 }
 
 /* How much a tile grows: its room around the icon grows with it, so a
@@ -1474,46 +1483,51 @@ static BOOL IsPlainFolder(NSString *path)
   return floor(([self monitorLength] - [self windowLength]) / 2);
 }
 
+/* The window's frame in the toolkit's screen coordinates (device pixels). */
 - (NSRect)windowFrame
 {
-  CGFloat thickness = [self restThickness] + [self room];
-  CGFloat start = [self windowStart], length = [self windowLength];
-  switch (_edge) {
-    case GWScreenEdgeLeft:
-      return NSMakeRect(NSMinX(_monitor), NSMaxY(_monitor) - start - length, thickness, length);
-    case GWScreenEdgeRight:
-      return NSMakeRect(NSMaxX(_monitor) - thickness, NSMaxY(_monitor) - start - length, thickness,
-                        length);
-    default:
-      return NSMakeRect(NSMinX(_monitor) + start, NSMinY(_monitor), length, thickness);
-  }
+  return GWEdgeWindowFrame(_monitor, _edge, [self windowStart], [self windowLength],
+                           [self restThickness] + [self room], [self scale]);
 }
 
-/* A tile's rectangle in the window from its place along the bar; the
- * bar's own edge is the screen edge. */
+/* The size of the Dock's view, in points, as the toolkit makes it for the
+ * window's frame. */
+- (NSSize)viewSize
+{
+  NSRect frame = GWScaledRect([self windowFrame], 1 / [self scale]);
+  return frame.size;
+}
+
+/* A rectangle of the view in the toolkit's screen coordinates. */
+- (NSRect)screenRectForViewRect:(NSRect)rect
+{
+  return GWScreenRectFromViewRect(rect, [self windowFrame].origin, [self scale]);
+}
+
+/* A tile's rectangle in the view from its place along the bar; the bar's
+ * own edge is the screen edge. */
 - (NSRect)rectAlong:(CGFloat)along length:(CGFloat)length
 {
-  NSRect window = [self windowFrame];
+  NSSize view = [self viewSize];
   CGFloat across = length;
   along -= [self windowStart];
   switch (_edge) {
     case GWScreenEdgeLeft:
-      return NSMakeRect(0, NSHeight(window) - along - length, across, length);
+      return NSMakeRect(0, view.height - along - length, across, length);
     case GWScreenEdgeRight:
-      return NSMakeRect(NSWidth(window) - across, NSHeight(window) - along - length, across,
-                        length);
+      return NSMakeRect(view.width - across, view.height - along - length, across, length);
     default:
       return NSMakeRect(along, 0, length, across);
   }
 }
 
-/* The place along the bar of a point in the window. */
+/* The place along the bar of a point in the view. */
 - (CGFloat)alongOfPoint:(NSPoint)point
 {
   if (_edge == GWScreenEdgeBottom) {
     return [self windowStart] + point.x;
   }
-  return [self windowStart] + NSHeight([self windowFrame]) - point.y;
+  return [self windowStart] + [self viewSize].height - point.y;
 }
 
 /* Icons shrink in steps only when the bar would take more than 95 percent
@@ -1534,6 +1548,11 @@ static BOOL IsPlainFolder(NSString *path)
   _monitor = [_monitors primaryScreenFrame];
   if (NSIsEmptyRect(_monitor)) {
     _monitor = [[NSScreen mainScreen] frame];
+  }
+  /* On the left and right edges the bar and the room it grows into stay
+   * below the menu bar, which a magnified bar on a short screen covered. */
+  if (_edge != GWScreenEdgeBottom) {
+    _monitor.size.height -= GWPanelMenuBarHeight * [self scale];
   }
   _icon = [self restIconForLength:[self monitorLength]];
   NSRect frame = [self windowFrame];
@@ -1642,8 +1661,7 @@ static BOOL IsPlainFolder(NSString *path)
     case GWScreenEdgeLeft:
       return NSMakeRect(0, NSMinY(span), thickness, NSHeight(span));
     case GWScreenEdgeRight:
-      return NSMakeRect(NSWidth([self windowFrame]) - thickness, NSMinY(span), thickness,
-                        NSHeight(span));
+      return NSMakeRect([self viewSize].width - thickness, NSMinY(span), thickness, NSHeight(span));
     default:
       return NSMakeRect(NSMinX(span), 0, NSWidth(span), thickness);
   }
@@ -1668,9 +1686,7 @@ static BOOL IsPlainFolder(NSString *path)
   GWWindowServer *server = [GWWindowServer sharedServer];
   GWWindowID xid = _shown ? [server windowIDForWindow:[self window]] : 0;
   if (xid != 0) {
-    NSRect bar = [self restBar];
-    NSRect frame = [self windowFrame];
-    NSRect screenBar = NSOffsetRect(bar, NSMinX(frame), NSMinY(frame));
+    NSRect screenBar = [self screenRectForViewRect:[self restBar]];
     NSRect root = _hidden ? NSZeroRect : [_monitors rootRectForScreenRect:screenBar];
     [server reserveRect:root atEdge:_edge forWindow:xid];
     [self updateInputShape];
@@ -1686,10 +1702,12 @@ static BOOL IsPlainFolder(NSString *path)
 - (void)updateInputShape
 {
   NSRect frame = [self windowFrame];
-  NSRect local = _armed ? NSMakeRect(0, 0, NSWidth(frame), NSHeight(frame)) : [self restBar];
-  CGFloat scale = [_monitors scale] > 0 ? [_monitors scale] : 1;
-  NSRect pixels = NSMakeRect(NSMinX(local) * scale, (NSHeight(frame) - NSMaxY(local)) * scale,
-                             NSWidth(local) * scale, NSHeight(local) * scale);
+  NSSize view = [self viewSize];
+  NSRect local = _armed ? NSMakeRect(0, 0, view.width, view.height) : [self restBar];
+  /* The X window's own coordinates: device pixels from its top left. */
+  NSRect screen = [self screenRectForViewRect:local];
+  NSRect pixels = NSMakeRect(NSMinX(screen) - NSMinX(frame), NSMaxY(frame) - NSMaxY(screen),
+                             NSWidth(screen), NSHeight(screen));
   if (NSEqualRects(pixels, _inputRect)) {
     return;
   }
@@ -1802,7 +1820,7 @@ static BOOL IsPlainFolder(NSString *path)
   return NO;
 }
 
-/* The pointer in window coordinates; NO when it cannot be read. */
+/* The pointer in the view's coordinates; NO when it cannot be read. */
 - (BOOL)readPointer:(NSPoint *)point
 {
   NSPoint root;
@@ -1810,8 +1828,7 @@ static BOOL IsPlainFolder(NSString *path)
     return NO;
   }
   NSRect screen = [_monitors screenRectForRootRect:NSMakeRect(root.x, root.y, 0, 0)];
-  NSRect frame = [[self window] frame];
-  *point = NSMakePoint(NSMinX(screen) - NSMinX(frame), NSMinY(screen) - NSMinY(frame));
+  *point = GWViewPointFromScreenPoint(screen.origin, [self windowFrame].origin, [self scale]);
   return YES;
 }
 
@@ -1958,9 +1975,7 @@ static BOOL IsPlainFolder(NSString *path)
   if (_label == nil) {
     _label = [[GWDockLabel alloc] init];
   }
-  NSRect frame = [[self window] frame];
-  NSRect cell =
-      NSOffsetRect([[_frames objectAtIndex:index] rectValue], NSMinX(frame), NSMinY(frame));
+  NSRect cell = [self screenRectForViewRect:[[_frames objectAtIndex:index] rectValue]];
   [_label showText:tile.name forTile:cell edge:_edge screen:_monitor];
 }
 
@@ -2033,8 +2048,7 @@ static BOOL IsPlainFolder(NSString *path)
     }
     /* (T-039) The visible part of the art fills the icon box (S-DOCK-054). */
     /* (S-DOCK-055) The image is made for the pixels it is drawn at. */
-    double scale = [_monitors scale];
-    NSUInteger pixels = GWDockIconPixels(NSWidth(icon), scale);
+    NSUInteger pixels = GWDockIconPixels(NSWidth(icon), [self scale]);
     NSImage *image = [tile imageForPixels:pixels];
     NSRect from = [tile artRectForPixels:pixels];
     NSRect art = GWDockArtRect(from.size, icon);
@@ -2818,8 +2832,7 @@ static BOOL IsPlainFolder(NSString *path)
   if (index == NSNotFound || index >= [_frames count]) {
     return NSZeroRect;
   }
-  NSRect window = [[self window] frame];
-  return NSOffsetRect([[_frames objectAtIndex:index] rectValue], NSMinX(window), NSMinY(window));
+  return [self screenRectForViewRect:[[_frames objectAtIndex:index] rectValue]];
 }
 
 /* The view and sort codes kept for a folder (S-DOCK-017). */
@@ -2949,8 +2962,7 @@ static BOOL IsPlainFolder(NSString *path)
  * (S-DOCK-005); a press beside the bar lands on what lies behind it. */
 - (void)stack:(GWDockStack *)stack putAwayByPressAt:(NSPoint)point
 {
-  NSRect frame = [self windowFrame];
-  NSRect area = _armed ? frame : NSOffsetRect([self restBar], NSMinX(frame), NSMinY(frame));
+  NSRect area = _armed ? [self windowFrame] : [self screenRectForViewRect:[self restBar]];
   GWDesktopWindowController *desktop = [(GWAppDelegate *)[NSApp delegate] desktop];
   [desktop stackPutAwayByPressAt:point window:[self window] takesPointerIn:area];
 }
@@ -3426,21 +3438,21 @@ static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
   if (dock == 0) {
     return;
   }
-  NSRect frame = [[self window] frame];
   for (NSUInteger i = 0; i < [_tiles count] && i < [_frames count]; i++) {
     GWDockTile *tile = [_tiles objectAtIndex:i];
     if (tile.kind != GWDockTileMiniature) {
       continue;
     }
     NSRect icon = [self iconRectInCell:[[_frames objectAtIndex:i] rectValue]];
-    NSRect root = [_monitors rootRectForScreenRect:NSOffsetRect(icon, NSMinX(frame), NSMinY(frame))];
+    NSRect root = [_monitors rootRectForScreenRect:[self screenRectForViewRect:icon]];
     [_miniatures placeWindow:tile.windowID atRect:root aboveWindow:dock];
-    [self placeBadgeOfMiniature:tile onIcon:NSOffsetRect(icon, NSMinX(frame), NSMinY(frame))];
+    [self placeBadgeOfMiniature:tile onIcon:icon];
   }
 }
 
 /* The icon of the window's application on the miniature's lower right
- * corner (S-DOCK-069); Workspace's own for a window of no other tile. */
+ * corner (S-DOCK-069); Workspace's own for a window of no other tile.
+ * icon is in the view. */
 - (void)placeBadgeOfMiniature:(GWDockTile *)tile onIcon:(NSRect)icon
 {
   GWDockTile *owner = nil;
@@ -3453,8 +3465,9 @@ static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
     owner = [self tileForProcess:tile.pid];
   }
   CGFloat side = round(NSWidth(icon) * 0.45);
+  NSRect badge = NSMakeRect(NSMaxX(icon) - side + 3, NSMinY(icon) - 3, side, side);
   [tile.badge showImage:owner != nil ? owner.image : [(GWDockTile *)[_tiles firstObject] image]
-                 inRect:NSMakeRect(NSMaxX(icon) - side + 3, NSMinY(icon) - 3, side, side)];
+                 inRect:[self screenRectForViewRect:badge]];
 }
 
 - (void)restoreMiniature:(NSMenuItem *)sender
@@ -3480,8 +3493,7 @@ static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
   }
   for (NSUInteger i = 0; i < [_tiles count] && i < [_frames count]; i++) {
     if ([(GWDockTile *)[_tiles objectAtIndex:i] kind] == GWDockTileTrash) {
-      NSRect frame = NSOffsetRect([[_frames objectAtIndex:i] rectValue], NSMinX([window frame]),
-                                  NSMinY([window frame]));
+      NSRect frame = [self screenRectForViewRect:[[_frames objectAtIndex:i] rectValue]];
       return NSContainsRect([[window screen] frame], frame) ? frame : NSZeroRect;
     }
   }
@@ -3491,11 +3503,9 @@ static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
 - (NSArray *)protocolTiles
 {
   NSMutableArray *result = [NSMutableArray array];
-  NSRect window = [[self window] frame];
   for (NSUInteger i = 0; i < [_tiles count] && i < [_frames count]; i++) {
     GWDockTile *tile = [_tiles objectAtIndex:i];
-    NSRect frame =
-        NSOffsetRect([[_frames objectAtIndex:i] rectValue], NSMinX(window), NSMinY(window));
+    NSRect frame = [self screenRectForViewRect:[[_frames objectAtIndex:i] rectValue]];
     [result addObject:@{
       @"name" : tile.name ?: @"",
       @"path" : tile.path ?: @"",

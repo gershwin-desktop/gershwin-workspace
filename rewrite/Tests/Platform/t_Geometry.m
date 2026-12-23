@@ -34,19 +34,50 @@ int main(void)
            "Y down from the top becomes Y up from the bottom");
       PASS(NSEqualRects(GWFlipRect(GWFlipRect(rect, 768), 768), rect),
            "the conversion is its own inverse");
-      PASS(NSEqualRects(GWRootRectFromScreenRect(NSMakeRect(10.4, 20.6, 30.2, 40), 768, 1),
+      PASS(NSEqualRects(GWRootRectFromScreenRect(NSMakeRect(10.4, 20.6, 30.2, 40), 768),
                         NSMakeRect(10, 707, 31, 41)),
            "rectangles for the window manager are rounded outwards to whole pixels");
-      PASS(NSEqualRects(GWRootRectFromScreenRect(NSMakeRect(0, 0, 100, 50), 1536, 2),
-                        NSMakeRect(0, 1436, 200, 100)),
-           "points become device pixels at scale 2, against the pixel height");
-      PASS(NSEqualRects(GWScreenRectFromRootRect(NSMakeRect(0, 1436, 200, 100), 1536, 2),
-                        NSMakeRect(0, 0, 100, 50)),
-           "and back");
+      PASS(NSEqualRects(GWScreenRectFromRootRect(NSMakeRect(0, 1436, 200, 100), 1536),
+                        NSMakeRect(0, 0, 200, 100)),
+           "screen coordinates are device pixels like the root's, whatever the scale");
+      PASS(NSEqualRects(GWScaledRect(NSMakeRect(10, 20, 30, 40), 1.5), NSMakeRect(15, 30, 45, 60)),
+           "a layout in points is the screen divided by the scale");
+      PASS(NSEqualRects(GWScaledRect(NSMakeRect(10, 20, 30, 40), 0), NSMakeRect(10, 20, 30, 40)),
+           "a scale of zero counts as 1");
+      PASS(
+          NSEqualRects(GWScreenRectFromViewRect(NSMakeRect(4, 6, 64, 64), NSMakePoint(100, 0), 1.5),
+                       NSMakeRect(106, 9, 96, 96)),
+          "a view's rectangle in points lands on the screen from the window's pixel origin");
+      PASS(NSEqualPoints(GWViewPointFromScreenPoint(NSMakePoint(106, 9), NSMakePoint(100, 0), 1.5),
+                         NSMakePoint(4, 6)),
+           "and a screen point goes back into the view");
       PASS(NSEqualRects(GWRoundRectOutward(NSMakeRect(-0.5, 0.5, 1, 1)), NSMakeRect(-1, 0, 2, 2)),
            "rounding outwards covers the fraction on both sides");
     }
     END_SET("coordinates (S-PLAT-202, S-PLAT-206)")
+
+    START_SET("a window along a screen edge (S-PLAT-206)")
+    {
+      /* A 1200 by 900 pixel monitor at 1.5 is 800 by 600 points; a window
+       * 200 points from the top or left end, 300 long and 64 thick. */
+      NSRect monitor = NSMakeRect(0, 0, 1200, 900);
+      PASS(NSEqualRects(GWEdgeWindowFrame(monitor, GWScreenEdgeBottom, 200, 300, 64, 1.5),
+                        NSMakeRect(300, 0, 450, 96)),
+           "at the bottom it stands on the edge, sizes and place times the scale");
+      PASS(NSEqualRects(GWEdgeWindowFrame(monitor, GWScreenEdgeRight, 200, 300, 64, 1.5),
+                        NSMakeRect(1104, 150, 96, 450)),
+           "at the right it touches the right edge of the screen in pixels");
+      PASS(NSEqualRects(GWEdgeWindowFrame(monitor, GWScreenEdgeLeft, 200, 300, 64, 1.5),
+                        NSMakeRect(0, 150, 96, 450)),
+           "at the left it touches the left edge, counted from the top");
+      PASS(NSEqualRects(
+               GWEdgeWindowFrame(NSMakeRect(1200, 0, 800, 600), GWScreenEdgeRight, 0, 600, 64, 1),
+               NSMakeRect(1936, 0, 64, 600)),
+           "on a second monitor at 1.0 it is the monitor's own edge");
+      NSRect odd = GWEdgeWindowFrame(monitor, GWScreenEdgeBottom, 100.3, 200.3, 64.3, 1.5);
+      PASS(NSEqualRects(odd, NSIntegralRect(odd)), "the frame is whole pixels");
+    }
+    END_SET("a window along a screen edge (S-PLAT-206)")
 
     START_SET("primary monitor (S-PLAT-201)")
     {

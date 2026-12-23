@@ -153,6 +153,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   GWFolderViewState *_state;
   GWDesktopLayout *_layout;
   GWMonitors *_monitors;
+  /* The scale factor last laid out with (S-DESK-009). */
+  double _scale;
   GWVolumes *_volumes;
   NSArray *_volumeItems;
   /* Places of disks moved by hand; disks have no file in the folder to
@@ -180,11 +182,17 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   _awaitedNames = [NSMutableSet set];
   _dockEdge = GWScreenEdgeBottom;
   _volumeItems = @[];
-  double scale = [[GWSettings sharedSettings] scaleFactor];
-  _monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer]
-                                                 scale:scale > 0 ? scale : 1.0];
+  _scale = [[GWSettings sharedSettings] scaleFactor];
+  _monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer]];
+  /* A content rectangle has its place in device pixels and its size in
+   * points (S-PLAT-206).  Given the screen's pixels as points, the window
+   * was born larger than the screen and kept a minimum size one pixel
+   * larger than the screen at a scale of 2. */
   NSRect frame = [self screenFrame];
-  GWDesktopWindow *window = [[GWDesktopWindow alloc] initWithContentRect:frame
+  CGFloat scale = [[NSScreen mainScreen] userSpaceScaleFactor];
+  NSRect content =
+      NSMakeRect(NSMinX(frame), NSMinY(frame), NSWidth(frame) / scale, NSHeight(frame) / scale);
+  GWDesktopWindow *window = [[GWDesktopWindow alloc] initWithContentRect:content
                                                                styleMask:NSBorderlessWindowMask
                                                                  backing:NSBackingStoreBuffered
                                                                    defer:NO];
@@ -306,12 +314,11 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   return frame;
 }
 
-/* A screen rectangle in the layout's coordinates (origin top left). */
+/* A screen rectangle (device pixels) in the layout's coordinates (points,
+ * origin top left); the toolkit knows the window's scale (S-PLAT-206). */
 - (NSRect)localRectForScreenRect:(NSRect)rect
 {
-  NSRect frame = [[self window] frame];
-  return NSMakeRect(NSMinX(rect) - NSMinX(frame), NSMaxY(frame) - NSMaxY(rect), NSWidth(rect),
-                    NSHeight(rect));
+  return [_layout convertRect:[[self window] convertRectFromScreen:rect] fromView:nil];
 }
 
 /* The primary monitor without the menu bar and the Dock's edge (S-DESK-011). */
@@ -363,7 +370,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   [_layout setIconArea:[self iconArea]];
   _layout.usableArea = [self placeArea];
   [_layout setFrame:[[[self window] contentView] bounds]];
-  [_layout tileForVisibleSize:frame.size];
+  [_layout tileForVisibleSize:[_layout bounds].size];
   [self reloadItems];
 }
 
@@ -460,9 +467,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   /* (T-035) A changed scale factor is laid out at once, not at the next
    * start (S-DESK-009). */
   double scale = [[GWSettings sharedSettings] scaleFactor];
-  scale = scale > 0 ? scale : 1.0;
-  if (fabs(scale - [_monitors scale]) > 0.001) {
-    _monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer] scale:scale];
+  if (fabs(scale - _scale) > 0.001) {
+    _scale = scale;
     [self screenChanged:nil];
   }
 }

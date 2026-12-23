@@ -1174,12 +1174,13 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   a primary is set.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_Geometry.m` and `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-202** Coordinate conversion.  Root coordinates have the origin at
   the top left, Y down, in device pixels; the toolkit's screen coordinates
-  have it at the bottom left, Y up, in points (device pixels divided by the
-  scale factor).  The conversion is its own inverse.  Rectangles handed to the
-  window manager (struts, animation rectangles, icon geometry) are in root
-  coordinates, converted from the toolkit's, and rounded to whole pixels; the
-  conversion uses the server's current screen height, not a cached one.
-  Cards: Q-B-0249.  Test: unit `rewrite/Tests/Platform/t_Geometry.m` and `rewrite/Tests/Platform/t_WindowServer.m`.
+  (window frames, screen frames, the pointer's place) have it at the bottom
+  left, Y up, also in device pixels, whatever the scale factor.  The
+  conversion is its own inverse.  Rectangles handed to the window manager
+  (struts, animation rectangles, icon geometry) are in root coordinates,
+  converted from the toolkit's, and rounded to whole pixels; the conversion
+  uses the server's current screen height, not a cached one.  Cards:
+  Q-B-0249.  Test: unit `rewrite/Tests/Platform/t_Geometry.m` and `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-203** The work area is read from the window manager's published
   work area (the screen less the menu bar, the Dock and any other strut);
   when none is published the answer is "none", and callers must cope.  Cards:
@@ -1202,9 +1203,17 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   (positive top extent); a ghost window that was never mapped or one caught
   mid-framing sits at a bogus place and would poison the store for every
   later open.  Cards: Q-C-0100, Q-C-0101, Q-B-0253.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
-- **S-PLAT-206** When a scale factor is in force window sizes and frames are
-  device pixels while other sizes are points; the conversions of S-PLAT-202
-  are the only place they meet.  Cards: Q-C-0021, Q-C-0088.  Test: unit `rewrite/Tests/Platform/t_Geometry.m`.
+- **S-PLAT-206** When a scale factor is in force, window frames and the
+  toolkit's screen are device pixels and only the contents of a window are
+  points: a view's coordinates are its window's pixels divided by the scale.
+  A layout in points meets the screen at one conversion, a rectangle of a
+  view times the window's scale from the window's origin; a window laid
+  along a screen edge takes its frame from its place, length and thickness
+  in points times the scale, so it touches the edge in pixels exactly.  A
+  content rectangle given to the toolkit has its place in pixels and its
+  size in points.  Taking screen pixels for points made the desktop window a
+  third too small at 1.5 and cut the Dock off at the right and the bottom.
+  Cards: Q-C-0021, Q-C-0088.  Test: unit `rewrite/Tests/Platform/t_Geometry.m`, `rewrite/Tests/Workspace/t_DockController.m`; contract `Tests/Contract/Scale/t_ScaledShell.m`.
 
 ## 3.4 Activation, full screen, hiding, animations (3xx)
 

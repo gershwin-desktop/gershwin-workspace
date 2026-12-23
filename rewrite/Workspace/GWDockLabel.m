@@ -125,6 +125,11 @@ static const CGFloat TextPad = 8;
   if (_panel == nil) {
     [self makePanel];
   }
+  /* The label is laid out in points, the toolkit's screen divided by the
+   * window's scale, and its frame is device pixels (S-PLAT-206). */
+  CGFloat scale = [_panel userSpaceScaleFactor];
+  tile = GWScaledRect(tile, 1 / scale);
+  screen = GWScaledRect(screen, 1 / scale);
   NSSize textSize =
       [text sizeWithAttributes:@{ NSFontAttributeName : [NSFont systemFontOfSize:12] }];
   NSSize size = NSMakeSize(ceil(textSize.width) + 2 * TextPad, BoxHeight);
@@ -141,8 +146,9 @@ static const CGFloat TextPad = 8;
   _view.edge = edge;
   _view.box = NSOffsetRect(box, -NSMinX(frame), -NSMinY(frame));
   _view.tip = MIN(MAX(tip, low), high);
-  if (!NSEqualRects(frame, [_panel frame])) {
-    [_panel setFrame:frame display:NO];
+  NSRect pixels = NSIntegralRect(GWScaledRect(frame, scale));
+  if (!NSEqualRects(pixels, [_panel frame])) {
+    [_panel setFrame:pixels display:NO];
   }
   [_view setNeedsDisplay:YES];
   if (![_panel isVisible]) {

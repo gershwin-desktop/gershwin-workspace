@@ -18,8 +18,7 @@
 
 @interface GWMonitors : NSObject
 
-/* scale is the toolkit's scale factor (device pixels per point). */
-- (instancetype)initWithWindowServer:(GWWindowServer *)server scale:(CGFloat)scale;
+- (instancetype)initWithWindowServer:(GWWindowServer *)server;
 
 /* Reads the monitors and the root size again (after a RandR change). */
 - (void)refresh;
@@ -27,17 +26,18 @@
 /* Lit monitors, NSValue rects in root coordinates (device pixels). */
 @property (nonatomic, readonly) NSArray *monitors;
 @property (nonatomic, readonly) NSSize rootSize;
-@property (nonatomic, readonly) CGFloat scale;
 
 /* S-PLAT-201: the primary monitor in root coordinates; the whole screen
  * without RandR or lit outputs, NSZeroRect without a display. */
 @property (nonatomic, readonly) NSRect primaryRootFrame;
 
-/* The same in the toolkit's screen coordinates (points, S-PLAT-202). */
+/* The same in the toolkit's screen coordinates (device pixels, Y up,
+ * S-PLAT-202). */
 - (NSRect)primaryScreenFrame;
 
-/* S-PLAT-101: the desktop window covers the whole root; in points so its
- * icons keep a constant physical size at any scale. */
+/* S-PLAT-101: the desktop window covers the whole root, in the toolkit's
+ * screen coordinates; its icons keep their size in points, as the toolkit
+ * scales the window's content and not its frame (S-PLAT-206). */
 - (NSRect)desktopScreenFrame;
 
 /* S-PLAT-202 conversions against the root size of the last refresh. */

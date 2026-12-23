@@ -29,12 +29,30 @@ NSRect GWFlipRect(NSRect rect, CGFloat rootHeight);
 NSRect GWRoundRectOutward(NSRect rect);
 
 /* S-PLAT-202, S-PLAT-206: a rectangle in the toolkit's screen coordinates
- * (points) as root coordinates in device pixels, rounded to whole pixels.
- * rootHeight is in device pixels and must be the server's current one. */
-NSRect GWRootRectFromScreenRect(NSRect screenRect, CGFloat rootHeight, CGFloat scale);
+ * (window frames, screen frames: device pixels, Y up) as root coordinates,
+ * rounded to whole pixels.  rootHeight must be the server's current one. */
+NSRect GWRootRectFromScreenRect(NSRect screenRect, CGFloat rootHeight);
 
 /* The inverse of GWRootRectFromScreenRect, without rounding. */
-NSRect GWScreenRectFromRootRect(NSRect rootRect, CGFloat rootHeight, CGFloat scale);
+NSRect GWScreenRectFromRootRect(NSRect rootRect, CGFloat rootHeight);
+
+/* S-PLAT-206: rect with its place and size multiplied by factor (a factor
+ * of zero or less counts as 1).  A layout in points is the toolkit's screen
+ * divided by the scale; this is the one conversion between the two. */
+NSRect GWScaledRect(NSRect rect, CGFloat factor);
+
+/* S-PLAT-206: a rectangle of a view that fills a window, in points, as
+ * the toolkit's screen coordinates, for a window whose frame (device
+ * pixels) starts at windowOrigin; and a screen point back in that view. */
+NSRect GWScreenRectFromViewRect(NSRect viewRect, NSPoint windowOrigin, CGFloat scale);
+NSPoint GWViewPointFromScreenPoint(NSPoint screenPoint, NSPoint windowOrigin, CGFloat scale);
+
+/* S-PLAT-206: the frame (device pixels, whole pixels) of a window along
+ * edge of monitor (the toolkit's screen coordinates): start and length
+ * along the edge, from its left or top end, and thickness across, all in
+ * points.  The window touches the edge exactly whatever the scale. */
+NSRect GWEdgeWindowFrame(NSRect monitor, GWScreenEdge edge, CGFloat start, CGFloat length,
+                         CGFloat thickness, CGFloat scale);
 
 /* S-PLAT-201: the index of the primary monitor among the lit monitors
  * (root coordinates), given the index of the RandR primary output among

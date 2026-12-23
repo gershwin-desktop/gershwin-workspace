@@ -1469,6 +1469,55 @@ int main(void)
        "every tile has its image before the Dock is shown");
   END_SET("S-DOCK-063 the tiles' images are ready when the Dock is first shown")
 
+  START_SET("S-PLAT-206 Q-B-0199 the Dock at a scale of 1.5")
+  /* Window frames are device pixels and the view is points: the window
+   * must sit at the screen's own edge and hold the bar the view lays out,
+   * on every edge (the bar was cut off at the right and the bottom). */
+  NSSize rootSize = [[GWWindowServer sharedServer] rootSize];
+  NSRect whole = NSMakeRect(0, 0, rootSize.width, rootSize.height);
+  NSString *names[] = { @"left", @"right", @"bottom" };
+  for (int position = 0; position < 3; position++) {
+    dock = MakeDock(@{
+      @"dockposition" : @(position),
+      @"GSScaleFactor" : @"1.5",
+      @"applications" : @{ @"0" : Entry(@"Alpha", alpha), @"1" : Entry(@"Beta", beta) }
+    });
+    [dock showDock];
+    frame = [[dock window] frame];
+    NSRect bounds = [[dock valueForKey:@"_view"] bounds];
+    bar = [dock restBar];
+    BOOL atEdge = position == 0   ? NSMinX(frame) == 0
+                  : position == 1 ? NSMaxX(frame) == rootSize.width
+                                  : NSMinY(frame) == 0;
+    PASS(atEdge && NSContainsRect(whole, frame),
+         "%s: the window is on the screen at its edge (%s on %s)", [names[position] UTF8String],
+         [NSStringFromRect(frame) UTF8String], [NSStringFromRect(whole) UTF8String]);
+    /* Beside the menu bar (22 points) the bar does not go. */
+    CGFloat middle = position == 2 ? NSMidX(frame) - rootSize.width / 2
+                                   : NSMidY(frame) - (rootSize.height - 22 * 1.5) / 2;
+    PASS(fabs(middle) <= 1 && NSMaxY(frame) <= rootSize.height - (position == 2 ? 0 : 22 * 1.5),
+         "%s: and in the middle of it, below the menu bar", [names[position] UTF8String]);
+    PASS(fabs(NSWidth(bounds) * 1.5 - NSWidth(frame)) < 0.01 &&
+             fabs(NSHeight(bounds) * 1.5 - NSHeight(frame)) < 0.01,
+         "%s: the view is the window in points (%s in %s)", [names[position] UTF8String],
+         [NSStringFromRect(bounds) UTF8String], [NSStringFromRect(frame) UTF8String]);
+    BOOL edgeOfView = position == 0   ? NSMinX(bar) == 0
+                      : position == 1 ? fabs(NSMaxX(bar) - NSWidth(bounds)) < 0.01
+                                      : NSMinY(bar) == 0;
+    PASS(NSContainsRect(bounds, bar) && edgeOfView,
+         "%s: the bar lies whole in the view, at its screen edge (%s in %s)",
+         [names[position] UTF8String], [NSStringFromRect(bar) UTF8String],
+         [NSStringFromRect(bounds) UTF8String]);
+    NSArray *tiles = [dock protocolTiles];
+    BOOL onScreen = [tiles count] > 0;
+    for (NSDictionary *tile in tiles) {
+      onScreen = onScreen && NSContainsRect(frame, NSRectFromString([tile objectForKey:@"frame"]));
+    }
+    PASS(onScreen, "%s: every tile is on the screen inside the window (%s)",
+         [names[position] UTF8String], [[[tiles lastObject] objectForKey:@"frame"] UTF8String]);
+  }
+  END_SET("S-PLAT-206 Q-B-0199 the Dock at a scale of 1.5")
+
   [manager removeItemAtPath:root error:NULL];
   [pool release];
   return 0;

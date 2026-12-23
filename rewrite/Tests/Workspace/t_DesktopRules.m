@@ -49,12 +49,14 @@ int main(void)
   END_SET("S-DESK-021 a stored position of (0, 0) or (-1, -1) means none")
 
   START_SET("S-DESK-009 desktop points follow the scale factor")
+  /* The toolkit scales a window's content, not its frame: a rectangle of
+   * points is the screen's device pixels divided by the factor. */
   NSRect points = NSMakeRect(0, 0, 100, 50);
-  PASS(NSEqualRects(GWRootRectFromScreenRect(points, 1536, 2), NSMakeRect(0, 1436, 200, 100)),
+  PASS(NSEqualRects(GWScaledRect(points, 2), NSMakeRect(0, 0, 200, 100)),
        "at 2.0 a point is two device pixels");
-  PASS(NSEqualRects(GWRootRectFromScreenRect(points, 768, 0.5), NSMakeRect(0, 743, 50, 25)),
+  PASS(NSEqualRects(GWScaledRect(points, 0.5), NSMakeRect(0, 0, 50, 25)),
        "a factor below 1.0 is honoured: a point is half a pixel");
-  PASS(NSEqualRects(GWScreenRectFromRootRect(NSMakeRect(0, 743, 50, 25), 768, 0.5), points),
+  PASS(NSEqualRects(GWScaledRect(NSMakeRect(0, 0, 50, 25), 1 / 0.5), points),
        "and device pixels divided by the factor are points again");
   MemoryDefaults *defaults = [[[MemoryDefaults alloc] init] autorelease];
   GWSettings *settings = [[[GWSettings alloc] initWithDefaults:defaults] autorelease];

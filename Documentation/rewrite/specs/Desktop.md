@@ -112,7 +112,8 @@ Dock and the menu bar.
 - **S-DESK-009** Desktop coordinates are in points: device pixels divided by
   `GSScaleFactor` of the desktop.  Icons, margins, the picture and the Dock
   keep one physical size at every scale factor, and a factor below 1.0 is
-  honoured.  A changed `GSScaleFactor` is laid out at once, not at the next
+  honoured.  The desktop window itself covers the whole screen in device
+  pixels at every factor (S-PLAT-206).  A changed `GSScaleFactor` is laid out at once, not at the next
   restart: the desktop watches the defaults, and a new factor rebuilds the
   monitor geometry and lays out the desktop, its picture and the Dock again.
   Cards: Q-B-0201, Q-B-0220.  Test: unit `rewrite/Tests/Workspace/t_DesktopRules.m` (old unit: Tests/Desktop/t_GWDesktopGridGeometry.m; the watch of the defaults needs the desktop).
@@ -1083,7 +1084,9 @@ not a separate process.
   past the screen edge.  A pointer past the end of the bar is taken as at
   the end it is coming for, so that end stays put and the Dock spreads the
   other way, and the icons do not walk off as the pointer nears.  Cards:
-  Q-B-0148.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (red: a crowded bar passes the screen edge).
+  Q-B-0148.  At the left and the right the room ends at the menu bar, which
+  a magnified bar on a short screen (an 800 by 600 screen at 1.5 is 400
+  points tall) covered.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (red: a crowded bar passes the screen edge); contract `Tests/Contract/Scale/t_ScaledShell.m`.
 - **S-DOCK-051** The effect eases up over about 0.2 seconds as the pointer
   comes onto the Dock and back down after it leaves.  The window keeps the
   room it needs from before the effect is visible until a moment after it is

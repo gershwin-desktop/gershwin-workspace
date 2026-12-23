@@ -249,9 +249,7 @@ static NSString *MainThreadStoreStamp(NSString *folder)
 
 - (GWMonitors *)monitors
 {
-  double scale = [[GWSettings sharedSettings] scaleFactor];
-  return [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer]
-                                            scale:scale > 0 ? scale : 1.0];
+  return [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer]];
 }
 
 /* The window manager frames a new window and puts it in its place a moment

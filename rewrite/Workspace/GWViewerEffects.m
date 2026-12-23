@@ -30,11 +30,11 @@ static GWWindowServer *OwnConnection(void)
   return server;
 }
 
+/* Window frames and the rectangles the toolkit converts to the screen are
+ * device pixels already (S-PLAT-206). */
 static NSRect RootRect(NSRect screen)
 {
-  GWWindowServer *server = [GWWindowServer sharedServer];
-  double scale = [[GWSettings sharedSettings] scaleFactor];
-  return GWRootRectFromScreenRect(screen, [server rootSize].height, scale > 0 ? scale : 1.0);
+  return GWRootRectFromScreenRect(screen, [[GWWindowServer sharedServer] rootSize].height);
 }
 
 @implementation GWViewerEffects {

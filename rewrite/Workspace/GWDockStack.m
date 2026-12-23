@@ -385,6 +385,9 @@ static NSImage *SmallIcon(NSString *path)
   NSUInteger _total;
   GWScreenEdge _edge;
   NSRect _tileRect;
+  /* The same in points, the toolkit's screen divided by the scale, where
+   * the grid and the fan are laid out (S-PLAT-206). */
+  NSRect _tilePoints;
   GWDockStackPanel *_panel;
   BOOL _closed;
   NSUInteger _holdTries;
@@ -460,7 +463,7 @@ static NSImage *SmallIcon(NSString *path)
 {
   NSUInteger count = [_items count];
   if (fan) {
-    CGFloat rows = floor((NSMaxY(screen) - NSMaxY(_tileRect) - 4) / FanRow) - 1;
+    CGFloat rows = floor((NSMaxY(screen) - NSMaxY(_tilePoints) - 4) / FanRow) - 1;
     count = MIN(count, (NSUInteger)MAX(rows, 1));
   }
   NSMutableArray *entries = [NSMutableArray array];
@@ -491,7 +494,9 @@ static NSImage *SmallIcon(NSString *path)
     return;
   }
   BOOL fan = _shownView == GWDockStackFan;
-  NSRect screen = [[NSScreen mainScreen] frame];
+  CGFloat scale = [[NSScreen mainScreen] userSpaceScaleFactor];
+  NSRect screen = GWScaledRect([[NSScreen mainScreen] frame], 1 / scale);
+  _tilePoints = GWScaledRect(_tileRect, 1 / scale);
   NSArray *entries = [self entriesForFan:fan screen:screen];
   NSUInteger count = [entries count];
   NSUInteger columns = MAX(1, MIN(6, (NSUInteger)ceil(sqrt((double)MAX(count, 1)))));
@@ -515,11 +520,15 @@ static NSImage *SmallIcon(NSString *path)
   NSRect frame = [self frameForSize:size screen:screen];
   if (fan) {
     /* The row at the tile has its icon over the tile. */
-    CGFloat x = NSMidX(_tileRect) - (size.width - FanShift(count - 1) - FanEdge - FanIcon / 2);
+    CGFloat x = NSMidX(_tilePoints) - (size.width - FanShift(count - 1) - FanEdge - FanIcon / 2);
     frame.origin.x = MAX(NSMinX(screen), MIN(x, NSMaxX(screen) - size.width));
   }
 
-  _panel = [[GWDockStackPanel alloc] initWithContentRect:frame
+  /* A content rectangle has its place in device pixels and its size in
+   * points. */
+  NSRect contentRect =
+      NSMakeRect(NSMinX(frame) * scale, NSMinY(frame) * scale, NSWidth(frame), NSHeight(frame));
+  _panel = [[GWDockStackPanel alloc] initWithContentRect:contentRect
                                                styleMask:NSBorderlessWindowMask
                                                  backing:NSBackingStoreBuffered
                                                    defer:NO];
@@ -592,14 +601,14 @@ static NSImage *SmallIcon(NSString *path)
   NSRect frame = NSMakeRect(0, 0, size.width, size.height);
   switch (_edge) {
     case GWScreenEdgeLeft:
-      frame.origin = NSMakePoint(NSMaxX(_tileRect) + 4, NSMidY(_tileRect) - size.height / 2);
+      frame.origin = NSMakePoint(NSMaxX(_tilePoints) + 4, NSMidY(_tilePoints) - size.height / 2);
       break;
     case GWScreenEdgeRight:
       frame.origin =
-          NSMakePoint(NSMinX(_tileRect) - 4 - size.width, NSMidY(_tileRect) - size.height / 2);
+          NSMakePoint(NSMinX(_tilePoints) - 4 - size.width, NSMidY(_tilePoints) - size.height / 2);
       break;
     default:
-      frame.origin = NSMakePoint(NSMidX(_tileRect) - size.width / 2, NSMaxY(_tileRect) + 4);
+      frame.origin = NSMakePoint(NSMidX(_tilePoints) - size.width / 2, NSMaxY(_tilePoints) + 4);
       break;
   }
   frame.origin.x = MAX(NSMinX(screen), MIN(NSMinX(frame), NSMaxX(screen) - size.width));

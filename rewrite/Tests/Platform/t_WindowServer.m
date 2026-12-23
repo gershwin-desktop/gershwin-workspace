@@ -102,16 +102,21 @@ int main(void)
     @autoreleasepool {
       /* Its own pool: the monitors hold the server, which must go before
        * the X server does. */
-      GWMonitors *monitors = [[[GWMonitors alloc] initWithWindowServer:server scale:2] autorelease];
+      GWMonitors *monitors = [[[GWMonitors alloc] initWithWindowServer:server] autorelease];
       PASS(NSEqualRects([monitors primaryRootFrame], NSMakeRect(0, 0, 1024, 768)),
            "the only monitor (or the whole screen) is primary (%s of %s)",
            [NSStringFromRect([monitors primaryRootFrame]) UTF8String],
            [[[server monitorRectsWithPrimaryIndex:NULL] description] UTF8String]);
-      PASS(NSEqualRects([monitors desktopScreenFrame], NSMakeRect(0, 0, 512, 384)),
-           "the desktop covers the root in points at scale 2");
+      /* The toolkit's window and screen frames are device pixels whatever
+       * the scale factor (S-PLAT-206): the desktop was a third too small at
+       * 1.5 when they were taken for points. */
+      PASS(NSEqualRects([monitors desktopScreenFrame], NSMakeRect(0, 0, 1024, 768)),
+           "the desktop covers the root in the toolkit's screen coordinates");
       PASS(NSEqualRects([monitors rootRectForScreenRect:NSMakeRect(0, 0, 10, 10)],
-                        NSMakeRect(0, 748, 20, 20)),
-           "screen points convert to root pixels from the bottom");
+                        NSMakeRect(0, 758, 10, 10)),
+           "screen coordinates are root pixels from the bottom");
+      PASS(NSEqualRects([monitors primaryScreenFrame], NSMakeRect(0, 0, 1024, 768)),
+           "the primary monitor is in device pixels too");
     }
     END_SET("connection and screen (S-PLAT-002, S-PLAT-202, S-PLAT-201)")
 

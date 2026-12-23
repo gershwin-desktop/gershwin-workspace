@@ -11,12 +11,11 @@
   NSInteger _primary;
 }
 
-- (instancetype)initWithWindowServer:(GWWindowServer *)server scale:(CGFloat)scale
+- (instancetype)initWithWindowServer:(GWWindowServer *)server
 {
   self = [super init];
   if (self != nil) {
     _server = server;
-    _scale = scale > 0 ? scale : 1;
     [self refresh];
   }
   return self;
@@ -55,17 +54,17 @@
 
 - (NSRect)desktopScreenFrame
 {
-  return NSMakeRect(0, 0, _rootSize.width / _scale, _rootSize.height / _scale);
+  return NSMakeRect(0, 0, _rootSize.width, _rootSize.height);
 }
 
 - (NSRect)rootRectForScreenRect:(NSRect)screenRect
 {
-  return GWRootRectFromScreenRect(screenRect, _rootSize.height, _scale);
+  return GWRootRectFromScreenRect(screenRect, _rootSize.height);
 }
 
 - (NSRect)screenRectForRootRect:(NSRect)rootRect
 {
-  return GWScreenRectFromRootRect(rootRect, _rootSize.height, _scale);
+  return GWScreenRectFromRootRect(rootRect, _rootSize.height);
 }
 
 - (NSRect)monitorForRootRect:(NSRect)rootRect
