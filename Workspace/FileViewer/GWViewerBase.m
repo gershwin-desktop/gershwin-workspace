@@ -905,6 +905,17 @@ static BOOL hasLastExtents = NO;
                             outRect: rect];
 }
 
+/* The frame of the window whose content has the given rect, with the title
+ * bar and borders the WM last gave it (lastExtents). */
+- (NSRect)frameAroundContentRect:(NSRect)content
+{
+  content.origin.x -= (CGFloat)lastExtents[0];
+  content.origin.y -= (CGFloat)lastExtents[3];
+  content.size.width += (CGFloat)lastExtents[0] + (CGFloat)lastExtents[1];
+  content.size.height += (CGFloat)lastExtents[2] + (CGFloat)lastExtents[3];
+  return content;
+}
+
 /* Re-applies the saved content rect through GNUstep's own setFrame: now that
  * the WM has framed the window and set _NET_FRAME_EXTENTS on it, GNUstep's
  * frame math (styleoffsets: reads _NET_FRAME_EXTENTS first) is exact.  The
@@ -920,7 +931,7 @@ static BOOL hasLastExtents = NO;
   GWNativeWindowID xwin = [self nativeWindowID];
   unsigned long l = 0, r = 0, t = 0, b = 0;
   int attempts = 0;
-  NSRect full = pendingRestoreFrame;
+  NSRect actual = NSZeroRect;
 
   hasPendingRestoreFrame = NO;
 
@@ -952,12 +963,21 @@ static BOOL hasLastExtents = NO;
     return;
   }
 
+  /* While framing it the WM may have given the window another size (it
+   * shrinks one that does not fit the screen), and the news of that can
+   * still be waiting in our event queue.  The window then believes it has
+   * the wanted frame already, setFrame: does nothing, and the size of the WM
+   * stays once the news is read.  So the window first takes over the frame
+   * it really has; the wanted one is a resize then, and libs-back ignores
+   * the sizes reported from before a resize. */
+  if ([[GWX11WindowManager sharedManager]
+          contentRectFromXGeometry: xwin
+                      screenHeight: [[NSScreen mainScreen] frame].size.height
+                           outRect: &actual]) {
+    [vwrwin setFrame: [self frameAroundContentRect: actual] display: NO];
+  }
   /* Leaving the init frame would vary it by the title bar between opens. */
-  full.origin.x -= (CGFloat)lastExtents[0];
-  full.origin.y -= (CGFloat)lastExtents[3];
-  full.size.width += (CGFloat)lastExtents[0] + (CGFloat)lastExtents[1];
-  full.size.height += (CGFloat)lastExtents[2] + (CGFloat)lastExtents[3];
-  [vwrwin setFrame: full display: YES];
+  [vwrwin setFrame: [self frameAroundContentRect: pendingRestoreFrame] display: YES];
 }
 
 - (void)showWindowAtRestoredFrame
