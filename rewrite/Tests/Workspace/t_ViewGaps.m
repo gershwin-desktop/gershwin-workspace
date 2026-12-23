@@ -95,6 +95,38 @@ int main(void)
        "the column view takes the icon preview option, as the icon view does");
   END_SET("S-VIEW-212 column view icon preview off draws type icons")
 
+  START_SET("S-CORE-034 a column of a folder below the window's follows that folder")
+  /* The column of the selected folder, and those of the folders the window
+   * went down from, show files that come and go there as the window's own
+   * folder does. */
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *sub = [root stringByAppendingPathComponent:@"sub"];
+  [fm createDirectoryAtPath:sub withIntermediateDirectories:YES attributes:nil error:NULL];
+  [[NSData data] writeToFile:[sub stringByAppendingPathComponent:@"one"] atomically:NO];
+  GWColumnLayout *columns =
+      [[[GWColumnLayout alloc] initWithFrame:NSMakeRect(0, 0, 800, 300)] autorelease];
+  GWItemCollectionController *collection = [[[GWItemCollectionController alloc] init] autorelease];
+  collection.items = [GWFolderModel modelForPath:root].items;
+  collection.layout = columns;
+  columns.collection = collection;
+  columns.rootPath = root;
+  columns.folderPath = root;
+  GWStubSelectedItems = @[ [[GWFolderModel modelForPath:root] itemNamed:@"sub"] ];
+  [columns reloadItems];
+  PASS([[[columns lastListingItems] valueForKey:@"name"] isEqual:@[ @"one" ]],
+       "the selected folder's column lists it")
+  [[NSData data] writeToFile:[sub stringByAppendingPathComponent:@"two"] atomically:NO];
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:5.0];
+  while (![[[columns lastListingItems] valueForKey:@"name"] containsObject:@"two"] &&
+         [limit timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  }
+  PASS([[[columns lastListingItems] valueForKey:@"name"] containsObject:@"two"],
+       "a file another program writes there shows in that column")
+  GWStubSelectedItems = nil;
+  END_SET("S-CORE-034 a column of a folder below the window's follows that folder")
+
   [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
   [pool drain];
   return 0;

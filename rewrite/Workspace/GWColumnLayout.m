@@ -15,10 +15,17 @@ static const CGFloat ListIconSize = 16;
  * becomes a drag, as in the icon and list views. */
 static const CGFloat DragThreshold = 3;
 
+@interface GWColumnLayout () <GWFolderModelObserver>
+@end
+
 @implementation GWColumnLayout {
   /* Per column: path, items (nil for a preview), the previewed item. */
   NSMutableArray *_paths;
   NSMutableArray *_listings;
+  /* The models of the columns other than the window's own folder, which
+   * the window observes: observed, so a file that comes or goes there
+   * shows as it does in the window's folder.  path -> GWFolderModel */
+  NSMutableDictionary *_columnModels;
   /* Per column: how far it is scrolled, the name of the row it highlights
    * (NSNull for none) and its scroller (only shown for a listing; the
    * preview column is always the last).  Every column scrolls on its own,
@@ -55,6 +62,7 @@ static const CGFloat DragThreshold = 3;
     _sortKey = GWSortByName;
     _paths = [NSMutableArray array];
     _listings = [NSMutableArray array];
+    _columnModels = [NSMutableDictionary dictionary];
     _offsets = [NSMutableArray array];
     _marks = [NSMutableArray array];
     _scrollers = [NSMutableArray array];
@@ -113,7 +121,38 @@ static const CGFloat DragThreshold = 3;
 
 - (NSArray *)itemsOfFolder:(NSString *)folder
 {
-  return GWSortedItems([GWFolderModel modelForPath:folder].items, (GWSortKey)_sortKey, YES);
+  GWFolderModel *model = [_columnModels objectForKey:folder];
+  if (model == nil) {
+    model = [GWFolderModel modelForPath:folder];
+    [model addObserver:self];
+    [_columnModels setObject:model forKey:folder];
+  }
+  return GWSortedItems(model.items, (GWSortKey)_sortKey, YES);
+}
+
+/* Columns that went stop being observed. */
+- (void)keepColumnModelsOf:(NSArray *)paths
+{
+  for (NSString *path in [_columnModels allKeys]) {
+    if (![paths containsObject:path]) {
+      [[_columnModels objectForKey:path] removeObserver:self];
+      [_columnModels removeObjectForKey:path];
+    }
+  }
+}
+
+- (void)folderModel:(GWFolderModel *)model didChange:(GWFolderChange *)change
+{
+  [self reloadItems];
+}
+
+/* A column's folder that went is gone from its parent too, which the next
+ * reload shows; its own folder's window closes on its own. */
+- (void)folderModelDidVanish:(GWFolderModel *)model
+{
+  [model removeObserver:self];
+  [_columnModels removeObjectsForKeys:[_columnModels allKeysForObject:model]];
+  [self reloadItems];
 }
 
 - (NSArray *)currentItems
@@ -125,6 +164,9 @@ static const CGFloat DragThreshold = 3;
 {
   [[GWDecorationQueue sharedQueue] cancelClient:self];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
+  for (GWFolderModel *model in [_columnModels allValues]) {
+    [model removeObserver:self];
+  }
 }
 
 - (void)extensionBadgesDidChange:(NSNotification *)note
@@ -148,6 +190,7 @@ static const CGFloat DragThreshold = 3;
   _rootPath = [root copy];
   NSDictionary *oldOffsets = [NSDictionary dictionaryWithObjects:_offsets forKeys:_paths];
   NSDictionary *oldMarks = [NSDictionary dictionaryWithObjects:_marks forKeys:_paths];
+  NSArray *oldPaths = [_paths copy];
   [_paths removeAllObjects];
   [_listings removeAllObjects];
   NSMutableArray *chain = [NSMutableArray array];
@@ -182,6 +225,7 @@ static const CGFloat DragThreshold = 3;
       [_paths removeLastObject];
     }
   }
+  [self keepColumnModelsOf:_paths];
   [self placePreviewView];
   /* The view is as tall as the room; the columns scroll inside it. */
   CGFloat width = [_paths count] * _columnWidth;
@@ -189,7 +233,12 @@ static const CGFloat DragThreshold = 3;
   [self setFrameSize:NSMakeSize(GWDocumentExtent(width, visible.width), visible.height)];
   [self placeOffsetsFrom:oldOffsets marks:oldMarks];
   [self setNeedsDisplay:YES];
-  /* The deepest column is scrolled into view whole (S-VIEW-202). */
+  /* The deepest column is scrolled into view whole (S-VIEW-202) when the
+   * columns change, not when a file comes or goes in one of them: that
+   * would take the view away from where the user scrolled it. */
+  if ([_paths isEqualToArray:oldPaths]) {
+    return;
+  }
   NSRect last =
       NSMakeRect(([_paths count] - 1) * _columnWidth, NSMinY([self visibleRect]), _columnWidth, 1);
   [self scrollRectToVisible:last];
