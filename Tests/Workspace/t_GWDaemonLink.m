@@ -4,6 +4,11 @@
  * t_GWDaemonLink - Workspace's link to a helper daemon goes down, launching
  * and up explicitly, and tells its owner how a connect ended and when a
  * connection died.
+ *
+ * The death is told on a later turn of the run loop.  Workspace answers it
+ * with a modal alert; run from inside the dying connection's own
+ * notification, that alert nested a run loop inside the port's teardown,
+ * and a quit arriving there ended the application from the middle of it.
  */
 
 #import "Testing.h"
@@ -56,13 +61,42 @@ static void runFor(NSTimeInterval seconds, BOOL (^done)(void))
   }
 }
 
+/* A daemon registered as name in a child process.  Both are forked before
+ * the test uses distributed objects itself, which a child would inherit. */
+static pid_t serve(NSString *name)
+{
+  pid_t child = fork();
+
+  if (child == 0) {
+    NSConnection *conn = [NSConnection new];
+    TServer *server = [TServer new];
+
+    [conn setRootObject:server];
+    if ([conn registerName:name] == NO) {
+      _exit(1);
+    }
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:20]];
+    _exit(0);
+  }
+  return child;
+}
+
+static void waitForDaemon(NSString *name)
+{
+  runFor(5, ^BOOL {
+    return [NSConnection rootProxyForConnectionWithRegisteredName:name host:@""] != nil;
+  });
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
   NSString *name = [NSString stringWithFormat:@"t_GWDaemonLink_%d", (int)getpid()];
+  NSString *name2 = [name stringByAppendingString:@"_2"];
   TOwner *owner = [TOwner new];
   GWDaemonLink *link;
   pid_t child;
+  pid_t child2;
 
   link = [[GWDaemonLink alloc] initWithName:@"t-gwdaemonlink-no-such-tool"
                                   arguments:nil
@@ -96,21 +130,10 @@ int main(void)
        "one that never answers ends the connect down when the wait is over");
   [link release];
 
-  child = fork();
-  if (child == 0) {
-    NSConnection *conn = [NSConnection new];
-    TServer *server = [TServer new];
-
-    [conn setRootObject:server];
-    if ([conn registerName:name] == NO) {
-      _exit(1);
-    }
-    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:20]];
-    _exit(0);
-  }
-  runFor(5, ^BOOL {
-    return [NSConnection rootProxyForConnectionWithRegisteredName:name host:@""] != nil;
-  });
+  child = serve(name);
+  child2 = serve(name2);
+  waitForDaemon(name);
+  waitForDaemon(name2);
 
   owner->ups = 0;
   link = [[GWDaemonLink alloc] initWithName:name
@@ -140,6 +163,41 @@ int main(void)
   PASS(owner->deaths == 1 && [link daemonState] == GWDaemonDown && [link proxy] == nil,
        "when the daemon dies the link goes down and tells its owner");
   [link release];
+
+  /* The same, with the death noticed by the connection itself. */
+  owner->ups = 0;
+  owner->deaths = 0;
+  link = [[GWDaemonLink alloc] initWithName:name2
+                                  arguments:nil
+                                   protocol:@protocol(TDaemon)
+                                       wait:1
+                                     target:owner
+                                   upAction:@selector(linkEnded:)
+                                 diedAction:@selector(linkDied:)];
+  [link connect];
+  PASS([link daemonState] == GWDaemonUp, "the link is up with the second daemon");
+  [[(NSDistantObject *)[link proxy] connectionForProxy] invalidate];
+  PASS([link daemonState] == GWDaemonDown && [link proxy] == nil,
+       "a dead connection takes the link down at once");
+  PASS(owner->deaths == 0, "but the owner is not told from inside the connection's teardown");
+  runFor(2, ^BOOL {
+    return owner->deaths > 0;
+  });
+  PASS(owner->deaths == 1, "it is told on a later turn of the run loop");
+  [link connect];
+  PASS([link daemonState] == GWDaemonUp && owner->ups == 2, "and can connect again");
+
+  /* A link given up between the death and that turn tells nothing: the
+   * owner, quitting, has already let it go. */
+  [[(NSDistantObject *)[link proxy] connectionForProxy] invalidate];
+  [link disconnect];
+  runFor(0.5, ^BOOL {
+    return owner->deaths > 1;
+  });
+  PASS(owner->deaths == 1, "a link disconnected before then does not tell of the death");
+  [link release];
+  kill(child2, SIGKILL);
+  waitpid(child2, NULL, 0);
 
   [owner release];
   [pool release];
