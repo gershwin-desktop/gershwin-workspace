@@ -328,9 +328,9 @@
 /* Files are opened one at a time.  The first one for an application that
  * does not run starts it with the file; the next ones come while it is
  * still starting and cannot be asked yet.  They wait in openFileQueue
- * until it can, in order and behind the file it was started with.
- * Programs that never connect (X11 programs, AppImages) are only brought
- * forward, at once. */
+ * until it can, in order and behind the file it was started with; its
+ * windows come forward at once all the same.  Programs that never connect
+ * (X11 programs, AppImages) are only brought forward, at once. */
 @implementation Workspace (OpenFileQueue)
 
 - (GWLaunchedApp *)_launchedAppNamed:(NSString *)name
@@ -457,6 +457,44 @@
   return [self _deliverPath:fullPath kind:kind toApplication:application of:app];
 }
 
+/* A process that runs but has not registered its connection may be a
+ * GNUstep application that is still starting or a program that never
+ * registers (an X11 program in a bundle); the two cannot be told apart.
+ * Either way its windows come forward now, while the file waits.  This
+ * does not go through -activateAppWithPath:andName:, which hides the
+ * windows of an application that is already in front. */
+- (void)_bringForwardUnconnectedApp:(GWLaunchedApp *)app
+{
+  GWX11WindowManager *wm = [GWX11WindowManager sharedManager];
+  pid_t pid = 0;
+
+  if ([app identifier] != nil) {
+    pid = (pid_t)[[app identifier] intValue];
+  }
+  if (pid <= 0 && [app task] != nil) {
+    @try {
+      pid = [[app task] processIdentifier];
+    }
+    @catch (id ex) {
+      pid = 0;
+    }
+  }
+  if ([app isX11App] && [[GWX11AppManager sharedManager] activateX11App:[app name]]) {
+    return;
+  }
+  if (pid > 0 && [wm activateWindowsForPID:pid]) {
+    return;
+  }
+  /* Programs that do not set _NET_WM_PID are found by their class hints. */
+  if ([wm activateWindowsOfApplication:GWX11OwnershipForApplication([app name], [app path], pid)]) {
+    return;
+  }
+  /* No window yet: at least its menu shows. */
+  if (pid > 0) {
+    [wm makeApplicationFrontmostWithPID:pid];
+  }
+}
+
 #pragma mark - GWOpenFileQueueDelegate
 
 - (id)openFileQueue:(GWOpenFileQueue *)queue applicationForKey:(NSString *)key
@@ -483,6 +521,16 @@
     return NO;
   }
   return [self _deliverPath:path kind:kind toApplication:application of:app];
+}
+
+- (void)openFileQueue:(GWOpenFileQueue *)queue didQueuePath:(NSString *)path forKey:(NSString *)key
+{
+  GWLaunchedApp *app = [self _launchedAppNamed:key];
+
+  /* One that has connected comes forward when it gets the file. */
+  if (app != nil && [app isRunning] && [app isConnected] == NO) {
+    [self _bringForwardUnconnectedApp:app];
+  }
 }
 
 - (void)openFileQueue:(GWOpenFileQueue *)queue
@@ -1957,6 +2005,11 @@
 {
   [self _connectApplicationWaiting:NO];
   return application;
+}
+
+- (BOOL)isConnected
+{
+  return application != nil;
 }
 
 - (void)setActive:(BOOL)value

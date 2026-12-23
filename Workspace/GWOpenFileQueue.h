@@ -47,6 +47,11 @@ typedef enum {
                  kind:(GWOpenRequestKind)kind
         toApplication:(id)application
                forKey:(NSString *)key;
+/* A file has joined the waiting ones.  The application cannot take it yet,
+ * but whatever of it already runs should come forward now, not once the
+ * file goes out: a program that never connects (an X11 program in a
+ * bundle) would otherwise not come forward at all. */
+- (void)openFileQueue:(GWOpenFileQueue *)queue didQueuePath:(NSString *)path forKey:(NSString *)key;
 - (void)openFileQueue:(GWOpenFileQueue *)queue
      didGiveUpOnPaths:(NSArray *)paths
                forKey:(NSString *)key

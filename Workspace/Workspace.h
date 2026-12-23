@@ -557,6 +557,9 @@
  * for it. */
 - (id)connectedApplication;
 
+/* YES once the application's connection is known; asks nobody. */
+- (BOOL)isConnected;
+
 - (void)setActive:(BOOL)value;
 
 - (BOOL)isActive;

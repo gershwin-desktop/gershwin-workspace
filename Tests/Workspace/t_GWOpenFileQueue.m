@@ -20,6 +20,7 @@
   NSMutableSet *failing; /* paths whose delivery fails */
   NSMutableArray *delivered;
   NSMutableArray *givenUp; /* {key, paths, reason} */
+  NSMutableArray *queued;  /* key:path, as each file joined the waiting ones */
   GWOpenFileQueue *queue;
   BOOL terminateOnFailure;
   int probes;
@@ -35,6 +36,7 @@
     failing = [NSMutableSet new];
     delivered = [NSMutableArray new];
     givenUp = [NSMutableArray new];
+    queued = [NSMutableArray new];
   }
   return self;
 }
@@ -45,6 +47,7 @@
   [failing release];
   [delivered release];
   [givenUp release];
+  [queued release];
   [super dealloc];
 }
 - (id)openFileQueue:(GWOpenFileQueue *)q applicationForKey:(NSString *)key
@@ -72,6 +75,13 @@
   }
   [delivered addObject:[NSString stringWithFormat:@"%@:%@:%d", key, path, (int)kind]];
   return YES;
+}
+- (void)openFileQueue:(GWOpenFileQueue *)q didQueuePath:(NSString *)path forKey:(NSString *)key
+{
+  /* The file must already be among the waiting ones when this is said. */
+  if ([[q pendingPathsForKey:key] containsObject:path]) {
+    [queued addObject:[NSString stringWithFormat:@"%@:%@", key, path]];
+  }
 }
 - (void)openFileQueue:(GWOpenFileQueue *)q
      didGiveUpOnPaths:(NSArray *)paths
@@ -168,6 +178,32 @@ int main(void)
   [q release];
   [apps release];
   END_SET("an application that never reports its launch still gets the files")
+
+  START_SET("every waiting file brings the application forward at once")
+  FakeApps *apps = [FakeApps new];
+  GWOpenFileQueue *q = NewQueue(apps);
+
+  /* A program that never connects (an X11 program in a bundle) looks like
+   * a GNUstep application that is starting; it must come forward on every
+   * file, not only once the file goes out or is given up. */
+  [q noteLaunchForKey:@"X11"];
+  [q enqueuePath:@"/one" kind:GWOpenRequestFile forKey:@"X11"];
+  PASS_EQUAL(apps->queued, [NSArray arrayWithObject:@"X11:/one"],
+             "a file that waits for the launch brings it forward at once");
+  RunFor(0.6);
+  [q enqueuePath:@"/two" kind:GWOpenRequestFile forKey:@"X11"];
+  PASS_EQUAL(apps->queued, ([NSArray arrayWithObjects:@"X11:/one", @"X11:/two", nil]),
+             "so does the next file, after the grace, while the first still waits");
+  RunFor(0.8);
+  PASS([apps->givenUp count] == 1, "the waiting files are given up after the timeout");
+  [q enqueuePath:@"/three" kind:GWOpenRequestFile forKey:@"X11"];
+  PASS_EQUAL([apps->queued lastObject], @"X11:/three",
+             "and a file after the timeout brings it forward too");
+  PASS([apps->delivered count] == 0, "nothing goes out to a program that never connects");
+  [q invalidate];
+  [q release];
+  [apps release];
+  END_SET("every waiting file brings the application forward at once")
 
   START_SET("the files are given up when the process ends")
   FakeApps *apps = [FakeApps new];

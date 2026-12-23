@@ -242,6 +242,7 @@ static NSTimeInterval Now(void)
   [entry->paths addObject:path];
   [entry->kinds addObject:[NSNumber numberWithInt:(int)kind]];
   [self _updateTimer];
+  [_delegate openFileQueue:self didQueuePath:path forKey:key];
 }
 
 - (NSArray *)pendingPathsForKey:(NSString *)key
