@@ -46,6 +46,9 @@ NSDictionary *GWEnvironmentWithScaleFactor(NSDictionary *environment)
 
   env = [environment mutableCopy];
   [env setObject:GWScaleFactorString() forKey:@"QT_SCALE_FACTOR"];
+  /* What programs made with winit read, PhotoCraft and its siblings among
+     them. */
+  [env setObject:GWScaleFactorString() forKey:@"WINIT_X11_SCALE_FACTOR"];
   /* GSScaleFactor too, so a GNUstep application, or a tool it starts, sees
      the desktop's factor even where its defaults domain is not the one the
      factor was written to. */
