@@ -132,17 +132,30 @@
   _state = GWDaemonDown;
 }
 
+/* A death not told yet is not told after a disconnect: the owner let the
+ * link go, when quitting for one. */
 - (void)disconnect
 {
+  [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(tellDied) object:nil];
   [self stopProbing];
   [self dropProxy];
 }
 
-/* The proxy of a dead connection must not be messaged any more. */
+- (void)tellDied
+{
+  [_target performSelector:_diedAction withObject:self];
+}
+
+/* The proxy of a dead connection must not be messaged any more, so it is
+ * dropped at once.  The owner is told on a later turn of the run loop: this
+ * runs inside the connection's teardown, below the port that is closing
+ * the socket, and the owner answers with a modal alert, whose run loop
+ * would run there, and a quit arriving in it would end the application
+ * from the middle of that teardown. */
 - (void)connectionDidDie:(NSNotification *)notification
 {
   [self dropProxy];
-  [_target performSelector:_diedAction withObject:self];
+  [self performSelector:@selector(tellDied) withObject:nil afterDelay:0];
 }
 
 @end

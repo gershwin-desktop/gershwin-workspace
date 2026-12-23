@@ -36,7 +36,8 @@ typedef enum {
  * does not run and waited for up to wait seconds.  The proxy speaks
  * protocol.  target, which the link does not retain, is sent upAction with
  * the link when a connect ends, up or not, and diedAction with the link when
- * the connection of a link that was up dies. */
+ * the connection of a link that was up dies, on a later turn of the run
+ * loop in its default mode; a link disconnected before then does not tell. */
 - (id)initWithName:(NSString *)name
          arguments:(NSArray *)arguments
           protocol:(Protocol *)protocol

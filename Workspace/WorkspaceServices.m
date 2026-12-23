@@ -57,8 +57,13 @@ static NSArray *GWDaemonArguments(void)
   }
 }
 
+/* No alert while quitting: the helpers are stopped with Workspace, and a
+ * modal panel would run a run loop inside the termination. */
 - (void)fswatcherLinkDied:(GWDaemonLink *)link
 {
+  if (terminating) {
+    return;
+  }
   if (NSRunAlertPanel(nil,
                       NSLocalizedString(@"The fswatcher connection died.\nDo you want to restart it?", @""),
                       NSLocalizedString(@"Yes", @""),
@@ -96,6 +101,9 @@ static NSArray *GWDaemonArguments(void)
 
 - (void)ddbdLinkDied:(GWDaemonLink *)link
 {
+  if (terminating) {
+    return;
+  }
   NSRunAlertPanel(nil,
                   NSLocalizedString(@"ddbd connection died.", @""),
                   NSLocalizedString(@"OK", @""),
@@ -124,6 +132,9 @@ static NSArray *GWDaemonArguments(void)
 
 - (void)mdextractorLinkDied:(GWDaemonLink *)link
 {
+  if (terminating) {
+    return;
+  }
   if (NSRunAlertPanel(nil,
                       NSLocalizedString(@"The mdextractor connection died.\nDo you want to restart it?", @""),
                       NSLocalizedString(@"Yes", @""),
