@@ -19,6 +19,8 @@
 #import <Foundation/Foundation.h>
 #import <X11/Xlib.h>
 #import <X11/Xutil.h>
+#include <stdint.h>
+#include <sys/stat.h>
 
 static Display *LVDisplay;
 static int LVWidth, LVHeight;
@@ -29,6 +31,8 @@ static NSString *LVWhy;
 
 static inline BOOL LVOpenDisplay(void)
 {
+  /* LVSampler grabs the screen on a thread of its own. */
+  XInitThreads();
   LVDisplay = XOpenDisplay([ShDisplay() UTF8String]);
   if (LVDisplay == NULL)
     {
@@ -182,9 +186,50 @@ static inline NSNumber *LVDesktop(void)
   return [d count] > 0 ? [[d objectAtIndex: 0] objectForKey: WTPWindowNumber] : nil;
 }
 
+/* The items win lists, with the keys the live tests read: name, frame,
+ * icon frame and whether it is in view.  The answer is a proxy, and
+ * copying it value by value is a round trip per value, which for a few
+ * hundred items takes seconds, far longer than the changes being timed.
+ * So each key crosses as one string instead; a name holding the separator
+ * (no test makes one) makes the columns disagree, and then the items are
+ * copied the slow way. */
+static inline NSArray *LVItems(NSNumber *win)
+{
+  NSString *keys[] = { WTPItemName, WTPItemFrame, WTPItemIconFrame, WTPItemVisible };
+  NSArray *columns[4];
+  NSMutableArray *items = [NSMutableArray array];
+  id remote = [LVClient.app itemsInWindow: win];
+  NSUInteger n = [remote count], i, k;
+
+  if (n == 0)
+    {
+      return items;
+    }
+  for (k = 0; k < 4; k++)
+    {
+      NSString *joined = [[remote valueForKey: keys[k]] componentsJoinedByString: @"\n"];
+
+      columns[k] = [[NSString stringWithString: joined] componentsSeparatedByString: @"\n"];
+      if ([columns[k] count] != n)
+        {
+          return ShItems(LVClient, win);
+        }
+    }
+  for (i = 0; i < n; i++)
+    {
+      [items addObject: [NSDictionary dictionaryWithObjectsAndKeys:
+        [columns[0] objectAtIndex: i], WTPItemName,
+        [columns[1] objectAtIndex: i], WTPItemFrame,
+        [columns[2] objectAtIndex: i], WTPItemIconFrame,
+        [NSNumber numberWithBool: [[columns[3] objectAtIndex: i] boolValue]], WTPItemVisible,
+        nil]];
+    }
+  return items;
+}
+
 static inline NSArray *LVNames(NSNumber *win)
 {
-  return [ShItems(LVClient, win) valueForKey: WTPItemName];
+  return [LVItems(win) valueForKey: WTPItemName];
 }
 
 /* Where an item is drawn: its icon in an icon view, with a little of the
@@ -203,13 +248,12 @@ static inline NSRect LVItemRect(NSDictionary *item)
   return NSInsetRect(r, -4, -4);
 }
 
-/* The places of the items a window shows whole, clear of its toolbar,
+/* The places of the items (from LVItems) a window shows whole, clear of its toolbar,
  * status bar and scrollers: a place half under them is not empty when its
  * item goes.  On the Desktop, which every other window covers, the places
  * under other windows and the Dock are left out too. */
-static inline NSDictionary *LVPlaces(NSNumber *win)
+static inline NSDictionary *LVPlacesIn(NSNumber *win, NSArray *items)
 {
-  NSArray *items = ShItems(LVClient, win);
   NSMutableDictionary *m = [NSMutableDictionary dictionary];
   NSMutableArray *covers = [NSMutableArray array];
   NSRect frame = LVFrame(win);
@@ -217,8 +261,10 @@ static inline NSDictionary *LVPlaces(NSNumber *win)
 
   if (!NSEqualSizes(frame.size, NSMakeSize(LVWidth, LVHeight)))
     {
-      frame.origin.y += 60;
-      frame.size.height -= 60;
+      /* The status and path bars, and the scroller a column may have
+       * below its rows. */
+      frame.origin.y += 78;
+      frame.size.height -= 78;
       frame.size.width -= 20;
     }
   else
@@ -252,6 +298,11 @@ static inline NSDictionary *LVPlaces(NSNumber *win)
         }
     }
   return m;
+}
+
+static inline NSDictionary *LVPlaces(NSNumber *win)
+{
+  return LVPlacesIn(win, LVItems(win));
 }
 
 /* Whether the screen agrees with the listing (see above). */
@@ -291,6 +342,186 @@ static inline BOOL LVAgrees(NSDictionary *before, NSDictionary *now, XImage *img
         }
     }
   return YES;
+}
+
+/* Watches the screen while a change is drawn: a thread of its own grabs
+ * it every few milliseconds, over a connection of its own, and keeps a
+ * signature of each tile of it.  When the test has seen the change
+ * listed and drawn, the samples tell when the places it judged first
+ * showed what they show at the end, however long asking the application
+ * took meanwhile. */
+#define LV_TILE 16
+
+@interface LVSampler : NSObject
+{
+@public
+  NSLock *lock;
+  NSMutableArray *times; /* seconds since start at the end of each grab */
+  NSMutableArray *tiles; /* NSData of one unsigned long per tile */
+  NSDate *start;
+  int columns, rows;
+  volatile BOOL stop, done;
+}
+@end
+
+@implementation LVSampler
+
+- (void) dealloc
+{
+  [lock release];
+  [times release];
+  [tiles release];
+  [start release];
+  [super dealloc];
+}
+
+- (void) run: (id)unused
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  Display *d = XOpenDisplay([ShDisplay() UTF8String]);
+
+  while (d != NULL && !stop && [times count] < 3000)
+    {
+      NSAutoreleasePool *inner = [NSAutoreleasePool new];
+      XImage *img = XGetImage(d, DefaultRootWindow(d), 0, 0, LVWidth, LVHeight,
+                              AllPlanes, ZPixmap);
+      double t = -[start timeIntervalSinceNow];
+
+      if (img != NULL)
+        {
+          NSMutableData *sig = [NSMutableData dataWithLength:
+            columns * rows * sizeof(unsigned long)];
+          unsigned long *h = [sig mutableBytes];
+          BOOL direct = img->bits_per_pixel == 32;
+          int x, y, i;
+
+          for (i = 0; i < columns * rows; i++)
+            {
+              h[i] = 5381;
+            }
+          for (y = 0; y < LVHeight; y++)
+            {
+              const uint32_t *line = (const uint32_t *)(img->data + y * img->bytes_per_line);
+              unsigned long *row = h + (y / LV_TILE) * columns;
+
+              for (x = 0; x < LVWidth; x++)
+                {
+                  unsigned long p = direct ? line[x] : XGetPixel(img, x, y);
+
+                  row[x / LV_TILE] = row[x / LV_TILE] * 33 + (p & 0xffffff);
+                }
+            }
+          XDestroyImage(img);
+          [lock lock];
+          [times addObject: [NSNumber numberWithDouble: t]];
+          [tiles addObject: sig];
+          [lock unlock];
+        }
+      [inner release];
+      [NSThread sleepForTimeInterval: 0.005];
+    }
+  if (d != NULL)
+    {
+      XCloseDisplay(d);
+    }
+  done = YES;
+  [pool release];
+}
+
+@end
+
+static inline LVSampler *LVStartSampling(void)
+{
+  LVSampler *s = [[LVSampler new] autorelease];
+
+  s->lock = [NSLock new];
+  s->times = [NSMutableArray new];
+  s->tiles = [NSMutableArray new];
+  s->start = [[NSDate date] retain];
+  s->columns = (LVWidth + LV_TILE - 1) / LV_TILE;
+  s->rows = (LVHeight + LV_TILE - 1) / LV_TILE;
+  [NSThread detachNewThreadSelector: @selector(run:) toTarget: s withObject: nil];
+  return s;
+}
+
+static inline void LVStopSampling(LVSampler *s)
+{
+  s->stop = YES;
+  while (!s->done)
+    {
+      [NSThread sleepForTimeInterval: 0.005];
+    }
+}
+
+/* When folder's entries last changed, in seconds since sampling started:
+ * the time the system stamped on the folder, so the end of a change made
+ * by a command is known however long the command took to return. */
+static inline double LVChangedAt(LVSampler *s, NSString *folder)
+{
+  struct stat st;
+
+  if (stat([folder fileSystemRepresentation], &st) != 0)
+    {
+      return -[s->start timeIntervalSinceNow];
+    }
+#if defined(__linux__)
+  return st.st_mtim.tv_sec + st.st_mtim.tv_nsec / 1e9 - [s->start timeIntervalSince1970];
+#else
+  return st.st_mtimespec.tv_sec + st.st_mtimespec.tv_nsec / 1e9
+    - [s->start timeIntervalSince1970];
+#endif
+}
+
+/* When, in seconds since sampling started, the tiles meeting rects (screen
+ * coordinates) last changed: from that sample on they showed what they
+ * show in the last one.  -1 when nothing was sampled. */
+static inline double LVSettledAt(LVSampler *s, NSArray *rects)
+{
+  NSMutableIndexSet *judged = [NSMutableIndexSet indexSet];
+  NSUInteger i, n, k;
+  unsigned long final = 0;
+  double settled = -1;
+
+  for (i = 0; i < [rects count]; i++)
+    {
+      int x0, x1, y0, y1, tx, ty;
+
+      if (LVBounds([[rects objectAtIndex: i] rectValue], &x0, &x1, &y0, &y1))
+        {
+          for (ty = y0 / LV_TILE; ty <= (y1 - 1) / LV_TILE; ty++)
+            {
+              for (tx = x0 / LV_TILE; tx <= (x1 - 1) / LV_TILE; tx++)
+                {
+                  [judged addIndex: ty * s->columns + tx];
+                }
+            }
+        }
+    }
+  [s->lock lock];
+  n = [s->tiles count];
+  for (k = n; k > 0; k--)
+    {
+      const unsigned long *h = [[s->tiles objectAtIndex: k - 1] bytes];
+      unsigned long sig = 5381;
+      NSUInteger t = [judged firstIndex];
+
+      while (t != NSNotFound)
+        {
+          sig = sig * 33 + h[t];
+          t = [judged indexGreaterThanIndex: t];
+        }
+      if (k == n)
+        {
+          final = sig;
+        }
+      else if (sig != final)
+        {
+          break;
+        }
+      settled = [[s->times objectAtIndex: k - 1] doubleValue];
+    }
+  [s->lock unlock];
+  return settled;
 }
 
 /* Says why a wait failed, and keeps a picture of the screen beside the
