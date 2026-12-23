@@ -9,15 +9,6 @@
 
 #import <Foundation/Foundation.h>
 
-/* The table of the toolkit integration variables: the GTK/Qt modules that
- * put an application's menus into Menu, and the preload that gives GTK 3
- * header-bar windows the window manager's title bar.  Installed by
- * gershwin-system; an array of groups, each with an "Environment"
- * dictionary and an optional "Requires" path that has to exist for the
- * group to apply (the component it names is optional). */
-#define GW_TOOLKIT_INTEGRATION_TABLE \
-  @"/System/Library/Preferences/ToolkitIntegration.plist"
-
 /* Whether the executable at `path` is a binary of another operating system
  * than the one Workspace runs on: on NextBSD, FreeBSD, NetBSD and OpenBSD an
  * ELF file that carries neither the system's EI_OSABI nor its ABI-tag note
@@ -27,12 +18,19 @@
  * on a Linux host count as native, so nothing changes for them. */
 extern BOOL GWIsForeignExecutable(NSString *path);
 
-/* A copy of `environment` (nil: this process' own) for launching `path`.
- * For a native executable, each value of the integration table is added to
- * its colon-separated variable unless it is already there; for a foreign
- * one, every variable of the table and LD_PRELOAD and LD_LIBRARY_PATH are
- * removed: native libraries and plugins cannot load into it, and its
- * run-time linker only complains about them. */
+/* A copy of `environment` with the groups of `table` (its format is described
+ * in Resources/ToolkitEnvironment.plist) whose required paths all exist:
+ * their Lists in front of the colon-separated variables, their Variables
+ * where the name is not set yet.  With `foreign`, every variable under
+ * Lists, LD_PRELOAD and LD_LIBRARY_PATH are removed instead: native libraries
+ * and plugins cannot load into such a program, and its run-time linker only
+ * complains about them. */
+extern NSDictionary *GWEnvironmentWithToolkitTable(NSDictionary *environment,
+                                                   NSArray *table,
+                                                   BOOL foreign);
+
+/* `environment` (nil: this process' own) for launching `path`, with the table
+ * in the application's resources, ToolkitEnvironment.plist. */
 extern NSDictionary *GWEnvironmentForExecutable(NSString *path,
                                                 NSDictionary *environment);
 

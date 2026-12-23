@@ -158,57 +158,89 @@ static void GWAddListItem(NSMutableDictionary *env, NSString *key,
   }
 }
 
-NSDictionary *GWEnvironmentForExecutable(NSString *path,
-                                         NSDictionary *environment)
+/* The dictionary `name` of `group`, or nil when it is not one. */
+static NSDictionary *GWGroupValues(NSDictionary *group, NSString *name)
 {
-  NSMutableDictionary *env;
-  NSArray *table;
+  id values = [group objectForKey: name];
+
+  return [values isKindOfClass: [NSDictionary class]] ? values : nil;
+}
+
+static BOOL GWGroupApplies(NSDictionary *group)
+{
   NSFileManager *fm = [NSFileManager defaultManager];
-  BOOL foreign = GWIsForeignExecutable(path);
+  id required = [group objectForKey: @"Requires"];
   NSUInteger i;
 
-  if (environment == nil) {
-    environment = [[NSProcessInfo processInfo] environment];
+  if (required == nil) {
+    return YES;
   }
-  env = [[environment mutableCopy] autorelease];
+  if (![required isKindOfClass: [NSArray class]]) {
+    return NO;
+  }
+  for (i = 0; i < [required count]; i++) {
+    if (![fm fileExistsAtPath: [required objectAtIndex: i]]) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
+NSDictionary *GWEnvironmentWithToolkitTable(NSDictionary *environment,
+                                            NSArray *table, BOOL foreign)
+{
+  NSMutableDictionary *env = [[environment mutableCopy] autorelease];
+  NSUInteger i;
 
   if (foreign) {
     [env removeObjectForKey: @"LD_PRELOAD"];
     [env removeObjectForKey: @"LD_LIBRARY_PATH"];
   }
 
-  table = [NSArray arrayWithContentsOfFile: GW_TOOLKIT_INTEGRATION_TABLE];
   for (i = 0; i < [table count]; i++) {
     NSDictionary *group = [table objectAtIndex: i];
-    NSDictionary *vars;
-    NSString *requires;
+    NSDictionary *values;
     NSEnumerator *keys;
     NSString *key;
 
     if (![group isKindOfClass: [NSDictionary class]]) {
       continue;
     }
-    vars = [group objectForKey: @"Environment"];
-    requires = [group objectForKey: @"Requires"];
-    if (![vars isKindOfClass: [NSDictionary class]]) {
+    values = GWGroupValues(group, @"Lists");
+    if (foreign) {
+      [env removeObjectsForKeys: [values allKeys]];
+    }
+    if (!GWGroupApplies(group)) {
       continue;
     }
-    if (!foreign && [requires isKindOfClass: [NSString class]]
-        && ![fm fileExistsAtPath: requires]) {
-      continue;
+    if (!foreign) {
+      keys = [values keyEnumerator];
+      while ((key = [keys nextObject]) != nil) {
+        GWAddListItem(env, key, [values objectForKey: key]);
+      }
     }
-    keys = [vars keyEnumerator];
+    values = GWGroupValues(group, @"Variables");
+    keys = [values keyEnumerator];
     while ((key = [keys nextObject]) != nil) {
-      NSString *value = [vars objectForKey: key];
-
-      if (foreign) {
-        [env removeObjectForKey: key];
-      } else if ([value isKindOfClass: [NSString class]]
-                 && [value length] > 0) {
-        GWAddListItem(env, key, value);
+      if ([env objectForKey: key] == nil) {
+        [env setObject: [values objectForKey: key] forKey: key];
       }
     }
   }
 
   return env;
+}
+
+NSDictionary *GWEnvironmentForExecutable(NSString *path,
+                                         NSDictionary *environment)
+{
+  NSString *table = [[NSBundle mainBundle] pathForResource: @"ToolkitEnvironment"
+                                                    ofType: @"plist"];
+
+  if (environment == nil) {
+    environment = [[NSProcessInfo processInfo] environment];
+  }
+  return GWEnvironmentWithToolkitTable(environment,
+                                       [NSArray arrayWithContentsOfFile: table],
+                                       GWIsForeignExecutable(path));
 }
