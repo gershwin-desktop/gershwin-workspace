@@ -258,3 +258,8 @@ t_GWLaunchEnvironment_OBJC_FILES += ../../Workspace/GWLaunchEnvironment.m
 t_GWWatchEventCoalescer_OBJC_FILES += ../../Workspace/GWWatchEventCoalescer.m
 # Its timer also runs in AppKit's menu tracking and modal panel modes.
 t_GWWatchEventCoalescer_TOOL_LIBS += -lgnustep-gui
+
+# GWToolbarPalette.m: the Customize Toolbar palette ends with its toolbar.
+ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/FileViewer
+t_GWToolbarPalette_OBJC_FILES += ../../Workspace/FileViewer/GWToolbarPalette.m
+t_GWToolbarPalette_TOOL_LIBS += -lgnustep-gui
