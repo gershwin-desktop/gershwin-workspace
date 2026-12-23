@@ -4,7 +4,7 @@
 
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
-#import "../DSStore/DSStore.h"
+#import "DSStore.h"
 
 /**
  * DSStoreIconInfo - Icon-specific information from DS_Store
