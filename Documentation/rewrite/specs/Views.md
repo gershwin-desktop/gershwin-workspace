@@ -305,8 +305,10 @@ them.
   Cards: Q-C-0107.  Test: Viewers/t_NeedsWTP.m.
 - **S-VIEW-044** Page Up, Page Down, Home and End scroll without changing the
   selection.  Cards: Q-A-0225.  Test: Misc/t_Navigation.m.
-- **S-VIEW-045** A view showing a folder that is removed reloads the nearest
-  folder that still exists.  Cards: Q-A-0153.  Test: Misc/t_Navigation.m.
+- **S-VIEW-045** A view inside a window (a column or an expanded row)
+  showing a folder that is removed reloads the nearest folder that still
+  exists.  A window whose own folder is removed closes (S-CORE-043), a
+  browsing window as well as a spatial one.  Cards: Q-A-0153.  Test: Misc/t_Navigation.m.
 - **S-VIEW-046** A drop lands only where it was released and never on window
   chrome (title bar, edge).  Cards: Q-A-0160.  Test: Misc/t_Navigation.m.
 
@@ -1131,7 +1133,7 @@ is persisted; everything else is shared.
   covers keys).
 - **S-VIEW-322** Unmounting a volume closes every window that shows the
   mount path or any folder below it.  A folder window whose folder is
-  deleted closes or moves to the nearest existing folder per S-VIEW-045.
+  deleted closes (S-CORE-043, S-VIEW-045).
   The desktop's volume watch names the mount points that went in its
   volumes-changed notice; the application closes every viewer whose folder
   is one of them or below one (never the root).  Cards: Q-C-0146.

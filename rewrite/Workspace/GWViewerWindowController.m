@@ -723,21 +723,16 @@ static NSDictionary *SortKeyNames(void)
   [self touch];
 }
 
+/* A window whose own folder is gone closes, a browsing window as well as a
+ * spatial one (S-CORE-043, S-CORE-044): it does not wander off to a folder
+ * the user did not open.  Only a presentation of a folder below the
+ * window's own (an expanded row, a column) moves to what still exists. */
 - (void)folderModelDidVanish:(GWFolderModel *)model
 {
-  if (_spatial) {
-    [[self window] close];
+  if (model != _model) {
     return;
   }
-  /* A browsing window moves to the nearest folder that still exists. */
-  NSString *parent = _path;
-  BOOL folder = NO;
-  while (
-      ![parent isEqualToString:@"/"] &&
-      !([[NSFileManager defaultManager] fileExistsAtPath:parent isDirectory:&folder] && folder)) {
-    parent = [parent stringByDeletingLastPathComponent];
-  }
-  [self showFolder:parent selecting:nil];
+  [[self window] close];
 }
 
 - (void)folderModel:(GWFolderModel *)model didMoveFromPath:(NSString *)oldPath
