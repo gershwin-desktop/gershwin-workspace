@@ -661,3 +661,7 @@ t_InfoWindowOpen_OBJC_FILES += GWOpenQueue.m
 t_InfoWindowSections_OBJC_FILES += GWOpenQueue.m
 t_LookInsidePanel_OBJC_FILES += GWOpenQueue.m
 t_LookInsideSelection_OBJC_FILES += GWOpenQueue.m
+
+# (S-CORE-035) Thousands of rows in the list and column views.
+t_BulkRows_OBJC_FILES += GWListLayout.m GWColumnLayout.m \
+  GWIconLayout.m Support/IconLayoutStubs.m

@@ -270,18 +270,38 @@ NSString *GWResultCountText(NSUInteger count)
   return count == 1 ? @"1 item" : [NSString stringWithFormat:@"%lu items", (unsigned long)count];
 }
 
+/* The formatter of a short time (time YES) or a short date.  Making one
+ * costs far more than formatting with it, and a list writes a date for
+ * every row, so each thread keeps a pair, made again when the locale or
+ * the time zone they were made for changed. */
+static NSDateFormatter *ShortFormatter(BOOL time)
+{
+  NSMutableDictionary *store = [[NSThread currentThread] threadDictionary];
+  NSString *made = [NSString stringWithFormat:@"%@ %@", [[NSLocale currentLocale] localeIdentifier],
+                                              [[NSTimeZone defaultTimeZone] name]];
+  NSArray *pair = [store objectForKey:@"GWDateTextFormatters"];
+  if (pair == nil || ![[pair objectAtIndex:0] isEqual:made]) {
+    NSDateFormatter *times = [[NSDateFormatter alloc] init];
+    [times setDateStyle:NSDateFormatterNoStyle];
+    [times setTimeStyle:NSDateFormatterShortStyle];
+    NSDateFormatter *days = [[NSDateFormatter alloc] init];
+    [days setDateStyle:NSDateFormatterShortStyle];
+    [days setTimeStyle:NSDateFormatterNoStyle];
+    pair = @[ made, times, days ];
+    [store setObject:pair forKey:@"GWDateTextFormatters"];
+  }
+  return [pair objectAtIndex:time ? 1 : 2];
+}
+
 /* The date as GWDateText writes it, with or without its time. */
 static NSString *DateTextWithTime(NSDate *date, BOOL relative, BOOL withTime)
 {
   if (date == nil) {
     return @"--";
   }
-  NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
-  [formatter setDateStyle:NSDateFormatterNoStyle];
-  [formatter setTimeStyle:NSDateFormatterShortStyle];
   /* Newer locale data puts a narrow space before AM and PM; the list
    * shows a plain one (S-VIEW-118). */
-  NSString *time = [[formatter stringFromDate:date]
+  NSString *time = [[ShortFormatter(YES) stringFromDate:date]
       stringByReplacingOccurrencesOfString:[NSString stringWithFormat:@"%C", (unichar)0x202F]
                                 withString:@" "];
   if (relative) {
@@ -303,9 +323,7 @@ static NSString *DateTextWithTime(NSDate *date, BOOL relative, BOOL withTime)
   }
   /* The date and the time joined by a space, never the formatter's comma,
    * as the old app's list shows them (S-VIEW-118). */
-  [formatter setDateStyle:NSDateFormatterShortStyle];
-  [formatter setTimeStyle:NSDateFormatterNoStyle];
-  NSString *day = [formatter stringFromDate:date];
+  NSString *day = [ShortFormatter(NO) stringFromDate:date];
   return withTime ? [NSString stringWithFormat:@"%@ %@", day, time] : day;
 }
 

@@ -425,6 +425,19 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
   return [[self alloc] initWithPath:path stat:&st];
 }
 
++ (NSString *)commentForPath:(NSString *)path
+{
+  struct stat st;
+  if (path == nil || lstat([path fileSystemRepresentation], &st) != 0) {
+    return nil;
+  }
+  /* A link's comment is none, as -readUserMetadata has it. */
+  if (S_ISLNK(st.st_mode)) {
+    return @"";
+  }
+  return [[GSFileMetadata metadataForFileAtPath:path] finderComment] ?: @"";
+}
+
 - (instancetype)initWithPath:(NSString *)path stat:(const struct stat *)st
 {
   self = [super init];

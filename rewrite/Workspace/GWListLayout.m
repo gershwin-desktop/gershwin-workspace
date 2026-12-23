@@ -166,9 +166,14 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   NSMutableSet *_expanded;           /* paths of expanded folders */
   NSMutableDictionary *_childModels; /* path -> GWFolderModel, observed */
   NSArray *_shownColumns;            /* of names */
-  NSMutableDictionary *_comments;    /* path -> comment, read when first shown */
+  /* path -> @[item, comment], read when first shown.  An entry holds for
+   * that item only: a change to the file makes the model publish a new
+   * item, so a reload keeps what is known of the rows that did not change. */
+  NSMutableDictionary *_comments;
   NSMutableDictionary *_versions;    /* path -> version text, read when first shown */
   CGFloat _sizeRoom;                 /* width of the longest size text with its insets */
+  NSMutableDictionary *_nameWidths;  /* display name -> its width in _nameWidthsFont */
+  NSFont *_nameWidthsFont;
   GWListHeaderView *_header;
   GWListCornerView *_corner;
   NSRect _band;
@@ -485,16 +490,17 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
     return LabelName(item.label);
   }
   if ([column isEqualToString:@"comments"] || [column isEqualToString:@"description"]) {
-    NSString *comment = [_comments objectForKey:item.path];
+    NSArray *known = [_comments objectForKey:item.path];
+    NSString *comment = [known firstObject] == item ? [known lastObject] : nil;
     if (comment == nil) {
       NSString *path = item.path;
       comment = CellTextFromFile(path, ^NSString * {
-        return [GWItemInfo infoForPath:path].comment ?: @"";
+        return [GWItemInfo commentForPath:path] ?: @"";
       });
       if (comment == nil) {
         return @"--";
       }
-      [_comments setObject:comment forKey:item.path];
+      [_comments setObject:@[ item, comment ] forKey:item.path];
     }
     /* Comments shows "--" when empty (S-VIEW-115), Description nothing. */
     return [comment length] > 0 || [column isEqualToString:@"description"] ? comment : @"--";
@@ -681,10 +687,9 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
  * sizes change, not at every draw. */
 - (void)measureSizeRoom
 {
-  NSDictionary *attributes = @{NSFontAttributeName : [NSFont systemFontOfSize:_textSize]};
   CGFloat longest = 0;
   for (GWItem *item in _rows) {
-    longest = MAX(longest, [[self textOf:@"size" item:item] sizeWithAttributes:attributes].width);
+    longest = MAX(longest, [self widthOfText:[self textOf:@"size" item:item]]);
   }
   _sizeRoom = ceil(longest) + TextInset + SizeRightInset;
 }
@@ -753,7 +758,14 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
   }];
   _rowIndex = index;
   [self measureSizeRoom];
-  [_comments removeAllObjects];
+  NSMutableDictionary *comments = [NSMutableDictionary dictionary];
+  for (GWItem *item in rows) {
+    NSArray *known = [_comments objectForKey:item.path];
+    if ([known firstObject] == item) {
+      [comments setObject:known forKey:item.path];
+    }
+  }
+  _comments = comments;
   [_versions removeAllObjects];
   if (_collection != nil && _collection.layout == self) {
     _collection.shownItems = [rows count] > [_collection.items count] ? rows : nil;
@@ -797,14 +809,30 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
     return icon;
   }
   if (part == GWItemPartLabel) {
-    CGFloat textWidth =
-        [item.displayName
-            sizeWithAttributes:@{ NSFontAttributeName : [NSFont systemFontOfSize:_textSize] }]
-            .width;
+    CGFloat textWidth = [self widthOfText:item.displayName];
     CGFloat x = NSMaxX(icon) + NameTextGap - 2;
     return NSMakeRect(x, y, MIN(ceil(textWidth) + 4, nameWidth - x), [self rowHeight]);
   }
   return whole;
+}
+
+/* The width of a text in a row (a name, a size); measured once per text
+ * and font, as every row's is asked for when the rows are laid out or
+ * described.  A folder of very many names starts the store again rather
+ * than keep them all. */
+- (CGFloat)widthOfText:(NSString *)name
+{
+  NSFont *font = [NSFont systemFontOfSize:_textSize];
+  if (_nameWidths == nil || ![font isEqual:_nameWidthsFont] || [_nameWidths count] > 20000) {
+    _nameWidths = [NSMutableDictionary dictionary];
+    _nameWidthsFont = font;
+  }
+  NSNumber *width = [_nameWidths objectForKey:name];
+  if (width == nil) {
+    width = @([name sizeWithAttributes:@{ NSFontAttributeName : font }].width);
+    [_nameWidths setObject:width forKey:name];
+  }
+  return [width doubleValue];
 }
 
 - (CGFloat)iconXOfRow:(NSUInteger)row
@@ -899,7 +927,11 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
     [(NSColor *)[stripes objectAtIndex:(NSUInteger)row % [stripes count]] set];
     NSRectFill(NSMakeRect(NSMinX(dirty), row * rowHeight, NSWidth(dirty), rowHeight));
   }
-  for (GWItem *item in _rows) {
+  /* Rows are all one height, so only those the dirty rect reaches are
+   * looked at, not all of a big folder. */
+  NSInteger last = MIN((NSInteger)[_rows count] - 1, (NSInteger)floor(NSMaxY(dirty) / rowHeight));
+  for (NSInteger row = MAX(0, first); row <= last; row++) {
+    GWItem *item = [_rows objectAtIndex:(NSUInteger)row];
     NSRect whole = [self rectOfPart:GWItemPartWhole forItem:item];
     if (!NSIntersectsRect(whole, dirty)) {
       continue;

@@ -22,6 +22,11 @@ static const CGFloat DragThreshold = 3;
   /* Per column: path, items (nil for a preview), the previewed item. */
   NSMutableArray *_paths;
   NSMutableArray *_listings;
+  /* Per column the row of each item by path (NSNull for a preview), and
+   * the collection's column's by identity too, so finding one row does not
+   * walk a column. */
+  NSMutableArray *_rowsByPath;
+  NSDictionary *_currentRowsByIdentity;
   /* The models of the columns other than the window's own folder, which
    * the window observes: observed, so a file that comes or goes there
    * shows as it does in the window's folder.  path -> GWFolderModel */
@@ -62,6 +67,7 @@ static const CGFloat DragThreshold = 3;
     _sortKey = GWSortByName;
     _paths = [NSMutableArray array];
     _listings = [NSMutableArray array];
+    _rowsByPath = [NSMutableArray array];
     _columnModels = [NSMutableDictionary dictionary];
     _offsets = [NSMutableArray array];
     _marks = [NSMutableArray array];
@@ -225,6 +231,7 @@ static const CGFloat DragThreshold = 3;
       [_paths removeLastObject];
     }
   }
+  [self indexRows];
   [self keepColumnModelsOf:_paths];
   [self placePreviewView];
   /* The view is as tall as the room; the columns scroll inside it. */
@@ -242,6 +249,42 @@ static const CGFloat DragThreshold = 3;
   NSRect last =
       NSMakeRect(([_paths count] - 1) * _columnWidth, NSMinY([self visibleRect]), _columnWidth, 1);
   [self scrollRectToVisible:last];
+}
+
+- (void)indexRows
+{
+  [_rowsByPath removeAllObjects];
+  _currentRowsByIdentity = nil;
+  for (NSUInteger c = 0; c < [_listings count]; c++) {
+    id listing = [_listings objectAtIndex:c];
+    if (![listing isKindOfClass:[NSArray class]]) {
+      [_rowsByPath addObject:[NSNull null]];
+      continue;
+    }
+    NSMutableDictionary *byPath = [NSMutableDictionary dictionaryWithCapacity:[listing count]];
+    NSMutableDictionary *byIdentity = [NSMutableDictionary dictionaryWithCapacity:[listing count]];
+    [listing enumerateObjectsUsingBlock:^(GWItem *item, NSUInteger row, BOOL *stop) {
+      /* The first of equal keys, as a search from the top finds it. */
+      if ([byPath objectForKey:item.path] == nil) {
+        [byPath setObject:@(row) forKey:item.path];
+      }
+      if ([byIdentity objectForKey:item.identity] == nil) {
+        [byIdentity setObject:@(row) forKey:item.identity];
+      }
+    }];
+    [_rowsByPath addObject:byPath];
+    if (c == _current) {
+      _currentRowsByIdentity = byIdentity;
+    }
+  }
+}
+
+/* The row of the item with path in column, or NSNotFound. */
+- (NSUInteger)rowOfPath:(NSString *)path inColumn:(NSUInteger)column
+{
+  id rows = column < [_rowsByPath count] ? [_rowsByPath objectAtIndex:column] : nil;
+  NSNumber *row = [rows isKindOfClass:[NSDictionary class]] ? [rows objectForKey:path] : nil;
+  return row != nil ? [row unsignedIntegerValue] : NSNotFound;
 }
 
 /* The row a column highlights: the selection in the collection's column,
@@ -490,13 +533,11 @@ static const CGFloat DragThreshold = 3;
 {
   /* The collection's column first, then any other by path. */
   NSUInteger column = _current;
-  NSUInteger row = [[[self displayedItems] valueForKey:@"identity"] indexOfObject:item.identity];
+  NSNumber *own = [_currentRowsByIdentity objectForKey:item.identity];
+  NSUInteger row = own != nil ? [own unsignedIntegerValue] : NSNotFound;
   for (NSUInteger c = 0; row == NSNotFound && c < [_listings count]; c++) {
-    id listing = [_listings objectAtIndex:c];
-    if ([listing isKindOfClass:[NSArray class]]) {
-      row = [[listing valueForKey:@"path"] indexOfObject:item.path];
-      column = c;
-    }
+    row = [self rowOfPath:item.path inColumn:c];
+    column = c;
   }
   if (row == NSNotFound) {
     return NSZeroRect;
@@ -601,9 +642,15 @@ static const CGFloat DragThreshold = 3;
     }
     /* Earlier columns highlight the folder the next column shows. */
     NSString *next = c + 1 < [_paths count] ? [_paths objectAtIndex:c + 1] : nil;
-    NSUInteger row = 0;
-    for (GWItem *item in listing) {
-      NSRect r = [self rectOfRow:row++ column:c];
+    /* Rows are all one height, so only those the dirty rect reaches are
+     * looked at, not all of a big folder. */
+    CGFloat rowHeight = [self rowHeight], offset = [self offsetOfColumn:c];
+    NSInteger first = MAX(0, (NSInteger)floor((NSMinY(dirty) + offset) / rowHeight));
+    NSInteger last =
+        MIN((NSInteger)[listing count] - 1, (NSInteger)floor((NSMaxY(dirty) + offset) / rowHeight));
+    for (NSInteger row = first; row <= last; row++) {
+      GWItem *item = [listing objectAtIndex:(NSUInteger)row];
+      NSRect r = [self rectOfRow:(NSUInteger)row column:c];
       if (!NSIntersectsRect(r, dirty)) {
         continue;
       }

@@ -69,6 +69,11 @@ NSString *GWBundleVersionAtPath(NSString *path);
 /* nil when the item does not exist or cannot be examined. */
 + (instancetype)infoForPath:(NSString *)path;
 
+/* The comment of the item at path, as -comment gives it, read without the
+ * rest of the information: a list writes it in every row.  nil when there
+ * is no such item. */
++ (NSString *)commentForPath:(NSString *)path;
+
 @property (nonatomic, readonly, copy) NSString *path;
 @property (nonatomic, readonly, copy) NSString *name;
 /* As the item is shown: a disk by its label, the root as "System Disk". */
