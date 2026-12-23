@@ -172,6 +172,10 @@ columnTypeByColumnId(void)
 @interface FSNListViewDataSource (RowsPrivate)
 - (FSNListViewNodeRep *)newRepForSubnode:(FSNode *)anode;
 - (NSArray *)repsForSubnodes:(NSArray *)nodes;
+- (FSNListViewNodeRep *)insertRepForSubnode:(FSNode *)anode;
+- (void)insertRepsForSubnodes:(NSArray *)subnodes;
+- (void)removeRepsOfSubnodePaths:(NSArray *)paths;
+- (NSArray *)subnodesNamed:(NSArray *)names onlyExisting:(BOOL)onlyExisting;
 @end
 
 @interface FSNListViewDataSource (ExpansionPrivate)
@@ -3040,7 +3044,6 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
   NSString *operation = [info objectForKey: @"operation"];
   NSString *ndpath = [node path];
   NSArray *removed, *arrived;
-  NSUInteger i;
 
   [self stopRepNameEditing];
 
@@ -3050,26 +3053,8 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
       return;
     }
 
-  for (i = 0; i < [removed count]; i++)
-    {
-      [self removeRepOfSubnode: [FSNode nodeWithRelativePath: [removed objectAtIndex: i]
-                                                       parent: node]];
-    }
-
-  for (i = 0; i < [arrived count]; i++)
-    {
-      FSNode *subnode = [FSNode nodeWithRelativePath: [arrived objectAtIndex: i] parent: node];
-      FSNListViewNodeRep *rep = [self repOfSubnode: subnode];
-
-      if (rep)
-	{
-	  [rep setNode: subnode];
-	}
-      else
-	{
-	  [self addRepForSubnode: subnode];
-	}
-    }
+  [self removeRepsOfSubnodePaths:[ndpath stringsByAppendingPaths:removed]];
+  [self insertRepsForSubnodes:[self subnodesNamed:arrived onlyExisting:NO]];
 
   [self checkLockedReps];
 
@@ -3110,61 +3095,33 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (void)watchedPathChanged:(NSDictionary *)info
 {
-  NSString *event = [info objectForKey: @"event"];
-  NSArray *files = [info objectForKey: @"files"];
-  NSString *ndpath = [node path];
+  NSString *event = [info objectForKey:@"event"];
+  NSArray *files = [info objectForKey:@"files"];
   /* Taken before rows go: the table's selected rows are counted in the
    * rows as they were. */
   NSArray *selected = [self selectedReps];
   BOOL needsreload = NO;
-  int i;
 
-  if ([event isEqual: @"GWFileDeletedInWatchedDirectory"])
-    {
-      for (i = 0; i < [files count]; i++)
-	{
-	  NSString *fname = [files objectAtIndex: i];
-	  NSString *fpath = [ndpath stringByAppendingPathComponent: fname];
-	  [self removeRepOfSubnodePath: fpath];
-	}
-      needsreload = YES;
-
-    }
-  else if ([event isEqual: @"GWFileCreatedInWatchedDirectory"])
-    {
-      for (i = 0; i < [files count]; i++)
-	{
-	  NSString *fname = [files objectAtIndex: i];
-	  FSNode *subnode = [FSNode nodeWithRelativePath: fname parent: node];
-
-	  if (subnode && [subnode isValid])
-	    {
-	      FSNListViewNodeRep *rep = [self repOfSubnode: subnode];
-
-	      if (rep)
-		{
-		  [rep setNode: subnode];
-		}
-	      else
-		{
-		  [self addRepForSubnode: subnode];
-		}
-	    }
-	}
-
-      needsreload = YES;
-    }
+  /* All the files of the change go at once, and the rows are laid out
+   * once, by the sort below. */
+  if ([event isEqual:@"GWFileDeletedInWatchedDirectory"]) {
+    [self removeRepsOfSubnodePaths:[[node path] stringsByAppendingPaths:files]];
+    needsreload = YES;
+  }
+  else if ([event isEqual:@"GWFileCreatedInWatchedDirectory"]) {
+    [self insertRepsForSubnodes:[self subnodesNamed:files onlyExisting:YES]];
+    needsreload = YES;
+  }
 
   [self sortNodeReps];
-  if (needsreload)
-    {
-      /* What comes and goes beside the selection, a folder's settings
-       * written when its view changes too, leaves it as it is. */
-      [listView deselectAll: self];
-      [listView reloadData];
-      [self selectReps: selected];
-    }
-  [listView setNeedsDisplay: YES];
+  if (needsreload) {
+    /* What comes and goes beside the selection, a folder's settings
+     * written when its view changes too, leaves it as it is. */
+    [listView deselectAll:self];
+    [listView reloadData];
+    [self selectReps:selected];
+  }
+  [listView setNeedsDisplay:YES];
   [self selectionDidChange];
 }
 
@@ -3292,6 +3249,17 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (id)addRepForSubnode:(FSNode *)anode
 {
+  FSNListViewNodeRep *rep = [self insertRepForSubnode:anode];
+
+  if (rep != nil) {
+    [self syncRows];
+  }
+  return rep;
+}
+
+/* -addRepForSubnode: without laying the rows out, for many at once. */
+- (FSNListViewNodeRep *)insertRepForSubnode:(FSNode *)anode
+{
   NSString *parentKey = [anode parentPath];
   FSNListViewNodeRep *rep;
 
@@ -3307,10 +3275,63 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
       return nil;
     }
   [rowModel addChild: rep toKey: parentKey];
-  RELEASE (rep);
-  [self syncRows];
+  RELEASE(rep);
 
   return rep;
+}
+
+/* Files that came into a shown folder get rows, and the rows are laid out
+ * once by the sort that follows: laying them out for every file took
+ * seconds for a few thousand files.  A file that has a row already gets
+ * its node anew. */
+- (void)insertRepsForSubnodes:(NSArray *)subnodes
+{
+  NSMutableArray *existing = [NSMutableArray array];
+  NSUInteger i;
+
+  /* Looked up before anything is added, while the row index is current. */
+  for (i = 0; i < [subnodes count]; i++) {
+    id rep = [self repOfSubnode:[subnodes objectAtIndex:i]];
+
+    [existing addObject:(rep != nil) ? rep : (id)[NSNull null]];
+  }
+  for (i = 0; i < [subnodes count]; i++) {
+    FSNode *subnode = [subnodes objectAtIndex:i];
+    id rep = [existing objectAtIndex:i];
+
+    if (rep != [NSNull null]) {
+      [rep setNode:subnode];
+    }
+    else {
+      [self insertRepForSubnode:subnode];
+    }
+  }
+}
+
+/* The nodes of the shown folder's files of these names; with onlyExisting,
+ * of those that are still there. */
+- (NSArray *)subnodesNamed:(NSArray *)names onlyExisting:(BOOL)onlyExisting
+{
+  NSMutableArray *subnodes = [NSMutableArray arrayWithCapacity:[names count]];
+
+  for (NSString *name in names) {
+    FSNode *subnode = [FSNode nodeWithRelativePath:name parent:node];
+
+    if (subnode != nil && (onlyExisting == NO || [subnode isValid])) {
+      [subnodes addObject:subnode];
+    }
+  }
+  return subnodes;
+}
+
+/* Files gone from a shown folder lose their rows, with one pass over each
+ * folder's items and one layout of the rows. */
+- (void)removeRepsOfSubnodePaths:(NSArray *)paths
+{
+  if ([[rowModel removeItemsWithKeys:paths] count] > 0) {
+    [self syncRows];
+    [self watchExpandedFolders];
+  }
 }
 
 - (void)removeRepOfSubnode:(FSNode *)anode
