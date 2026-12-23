@@ -25,6 +25,13 @@ t_SMBHostCacheExpiry_OBJC_FILES += ../../Workspace/Network/SMBDiscovery.m \
                                    ../../Workspace/Network/NetworkServiceManager.m \
                                    ../../Workspace/Network/NetworkServiceItem.m
 
+# The worker saves the host cache through the main thread.
+t_SMBCacheSavedOnMainThread_OBJC_FILES += ../../Workspace/Network/SMBDiscovery.m \
+                                          ../../Workspace/Network/WSDiscoveryProbe.m \
+                                          ../../Workspace/Network/NBNSProbe.m \
+                                          ../../Workspace/Network/NetworkServiceManager.m \
+                                          ../../Workspace/Network/NetworkServiceItem.m
+
 # A mount made on a worker is recorded on the main thread.
 t_NetworkMountOnMainThread_OBJC_FILES += ../../Workspace/Network/NetworkVolumeManager.m \
                                          ../../Workspace/FileViewer/GWVolumeID.m \

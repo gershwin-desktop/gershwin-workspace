@@ -121,15 +121,28 @@ static const NSTimeInterval SMBVerifyTimeout = 0.8;
   }
 }
 
+- (void)storeCacheSnapshot:(NSDictionary *)snapshot
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  [defaults setObject:snapshot forKey:SMBHostCacheKey];
+  [defaults synchronize];
+}
+
 - (void)saveCache
 {
   NSDictionary *snapshot;
   @synchronized(hostCache) {
     snapshot = [[hostCache copy] autorelease];
   }
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  [defaults setObject:snapshot forKey:SMBHostCacheKey];
-  [defaults synchronize];
+  /* The worker saves the cache after each round.  Synchronizing reads what
+     other processes wrote to the defaults and posts
+     NSUserDefaultsDidChangeNotification on the calling thread, and its
+     observers lay out the Dock and the desktop, which only the main thread
+     may do: a Dock position written meanwhile moved the Dock window from
+     this thread while the main thread drew it. */
+  [self performSelectorOnMainThread:@selector(storeCacheSnapshot:)
+                         withObject:snapshot
+                      waitUntilDone:NO];
 }
 
 - (void)publishHostNamed:(NSString *)name record:(NSDictionary *)record
