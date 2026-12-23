@@ -46,6 +46,11 @@ New tests go in `Tests/Contract/<Area>/` with a `GNUmakefile.preamble`
 copied from `Smoke/` and an empty `TestInfo` marker.  Never edit the
 generated `GNUmakefile`.
 
+A suite that needs the application started differently names the extra
+arguments in a file `AppArguments` in its directory; `run-contract.sh`
+passes them on.  `Scale/` starts it with `-GSScaleFactor 1.5`, since a
+scale factor holds from the start.
+
 ## The hanging mount test
 
 `Viewers/t_HangingMount.m` checks that the application stays responsive

@@ -1,0 +1,10 @@
+GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
+
+# gnustep-tests includes only ../GNUmakefile.super; this suite sits one
+# level deeper, so the fail-fast handler is pulled in from here.
+-include ../../GNUmakefile.super
+
+# The client, the protocol header and the Shell suite's helpers sit one
+# directory up.
+ADDITIONAL_INCLUDE_DIRS += -I.. -I../Shell
+t_ScaledShell_OBJC_FILES += ../WTPClient.m

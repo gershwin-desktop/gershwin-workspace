@@ -29,6 +29,10 @@
 #                   the suites drive menus, key windows and modal panels,
 #                   so they do not run without one
 #
+# A suite whose directory holds a file AppArguments has the application
+# started with those arguments as well (Contract/Scale: -GSScaleFactor 1.5),
+# for what holds only from the start, as a scale factor does.
+#
 # The suites create, rename and trash files in the home directory, and
 # GNUstep takes that directory from the password database, not from $HOME.
 # So the script runs only as a scratch account whose home holds the marker
@@ -286,14 +290,17 @@ for suite in $suites; do
   stop_wm
   fresh_home
   start_wm "$suite"
+  # Words only: the file holds options such as -GSScaleFactor 1.5.
+  appargs=""
+  [ -f "$work/Tests/$suite/AppArguments" ] && appargs=$(cat "$work/Tests/$suite/AppArguments")
   if [ -n "${CONTRACT_GDB:-}" ]; then
     # A crash in CI leaves no core to look at afterwards, so the stacks are
     # taken while the process is still there.
     gdb -q -batch -ex 'set debuginfod enabled off' -ex 'handle all nostop noprint pass' \
       -ex 'handle SIGSEGV SIGBUS SIGABRT SIGILL SIGFPE stop print' -ex run -ex 'thread apply all bt 25' \
-      --args "$ws" -d >"$logs/$name-app.log" 2>&1 </dev/null &
+      --args "$ws" -d $appargs >"$logs/$name-app.log" 2>&1 </dev/null &
   else
-    "$ws" -d >"$logs/$name-app.log" 2>&1 &
+    "$ws" -d $appargs >"$logs/$name-app.log" 2>&1 &
   fi
   wspid=$!
   if ! wait_for 60 have_desktop; then
