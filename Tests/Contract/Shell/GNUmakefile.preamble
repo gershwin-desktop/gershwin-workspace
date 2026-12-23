@@ -50,3 +50,9 @@ t_ProgramBit_OBJC_FILES += ../WTPClient.m
 # NSWorkspace.
 t_OpenQueue_OBJC_FILES += ../WTPClient.m
 t_OpenQueue_TOOL_LIBS += -lgnustep-gui
+
+t_LiveChanges_OBJC_FILES += ../WTPClient.m
+t_LiveVolumes_OBJC_FILES += ../WTPClient.m
+# The live change tests judge what is drawn by grabbing the screen.
+t_LiveChanges_TOOL_LIBS += -lX11
+t_LiveVolumes_TOOL_LIBS += -lX11
