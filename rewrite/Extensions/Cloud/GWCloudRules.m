@@ -47,13 +47,18 @@ BOOL GWCloudDaemonLaunch(NSDictionary *settings, NSArray **arguments, NSDictiona
                          ? [NSString stringWithFormat:@"[::1]:%ld", (long)port]
                          : [NSString stringWithFormat:@"%@:%ld", host, (long)port];
   if (arguments != NULL) {
-    *arguments = @[ @"rcd", @"--rc-addr", listen ];
+    *arguments = @[ @"rcd", @"--rc-addr", listen, @"--log-file", GWCloudDaemonLog() ];
   }
   /* rclone reads every option also from RCLONE_ and the option's name. */
   if (environment != NULL) {
     *environment = @{ @"RCLONE_RC_USER" : user, @"RCLONE_RC_PASS" : password };
   }
   return YES;
+}
+
+NSString *GWCloudDaemonLog(void)
+{
+  return [NSHomeDirectory() stringByAppendingPathComponent:@".cache/rclone/gershwin-rcd.log"];
 }
 
 NSString *GWCloudWatchedFolder(NSString *settingsPath)

@@ -288,8 +288,12 @@ the system's Sharing preferences sets up; the extension is its client.
   every user of the computer could read them.  The port is the address's,
   else rclone's default 5572.  It is started only for an address on this
   computer (127.0.0.1, localhost, ::1), only with a user, at most once in
-  30 seconds, and only when rclone is found on the search path.  Cards:
-  none.  Test: white-box `rewrite/Tests/Extensions/t_Cloud.m`.
+  30 seconds, and only when rclone is found on the search path.  It writes
+  its log to `~/.cache/rclone/gershwin-rcd.log` (`--log-file`, the folder
+  made first, as rclone does not make it), the log the system's Sharing
+  preferences give theirs and point the user to when it does not start.
+  Cards: none.  Test: Shell/t_CloudSharing.m (the first menu after a login
+  starts it, with that log); white-box `rewrite/Tests/Extensions/t_Cloud.m`.
 - **S-EXT-205** Open mounts the storage, unless it is mounted, on
   `~/Cloud/<storage name>` (made when missing) and opens that folder.
   Copy to mounts it the same way and copies the selection into it with

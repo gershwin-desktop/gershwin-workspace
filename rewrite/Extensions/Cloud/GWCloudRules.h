@@ -23,6 +23,11 @@ NSString *GWCloudFindExecutable(NSString *name, NSString *searchPath);
  * this computer (S-EXT-204). */
 BOOL GWCloudDaemonLaunch(NSDictionary *settings, NSArray **arguments, NSDictionary **environment);
 
+/* The daemon's log, ~/.cache/rclone/gershwin-rcd.log: the Sharing
+ * preferences start theirs with it and point the user there when it does
+ * not start.  rclone does not make its folder (S-EXT-204). */
+NSString *GWCloudDaemonLog(void);
+
 /* The folder whose changes tell that the settings file at settingsPath
  * appeared or went: the file's folder, or while that is missing its
  * nearest existing ancestor, so the watch can move down as the folders

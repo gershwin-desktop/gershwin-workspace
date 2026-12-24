@@ -47,8 +47,12 @@ int main(void)
   NSArray *arguments = nil;
   NSDictionary *environment = nil;
   PASS(GWCloudDaemonLaunch(stored, &arguments, &environment), "the daemon can be started");
-  PASS_EQUAL(arguments, (@[ @"rcd", @"--rc-addr", @"127.0.0.1:5573" ]),
+  NSString *log =
+      [NSHomeDirectory() stringByAppendingPathComponent:@".cache/rclone/gershwin-rcd.log"];
+  PASS_EQUAL(arguments, (@[ @"rcd", @"--rc-addr", @"127.0.0.1:5573", @"--log-file", log ]),
              "rclone serves remote control at the stored address");
+  PASS_EQUAL(GWCloudDaemonLog(), log,
+             "S-EXT-204 it writes its log where the Sharing preferences say to look");
   PASS([[environment objectForKey:@"RCLONE_RC_USER"] isEqualToString:@"gershwin"] &&
            [[environment objectForKey:@"RCLONE_RC_PASS"] isEqualToString:@"s3cret"],
        "user and password go in the environment");
@@ -56,7 +60,7 @@ int main(void)
        "the password is never on the command line");
   PASS(GWCloudDaemonLaunch(@{ @"URL" : @"http://localhost/", @"User" : @"u", @"Password" : @"p" },
                            &arguments, &environment) &&
-           [[arguments lastObject] isEqualToString:@"localhost:5572"],
+           [[arguments objectAtIndex:2] isEqualToString:@"localhost:5572"],
        "without a port, rclone's default port");
   PASS(!GWCloudDaemonLaunch(
            @{ @"URL" : @"http://192.0.2.7:5572/", @"User" : @"u", @"Password" : @"p" }, &arguments,

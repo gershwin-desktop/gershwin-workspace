@@ -467,6 +467,11 @@ static void SettingsFolderChanged(ConstFSEventStreamRef stream, void *info, size
     return;
   }
   _lastDaemonStart = [NSDate date];
+  [[NSFileManager defaultManager]
+            createDirectoryAtPath:[GWCloudDaemonLog() stringByDeletingLastPathComponent]
+      withIntermediateDirectories:YES
+                       attributes:nil
+                            error:NULL];
   NSMutableDictionary *environment =
       [NSMutableDictionary dictionaryWithDictionary:[[NSProcessInfo processInfo] environment]];
   [environment addEntriesFromDictionary:additions];
