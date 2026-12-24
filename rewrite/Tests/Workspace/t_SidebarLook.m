@@ -44,6 +44,29 @@ void GWSidebarRemoveSavedSearch(NSString *path) {}
 
 NSString *const GWSidebarSearchesDidChangeNotification = @"GWSidebarSearchesDidChange";
 
+/* Stands in for the extension manager, which the path bar finds by name:
+ * it notes where it is asked to draw badges. */
+@interface GWExtensionsManager : NSObject
+@end
+
+static NSMutableArray *badgeCalls;
+
+@implementation GWExtensionsManager
++ (id)sharedManager
+{
+  static GWExtensionsManager *shared;
+  if (shared == nil) {
+    shared = [[GWExtensionsManager alloc] init];
+  }
+  return shared;
+}
+- (void)drawBadgesForPath:(NSString *)path inIconRect:(NSRect)icon flipped:(BOOL)flipped
+{
+  [badgeCalls addObject:[NSString stringWithFormat:@"%@ %@ %d", path, NSStringFromRect(icon),
+                                                   (int)flipped]];
+}
+@end
+
 static NSDictionary *Section(NSArray *sections, NSString *title)
 {
   for (NSDictionary *section in sections) {
@@ -136,6 +159,7 @@ int main(void)
        "S-VIEW-345 an entry's name starts 40 points in");
 
   GWPathBar *bar = [[[GWPathBar alloc] initWithFrame:NSMakeRect(0, 0, 400, 30)] autorelease];
+  badgeCalls = [NSMutableArray array];
   [bar setPath:@"/tmp" selectedItem:nil];
   NSArray *components = [bar componentDescriptions];
   PASS([components count] == 2 &&
@@ -145,6 +169,22 @@ int main(void)
   rep = Capture(bar);
   PASS(fabs(Gray(rep, 300, 0) - 0.66) < 0.03 && fabs(Gray(rep, 300, 29) - 0.855) < 0.03,
        "S-VIEW-346 the bar has its top and bottom lines");
+  /* S-EXT-029: as in the old bar, a folder's icon wears its extension
+   * emblem, so a working tree's folder is marked here too. */
+  NSLog(@"badge calls %@", badgeCalls);
+  NSString *tmpIcon = [NSString
+      stringWithFormat:@"/tmp %@ 1",
+                       NSStringFromRect(NSMakeRect(
+                           NSMinX([[[components objectAtIndex:1] objectForKey:@"frame"] rectValue]),
+                           4, 20, 20))];
+  PASS([badgeCalls containsObject:tmpIcon] && [[NSSet setWithArray:badgeCalls] count] == 2,
+       "S-EXT-029 each component's icon is offered to the extensions' badges");
+  [badgeCalls removeAllObjects];
+  [bar display];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:@"GWExtensionBadgesDidChangeNotification"
+                    object:nil];
+  PASS([bar needsDisplay], "S-EXT-027 and drawn again when an extension's badges changed");
   /* The separator triangle: centred two points above the middle. */
   CGFloat separator = NSMaxX([[[components objectAtIndex:0] objectForKey:@"frame"] rectValue]) + 5;
   PASS(Darkest(rep, NSMakeRect(separator, 10, 5, 7)) < 0.5 &&

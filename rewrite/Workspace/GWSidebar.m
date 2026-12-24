@@ -4,6 +4,7 @@
  */
 
 #import "GWSidebar.h"
+#import "GWExtensionsManager.h"
 #import "GWLayoutHost.h"
 #import "GWPlaceCounterpart.h"
 #import "GWSavedSearchCommands.h"
@@ -507,6 +508,34 @@ GWVolume *GWUserVolumeOfPath(NSString *path, NSArray *volumes)
   GWItem *_selected;
 }
 
+/* The extension manager is looked up by name, and its notice by its
+ * name's text, so the sidebar, which several tests build alone, does not
+ * pull the extensions into their link; its header only declares them. */
+static NSString *const ExtensionBadgesNotice = @"GWExtensionBadgesDidChangeNotification";
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+  self = [super initWithFrame:frame];
+  if (self != nil) {
+    /* A folder's emblem comes once its extension has looked (S-EXT-027). */
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(extensionBadgesDidChange:)
+                                                 name:ExtensionBadgesNotice
+                                               object:nil];
+  }
+  return self;
+}
+
+- (void)dealloc
+{
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)extensionBadgesDidChange:(NSNotification *)note
+{
+  [self setNeedsDisplay:YES];
+}
+
 - (BOOL)isFlipped
 {
   return YES;
@@ -612,9 +641,15 @@ GWVolume *GWUserVolumeOfPath(NSString *path, NSArray *volumes)
   CGFloat middle = floor(NSHeight([self bounds]) / 2) - 2;
   for (NSDictionary *component in _components) {
     NSRect frame = [[component objectForKey:@"frame"] rectValue];
-    GWDrawImageUpright(
-        [component objectForKey:@"image"],
-        NSMakeRect(NSMinX(frame), middle - PathIconSize / 2 + 1, PathIconSize, PathIconSize), 1.0);
+    NSRect icon =
+        NSMakeRect(NSMinX(frame), middle - PathIconSize / 2 + 1, PathIconSize, PathIconSize);
+    GWDrawImageUpright([component objectForKey:@"image"], icon, 1.0);
+    /* A working tree's folder wears its emblem here too, as in the old
+     * bar (S-EXT-029). */
+    [(GWExtensionsManager *)[NSClassFromString(@"GWExtensionsManager") sharedManager]
+        drawBadgesForPath:[component objectForKey:@"path"]
+               inIconRect:icon
+                  flipped:YES];
     NSString *title = [component objectForKey:@"title"];
     NSSize size = [title sizeWithAttributes:attributes];
     [title drawAtPoint:NSMakePoint(NSMinX(frame) + PathIconSize + PathIconGap,

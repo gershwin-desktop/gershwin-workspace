@@ -122,13 +122,15 @@ it finds the bundles, starts each once, and hands them the selection.
   7, 12 and "99+"), the number at six tenths of the pill's height, "99+"
   above 99.  Icons smaller than 48 points show no count, so the list's
   and column view's icons show none.  Badges are drawn in the
-  icon, list and column views and on the desktop, all through
+  icon, list and column views, on the desktop and on the icons of the
+  path bar (as the old bar shows a working tree's emblem), all through
   `-drawBadgesForPath:inIconRect:flipped:` of the extension manager, over the
   icon's own rectangle (the list's 16-point icon gets the 10-point picture minimum).  Cards:
   none.  Test: unit `rewrite/Tests/Workspace/t_ExtensionBadges.m` (the sizes and
   places in a bitmap) and `rewrite/Tests/Workspace/t_ListColumnLayout.m` (the list and
   column views ask for each row's badges, and are drawn again when an extension
-  says they changed, S-EXT-027).  Contract: Shell/t_GitBadgeLook.m (the
+  says they changed, S-EXT-027) and `rewrite/Tests/Workspace/t_SidebarLook.m`
+  (the path bar does the same).  Contract: Shell/t_GitBadgeLook.m (the
   pill's place, size and color on screen, and none in the list view).
 - **S-EXT-027** When an extension says its badges changed, every icon view
   is drawn again once, however many changes came in one pass.  Cards:
