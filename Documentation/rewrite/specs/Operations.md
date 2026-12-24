@@ -171,12 +171,19 @@ history.
   with nothing done.  Where nobody could do it (a read-only volume, for
   the operations not refused above) or there is no administrator route, no
   question is asked: the operation runs as the user and reports what it
-  cannot do item by item (S-OPS-013).
-  Cards: Q-A-0109, Q-A-0110.  Test: unit `rewrite/Tests/Core/t_OpsAdministrator.m`, `rewrite/Tests/Workspace/t_OperationWords.m`, `rewrite/Tests/Workspace/t_DropOperation.m`; contract `Items/t_Administrator.m`.
+  cannot do item by item (S-OPS-013).  The elevation tool clears the
+  environment, so the command it runs names, through env(1), the folders
+  of the libraries the application itself was loaded from: the
+  administrator side starts wherever the application could, whatever the
+  loader configuration says.  After Authenticate the operation happens
+  and every view of the folders involved shows the result.
+  Cards: Q-A-0109, Q-A-0110.  Test: unit `rewrite/Tests/Core/t_OpsAdministrator.m`, `rewrite/Tests/Workspace/t_OperationWords.m`, `rewrite/Tests/Workspace/t_DropOperation.m`; contract `Items/t_Administrator.m` (the run after Authenticate needs an account that may elevate with the password prompt it has).
 - **S-OPS-013** When the administrator run is refused (no password, or the
-  wrong one three times) the operation ends silently, because the password
-  prompt has already said so.  When the administrator side ends early for
-  another reason, the text it wrote is shown in the alert "The operation
+  wrong one three times: the elevation tool ends with status 1 before the
+  side is ready) or the user stopped it at the password prompt, the
+  operation ends silently, because the password prompt has already said
+  so.  When the administrator side ends early for another reason, a side
+  that could not start after the password was accepted included, the text it wrote is shown in the alert "The operation
   can’t be completed."; if it wrote nothing, the alert says "The operation
   as administrator ended unexpectedly."  Either way the progress row goes
   and the operation is reported finished (S-OPS-801).  Cards: Q-A-0109,

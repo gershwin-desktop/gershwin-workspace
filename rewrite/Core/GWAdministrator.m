@@ -3,14 +3,20 @@
  * Copyright (c) 2026 Simon Peter
  */
 
+/* dladdr(3) and dl_iterate_phdr(3) are extensions of the C library, which
+ * glibc declares only with this. */
+#define _GNU_SOURCE 1
+
 #import "GWAdministrator.h"
 #import "GWFileCopier.h"
 #import "GWOperationQueue.h"
 #import "GWPrivilegedChannel.h"
 #import "GWTrash.h"
 
+#include <dlfcn.h>
 #include <errno.h>
 #include <limits.h>
+#include <link.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -218,13 +224,57 @@ NSString *GWElevationToolPath(void)
   return nil;
 }
 
+/* Adds the folder of each shared object the process has loaded, once and
+ * in load order (dl_iterate_phdr(3)). */
+static int AddLoadedFolder(struct dl_phdr_info *info, size_t size, void *data)
+{
+  NSMutableArray *folders = (__bridge NSMutableArray *)data;
+  (void)size;
+  if (info->dlpi_name != NULL && info->dlpi_name[0] == '/') {
+    NSString *folder =
+        [[NSString stringWithUTF8String:info->dlpi_name] stringByDeletingLastPathComponent];
+    if (folder != nil && ![folders containsObject:folder]) {
+      [folders addObject:folder];
+    }
+  }
+  return 0;
+}
+
+NSArray *GWAdministratorSideCommand(NSString *executable)
+{
+  if (executable == nil) {
+    return nil;
+  }
+  /* The elevation tool clears the environment, LD_LIBRARY_PATH included,
+   * and the loader configuration need not name the folders the
+   * application's frameworks were found in: without them the side could
+   * not even start, after the user gave the password.  So the command
+   * itself names the folders of the very libraries this process runs
+   * with, its own framework first. */
+  NSMutableArray *folders = [NSMutableArray array];
+  Dl_info own;
+  if (dladdr((void *)GWAdministratorSideCommand, &own) != 0 && own.dli_fname != NULL &&
+      own.dli_fname[0] == '/') {
+    [folders addObject:[[NSString stringWithUTF8String:own.dli_fname]
+                           stringByDeletingLastPathComponent]];
+  }
+  dl_iterate_phdr(AddLoadedFolder, (__bridge void *)folders);
+  NSString *libraries =
+      [@"LD_LIBRARY_PATH=" stringByAppendingString:[folders componentsJoinedByString:@":"]];
+  return @[
+    @"/usr/bin/env", libraries, executable,
+    [NSString stringWithUTF8String:GWFileOperationHelperFlag]
+  ];
+}
+
 NSArray *GWAdministratorCommand(NSString *executable)
 {
   NSString *tool = GWElevationToolPath();
-  if (tool == nil || executable == nil || geteuid() == 0) {
+  NSArray *side = GWAdministratorSideCommand(executable);
+  if (tool == nil || side == nil || geteuid() == 0) {
     return nil;
   }
-  return @[ tool, @"-A", executable, [NSString stringWithUTF8String:GWFileOperationHelperFlag] ];
+  return [@[ tool, @"-A" ] arrayByAddingObjectsFromArray:side];
 }
 
 #pragma mark - Messages (S-OPS-014)
@@ -728,6 +778,7 @@ NSDictionary *GWRunAsAdministrator(NSArray *command, GWOperationRequest *request
   int output = -1;
   int errors = -1;
   pid_t pid = Spawn(command, &input, &output, &errors);
+  int status = 0;
   BOOL ready = NO;
   BOOL stopSent = NO;
   BOOL malformed = NO;
@@ -802,7 +853,7 @@ NSDictionary *GWRunAsAdministrator(NSArray *command, GWOperationRequest *request
     }
     close(output);
     close(errors);
-    while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
     }
   }
   if (end != nil) {
@@ -811,11 +862,16 @@ NSDictionary *GWRunAsAdministrator(NSArray *command, GWOperationRequest *request
   if (failure != NULL) {
     NSString *text = [[[NSString alloc] initWithData:errorText encoding:NSUTF8StringEncoding]
         stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    /* Without the ready message the elevation tool never ran the side:
-     * its prompt has told the user why (S-OPS-013). */
+    /* The elevation tool ends with status 1 when it was given no
+     * password: its prompt has told the user why (S-OPS-013).  Any other
+     * end before the ready message is the side failing to start, such as
+     * a library its loader cannot find, which the user must hear about
+     * since the password was accepted. */
+    BOOL refused =
+        !ready && pid > 0 && ((WIFEXITED(status) && WEXITSTATUS(status) == 1) || [relay isStopped]);
     *failure = [NSError errorWithDomain:GWOperationErrorDomain
-                                   code:ready ? GWOperationErrorAdministratorEnded
-                                              : GWOperationErrorAdministratorRefused
+                                   code:refused ? GWOperationErrorAdministratorRefused
+                                                : GWOperationErrorAdministratorEnded
                                userInfo:@{
                                  NSLocalizedDescriptionKey : [text length] > 0
                                      ? text

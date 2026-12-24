@@ -42,10 +42,15 @@ extern const char *const GWFileOperationHelperFlag;
 /* The elevation tool, or nil when none is installed. */
 NSString *GWElevationToolPath(void);
 
+/* The command that starts executable as the administrator side once
+ * elevated: env(1) with the folders of the libraries this process loaded
+ * as LD_LIBRARY_PATH, executable and the helper flag (S-OPS-012). */
+NSArray *GWAdministratorSideCommand(NSString *executable);
+
 /* The command that runs executable as the administrator side: the
- * elevation tool, its password prompt option, executable and the helper
- * flag.  nil when there is no route: no elevation tool, or the process is
- * the administrator already. */
+ * elevation tool, its password prompt option and the side command.  nil
+ * when there is no route: no elevation tool, or the process is the
+ * administrator already. */
 NSArray *GWAdministratorCommand(NSString *executable);
 
 /* The administrator side, for an executable started with the helper flag:

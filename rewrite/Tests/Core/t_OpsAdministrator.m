@@ -279,6 +279,33 @@ int main(int argc, char **argv)
   queue.readOnlyVolume = kept;
   END_SET("a read-only volume (S-OPS-012)")
 
+  START_SET("the command (S-OPS-012)")
+  /* The elevation tool clears LD_LIBRARY_PATH: the command names the
+   * folders of the libraries this process runs with, its GWCore first. */
+  NSArray *side = GWAdministratorSideCommand(tool);
+  Dl_info core;
+  NSString *coreFolder = nil;
+  if (dladdr(dlsym(RTLD_DEFAULT, "GWAdministratorMain"), &core) != 0 && core.dli_fname != NULL) {
+    coreFolder = [[NSString stringWithUTF8String:core.dli_fname] stringByDeletingLastPathComponent];
+  }
+  NSString *libraryArgument = [side count] == 4 ? [side objectAtIndex:1] : @"";
+  NSArray *folders =
+      [libraryArgument hasPrefix:@"LD_LIBRARY_PATH="]
+          ? [[libraryArgument substringFromIndex:16] componentsSeparatedByString:@":"]
+          : @[];
+  PASS([side count] == 4 && [[side firstObject] isEqual:@"/usr/bin/env"] &&
+           [[side objectAtIndex:2] isEqual:tool] &&
+           [[side lastObject] isEqual:[NSString stringWithUTF8String:GWFileOperationHelperFlag]],
+       "the side starts through env(1) with the executable and the helper flag")
+  PASS(coreFolder != nil && [[folders firstObject] isEqual:coreFolder],
+       "it names the folder GWCore was loaded from first (%s)", [libraryArgument UTF8String])
+  NSArray *elevated = GWAdministratorCommand(tool);
+  PASS(geteuid() == 0 || GWElevationToolPath() == nil ||
+           ([[elevated objectAtIndex:1] isEqual:@"-A"] &&
+            [[elevated subarrayWithRange:NSMakeRange(2, [elevated count] - 2)] isEqual:side]),
+       "the elevation tool with its password prompt runs that command")
+  END_SET("the command (S-OPS-012)")
+
   START_SET("who the password window names")
   NSArray *named = [command arrayByAddingObject:@"--ready-then-name-requester"];
   NSError *failure = nil;
@@ -331,6 +358,13 @@ int main(int argc, char **argv)
        "a refused password ends it as refused")
   PASS([[op.error localizedDescription] isEqual:@"no password"],
        "Q-A-0338 the elevation tool's own error text is kept for the user")
+  queue.administratorCommand =
+      @[ @"/bin/sh", @"-c", @"echo 'side: error while loading shared libraries' >&2; exit 127" ];
+  op = RunAs(queue, Req(GWOperationKindCopy, src, dst, @[ @"a.txt" ]), delegate);
+  PASS([op.error code] == GWOperationErrorAdministratorEnded &&
+           [[op.error localizedDescription] isEqual:@"side: error while loading shared libraries"],
+       "a side that could not start after the password was given is no refusal: the user "
+       "hears why")
   queue.administratorCommand = [command arrayByAddingObject:@"--ready-then-fail"];
   op = RunAs(queue, Req(GWOperationKindCopy, src, dst, @[ @"a.txt" ]), delegate);
   PASS([op.error code] == GWOperationErrorAdministratorEnded &&

@@ -7,8 +7,11 @@
  * whether to go on as an administrator before anything moves, and Cancel
  * leaves everything where it was (S-OPS-012).  The same question comes for
  * a drop on such a folder and for New Folder, Paste and Make Alias in it,
- * which stay on offer.  The test never answers Authenticate: nothing here
- * runs as root. */
+ * which stay on offer.  Only the last set answers Authenticate, and only
+ * where the account may become the administrator through the elevation
+ * tool with the password prompt the application has (SUDO_ASKPASS, which
+ * CI can point at a test prompt): then the drop of a desktop file on such
+ * a folder moves it there, and both views show the result. */
 
 #import "../Shell/ShellHelpers.h"
 #import "ItemsSupport.h"
@@ -265,6 +268,81 @@ int main(void)
   chmod([locked fileSystemRepresentation], 0755);
   [fm removeItemAtPath:root error:NULL];
   END_SET("Items: New Folder, Paste and Make Alias in a folder the user may not change")
+
+  START_SET("Items: a drop on a folder the user may not change, after Authenticate")
+  NSString *desk = [ShHome() stringByAppendingPathComponent:@"Desktop"];
+  NSString *locked = [desk stringByAppendingPathComponent:@"wtp-root-owned"];
+  NSString *file = [desk stringByAppendingPathComponent:@"wtp-moveme.txt"];
+  NSString *moved = [locked stringByAppendingPathComponent:@"wtp-moveme.txt"];
+  NSString *geometry;
+  NSNumber *dn, *modal, *w = nil;
+  NSArray *desks;
+  NSDate *deadline;
+  BOOL authenticated = NO;
+  int height, status = -1;
+
+  client = [WTPClient connectWithTimeout:3.0];
+  if (client == nil || geteuid() == 0) {
+    SKIP("no application, or permissions do not bind root")
+  }
+  /* The same route as the application: the elevation tool and its
+   * password prompt; a fresh check, not a cached one. */
+  ShSh(@"sudo -k; timeout 20 sudo -A true", &status);
+  if (status != 0) {
+    SKIP("the account cannot become the administrator with the password prompt it has")
+  }
+  geometry = [ShX(@"getdisplaygeometry")
+      stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  if ([geometry length] == 0) {
+    SKIP("xdotool cannot reach the display of the application")
+  }
+  height = [[[geometry componentsSeparatedByString:@" "] lastObject] intValue];
+  [fm createDirectoryAtPath:locked withIntermediateDirectories:YES attributes:nil error:NULL];
+  ShWrite(file, @"m");
+  chmod([locked fileSystemRepresentation], 0555);
+  [NSThread sleepForTimeInterval:1.5];
+  [client waitUntilIdle:20.0];
+  desks = ShWindowsOfKind(client, WTPKindDesktop);
+  dn = [desks count] > 0 ? [[desks objectAtIndex:0] objectForKey:WTPWindowNumber] : nil;
+  PASS(dn != nil && ShItemNamed(client, dn, @"wtp-root-owned") != nil &&
+           ShItemNamed(client, dn, @"wtp-moveme.txt") != nil,
+       "the desktop shows the file and the folder the user may not change")
+  if (dn != nil) {
+    PointerDrag([ShItemNamed(client, dn, @"wtp-moveme.txt") objectForKey:WTPItemIconFrame],
+                [ShItemNamed(client, dn, @"wtp-root-owned") objectForKey:WTPItemIconFrame],
+                height);
+  }
+  modal = AModal(client, 5.0);
+  if (modal != nil) {
+    authenticated = [WTPClient succeeded:[client.app pressButton:@"Authenticate" inWindow:modal]];
+  }
+  WTP_PASS_FIXED(authenticated, "S-OPS-012", "the drop asks to authenticate, with Authenticate");
+  deadline = [NSDate dateWithTimeIntervalSinceNow:30.0];
+  while (authenticated && [fm fileExistsAtPath:file] && [deadline timeIntervalSinceNow] > 0) {
+    [NSThread sleepForTimeInterval:0.3];
+  }
+  [client waitUntilIdle:20.0];
+  modal = AModal(client, 1.0);
+  WTP_PASS_FIXED(modal == nil, "S-OPS-012", "after Authenticate no alert says the move failed");
+  if (modal != nil) {
+    [client.app pressButton:@"OK" inWindow:modal];
+  }
+  WTP_PASS_FIXED(![fm fileExistsAtPath:file] && [fm fileExistsAtPath:moved], "S-OPS-012",
+                 "after Authenticate the file is moved into the folder");
+  deadline = [NSDate dateWithTimeIntervalSinceNow:10.0];
+  while (ShItemNamed(client, dn, @"wtp-moveme.txt") != nil && [deadline timeIntervalSinceNow] > 0) {
+    [NSThread sleepForTimeInterval:0.3];
+  }
+  WTP_PASS_FIXED(ShItemNamed(client, dn, @"wtp-moveme.txt") == nil, "S-OPS-012",
+                 "and the desktop no longer shows it");
+  w = ItemsOpen(client, locked);
+  WTP_PASS_FIXED([ItemsNames(client, w) containsObject:@"wtp-moveme.txt"], "S-OPS-012",
+                 "and the folder's window shows it");
+  ItemsClose(client, w);
+  chmod([locked fileSystemRepresentation], 0755);
+  [fm removeItemAtPath:locked error:NULL];
+  [fm removeItemAtPath:file error:NULL];
+  END_SET("Items: a drop on a folder the user may not change, after Authenticate")
 
   [pool release];
   return 0;
