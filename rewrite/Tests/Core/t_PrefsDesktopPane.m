@@ -52,6 +52,7 @@ int main(void)
     PASS(size.type == GWSettingInteger && size.minimum == 16 && size.maximum == 128 &&
              [size.defaultValue isEqual:@96],
          "the size is the large icon edge, 16 to 128, 96 by default");
+    PASS(size.step == 16, "chosen in steps of 16, not continuously (%g)", size.step);
     END_SET("S-PREF-107 Q-C-0237 the Desktop pane's described settings")
   }
   return 0;

@@ -1048,8 +1048,9 @@ and types are those in Core 3.3 unless stated.
   opens on a single click, and a Dock tile always does (S-DOCK-031).  Cards: Q-C-0237, Q-B-0179, Q-B-0204,
   Q-B-0208.  Test: unit `rewrite/Tests/Core/t_PrefsDesktopPane.m` (no Single
   Click Launch, and the Dock group: Show Dock as the opposite of `hidedock`, Position,
-  Style (`dockstyle`, Classic, Modern, 3D), the size (`docklargesize`, 16 to 128)
-  and Magnification; the live update is `Tests/Workspace/t_PrefsLive.m`).
+  Style (`dockstyle`, Classic, Modern, 3D), the size (`docklargesize`, 16 to 128,
+  a slider with a tick mark every 16 points that it snaps to, never a
+  continuous value) and Magnification; the live update is `Tests/Workspace/t_PrefsLive.m`).
   The Background tab is a "Background" group above them with a color well,
   "Use image" with a Choose button (which also switches the picture on) and
   the placement pop-up; each control writes its keys into `desktopinfo` at

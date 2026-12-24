@@ -117,6 +117,22 @@ int main(void)
   PASS([[GWSettings sharedSettings] iconSize] == 60, "and windows read the new size");
   END_SET("S-PREF-104 the icon size is a slider of the classic sizes that applies at once")
 
+  START_SET("S-PREF-107 the Dock magnification slider snaps to its marks")
+  [defaults removeObjectForKey:@"docklargesize"];
+  [prefs showPane:@"Desktop"];
+  NSSlider *magnified = [FieldOf(prefs, "_controlsByKey") objectForKey:@"docklargesize"];
+  PASS([magnified isKindOfClass:[NSSlider class]] && [magnified numberOfTickMarks] == 8 &&
+           [magnified allowsTickMarkValuesOnly],
+       "eight marks from 16 to 128, and only they can be chosen (%ld)",
+       (long)[magnified numberOfTickMarks]);
+  PASS([magnified doubleValue] == 96, "it shows the default 96 (%g)", [magnified doubleValue]);
+  [magnified setDoubleValue:[magnified closestTickMarkValueToValue:123]];
+  [magnified sendAction:[magnified action] to:[magnified target]];
+  PASS([[defaults objectForKey:@"docklargesize"] doubleValue] == 128,
+       "a value near the top writes the top mark at once (%s)",
+       [[[defaults objectForKey:@"docklargesize"] description] UTF8String]);
+  END_SET("S-PREF-107 the Dock magnification slider snaps to its marks")
+
   [[NSFileManager defaultManager] removeItemAtPath:home error:NULL];
   [pool release];
   return 0;

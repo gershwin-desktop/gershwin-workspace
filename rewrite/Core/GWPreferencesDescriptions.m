@@ -167,6 +167,9 @@ static double Snapped(double value, GWSettingDescription *s)
   d.group = @"Dock";
   d.minimum = 16;
   d.maximum = 128;
+  /* Chosen by marks, not continuously: every mark is a size the Dock draws
+   * sharply. */
+  d.step = 16;
   d.rangeTitles = @[ @"Small", @"Large" ];
   [t addObject:d];
 
