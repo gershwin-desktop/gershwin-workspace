@@ -1291,17 +1291,12 @@ static BOOL IsPlainFolder(NSString *path)
     }
     current = [tree parentOfPid:current];
   }
-  NSRunningApplication *running =
-      [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
-  NSString *path = [[running bundleURL] path];
-  /* A sudo re-exec has no bundle: its process name labels the tile
-   * (S-DOCK-057). */
-  NSString *name = GWDockApplicationName([running localizedName], path, nil);
-  if (name == nil) {
-    name = GWDockApplicationName(nil, nil,
-                                 [[GWProcessTree processNamesOfUser:-1] objectForKey:@(pid)]);
-  }
-  return [name length] > 0 || path != nil ? [self applicationTileFor:name path:path] : nil;
+  /* The process name labels the tile, as for a sudo re-exec (S-DOCK-057);
+   * GNUstep has no running-application record to give a bundle by
+   * process id. */
+  NSString *name =
+      GWDockApplicationName(nil, nil, [[GWProcessTree processNamesOfUser:-1] objectForKey:@(pid)]);
+  return [name length] > 0 ? [self applicationTileFor:name path:nil] : nil;
 }
 
 - (void)applyIndicators:(NSDictionary *)properties cleared:(BOOL)cleared toTile:(GWDockTile *)tile
