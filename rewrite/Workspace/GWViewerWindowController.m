@@ -214,6 +214,10 @@ static NSString *MainThreadStoreStamp(NSString *folder)
                                            selector:@selector(columnOptionsChanged:)
                                                name:NSUserDefaultsDidChangeNotification
                                              object:nil];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(settingChanged:)
+                                               name:GWSettingsDidChangeNotification
+                                             object:nil];
   _pollTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
                                                 target:self
                                               selector:@selector(pollStore:)
@@ -1067,6 +1071,18 @@ static NSDictionary *SortKeyNames(void)
   _columnLayout.showsIconPreview = [[options objectForKey:@"showsIconPreview"] boolValue];
   _columnLayout.showsPreviewColumn = [[options objectForKey:@"showsPreviewColumn"] boolValue];
   _columnLayout.sortKey = [[options objectForKey:@"sortKey"] integerValue];
+}
+
+/* The app's icon size, set in the Preferences window, shows at once in
+ * every folder that has no size of its own (S-PREF-104, S-VIEW-349). */
+- (void)settingChanged:(NSNotification *)note
+{
+  if (![[[note userInfo] objectForKey:GWSettingsKeyKey] isEqual:@"iconsize"]) {
+    return;
+  }
+  [self applyIconOptions];
+  [self tile];
+  [self touch];
 }
 
 /* Also follows a change made in the defaults from outside; the setter's own

@@ -203,7 +203,13 @@ int main(void)
     PASS([Setting(@"use_thumbnails").defaultValue isEqual:@YES] &&
              [Setting(@"FSNWrapsIconLabels").defaultValue isEqual:@YES],
          "both default on")
-    PASS([[GWPreferencesDescriptions descriptionsForPane:@"Icons"] count] == 2, "two settings")
+    PASS([[GWPreferencesDescriptions descriptionsForPane:@"Icons"] count] == 3,
+         "three settings: thumbnails, long names and the icon size")
+    GWSettingDescription *size = Setting(@"iconsize");
+    PASS(size.type == GWSettingInteger && [size.defaultValue isEqual:@48] && size.minimum == 16 &&
+             size.maximum == 128 && size.step == 4,
+         "the icon size: 16 to 128 in steps of 4, default 48")
+
     END_SET("S-PREF-104 icons")
 
     START_SET("S-PREF-105 spring-loading")

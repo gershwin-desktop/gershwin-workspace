@@ -17,6 +17,7 @@
 @property (nonatomic, readwrite, copy) NSString *group;
 @property (nonatomic, readwrite) double minimum;
 @property (nonatomic, readwrite) double maximum;
+@property (nonatomic, readwrite) double step;
 @property (nonatomic, readwrite) BOOL belowMinimumIsDefault;
 @property (nonatomic, readwrite, copy) NSArray *choiceTitles;
 @property (nonatomic, readwrite, copy) NSString *dependsOn;
@@ -50,6 +51,15 @@ static void AnnounceWrite(NSUserDefaults *defaults, NSString *pane, NSString *ke
                         object:nil
                       userInfo:@{ GWSettingsGroupKey : pane, GWSettingsKeyKey : key }];
   [center postNotificationName:NSUserDefaultsDidChangeNotification object:defaults];
+}
+
+/* The nearest value a stepped range allows. */
+static double Snapped(double value, GWSettingDescription *s)
+{
+  if (s.step <= 0) {
+    return value;
+  }
+  return MIN(s.minimum + round((value - s.minimum) / s.step) * s.step, s.maximum);
 }
 
 @implementation GWPreferencesDescriptions
@@ -107,6 +117,14 @@ static void AnnounceWrite(NSUserDefaults *defaults, NSString *pane, NSString *ke
   [t addObject:Describe(@"Icons", @"use_thumbnails", GWSettingBool, @YES, @"Use thumbnails")];
   [t addObject:Describe(@"Icons", @"FSNWrapsIconLabels", GWSettingBool, @YES,
                         @"Show long names on two lines")];
+  /* The edge of the icons of a folder that has no size of its own
+   * (S-VIEW-349), in the classic steps of 4 points. */
+  d = Describe(@"Icons", @"iconsize", GWSettingInteger, @48, @"Icon size:");
+  d.minimum = 16;
+  d.maximum = 128;
+  d.step = 4;
+  d.rangeTitles = @[ @"Small", @"Large" ];
+  [t addObject:d];
 
   /* S-PREF-105 */
   [t addObject:Describe(@"Spring-loading", @"SpringLoadedFolders", GWSettingBool, @YES,
@@ -238,7 +256,7 @@ static void AnnounceWrite(NSUserDefaults *defaults, NSString *pane, NSString *ke
       if (value < s.minimum && s.belowMinimumIsDefault) {
         return s.defaultValue;
       }
-      value = MIN(MAX(value, s.minimum), s.maximum);
+      value = Snapped(MIN(MAX(value, s.minimum), s.maximum), s);
       return s.type == GWSettingInteger ? @((NSInteger)value) : @(value);
     }
     case GWSettingText:
@@ -259,7 +277,7 @@ static void AnnounceWrite(NSUserDefaults *defaults, NSString *pane, NSString *ke
       break;
     case GWSettingInteger:
     case GWSettingReal: {
-      double number = MIN(MAX([value doubleValue], s.minimum), s.maximum);
+      double number = Snapped(MIN(MAX([value doubleValue], s.minimum), s.maximum), s);
       if (s.storage == GWSettingStoredAsText) {
         /* Formatted without a locale, so a comma never ends up in the file. */
         stored = s.type == GWSettingInteger ? [NSString stringWithFormat:@"%ld", (long)number]

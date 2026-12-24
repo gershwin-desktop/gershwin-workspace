@@ -86,6 +86,22 @@ int main(void)
   PASS_EQUAL([defaults objectForKey:@"defxterm"], @"st", "and so does leaving the field");
   END_SET("S-PREF-101 a text applies once it is entered")
 
+  START_SET("S-PREF-104 the icon size is a slider of the classic sizes that applies at once")
+  [defaults removeObjectForKey:@"iconsize"];
+  [prefs showPane:@"Icons"];
+  NSSlider *size = [FieldOf(prefs, "_controlsByKey") objectForKey:@"iconsize"];
+  PASS([size isKindOfClass:[NSSlider class]], "the Icons pane has an icon size slider");
+  PASS([size minValue] == 16 && [size maxValue] == 128, "from 16 to 128 points (%g to %g)",
+       [size minValue], [size maxValue]);
+  PASS([size numberOfTickMarks] == 29 && [size allowsTickMarkValuesOnly],
+       "in steps of 4, snapping to them (%ld marks)", (long)[size numberOfTickMarks]);
+  PASS([size doubleValue] == 48, "showing the default 48 (%g)", [size doubleValue]);
+  [size setDoubleValue:[size closestTickMarkValueToValue:61]];
+  [size sendAction:[size action] to:[size target]];
+  PASS_EQUAL([defaults objectForKey:@"iconsize"], @60, "moving it writes the size at once");
+  PASS([[GWSettings sharedSettings] iconSize] == 60, "and windows read the new size");
+  END_SET("S-PREF-104 the icon size is a slider of the classic sizes that applies at once")
+
   [[NSFileManager defaultManager] removeItemAtPath:home error:NULL];
   [pool release];
   return 0;

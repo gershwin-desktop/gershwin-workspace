@@ -374,6 +374,13 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
           [[NSSlider alloc] initWithFrame:NSMakeRect(x, NSMaxY([label frame]) + 4, width, 22)];
       [slider setMinValue:setting.minimum];
       [slider setMaxValue:setting.maximum];
+      if (setting.step > 0) {
+        /* A stepped range snaps to its marks, so only allowed values are written. */
+        [slider setNumberOfTickMarks:(NSInteger)round((setting.maximum - setting.minimum) /
+                                                      setting.step) +
+                                     1];
+        [slider setAllowsTickMarkValuesOnly:YES];
+      }
       [slider setContinuous:NO];
       [slider setTarget:self];
       [slider setAction:@selector(controlChanged:)];

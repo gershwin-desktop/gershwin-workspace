@@ -72,6 +72,13 @@ int main(void)
     [GWPreferencesDescriptions setValue:@500 of:width in:defaults];
     PASS([[defaults objectForKey:@"browserColsWidth"] isEqual:@"362"],
          "S-PREF-102 the column width is clamped and kept as text")
+    GWSettingDescription *size = [GWPreferencesDescriptions descriptionForKey:@"iconsize"];
+    [GWPreferencesDescriptions setValue:@61 of:size in:defaults];
+    PASS([[defaults objectForKey:@"iconsize"] isEqual:@60],
+         "S-PREF-104 an icon size between two steps is stored on the nearer")
+    [defaults setObject:@53 forKey:@"iconsize"];
+    PASS([[GWPreferencesDescriptions valueOf:size in:defaults] isEqual:@52],
+         "S-PREF-104 and a stored one between steps reads as the nearer step")
     END_SET("writing")
 
     START_SET("S-DESK-046 the notice follows a real change")
