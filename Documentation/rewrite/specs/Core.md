@@ -991,7 +991,7 @@ Cards: Q-B-0208.  Test: unit `rewrite/Tests/Core/t_CoreSpecPins.m` (stored befor
 | `SpringLoadedFoldersDelay` | seconds | 0.5 | Rest time before a folder springs, clamped to 0.1 to 2.0. |
 | `history_cache` | integer | 20 | Number of navigation steps kept; values under 4 read as 20. |
 | `defaultViewerType` | integer | browsing | Whether a new folder window is browsing or spatial. |
-| `browserColsWidth` | text | per theme | Default width of a column in column view. |
+| `browserColsWidth` | text | per theme | Not read: column views keep their own width (S-PREF-102). |
 | `NoWarnOnQuit` | bool | false | Skip the confirmation on quit. |
 | `no_desktop` | bool | false | Do not show the desktop. |
 | `moveConfirm`, `copyConfirm`, `linkConfirm`, `recycleConfirm`, `duplicateConfirm`, `destroyConfirm` | bool each | true, `destroyConfirm` false | A true value skips the confirmation for that operation; the key is the operation name followed by "Confirm".  Unset, only Delete Immediately and Empty Trash ask (S-OPS-008). |

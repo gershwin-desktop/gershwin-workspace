@@ -173,18 +173,9 @@ int main(void)
          "an empty program is refused")
     END_SET("S-PREF-101 terminal")
 
-    START_SET("S-PREF-102 browser column width")
-    GWSettingDescription *width = Setting(@"browserColsWidth");
-    PASS(width.minimum == 120 && width.maximum == 362 && [width.defaultValue isEqual:@150],
-         "120 to 362, default 150")
-    PASS([width.notification isEqual:@"GWBrowserColumnWidthChangedNotification"] &&
-             !width.distributed,
-         "a local notice re-tiles the columns")
-    [GWPreferencesDescriptions setValue:@50 of:width in:defaults];
-    PASS_EQUAL([defaults objectForKey:@"browserColsWidth"], @"120", "a low value is clamped")
-    [defaults setObject:@"wide" forKey:@"browserColsWidth"];
-    PASS([[GWPreferencesDescriptions valueOf:width in:defaults] isEqual:@150], "a stored value that is no number reads 150")
-    END_SET("S-PREF-102 browser column width")
+    START_SET("S-PREF-102 no column width setting")
+    PASS(Setting(@"browserColsWidth") == nil, "column views keep a width of their own")
+    END_SET("S-PREF-102 no column width setting")
 
     START_SET("S-PREF-103 sorting order")
     GWSettingDescription *sort = Setting(@"default_sortorder");

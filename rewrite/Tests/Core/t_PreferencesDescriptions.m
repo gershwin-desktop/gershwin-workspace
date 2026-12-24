@@ -23,8 +23,13 @@ int main(void)
     START_SET("table")
     PASS([[[GWPreferencesDescriptions paneNames] firstObject] isEqual:@"Editor"] &&
              [[[GWPreferencesDescriptions paneNames] lastObject] isEqual:@"History"] &&
-             [[GWPreferencesDescriptions paneNames] count] == 10,
-         "S-PREF-002 ten panes from Editor to History")
+             [[GWPreferencesDescriptions paneNames] count] == 9,
+         "S-PREF-002 nine panes from Editor to History")
+    /* Column views keep their own width, as in the old application, which
+     * leaves its column views alone whatever the setting says (S-PREF-102). */
+    PASS(![[GWPreferencesDescriptions paneNames] containsObject:@"Browser"] &&
+             [GWPreferencesDescriptions descriptionForKey:@"browserColsWidth"] == nil,
+         "S-PREF-102 there is no Browser pane and no column width setting")
     /* Cloud Storage is turned on and off in the system's Sharing
      * preferences, which Workspace follows (S-PREF-111). */
     PASS(![[GWPreferencesDescriptions paneNames] containsObject:@"Sharing"],
@@ -66,10 +71,10 @@ int main(void)
     PASS(![GWPreferencesDescriptions setValue:@"   " of:args in:defaults] &&
              [GWPreferencesDescriptions setValue:@"" of:args in:defaults],
          "S-PREF-101 arguments may be empty but not only spaces")
-    GWSettingDescription *width = [GWPreferencesDescriptions descriptionForKey:@"browserColsWidth"];
-    [GWPreferencesDescriptions setValue:@500 of:width in:defaults];
-    PASS([[defaults objectForKey:@"browserColsWidth"] isEqual:@"362"],
-         "S-PREF-102 the column width is clamped and kept as text")
+    [GWPreferencesDescriptions setValue:@5 of:delay in:defaults];
+    PASS([[defaults objectForKey:@"SpringLoadedFoldersDelay"] isKindOfClass:[NSString class]] &&
+             [[defaults objectForKey:@"SpringLoadedFoldersDelay"] doubleValue] == 2,
+         "S-PREF-105 the spring delay is clamped and kept as text")
     GWSettingDescription *size = [GWPreferencesDescriptions descriptionForKey:@"iconsize"];
     [GWPreferencesDescriptions setValue:@61 of:size in:defaults];
     PASS([[defaults objectForKey:@"iconsize"] isEqual:@60],

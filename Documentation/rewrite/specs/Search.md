@@ -937,12 +937,12 @@ Options panel, 4xx history and default applications.
   `Tests/Contract/Scale/t_ScaledPreferencesFront.m` (in front and key,
   judged from the X stacking order).
 - **S-PREF-002** The window chooses its pane by a pop-up at its top, in this
-  order: Editor, Terminal, Browser, Sorting Order, Icons, Spring-loading,
+  order: Editor, Terminal, Sorting Order, Icons, Spring-loading,
   Hidden Files, Desktop, File Operations, History.  The pop-up and the
   shown pane stay in step whether the user picks one or another part of the
   application asks for a pane (the Dock menu's "Dock Preferences..." shows
   the Desktop pane on its Dock tab).  The last pane shown is not remembered;
-  the window opens on the first.  Decided: a tab row is not used (ten panes
+  the window opens on the first.  Decided: a tab row is not used (nine panes
   do not fit).  Cards: Q-C-0238.  Test: unit
   `rewrite/Tests/Core/t_PreferencesDescriptions.m` (pane order; the pop-up
   needs a window).
@@ -999,15 +999,16 @@ and types are those in Core 3.3 unless stated.
   spaces.  Keys: `terminal_services`, `defxterm`, `defaultxtermargs`.  A
   change applies to the next Open in Terminal.  Cards: none.  Test: unit
   `rewrite/Tests/Core/t_SearchSpecPins.m` and `t_PreferencesDescriptions.m`.
-- **S-PREF-102** Browser (column width).  A picture of three columns with a
-  draggable divider sets the default width of a column in column views, from
-  120 to 362, default 150; a button "Use Default Settings" resets it and is
-  disabled while the value is the default.  The value is stored as text under
-  `browserColsWidth` and the local notification
-  `GWBrowserColumnWidthChangedNotification` makes every open column view
-  re-tile at once.  Decided: the divider is a slider-like control from the
-  toolkit, not a hand-run event loop.  Cards: none.  Test: unit
-  `rewrite/Tests/Core/t_SearchSpecPins.m` (range, key, notice).
+- **S-PREF-102** No Browser pane and no column width setting.  The old
+  application offers "Column width" (`browserColsWidth`, 120 to 362) in a
+  Browser pane, but its column views stay 205 wide whatever the value says:
+  given at start (`-browserColsWidth 300`) or written by another tool while
+  a column view is open, observed by running it.  The theme also registers a
+  value for the key, meant for a browser this application does not have.
+  Decided: the setting has no meaning here, so the pane is gone; column
+  views keep their own width (S-VIEW-202, S-VIEW-209).  Cards: none.  Test:
+  unit `rewrite/Tests/Core/t_PreferencesDescriptions.m` and
+  `t_SearchSpecPins.m` (no pane, no setting).
 - **S-PREF-103** Sorting Order.  A group of five: Name, Type, Date, Size,
   Owner, with the text "The method will apply to all the folders that have no
   order specified", and a Set button.  Choosing enables Set; Set stores

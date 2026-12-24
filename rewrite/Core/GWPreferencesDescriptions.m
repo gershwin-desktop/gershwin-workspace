@@ -67,8 +67,8 @@ static double Snapped(double value, GWSettingDescription *s)
 + (NSArray *)paneNames
 {
   return @[
-    @"Editor", @"Terminal", @"Browser", @"Sorting Order", @"Icons", @"Spring-loading",
-    @"Hidden Files", @"Desktop", @"File Operations", @"History"
+    @"Editor", @"Terminal", @"Sorting Order", @"Icons", @"Spring-loading", @"Hidden Files",
+    @"Desktop", @"File Operations", @"History"
   ];
 }
 
@@ -96,14 +96,8 @@ static double Snapped(double value, GWSettingDescription *s)
   d.dependsOn = @"!terminal_services";
   [t addObject:d];
 
-  /* S-PREF-102 */
-  d = Describe(@"Browser", @"browserColsWidth", GWSettingInteger, @150, @"Column width");
-  d.storage = GWSettingStoredAsText;
-  d.minimum = 120;
-  d.maximum = 362;
-  d.rangeTitles = @[ @"Narrow", @"Wide" ];
-  d.notification = @"GWBrowserColumnWidthChangedNotification";
-  [t addObject:d];
+  /* S-PREF-102: no column width setting.  Column views keep the width of
+   * their own, as the old application's do whatever its setting says. */
 
   /* S-PREF-103: applies at once (decided); 0 name ... 4 owner. */
   d = Describe(@"Sorting Order", @"default_sortorder", GWSettingChoice, @0,

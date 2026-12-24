@@ -164,32 +164,31 @@ int main(void)
        "the typed setting announces after the value is stored, once");
   [[NSNotificationCenter defaultCenter] removeObserver:group];
 
-  GWSettingDescription *width = [GWPreferencesDescriptions descriptionForKey:@"browserColsWidth"];
+  GWSettingDescription *limit = [GWPreferencesDescriptions descriptionForKey:@"history_cache"];
   StoredAtNotice *panel = [[[StoredAtNotice alloc] init] autorelease];
   panel.defaults = store;
-  panel.key = @"browserColsWidth";
+  panel.key = @"history_cache";
   StoredAtNotice *local = [[[StoredAtNotice alloc] init] autorelease];
   local.defaults = store;
-  local.key = @"browserColsWidth";
+  local.key = @"history_cache";
   [[NSNotificationCenter defaultCenter] addObserver:panel
                                            selector:@selector(notice:)
                                                name:GWSettingsDidChangeNotification
                                              object:nil];
   [[NSNotificationCenter defaultCenter] addObserver:local
                                            selector:@selector(notice:)
-                                               name:width.notification
+                                               name:limit.notification
                                              object:nil];
-  [GWPreferencesDescriptions setValue:@200 of:width in:store];
-  PASS([panel.seen count] == 1 && [[panel.seen lastObject] isEqual:@"200"],
+  [GWPreferencesDescriptions setValue:@200 of:limit in:store];
+  PASS([panel.seen count] == 1 && [[panel.seen lastObject] isEqual:@200],
        "a panel write announces its group after storing the value, once");
-  PASS([local.seen count] == 1 && [[local.seen lastObject] isEqual:@"200"],
+  PASS([local.seen count] == 1 && [[local.seen lastObject] isEqual:@200],
        "and the setting's own notice follows the stored value too, once");
-  [GWPreferencesDescriptions setValue:@200 of:width in:store];
+  [GWPreferencesDescriptions setValue:@200 of:limit in:store];
   PASS([panel.seen count] == 1 && [local.seen count] == 1,
        "writing the value that is already there announces nothing");
-  [GWPreferencesDescriptions setValue:@150 of:width in:store];
-  PASS([panel.seen count] == 2 && [[panel.seen lastObject] isEqual:@"150"] &&
-           [local.seen count] == 2,
+  [GWPreferencesDescriptions setValue:@150 of:limit in:store];
+  PASS([panel.seen count] == 2 && [[panel.seen lastObject] isEqual:@150] && [local.seen count] == 2,
        "each real change announces once");
   [[NSNotificationCenter defaultCenter] removeObserver:panel];
   [[NSNotificationCenter defaultCenter] removeObserver:local];
