@@ -86,6 +86,21 @@ int main(void)
   PASS_EQUAL([defaults objectForKey:@"defxterm"], @"st", "and so does leaving the field");
   END_SET("S-PREF-101 a text applies once it is entered")
 
+  START_SET("S-PREF-104 thumbnails are on unless the user turned them off")
+  [defaults removeObjectForKey:@"use_thumbnails"];
+  [prefs showPane:@"Icons"];
+  NSButton *thumbnails = [FieldOf(prefs, "_controlsByKey") objectForKey:@"use_thumbnails"];
+  PASS(thumbnails != nil && [thumbnails state] == NSOnState,
+       "with nothing stored, Use thumbnails is ticked");
+  NSString *domain = [[NSProcessInfo processInfo] processName];
+  PASS([[defaults persistentDomainForName:domain] objectForKey:@"use_thumbnails"] == nil,
+       "and showing it writes nothing");
+  [thumbnails performClick:nil];
+  PASS([[defaults objectForKey:@"use_thumbnails"] isEqual:@NO], "unticking it writes off at once");
+  [thumbnails performClick:nil];
+  PASS([[defaults objectForKey:@"use_thumbnails"] isEqual:@YES], "and ticking it on again");
+  END_SET("S-PREF-104 thumbnails are on unless the user turned them off")
+
   START_SET("S-PREF-104 the icon size is a slider of the classic sizes that applies at once")
   [defaults removeObjectForKey:@"iconsize"];
   [prefs showPane:@"Icons"];
