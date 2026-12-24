@@ -197,7 +197,7 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   [window setDelegate:self];
   [self setWindow:window];
   [self buildChrome];
-  [_history addItem:_path maxCount:20];
+  [_history addItem:_path maxCount:[[GWSettings sharedSettings] navigationHistoryLimit]];
   [self loadFolder:_path selecting:nil];
   [self applyViewType:viewType ?: (_state.viewType ?: GWViewTypeIcon) store:NO];
   [self arrangeOnFirstOpen]; /* (T-037) */
@@ -697,7 +697,7 @@ static NSDictionary *SortKeyNames(void)
   _frameChanged = _positionsChanged = _listChanged = NO;
   [self loadFolder:path selecting:names];
   if (![[_history currentItem] isEqual:path]) {
-    [_history addItem:path maxCount:20];
+    [_history addItem:path maxCount:[[GWSettings sharedSettings] navigationHistoryLimit]];
   }
   [[NSNotificationCenter defaultCenter] postNotificationName:GWHistoryDidChangeNotification
                                                       object:self];
@@ -1077,7 +1077,15 @@ static NSDictionary *SortKeyNames(void)
  * every folder that has no size of its own (S-PREF-104, S-VIEW-349). */
 - (void)settingChanged:(NSNotification *)note
 {
-  if (![[[note userInfo] objectForKey:GWSettingsKeyKey] isEqual:@"iconsize"]) {
+  NSString *key = [[note userInfo] objectForKey:GWSettingsKeyKey];
+  /* A lower History limit drops the oldest folders at once (S-PREF-109). */
+  if ([key isEqual:@"history_cache"]) {
+    [_history limitTo:[[GWSettings sharedSettings] navigationHistoryLimit]];
+    [[NSNotificationCenter defaultCenter] postNotificationName:GWHistoryDidChangeNotification
+                                                        object:self];
+    return;
+  }
+  if (![key isEqual:@"iconsize"]) {
     return;
   }
   [self applyIconOptions];

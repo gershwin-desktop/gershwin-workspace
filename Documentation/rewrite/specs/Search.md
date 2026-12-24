@@ -1099,10 +1099,13 @@ and types are those in Core 3.3 unless stated.
   to 10000, default 20 (`history_cache`).  A stored value under 4 reads as 20
   (S-CORE-107).  A change applies to the navigation history of every window at
   once: a shorter limit drops the oldest steps.  Note: the old app keeps the
-  value in memory and writes it at quit; the new one writes on change.  Cards:
-  Q-C-0054, Q-C-0055.  Test: unit `rewrite/Tests/Core/t_SearchSpecPins.m`
-  (the limit and notice; `t_NavigationHistory.m` pins the history rules;
-  see Views S-VIEW 4.3).
+  value in memory and writes it at quit; the new one writes on change.  The
+  limit counts the whole list; the current folder and those Forward still
+  reaches are never dropped.  Cards: Q-C-0054, Q-C-0055.  Test: unit
+  `rewrite/Tests/Core/t_SearchSpecPins.m` (the limit and notice;
+  `t_NavigationHistory.m` pins the history rules and the lowered limit,
+  `t_Settings.m` the limit read from `history_cache`; see Views S-VIEW
+  4.3).
 - **S-PREF-110** Panes that exist as a menu or toolbar setting only are not
   duplicated here: the view type default (`defaultViewerType`, set in the Go
   or View menu: Set Browsing as Default, Set Spatial as Default), the path bar

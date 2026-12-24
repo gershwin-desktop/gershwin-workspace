@@ -70,6 +70,10 @@ typedef NS_ENUM(NSInteger, GWExtensionDisplayMode) {
  * goes on to a second line; on when unset (S-PREF-104). */
 @property (nonatomic, readonly) BOOL wrapsIconLabels;
 
+/* history_cache: how many folders a browsing window remembers for Back,
+ * Forward and the History window; 20 when unset or under 4 (S-PREF-109). */
+@property (nonatomic, readonly) NSUInteger navigationHistoryLimit;
+
 /* Starts applying the distributed notices of other tools (dot files, default
  * order, reserved mount names) as if the user had made the change (S-CORE-110). */
 - (void)observeExternalChanges;

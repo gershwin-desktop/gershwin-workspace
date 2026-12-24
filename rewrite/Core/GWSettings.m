@@ -4,6 +4,7 @@
  */
 
 #import "GWSettings.h"
+#import "GWNavigationHistory.h"
 #import <stdio.h>
 #import <stdlib.h>
 #import <unistd.h>
@@ -29,6 +30,7 @@ static NSString *const SpringDelayKey = @"SpringLoadedFoldersDelay";
 static NSString *const ScaleFactorKey = @"GSScaleFactor";
 static NSString *const IconSizeKey = @"iconsize";
 static NSString *const WrapsIconLabelsKey = @"FSNWrapsIconLabels";
+static NSString *const HistoryLimitKey = @"history_cache";
 static NSString *const MountNamesKey = @"GSReservedMountNames";
 static NSString *const PreviewKey = @"GWShowPreviewByViewType";
 
@@ -225,6 +227,11 @@ static NSString *const MountNamesNotice = @"GSReservedMountNamesDidChangeNotific
 {
   id stored = [_defaults objectForKey:WrapsIconLabelsKey];
   return [stored respondsToSelector:@selector(boolValue)] ? [stored boolValue] : YES;
+}
+
+- (NSUInteger)navigationHistoryLimit
+{
+  return (NSUInteger)GWNavigationHistoryLimitFromDefault([_defaults objectForKey:HistoryLimitKey]);
 }
 
 - (double)scaleFactor

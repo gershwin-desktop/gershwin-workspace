@@ -101,6 +101,14 @@ static BOOL itemIsValid(id item)
   [self compact];
 }
 
+- (void)limitTo:(NSUInteger)maxCount
+{
+  while ([_items count] > maxCount && _position > 0) {
+    [_items removeObjectAtIndex:0];
+    _position--;
+  }
+}
+
 - (BOOL)canGoBack
 {
   NSInteger i;

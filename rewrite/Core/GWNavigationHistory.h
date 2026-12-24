@@ -48,6 +48,11 @@
 
 - (void)removeAllItems;
 
+/* Drops the oldest items until at most maxCount are left, for a limit the
+ * user just lowered; the current item and those Forward reaches always
+ * stay. */
+- (void)limitTo:(NSUInteger)maxCount;
+
 @end
 
 /* How many folders a window remembers when the user has not chosen, and

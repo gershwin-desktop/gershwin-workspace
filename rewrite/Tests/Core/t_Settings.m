@@ -100,6 +100,7 @@ int main(void)
     PASS(settings.springLoadingDelay == 0.5, "spring delay defaults to half a second")
     PASS(settings.scaleFactor == 1.0, "scale defaults to 1.0")
     PASS(settings.iconSize == 48, "icons default to 48 points (S-VIEW-349)")
+    PASS(settings.navigationHistoryLimit == 20, "a window remembers 20 folders (S-PREF-109)")
     PASS([settings showsPreviewForViewType:@"icon"] == NO, "no preview by default")
     PASS([defaults.store count] == 0, "reading wrote nothing back")
     END_SET("defaults on read")
@@ -132,6 +133,13 @@ int main(void)
     PASS(settings.iconSize == 512, "a large icon size is clamped down")
     [defaults setObject:@"garbage" forKey:@"iconsize"];
     PASS(settings.iconSize == 48, "a bad icon size reads as 48")
+    [defaults setObject:@5 forKey:@"history_cache"];
+    PASS(settings.navigationHistoryLimit == 5, "the History preference sets the limit")
+    [defaults setObject:@"50" forKey:@"history_cache"];
+    PASS(settings.navigationHistoryLimit == 50, "also stored as text")
+    [defaults setObject:@2 forKey:@"history_cache"];
+    PASS(settings.navigationHistoryLimit == 20, "a limit under 4 reads as 20")
+    [defaults removeObjectForKey:@"history_cache"];
     [defaults setObject:@99 forKey:@"default_sortorder"];
     PASS(settings.defaultSortKey == GWSortByName, "an unknown sort order reads as name")
     [defaults setObject:@3 forKey:@"default_sortorder"];

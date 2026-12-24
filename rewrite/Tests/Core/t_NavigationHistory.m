@@ -92,6 +92,26 @@ int main(void)
     PASS_EQUAL([history items], (@[ @"/a", @"/b" ]), "a b a b a b is a b");
     PASS([history canGoBack] && ![history canGoForward], "the current one is the last");
     END_SET("S-VIEW-321 going back and forth between two folders collapses to one pair")
+
+    START_SET("S-PREF-109 a shorter limit drops the oldest folders at once")
+    history = [[[GWNavigationHistory alloc] init] autorelease];
+    NSArray *ten = @[ @"/a", @"/b", @"/c", @"/d", @"/e", @"/f", @"/g", @"/h", @"/i", @"/j" ];
+    for (NSString *path in ten) {
+      [history addItem:path maxCount:20];
+    }
+    [history limitTo:4];
+    PASS_EQUAL([history items], (@[ @"/g", @"/h", @"/i", @"/j" ]), "the newest four stay");
+    PASS_EQUAL([history currentItem], @"/j", "and the current folder stays current");
+    history = [[[GWNavigationHistory alloc] init] autorelease];
+    for (NSString *path in ten) {
+      [history addItem:path maxCount:20];
+    }
+    [history setPosition:2];
+    [history limitTo:2];
+    PASS_EQUAL([history currentItem], @"/c", "the current folder is never dropped");
+    PASS([[history items] count] == 8 && [[history items] containsObject:@"/j"],
+         "nor a folder Forward still reaches");
+    END_SET("S-PREF-109 a shorter limit drops the oldest folders at once")
   }
   return 0;
 }
