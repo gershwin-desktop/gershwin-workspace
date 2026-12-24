@@ -42,6 +42,17 @@ static BOOL AwaitFrontmost(int pid, NSTimeInterval timeout)
   return Frontmost() == pid;
 }
 
+/* Makes the editor the frontmost application, as the user does by
+ * clicking into its window.  The window manager is asked to activate the
+ * window instead of a click: under load the window manager at times
+ * ignores a click into the editor right after Workspace took the front
+ * from it, and that is not what this test measures. */
+static BOOL BringForward(NSString *window, int pid)
+{
+  ShX([NSString stringWithFormat: @"windowactivate --sync %@", window]);
+  return AwaitFrontmost(pid, 5.0);
+}
+
 /* Clicks at the screen point (y up). */
 static void ClickAt(NSPoint p)
 {
@@ -60,7 +71,7 @@ int main(void)
     int editor = 0, i, emptyCount = 0, iconCount = 0;
     const int rounds = 5;
     NSString *editorWindow = nil;
-    NSPoint inEditor, empty, icon;
+    NSPoint empty, icon;
     NSNumber *dn;
     NSDictionary *root;
     NSDate *until;
@@ -104,19 +115,16 @@ int main(void)
     ShX([NSString stringWithFormat: @"windowsize %@ 300 300 windowmove %@ 40 80",
                                     editorWindow, editorWindow]);
     [NSThread sleepForTimeInterval: 1.0];
-    inEditor = NSMakePoint(190, screenHeight - 250);
     empty = NSMakePoint(600, screenHeight / 2);
     for (i = 0; i < rounds; i++)
       {
-        ClickAt(inEditor);
-        if (!AwaitFrontmost(editor, 5.0))
+        if (!BringForward(editorWindow, editor))
           {
             continue;
           }
         ClickAt(empty);
         emptyCount += AwaitFrontmost(app, 3.0) ? 1 : 0;
-        ClickAt(inEditor);
-        if (!AwaitFrontmost(editor, 5.0))
+        if (!BringForward(editorWindow, editor))
           {
             continue;
           }
