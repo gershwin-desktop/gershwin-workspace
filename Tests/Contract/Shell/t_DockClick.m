@@ -293,7 +293,15 @@ int main(void)
     {
       int pid = ShPidOf(@"TextEdit");
       NSArray *shown = ShownWindows(pid, @"UNTITLED");
+      int i;
 
+      /* Just after it was unhidden the window manager can still be giving
+       * the window its state back; it is minimized once it is shown. */
+      for (i = 0; i < 30 && [shown count] == 0; i++)
+        {
+          [NSThread sleepForTimeInterval: 0.3];
+          shown = ShownWindows(pid, @"UNTITLED");
+        }
       if ([shown count] > 0)
         {
           ShX([NSString stringWithFormat: @"windowminimize %@", [shown objectAtIndex: 0]]);
