@@ -1,0 +1,263 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* t_SpringNested.m - one real pointer drag from the desktop through two
+ * folders that spring open, one inside the other, dropped into the
+ * innermost one: the windows sprung for the drag stay open while the
+ * pointer works its way down (S-CORE-095), and the file arrives where it
+ * was released (S-CORE-096).  Space springs a folder at once (S-CORE-093). */
+
+#import "../DragSupport.h"
+#import "MiscSupport.h"
+#import "Testing.h"
+#import "WTPExpect.h"
+
+#define SNSTR(x) WTPStr(x)
+
+static BOOL Poll(BOOL (^cond)(void), NSTimeInterval secs)
+{
+  NSDate *until = [NSDate dateWithTimeIntervalSinceNow:secs];
+
+  while (!cond() && [until timeIntervalSinceNow] > 0) {
+    usleep(200000);
+  }
+  return cond();
+}
+
+static NSString *Listing(NSString *dir)
+{
+  NSMutableArray *names = [NSMutableArray array];
+
+  for (NSString *n in [[[NSFileManager defaultManager] contentsOfDirectoryAtPath:dir error:NULL]
+           sortedArrayUsingSelector:@selector(compare:)]) {
+    if (![n hasPrefix:@"."]) {
+      [names addObject:n];
+    }
+  }
+  return [names componentsJoinedByString:@","];
+}
+
+/* The screen rect (origin bottom left) of the shown application window
+ * carrying title, as the X server has it; NSZeroRect when none does.  The
+ * window manager's frame keeps the first title a window had, so only
+ * windows with the application's class count.  The protocol is not asked
+ * while a drag is held, as the application may not answer it then. */
+static NSRect XFrame(NSString *title)
+{
+  NSString *out = DGShell([NSString
+      stringWithFormat:@"for id in $(xwininfo -root -tree | grep '\"%@\": (\"' | "
+                       @"awk '{print $1}'); do xwininfo -id $id | "
+                       @"awk '/Absolute upper-left X/{x=$4} /Absolute upper-left Y/{y=$4} "
+                       @"/Width:/{w=$2} /Height:/{h=$2} /Map State: IsViewable/{v=1} "
+                       @"END{if (v) print x, y, w, h}'; done | head -n 1",
+                       title]);
+  int x = 0, y = 0, w = 0, h = 0;
+
+  if (sscanf([out UTF8String], "%d %d %d %d", &x, &y, &w, &h) != 4 || w <= 0 || h <= 0) {
+    return NSZeroRect;
+  }
+  return NSMakeRect(x, DGScreenHeight() - y - h, w, h);
+}
+
+static BOOL Shown(NSString *title)
+{
+  return !NSIsEmptyRect(XFrame(title));
+}
+
+static NSNumber *Desktop(WTPClient *c)
+{
+  for (NSDictionary *w in MSPlain([c.app windows])) {
+    if ([[w objectForKey:WTPWindowKind] isEqual:WTPKindDesktop]) {
+      return [w objectForKey:WTPWindowNumber];
+    }
+  }
+  return nil;
+}
+
+/* Opens dir in a window of its own at frame, icons, and answers where the
+ * icon of name sits from the top left of the window's X frame; the window
+ * closes again and opens there the next time. */
+static NSPoint Measure(WTPClient *c, NSString *dir, NSRect frame, NSString *name)
+{
+  NSNumber *w = [[c.app openFolder:dir newBrowser:NO] objectForKey:WTPKeyWindow];
+  NSPoint icon, offset = NSZeroPoint;
+  NSRect x;
+
+  [c waitUntilIdle:20.0];
+  [c.app setViewType:WTPViewTypeIcon ofWindow:w];
+  [c.app setFrame:NSStringFromRect(frame) ofWindow:w];
+  [c waitUntilIdle:20.0];
+  usleep(600000);
+  x = XFrame([dir lastPathComponent]);
+  if (name != nil && !NSIsEmptyRect(x)) {
+    icon = DGItemPoint(c, w, name);
+    offset = NSMakePoint(icon.x - NSMinX(x), icon.y - NSMaxY(x));
+  }
+  [c.app closeWindow:w];
+  [c waitUntilIdle:10.0];
+  usleep(400000);
+  return offset;
+}
+
+/* Where in the window titled title the offset Measure gave lies now. */
+static NSPoint At(NSString *title, NSPoint offset)
+{
+  NSRect x = XFrame(title);
+
+  return NSMakePoint(NSMinX(x) + offset.x, NSMaxY(x) + offset.y);
+}
+
+/* An empty spot of the window titled title, near its lower right. */
+static NSPoint EmptyAt(NSString *title)
+{
+  NSRect x = XFrame(title);
+
+  return NSMakePoint(NSMaxX(x) - 50, NSMinY(x) + 60);
+}
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  WTPClient *client = [WTPClient connectWithTimeout:3.0];
+  NSString *desk = [NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"];
+  NSString *outer = [desk stringByAppendingPathComponent:@"sn-outer"];
+  NSString *middle = [outer stringByAppendingPathComponent:@"sn-middle"];
+  NSString *inner = [middle stringByAppendingPathComponent:@"sn-inner"];
+  NSString *file = [desk stringByAppendingPathComponent:@"sn-file.txt"];
+  NSPoint toMiddle, toInner, from, onOuter, onMiddle, onInner, drop;
+  NSNumber *dn;
+
+#define NEEDS_APP                                                                                  \
+  if (client == nil) {                                                                             \
+    SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")                     \
+  }                                                                                                \
+  DGXdo(@"keyup space keyup Escape mouseup 1")
+
+  START_SET("S-CORE-095 a drag works its way down through folders that spring open")
+  NEEDS_APP;
+  [fm removeItemAtPath:outer error:NULL];
+  [fm createDirectoryAtPath:inner withIntermediateDirectories:YES attributes:nil error:NULL];
+  MSWriteFile(desk, @"sn-file.txt", @"x");
+  /* The inner folder must not sit where the middle one did: a browsing
+   * window that moves down would find it under the resting pointer. */
+  MSWriteFile(middle, @"a-pad.txt", @"x");
+  [client waitUntilIdle:20.0];
+  /* Each window opens where it was last, away from the desktop's icons;
+   * all at one frame, so a browsing window that moves down shows the next
+   * folder as its own window would. */
+  toMiddle = Measure(client, outer, NSMakeRect(120, 130, 460, 330), @"sn-middle");
+  toInner = Measure(client, middle, NSMakeRect(120, 130, 460, 330), @"sn-inner");
+  Measure(client, inner, NSMakeRect(120, 130, 460, 330), nil);
+  dn = Desktop(client);
+  Poll(
+      ^BOOL {
+        return [client itemNamed:@"sn-file.txt" inWindow:dn] != nil &&
+               [client itemNamed:@"sn-outer" inWindow:dn] != nil;
+      },
+      10.0);
+  from = DGItemPoint(client, dn, @"sn-file.txt");
+  onOuter = DGItemPoint(client, dn, @"sn-outer");
+
+  DGPressAndMove(from, onOuter);
+  PASS(Poll(
+           ^BOOL {
+             return Shown(@"sn-outer");
+           },
+           4.0),
+       "S-CORE-093 the desktop folder under the drag springs open")
+  /* The pointer takes its time on the way into the new window. */
+  usleep(700000);
+  onMiddle = At(@"sn-outer", toMiddle);
+  DGMoveTo(onOuter, onMiddle);
+  PASS(Poll(
+           ^BOOL {
+             return Shown(@"sn-middle");
+           },
+           4.0),
+       "S-CORE-093 the folder in the sprung window springs open in turn")
+  usleep(700000);
+  PASS(Shown(@"sn-middle"),
+       "S-CORE-095 the window showing it stays open while the pointer is over it")
+  onInner = At(@"sn-middle", toInner);
+  DGMoveTo(onMiddle, onInner);
+  /* Space springs the folder under the pointer without waiting: the
+   * window is there well before the delay and the flash (0.74 s) are over. */
+  usleep(50000);
+  DGXdo(@"keydown space sleep 0.05 keyup space");
+  WTP_PASS_FIXED(Poll(
+                     ^BOOL {
+                       return Shown(@"sn-inner");
+                     },
+                     0.3),
+                 "Q-A-0306", "S-CORE-093 Space springs the folder under the pointer at once");
+  Poll(
+      ^BOOL {
+        return Shown(@"sn-inner");
+      },
+      4.0);
+  usleep(700000);
+  /* A browsing window moves down, a spatial one opens a window per level:
+   * either way the chain down to the innermost folder is still there. */
+  PASS(Shown(@"sn-inner") && (Shown(@"sn-middle") || !Shown(@"sn-outer")),
+       "S-CORE-095 the chain of sprung windows is open while the pointer is in the last")
+  drop = EmptyAt(@"sn-inner");
+  DGMoveTo(onInner, drop);
+  usleep(800000);
+  PASS(Shown(@"sn-inner"), "S-CORE-095 the innermost window stays while the pointer is over it")
+  DGRelease();
+  [client waitUntilIdle:20.0];
+  PASS(Poll(
+           ^BOOL {
+             return [Listing(inner) isEqual:@"sn-file.txt"];
+           },
+           8.0) &&
+           ![fm fileExistsAtPath:file],
+       "S-CORE-096 the file dropped there moves into the innermost folder (inner: %s)",
+       SNSTR(Listing(inner)))
+  PASS(Poll(
+           ^BOOL {
+             return Shown(@"sn-inner") && !Shown(@"sn-outer") && !Shown(@"sn-middle");
+           },
+           4.0),
+       "S-CORE-096 the window dropped in stays open, the others sprung for the drag close")
+
+  /* Back to where the drag started: the sprung windows close. */
+  [client.app closeWindow:[[client windowForPath:inner] objectForKey:WTPWindowNumber]];
+  [client waitUntilIdle:10.0];
+  [fm moveItemAtPath:[inner stringByAppendingPathComponent:@"sn-file.txt"] toPath:file error:NULL];
+  Poll(
+      ^BOOL {
+        return [client itemNamed:@"sn-file.txt" inWindow:dn] != nil;
+      },
+      10.0);
+  from = DGItemPoint(client, dn, @"sn-file.txt");
+  DGPressAndMove(from, onOuter);
+  Poll(
+      ^BOOL {
+        return Shown(@"sn-outer");
+      },
+      4.0);
+  onMiddle = At(@"sn-outer", toMiddle);
+  DGMoveTo(onOuter, onMiddle);
+  DGMoveTo(onMiddle, from);
+  PASS(Poll(
+           ^BOOL {
+             return !Shown(@"sn-outer");
+           },
+           3.0),
+       "S-CORE-095 a sprung window closes when the pointer goes back where the drag started")
+  DGXdo(@"keydown Escape sleep 0.2 keyup Escape");
+  DGRelease();
+  [client waitUntilIdle:20.0];
+  PASS([fm fileExistsAtPath:file] && [Listing(inner) length] == 0,
+       "S-CORE-096 and a cancelled drag moves nothing")
+  END_SET("S-CORE-095 a drag works its way down through folders that spring open")
+
+  [fm removeItemAtPath:outer error:NULL];
+  [fm removeItemAtPath:file error:NULL];
+  [pool release];
+  return 0;
+}

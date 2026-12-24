@@ -762,7 +762,10 @@ delay of 0.5 seconds (`SpringLoadedFoldersDelay`, valid range 0.1 to 2.0, values
 outside are clamped).  When the pointer rests on a folder during a drag for the
 delay, the folder flashes twice (steps of 0.06 s, four steps) and then opens.  A
 step is longer than the 30 ms between drag updates so no half of the flash is lost.
-Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_InteractionRules.m`.
+Pressing Space during a drag of ours springs the folder under the pointer at once,
+without the delay and the flash; the Space is not typed anywhere afterwards.
+Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_InteractionRules.m`,
+`rewrite/Tests/Workspace/t_SpringWindows.m` (Space); contract `Misc/t_SpringNested.m`.
 
 **S-CORE-094** Only a readable, searchable folder that is not a package qualifies,
 and not one that is itself dragged or lies inside a dragged item (nothing could be
@@ -774,8 +777,15 @@ Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringLoader.m`.
 **S-CORE-095** Springing from a window closes whatever was sprung beyond it before,
 since the drag has left that branch.  A window opened this way closes again, last
 opened first, when the pointer has left it for 0.3 seconds, but crossing a border or
-the title bar on the way back in does not close it.
-Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m`.
+the title bar on the way back in does not close it.  A window opens where it was
+last, often away from the pointer, so it counts as left only once the pointer has
+been over it: the pointer may take its time on the way there.  So a drag works its
+way down a chain of folders, each springing in turn, and the whole chain stays
+open while the pointer is in its last window; going back where the drag started
+closes the chain.
+Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m`; contract
+`Misc/t_SpringNested.m` (a file dragged from the desktop through two nested folders
+and dropped into the innermost one).
 
 **S-CORE-096** When the drop happens, the window it lands in stays open (including
 every level of a browsing window that moved down), and every window opened for the
@@ -805,10 +815,12 @@ in place; a record that does not exist is inserted at its place.
 Cards: Q-A-0027.  Test: unit `rewrite/Tests/Core/t_DSStoreScale.m` (20000 sets of 10000 records in a few seconds, was about a minute with a scan and a sort per set; order and replacement kept).
 
 **S-CORE-097** Drag updates repeat every 30 ms while a drag is over one of our
-windows.  If none arrives for 0.6 seconds the drag is taken to have ended and
-spring-opened windows close.  The toolkit also goes quiet while the pointer
-rests, so silence counts as an end only once the pointer has moved since the
-last update.  Opening a folder this way uses the window's own way of opening
+windows.  For a drag from another program, if none arrives for 0.6 seconds the
+drag is taken to have ended and spring-opened windows close.  The toolkit also
+goes quiet while the pointer rests, so silence counts as an end only once the
+pointer has moved since the last update.  A drag of our own items is told when it
+ends, so silence never ends it: the pointer crossing a title bar, the Dock or
+anything else that takes no drop does not close the windows sprung for it.  Opening a folder this way uses the window's own way of opening
 (a browsing window moves down, a spatial window opens a window); the windows
 that appear are the ones opened for the drag.  While a large folder is opening, the time is counted
 from the end of the opening, so a slow open does not look like a finished drag.

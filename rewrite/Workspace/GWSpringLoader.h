@@ -24,9 +24,10 @@
 /* A drop is about to run in the collection's window: it stays open, every
  * other window opened for the drag closes. */
 - (void)dropInCollection:(GWItemCollectionController *)collection;
-/* A drag of our own items starts and has ended: without a drop there, a
- * window a folder sprang open in goes back to the folder it showed and the
- * opened windows close (S-CORE-096). */
+/* A drag of our own items starts and has ended: while it is under way,
+ * silence does not end it (S-CORE-097); without a drop there, a window a
+ * folder sprang open in goes back to the folder it showed and the opened
+ * windows close (S-CORE-096). */
 - (void)dragBegan;
 - (void)dragEnded;
 /* A drag update over a folder that is no item of the collection's view (a

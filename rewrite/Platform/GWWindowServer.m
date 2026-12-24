@@ -1288,6 +1288,11 @@ static const long sourceApplication = 1;
   return [self keysymIsDown:XK_Escape];
 }
 
+- (BOOL)spaceKeyIsDown
+{
+  return [self keysymIsDown:XK_space];
+}
+
 /* The process that claims window or one of its descendants (a frame of a
  * reparenting window manager holds the client), 0 when none does. */
 - (int)ownerOfWindow:(Window)window depth:(int)depth
@@ -1707,6 +1712,11 @@ static const long sourceApplication = 1;
 }
 
 - (BOOL)escapeKeyIsDown
+{
+  return NO;
+}
+
+- (BOOL)spaceKeyIsDown
 {
   return NO;
 }

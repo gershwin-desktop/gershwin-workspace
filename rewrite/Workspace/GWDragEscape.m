@@ -15,10 +15,17 @@ static BOOL Cancelled;
 /* The keys typed during that drag, in order: the toolkit's drag loop leaves
  * them queued, they are taken out to find an Escape among them. */
 static NSMutableArray *TypedKeys;
+/* Whether Space was typed during the drag since spring-loading last looked. */
+static BOOL SpaceTapped;
 
 static BOOL IsEscapeDown(NSEvent *event)
 {
   return [event type] == NSKeyDown && [[event charactersIgnoringModifiers] isEqualToString:@"\033"];
+}
+
+static BOOL IsSpace(NSEvent *event)
+{
+  return [[event charactersIgnoringModifiers] isEqualToString:@" "];
 }
 
 /* Whether an Escape was typed to the application since the last look.  The
@@ -34,6 +41,12 @@ static BOOL EscapeTyped(void)
                                    untilDate:nil
                                       inMode:@"GWDragKeyScanMode"
                                      dequeue:YES]) != nil) {
+    /* Space during a drag springs the folder under the pointer
+     * (S-CORE-093); it is not typed anywhere afterwards. */
+    if (IsSpace(key)) {
+      SpaceTapped = SpaceTapped || [key type] == NSKeyDown;
+      continue;
+    }
     [TypedKeys addObject:key];
     typed = typed || IsEscapeDown(key);
   }
@@ -80,6 +93,7 @@ BOOL GWDragImage(NSView *view, NSImage *image, NSPoint point, NSEvent *event, NS
                  id source)
 {
   Cancelled = NO;
+  SpaceTapped = NO;
   TypedKeys = [NSMutableArray array];
   GWDragEscapeWatch *watch = [[GWDragEscapeWatch alloc] init];
   watch.window = [view window];
@@ -118,4 +132,11 @@ BOOL GWDragImage(NSView *view, NSImage *image, NSPoint point, NSEvent *event, NS
 BOOL GWDragIsCancelled(void)
 {
   return Cancelled;
+}
+
+BOOL GWDragTakeSpaceTap(void)
+{
+  BOOL tapped = SpaceTapped;
+  SpaceTapped = NO;
+  return tapped;
 }

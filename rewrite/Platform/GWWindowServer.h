@@ -224,6 +224,8 @@ typedef struct {
  * else the left Alt) and for Escape, which a drag session never delivers. */
 - (BOOL)commandKeyIsDown;
 - (BOOL)escapeKeyIsDown;
+/* The same for Space, which springs a folder open during a drag. */
+- (BOOL)spaceKeyIsDown;
 /* S-PLAT-401: whether the pointer is over a window that a process other
  * than pid owns.  ownWindows are this process's pointer-transparent
  * windows, skipped by hand.  NO whenever it cannot tell. */

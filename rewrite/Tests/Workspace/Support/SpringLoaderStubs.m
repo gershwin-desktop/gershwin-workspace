@@ -4,9 +4,20 @@
  */
 
 /* The operations layer as far as the spring-loader reaches it: the package
- * test.  Nothing else of the class is used by the code under test. */
+ * test.  Nothing else of the class is used by the code under test.  The
+ * drag's key watch is a switch the test sets: whether Space was typed. */
 
+#import "GWDragEscape.h"
 #import "GWOperations.h"
+
+BOOL GWTestSpaceTapped;
+
+BOOL GWDragTakeSpaceTap(void)
+{
+  BOOL tapped = GWTestSpaceTapped;
+  GWTestSpaceTapped = NO;
+  return tapped;
+}
 
 #pragma clang diagnostic ignored "-Wincomplete-implementation"
 @implementation GWOperations

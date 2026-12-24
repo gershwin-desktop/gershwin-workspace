@@ -6,8 +6,10 @@
 /* The windows a drag opens and how they close (S-CORE-095 to S-CORE-097):
  * what lies beyond a window the drag came back to closes, a window the
  * pointer left closes last opened first, a drop keeps only the window it
- * lands in, a drag that ends without a drop closes all, and silence ends a
- * drag only once the pointer has moved.  The loader is built as it is;
+ * lands in, a drag that ends without a drop closes all, silence ends a
+ * drag from another program only once the pointer has moved and never one
+ * of ours, a window the pointer has not reached yet stays, and Space
+ * springs at once.  The loader is built as it is;
  * the collection and its layout are stand-ins, the windows are real. */
 
 #import "../Platform/ApplicationTestSupport.h"
@@ -30,6 +32,8 @@
 @end
 
 static NSMutableArray *ClosedOrder;
+/* The stand-in key watch's switch (Support/SpringLoaderStubs.m). */
+extern BOOL GWTestSpaceTapped;
 static NSWindow *OpenedByOwner;
 
 @interface DragOwner : NSObject <GWCollectionOwner>
@@ -255,6 +259,70 @@ int main(void)
        "the window the new folder opened is the one opened for the drag");
   [loader performSelector:@selector(endDragKeeping:) withObject:nil];
   END_SET("S-CORE-095 springing from a window closes what was sprung beyond it")
+
+  START_SET("S-CORE-097 silence never ends a drag of our own")
+  if (!haveApplication) {
+    SKIP("no Xvfb could start")
+  }
+  NSWindow *own = MakeWindow();
+  NSPoint at = [NSEvent mouseLocation];
+  [loader dragBegan];
+  Sprung(loader, @[ own ], 0);
+  [loader setValue:@([NSDate timeIntervalSinceReferenceDate] - 5) forKey:@"_lastUpdate"];
+  [loader setValue:[NSValue valueWithPoint:NSMakePoint(at.x + 40, at.y + 40)]
+            forKey:@"_lastPointer"];
+  [loader setValue:own forKey:@"_updateWindow"];
+  [loader performSelector:@selector(tick:) withObject:nil];
+  PASS([own isVisible],
+       "a drag of ours crossing what takes no drop for seconds keeps its windows open");
+  [loader dragEnded];
+  PASS(![own isVisible], "its end, when told, closes them");
+  END_SET("S-CORE-097 silence never ends a drag of our own")
+
+  START_SET("S-CORE-095 a sprung window stays until the pointer has reached it")
+  if (!haveApplication) {
+    SKIP("no Xvfb could start")
+  }
+  NSWindow *origin = MakeWindow();
+  NSWindow *opened = MakeWindow();
+  [loader dragBegan];
+  Sprung(loader, @[ opened ], 0);
+  /* Just sprung: the pointer is still on its way there from the origin. */
+  [[loader valueForKey:@"_lastSeen"] removeObjectForKey:opened];
+  [loader setValue:origin forKey:@"_updateWindow"];
+  [loader setValue:@([NSDate timeIntervalSinceReferenceDate]) forKey:@"_lastUpdate"];
+  [loader performSelector:@selector(tick:) withObject:nil];
+  PASS([opened isVisible], "a window the pointer has not been over yet stays open");
+  [[loader valueForKey:@"_lastSeen"] setObject:@([NSDate timeIntervalSinceReferenceDate] - 0.5)
+                                        forKey:opened];
+  [loader performSelector:@selector(tick:) withObject:nil];
+  PASS(![opened isVisible], "once the pointer was over it and left it, it closes");
+  [loader dragEnded];
+  END_SET("S-CORE-095 a sprung window stays until the pointer has reached it")
+
+  START_SET("S-CORE-093 Space springs the folder under the drag at once")
+  if (!haveApplication) {
+    SKIP("no Xvfb could start")
+  }
+  NSWindow *here = MakeWindow();
+  ViewLayout *hereLayout = nil;
+  GWItemCollectionController *inHere = CollectionIn(here, owner, &hereLayout);
+  GWItem *rested = [[GWItem alloc] initWithFolder:@"/tmp"
+                                             name:@"."
+                                             kind:GWItemKindFolder
+                                         identity:[GWItemIdentity identityWithDevice:1 inode:3]];
+  [loader dragBegan];
+  [loader dragOverCollection:inHere item:rested paths:@[]];
+  PASS([[loader valueForKey:@"_qualifies"] boolValue], "the folder rested on qualifies");
+  OpenedByOwner = nil;
+  [loader performSelector:@selector(tick:) withObject:nil];
+  PASS(OpenedByOwner == nil, "without Space the folder waits for the delay");
+  GWTestSpaceTapped = YES;
+  [loader performSelector:@selector(tick:) withObject:nil];
+  PASS(OpenedByOwner != nil && [OpenedByOwner isVisible],
+       "Space springs it open before the delay is over");
+  [loader dragEnded];
+  END_SET("S-CORE-093 Space springs the folder under the drag at once")
 
   [pool drain];
   return 0;

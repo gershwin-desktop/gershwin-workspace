@@ -20,3 +20,7 @@ BOOL GWDragImage(NSView *view, NSImage *image, NSPoint point, NSEvent *event, NS
 /* Whether the drag under way was cancelled, so a drop target refuses it;
  * NO again once the drag has ended. */
 BOOL GWDragIsCancelled(void);
+
+/* Whether Space was typed during the drag under way since the last call;
+ * spring-loading takes it as the sign to spring at once (S-CORE-093). */
+BOOL GWDragTakeSpaceTap(void);

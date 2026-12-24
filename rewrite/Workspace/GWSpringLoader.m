@@ -4,10 +4,12 @@
  */
 
 #import "GWSpringLoader.h"
+#import "GWDragEscape.h"
 #import "GWInteractionRules.h"
 #import "GWItemCollectionController.h"
 #import "GWOperations.h"
 #import <GWCore/GWCore.h>
+#import <GWPlatform/GWWindowServer.h>
 
 #include <unistd.h>
 
@@ -63,6 +65,10 @@ static BOOL Qualifies(NSString *path, NSArray *paths)
 
 @implementation GWSpringLoader {
   NSTimer *_timer;
+  /* A drag of our own items is under way: its end is told, not guessed. */
+  BOOL _ownDrag;
+  /* Space was down at the last look, so holding it springs once. */
+  BOOL _spaceWasDown;
   NSTimeInterval _lastUpdate;
   NSPoint _lastPointer;
   NSWindow *_updateWindow;
@@ -75,7 +81,7 @@ static BOOL Qualifies(NSString *path, NSArray *paths)
   NSTimeInterval _flashStart;
   GWSpringFlashView *_flash;
   /* Windows opened for this drag, in the order they opened, and when the
-   * pointer was last over each. */
+   * pointer was last over each; none for a window it has not reached yet. */
   NSMutableArray *_sprung;
   NSMapTable *_lastSeen;
   /* The folder each collection showed before this drag sprang it. */
@@ -185,10 +191,12 @@ static NSUserDefaults *Defaults(void)
 - (void)dragBegan
 {
   [_origins removeAllObjects];
+  _ownDrag = YES;
 }
 
 - (void)dragEnded
 {
+  _ownDrag = NO;
   [self endDragKeeping:nil];
   [self showOrigins];
 }
@@ -222,14 +230,24 @@ static NSUserDefaults *Defaults(void)
 {
   NSTimeInterval now = Now();
   NSPoint pointer = [NSEvent mouseLocation];
-  /* The toolkit goes quiet while the pointer rests; silence counts as the
-   * end of the drag only once the pointer has moved on (S-CORE-097). */
-  if (now - _lastUpdate > SilenceEndsDrag && !NSEqualPoints(pointer, _lastPointer)) {
+  /* A drag from another program tells nothing when it ends: the toolkit
+   * goes quiet while the pointer rests, so silence counts as the end only
+   * once the pointer has moved on.  A drag of ours is told to have ended,
+   * and the pointer crossing a title bar, the Dock or anything else that
+   * takes no drop on the way down a chain of windows must not end it
+   * (S-CORE-097). */
+  if (!_ownDrag && now - _lastUpdate > SilenceEndsDrag && !NSEqualPoints(pointer, _lastPointer)) {
     [self endDragKeeping:nil];
     return;
   }
   [self closeLeftWindows:now];
+  BOOL space = [self spacePressed];
   if (!_qualifies || _collection == nil) {
+    return;
+  }
+  /* Space springs the folder rested on at once (S-CORE-093). */
+  if (space) {
+    [self springOpen];
     return;
   }
   NSTimeInterval delay =
@@ -251,6 +269,17 @@ static NSUserDefaults *Defaults(void)
     _flashStep = step;
     [self showFlash:GWSpringFlashHighlighted((NSUInteger)step)];
   }
+}
+
+/* Whether Space went down since the last look: typed to us during the
+ * drag, or seen on the keyboard, which a drag session may not deliver. */
+- (BOOL)spacePressed
+{
+  BOOL typed = GWDragTakeSpaceTap();
+  BOOL down = [[GWWindowServer sharedServer] spaceKeyIsDown];
+  BOOL pressed = typed || (down && !_spaceWasDown);
+  _spaceWasDown = down;
+  return pressed;
 }
 
 #pragma mark - Flash and opening
@@ -301,12 +330,14 @@ static NSUserDefaults *Defaults(void)
       [collection.owner respondsToSelector:@selector(collectionShowFolder:)]) {
     [_origins setObject:shown forKey:collection];
   }
+  /* A new window opens where it was last, often away from the pointer:
+   * it counts as left only once the pointer has been over it, however long
+   * the way there takes (S-CORE-095). */
   NSTimeInterval now = Now();
   for (NSWindow *window in [NSApp windows]) {
     if (![before containsObject:window] && [window isVisible] &&
         [[window windowController] respondsToSelector:@selector(selectedPaths)]) {
       [_sprung addObject:window];
-      [_lastSeen setObject:@(now) forKey:window];
     }
   }
   /* A slow open must not look like a drag that ended (S-CORE-097). */
@@ -316,13 +347,14 @@ static NSUserDefaults *Defaults(void)
 
 #pragma mark - Closing
 
-/* Last opened first, a window the pointer left LeaveCloses ago. */
+/* Last opened first, a window the pointer left LeaveCloses ago; one it
+ * has not reached yet stays, and so does every window it sprang from. */
 - (void)closeLeftWindows:(NSTimeInterval)now
 {
   while ([_sprung count] > 0) {
     NSWindow *window = [_sprung lastObject];
-    if (window == _updateWindow ||
-        now - [[_lastSeen objectForKey:window] doubleValue] < LeaveCloses) {
+    NSNumber *seen = [_lastSeen objectForKey:window];
+    if (window == _updateWindow || seen == nil || now - [seen doubleValue] < LeaveCloses) {
       return;
     }
     [self closeSprungFrom:[_sprung count] - 1 keeping:nil];
