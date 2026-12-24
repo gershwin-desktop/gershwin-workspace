@@ -36,4 +36,19 @@ BOOL GWExtensionAppendItems(id extension, NSMenu *menu, NSArray *paths, NSString
 NSImage *GWExtensionBadgeImage(id extension, NSString *path, BOOL *failed);
 NSInteger GWExtensionBadgeCount(id extension, NSString *path, BOOL *failed);
 
+/* The smallest icon side that shows a count (S-EXT-026). */
+extern const CGFloat GWExtensionCountSmallestIcon;
+
+/* The pill a count is drawn in over icon, as a rectangle of the view the
+ * icon is drawn in: a third of the icon's side high, two points inside
+ * its top right corner, and as wide as its text with room at either end
+ * (S-EXT-026).  textWidth is the width of the count's text in
+ * GWExtensionCountFont(icon). */
+NSRect GWExtensionCountRect(NSRect icon, CGFloat textWidth, BOOL flipped);
+NSFont *GWExtensionCountFont(NSRect icon);
+/* "99+" above 99. */
+NSString *GWExtensionCountText(NSInteger count);
+/* Draws count over icon: a pure red pill with the number in white. */
+void GWExtensionDrawCount(NSInteger count, NSRect icon, BOOL flipped);
+
 #endif

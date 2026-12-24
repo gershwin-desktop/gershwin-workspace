@@ -114,11 +114,17 @@ it finds the bundles, starts each once, and hands them the selection.
   `rewrite/Tests/Extensions/t_GitBadge.m`.
 - **S-EXT-026** The picture is drawn over the lower right of the icon at
   four tenths of its side (at least 10 points), where the alias arrow
-  (lower left) leaves room; the count is a red pill with a white bold
-  number at the top right, "99+" above 99.  Badges are drawn in the
+  (lower left) leaves room.  The count is a pure red pill with a white
+  bold number inside the top right corner, as the shipping application
+  draws it: a third of the icon's side high, two points below the icon's
+  top and two inside its right edge, as wide as the number plus three
+  quarters of its height (at 48 points 16 high and 18, 22 and 33 wide for
+  7, 12 and "99+"), the number at six tenths of the pill's height, "99+"
+  above 99.  Icons smaller than 48 points show no count, so the list's
+  and column view's icons show none.  Badges are drawn in the
   icon, list and column views and on the desktop, all through
   `-drawBadgesForPath:inIconRect:flipped:` of the extension manager, over the
-  icon's own rectangle (the list's 16-point icon gets the 10-point minimum).  Cards:
+  icon's own rectangle (the list's 16-point icon gets the 10-point picture minimum).  Cards:
   none.  Test: unit `rewrite/Tests/Workspace/t_ExtensionBadges.m` (the sizes and
   places in a bitmap) and `rewrite/Tests/Workspace/t_ListColumnLayout.m` (the list and
   column views ask for each row's badges, and are drawn again when an extension

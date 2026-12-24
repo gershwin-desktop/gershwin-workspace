@@ -173,7 +173,7 @@ static const NSUInteger FailureLimit = 3;
 }
 
 /* The picture at the lower right, where the alias arrow (lower left)
- * leaves room; the count as a red pill at the top right (S-EXT-026). */
+ * leaves room (S-EXT-026). */
 - (void)drawBadgesForPath:(NSString *)path inIconRect:(NSRect)icon flipped:(BOOL)flipped
 {
   /* An extension answers on the main thread and reads the file system to
@@ -190,25 +190,16 @@ static const NSUInteger FailureLimit = 3;
     /* Upright in a flipped icon view too. */
     GWDrawImageUpright(image, NSMakeRect(NSMaxX(icon) - side, y, side, side), 1.0);
   }
+  /* A count is only legible on a large icon; the small icons of the list
+   * and column views, and small icon sizes, show none (S-EXT-026). */
+  if (NSWidth(icon) < GWExtensionCountSmallestIcon) {
+    return;
+  }
   NSInteger count = [self badgeCountForPath:path];
   if (count <= 0) {
     return;
   }
-  NSString *text = count > 99 ? @"99+" : [NSString stringWithFormat:@"%ld", (long)count];
-  CGFloat height = MAX(12, round(NSHeight(icon) * 0.3));
-  NSDictionary *attributes = @{
-    NSFontAttributeName : [NSFont boldSystemFontOfSize:round(height * 0.7)],
-    NSForegroundColorAttributeName : [NSColor whiteColor]
-  };
-  NSSize size = [text sizeWithAttributes:attributes];
-  CGFloat width = MAX(height, ceil(size.width) + height * 0.6);
-  CGFloat y = flipped ? NSMinY(icon) - 2 : NSMaxY(icon) - height + 2;
-  NSRect pill = NSMakeRect(NSMaxX(icon) - width + 2, y, width, height);
-  [[NSColor colorWithCalibratedRed:0.85 green:0.1 blue:0.1 alpha:1] set];
-  [[NSBezierPath bezierPathWithRoundedRect:pill xRadius:height / 2 yRadius:height / 2] fill];
-  [text drawAtPoint:NSMakePoint(round(NSMidX(pill) - size.width / 2),
-                                round(NSMidY(pill) - size.height / 2))
-      withAttributes:attributes];
+  GWExtensionDrawCount(count, icon, flipped);
 }
 
 #pragma mark - GWExtensionHost

@@ -5,8 +5,10 @@
 
 /* Where an extension's badges are drawn over an icon (S-EXT-026): the
  * picture at the lower right at four tenths of the icon's side and no
- * smaller than 10 points, the count as a red pill at the top right with
- * "99+" above 99.  The pictures are measured in a bitmap. */
+ * smaller than 10 points, the count as a pure red pill inside the top
+ * right corner with "99+" above 99, on icons of 48 points and more.  The
+ * pictures are measured in a bitmap.  The count's numbers are those of the
+ * shipping application's icons at 48 and 92 points, measured on screen. */
 
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWExtensionsManager.h"
@@ -60,30 +62,33 @@
 }
 @end
 
-/* Draws the badges of one icon in a flipped view, as the icon view does. */
+/* Draws the badges of one icon in a flipped view, as the icon view does,
+ * or in an unflipped one, as the desktop may. */
 @interface BadgeView : NSView
 @property (nonatomic, assign) GWExtensionsManager *manager;
 @property (nonatomic) NSRect icon;
+@property (nonatomic) BOOL flipped;
 @end
 
 @implementation BadgeView
 - (BOOL)isFlipped
 {
-  return YES;
+  return self.flipped;
 }
 - (void)drawRect:(NSRect)dirty
 {
   [[NSColor whiteColor] set];
   NSRectFill(dirty);
-  [self.manager drawBadgesForPath:@"/tmp/badge" inIconRect:self.icon flipped:YES];
+  [self.manager drawBadgesForPath:@"/tmp/badge" inIconRect:self.icon flipped:self.flipped];
 }
 @end
 
-static NSBitmapImageRep *Capture(GWExtensionsManager *manager, NSRect icon)
+static NSBitmapImageRep *CaptureView(GWExtensionsManager *manager, NSRect icon, BOOL flipped)
 {
   BadgeView *view = [[[BadgeView alloc] initWithFrame:NSMakeRect(0, 0, 160, 160)] autorelease];
   view.manager = manager;
   view.icon = icon;
+  view.flipped = flipped;
   NSWindow *window = [[NSWindow alloc] initWithContentRect:[view frame]
                                                  styleMask:NSBorderlessWindowMask
                                                    backing:NSBackingStoreBuffered
@@ -98,6 +103,12 @@ static NSBitmapImageRep *Capture(GWExtensionsManager *manager, NSRect icon)
   [window orderOut:nil];
   [window release];
   return rep;
+}
+
+/* A flipped view's icon rectangle reads as the bitmap's rows. */
+static NSBitmapImageRep *Capture(GWExtensionsManager *manager, NSRect icon)
+{
+  return CaptureView(manager, icon, YES);
 }
 
 /* Whether a pixel is mostly of one colour: 'r' red, 'b' blue, 'w' white. */
@@ -126,6 +137,67 @@ static NSInteger PillWidth(NSBitmapImageRep *rep, NSInteger y)
     }
   }
   return first < 0 ? 0 : last - first + 1;
+}
+
+/* The rows and columns with any red in them, the anti-aliased edge
+ * included, as the screen measurement counted them; NSZeroRect for none. */
+static NSRect RedBounds(NSBitmapImageRep *rep)
+{
+  NSInteger left = -1, right = -1, top = -1, bottom = -1;
+  for (NSInteger y = 0; y < [rep pixelsHigh]; y++) {
+    for (NSInteger x = 0; x < [rep pixelsWide]; x++) {
+      NSUInteger pixel[5] = { 0 };
+      [rep getPixel:pixel atX:x y:y];
+      if (pixel[0] > 150 && pixel[0] > pixel[1] + 60 && pixel[0] > pixel[2] + 60) {
+        left = left < 0 || x < left ? x : left;
+        right = MAX(right, x);
+        top = top < 0 ? y : top;
+        bottom = y;
+      }
+    }
+  }
+  if (left < 0) {
+    return NSZeroRect;
+  }
+  NSRect bounds = NSMakeRect(left, top, right - left + 1, bottom - top + 1);
+  NSLog(@"red bounds %@", NSStringFromRect(bounds));
+  return bounds;
+}
+
+/* Whether the pill's own red is pure: full red, no green or blue. */
+static BOOL IsPureRed(NSBitmapImageRep *rep, NSInteger x, NSInteger y)
+{
+  NSUInteger pixel[5] = { 0 };
+  [rep getPixel:pixel atX:x y:y];
+  NSLog(@"pill color at %ld,%ld: %lu %lu %lu", (long)x, (long)y, (unsigned long)pixel[0],
+        (unsigned long)pixel[1], (unsigned long)pixel[2]);
+  return pixel[0] > 245 && pixel[1] < 10 && pixel[2] < 10;
+}
+
+/* The first and last rows inside bounds with light text in them, the
+ * pill's anti-aliased rim against the white ground left out. */
+static void TextRows(NSBitmapImageRep *rep, NSRect bounds, NSInteger *first, NSInteger *last)
+{
+  *first = -1;
+  *last = -1;
+  NSInteger radius = (NSInteger)(NSHeight(bounds) / 2);
+  for (NSInteger y = (NSInteger)NSMinY(bounds) + 2; y < (NSInteger)NSMaxY(bounds) - 2; y++) {
+    for (NSInteger x = (NSInteger)NSMinX(bounds) + radius; x < (NSInteger)NSMaxX(bounds) - radius;
+         x++) {
+      NSUInteger pixel[5] = { 0 };
+      [rep getPixel:pixel atX:x y:y];
+      if (pixel[1] > 160 && pixel[2] > 160) {
+        *first = *first < 0 ? y : *first;
+        *last = y;
+      }
+    }
+  }
+  NSLog(@"text rows %ld to %ld", (long)*first, (long)*last);
+}
+
+static BOOL Near(CGFloat value, CGFloat want)
+{
+  return fabs(value - want) <= 1;
 }
 
 int main(void)
@@ -161,18 +233,58 @@ int main(void)
   extension.picture = NO;
   extension.count = 7;
   rep = Capture(manager, icon);
-  PASS(Is(rep, 100, 48, 'r') && Is(rep, 100, 100, 'w'),
+  PASS(Is(rep, 96, 48, 'r') && Is(rep, 100, 100, 'w'),
        "the count is a red pill at the top right and no picture is drawn");
-  NSInteger seven = PillWidth(rep, 48);
+  NSInteger seven = PillWidth(rep, 50);
   extension.count = 99;
-  NSInteger ninetyNine = PillWidth(Capture(manager, icon), 48);
+  NSInteger ninetyNine = PillWidth(Capture(manager, icon), 50);
   extension.count = 100;
-  NSInteger over = PillWidth(Capture(manager, icon), 48);
+  NSInteger over = PillWidth(Capture(manager, icon), 50);
   extension.count = 100000;
-  NSInteger huge = PillWidth(Capture(manager, icon), 48);
+  NSInteger huge = PillWidth(Capture(manager, icon), 50);
   PASS(seven > 0 && ninetyNine > seven, "two digits make a wider pill than one");
   PASS(over > ninetyNine, "above 99 the text is 99+, which is wider than 99");
   PASS(huge == over, "and stays 99+ however high the count");
+
+  /* The shipping application at 48 points: a pill 16 rows high from the
+   * icon's second row, ending two columns inside its right edge, 18
+   * columns wide for 7, 22 for 12 and 33 for 99+. */
+  NSRect icon48 = NSMakeRect(40, 40, 48, 48);
+  extension.count = 7;
+  rep = Capture(manager, icon48);
+  NSRect red = RedBounds(rep);
+  PASS(Near(NSMinY(red), 42) && Near(NSHeight(red), 16),
+       "at 48 points the pill is 16 high, 2 below the icon's top");
+  PASS(Near(NSMaxX(red), 86), "and ends 2 inside the icon's right edge");
+  PASS(Near(NSWidth(red), 18), "one digit makes a pill 18 wide");
+  PASS(IsPureRed(rep, (NSInteger)NSMinX(red) + 3, (NSInteger)NSMidY(red)),
+       "the pill is pure red, as the shipping application's");
+  extension.count = 12;
+  rep = Capture(manager, icon48);
+  red = RedBounds(rep);
+  PASS(Near(NSWidth(red), 22), "two digits make it 22 wide");
+  NSInteger first, last;
+  TextRows(rep, red, &first, &last);
+  PASS(Near(first, 46) && Near(last, 53), "the digits stand in rows 6 to 13 of the icon");
+  extension.count = 120;
+  PASS(Near(NSWidth(RedBounds(Capture(manager, icon48))), 33), "99+ makes it 33 wide");
+  extension.count = 7;
+  red = RedBounds(CaptureView(manager, icon48, NO));
+  PASS(Near(NSMinY(red), 160 - 88 + 2) && Near(NSMaxX(red), 86),
+       "an unflipped view puts it at the same corner");
+
+  /* At 92 points: 31 high, still 2 inside the corner, 34 wide for 7. */
+  red = RedBounds(Capture(manager, NSMakeRect(40, 40, 92, 92)));
+  PASS(Near(NSMinY(red), 42) && Near(NSHeight(red), 31) && Near(NSMaxX(red), 130),
+       "at 92 points the pill is 31 high in the same corner");
+  PASS(Near(NSWidth(red), 34), "and 34 wide for one digit");
+
+  /* Smaller icons, the list's and column view's included, show none. */
+  PASS(NSIsEmptyRect(RedBounds(Capture(manager, NSMakeRect(40, 40, 45, 45)))),
+       "a 45 point icon shows no count");
+  PASS(NSIsEmptyRect(RedBounds(Capture(manager, NSMakeRect(40, 40, 16, 16)))),
+       "nor does a 16 point icon");
+
   extension.count = 0;
   rep = Capture(manager, icon);
   PASS(PillWidth(rep, 48) == 0, "no count, no pill");

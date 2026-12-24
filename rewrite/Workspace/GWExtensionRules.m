@@ -129,3 +129,50 @@ NSInteger GWExtensionBadgeCount(id extension, NSString *path, BOOL *failed)
     return 0;
   }
 }
+
+/* Measured on the shipping application's icons: no count below 48 points,
+ * a pill of a third of the side, its text at about six tenths of the
+ * pill's height and three quarters of that height narrower than the pill. */
+const CGFloat GWExtensionCountSmallestIcon = 48;
+static const CGFloat CountInset = 2;
+
+static CGFloat CountHeight(NSRect icon)
+{
+  return round(NSWidth(icon) / 3);
+}
+
+NSFont *GWExtensionCountFont(NSRect icon)
+{
+  return [NSFont boldSystemFontOfSize:round(CountHeight(icon) * 0.62)];
+}
+
+NSString *GWExtensionCountText(NSInteger count)
+{
+  return count > 99 ? @"99+" : [NSString stringWithFormat:@"%ld", (long)count];
+}
+
+NSRect GWExtensionCountRect(NSRect icon, CGFloat textWidth, BOOL flipped)
+{
+  CGFloat height = CountHeight(icon);
+  CGFloat width = MAX(height, ceil(textWidth) + round(height * 0.75));
+  CGFloat y = flipped ? NSMinY(icon) + CountInset : NSMaxY(icon) - CountInset - height;
+  return NSMakeRect(NSMaxX(icon) - CountInset - width, y, width, height);
+}
+
+void GWExtensionDrawCount(NSInteger count, NSRect icon, BOOL flipped)
+{
+  NSString *text = GWExtensionCountText(count);
+  NSFont *font = GWExtensionCountFont(icon);
+  NSDictionary *attributes =
+      @{ NSFontAttributeName : font, NSForegroundColorAttributeName : [NSColor whiteColor] };
+  NSSize size = [text sizeWithAttributes:attributes];
+  NSRect pill = GWExtensionCountRect(icon, size.width, flipped);
+  CGFloat radius = NSHeight(pill) / 2;
+  [[NSColor colorWithCalibratedRed:1 green:0 blue:0 alpha:1] set];
+  [[NSBezierPath bezierPathWithRoundedRect:pill xRadius:radius yRadius:radius] fill];
+  /* The line from ascender to descender is centered, as the shipping
+   * application does, on a fraction of a pixel where it falls there. */
+  CGFloat line = [font ascender] - [font descender];
+  CGFloat y = NSMidY(pill) - line / 2;
+  [text drawAtPoint:NSMakePoint(round(NSMidX(pill) - size.width / 2), y) withAttributes:attributes];
+}
