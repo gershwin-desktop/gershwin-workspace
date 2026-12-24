@@ -761,8 +761,19 @@ not a separate process.
   while the first tile is still being created, the existing tile is used, not
   a second one that would bounce for ever.  Starting the same application
   from the Dock a second time activates the running copy and starts no second
-  one.  Cards: Q-B-0237, Q-B-0232.  Test: Shell/t_Dock.m (one process after a
-  second click).
+  one.  Activating a running application: a GNUstep application is asked,
+  on the name it serves, to unhide (it shows the windows it hid and makes
+  itself active; an answer is awaited at most 1.5 s); then the window
+  manager raises the windows of the application and of the processes it
+  started, bottom one first, so they come forward even when the toolkit
+  thinks the application is active already.  Minimized windows stay
+  minimized unless the application shows no other window, when the one on
+  top comes back; an application hidden from the Dock menu gets all of them
+  back.  An application without windows is named frontmost by process id.
+  Plain X11 programs take the window-manager part only.  The menu's "Bring
+  to Front" does the same.  Cards: Q-B-0237, Q-B-0232.  Test: Shell/t_Dock.m
+  (one process after a second click), Shell/t_DockClick.m (real clicks
+  bring a running, a self-hidden and a minimized program forward).
 - **S-DOCK-015** Folder tiles are for directories only: a package, a file or
   an invalid path is never kept, and a kept folder is never treated as an
   application, whatever its name is.  A kept folder that is deleted or moved

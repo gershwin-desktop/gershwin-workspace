@@ -63,6 +63,8 @@ static const CGFloat ShelfLift = 9;
 /* How often the processes of running tiles are checked as a fallback. */
 static const NSTimeInterval LivenessInterval = 1.0;
 static const CGFloat DragThreshold = 4;
+/* How long an application gets to answer the request to unhide. */
+static const NSTimeInterval AskTimeout = 1.5;
 
 /* Defaults keys (S-DOCK-003, S-DOCK-006, S-DOCK-017, S-DOCK-031, S-DOCK-048). */
 static NSString *const PositionKey = @"dockposition";
@@ -1396,13 +1398,13 @@ static BOOL IsPlainFolder(NSString *path)
   }
 }
 
-/* Bottom one first, so their order stays. */
-- (void)raiseWindowsOf:(GWDockTile *)tile
+/* Bottom one first, so their order stays and the top one ends active. */
+- (void)raiseWindows:(NSArray *)windows
 {
   GWWindowServer *server = [GWWindowServer sharedServer];
   NSArray *stacking = [server longsOfProperty:@"_NET_CLIENT_LIST_STACKING"
                                        window:[server rootWindow]];
-  NSArray *ordered = [tile.windowIDs sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
+  NSArray *ordered = [windows sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
     return [@([stacking indexOfObject:a]) compare:@([stacking indexOfObject:b])];
   }];
   for (NSNumber *window in ordered) {
@@ -1410,22 +1412,94 @@ static BOOL IsPlainFolder(NSString *path)
   }
 }
 
-/* T-034, S-PLAT-303: the application's own route first (a missing proxy
- * does nothing), then an activate-window request on a window of it or of a
- * process it started, then a raise by process id. */
+- (void)raiseWindowsOf:(GWDockTile *)tile
+{
+  [self raiseWindows:tile.windowIDs];
+}
+
+/* The application's own route (S-DOCK-014): a GNUstep application serves
+ * its name, and told to unhide it shows the windows it hid and makes
+ * itself active.  NSRunningApplication cannot do this here: GNUstep finds
+ * no running application by process id.  A program that serves no name
+ * is left to the window manager; one that does not answer in a moment
+ * costs no more than that moment. */
+- (BOOL)askToUnhide:(GWDockTile *)tile
+{
+  if ([tile.name length] == 0) {
+    return NO;
+  }
+  NSConnection *connection = [NSConnection connectionWithRegisteredName:tile.name host:@""];
+  if (connection == nil) {
+    return NO;
+  }
+  [connection setRequestTimeout:AskTimeout];
+  [connection setReplyTimeout:AskTimeout];
+  @try {
+    id application = [connection rootProxy];
+    [application unhide:nil];
+    return application != nil;
+  }
+  @catch (NSException *exception) {
+    return NO;
+  }
+}
+
+/* The window manager's part: the windows of the application and of the
+ * processes it started come forward, so they do even when the toolkit
+ * believes the application is active already.  Minimized windows stay
+ * where they are unless nothing else is shown, when the one on top comes
+ * back; all of them come back for an application the Dock hid. */
+- (BOOL)raiseWindowsOfApplication:(GWDockTile *)tile
+{
+  NSSet *processes = [[GWProcessTree currentTree] processesStartedBy:tile.pid];
+  NSMutableArray *shown = [NSMutableArray array];
+  NSMutableArray *minimized = [NSMutableArray array];
+  for (GWClientWindow *window in [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES]) {
+    if (window.pid <= 0 || (window.pid != tile.pid && ![processes containsObject:@(window.pid)])) {
+      continue;
+    }
+    if (window.mapped && !window.hidden) {
+      [shown addObject:@(window.windowID)];
+    }
+    else {
+      [minimized addObject:@(window.windowID)];
+    }
+  }
+  if ([_hiddenPids containsObject:@(tile.pid)]) {
+    [_hiddenPids removeObject:@(tile.pid)];
+    [shown addObjectsFromArray:minimized];
+  }
+  else if ([shown count] == 0 && [minimized count] > 0) {
+    GWWindowServer *server = [GWWindowServer sharedServer];
+    NSArray *stacking = [server longsOfProperty:@"_NET_CLIENT_LIST_STACKING"
+                                         window:[server rootWindow]];
+    NSNumber *top = [minimized firstObject];
+    for (NSNumber *window in minimized) {
+      if ([stacking indexOfObject:window] != NSNotFound &&
+          ([stacking indexOfObject:top] == NSNotFound ||
+           [stacking indexOfObject:window] > [stacking indexOfObject:top])) {
+        top = window;
+      }
+    }
+    [shown addObject:top];
+  }
+  [self raiseWindows:shown];
+  return [shown count] > 0;
+}
+
+/* T-034, S-PLAT-303, S-DOCK-014: the application unhides itself, its
+ * windows come forward, and an application without a window is named
+ * frontmost by process id. */
 - (BOOL)activateRunningTile:(GWDockTile *)tile
 {
   if (tile.pid <= 0) {
     return NO;
   }
-  NSRunningApplication *running =
-      [NSRunningApplication runningApplicationWithProcessIdentifier:tile.pid];
-  if (running != nil && [running activateWithOptions:NSApplicationActivateIgnoringOtherApps]) {
+  BOOL asked = [self askToUnhide:tile];
+  if ([self raiseWindowsOfApplication:tile]) {
     return YES;
   }
-  return [[GWWindowServer sharedServer]
-      activateApplicationWithPid:tile.pid
-                startedProcesses:[[GWProcessTree currentTree] processesStartedBy:tile.pid]];
+  return [[GWWindowServer sharedServer] activateApplicationWithPid:tile.pid] || asked;
 }
 
 #pragma mark - Geometry
@@ -2732,7 +2806,7 @@ static BOOL IsPlainFolder(NSString *path)
 - (void)bringTileToFront:(NSMenuItem *)sender
 {
   GWDockTile *tile = [sender representedObject];
-  if ([self runningApplicationOf:tile] != nil) {
+  if ([self tileIsLive:tile]) {
     [self bringToFront:tile];
   }
 }

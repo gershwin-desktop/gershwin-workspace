@@ -16,6 +16,11 @@
 #import "ShellHelpers.h"
 #import "WTPExpect.h"
 
+/* What a GNUstep application answers on the name it serves. */
+@protocol DCApplication
+- (void)hide:(id)sender;
+@end
+
 static NSString *Trim(NSString *s)
 {
   return [s stringByTrimmingCharactersInSet:
@@ -35,13 +40,41 @@ static void Stop(NSString *name)
   ShSh([NSString stringWithFormat: @"pkill -9 -u $(id -u) -x %@", name], NULL);
 }
 
-/* Whether the process pid shows a window titled title on the screen. */
+/* The windows of the process pid titled title that are on the screen: a
+ * minimized window stays mapped under some window managers, so the state
+ * the window manager gives it decides. */
+static NSArray *ShownWindows(int pid, NSString *title)
+{
+  NSMutableArray *shown = [NSMutableArray array];
+  NSString *out;
+  NSArray *ids;
+  NSUInteger i;
+
+  if (pid <= 0)
+    {
+      return shown;
+    }
+  out = Trim(ShX([NSString stringWithFormat: @"search --onlyvisible --pid %d --name '%@'",
+                                             pid, title]));
+  ids = [out length] > 0 ? [out componentsSeparatedByString: @"\n"] : [NSArray array];
+  for (i = 0; i < [ids count]; i++)
+    {
+      NSString *state = ShSh([NSString stringWithFormat:
+                                         @"DISPLAY=%@ xprop -id %@ WM_STATE _NET_WM_STATE",
+                                         ShDisplay(), [ids objectAtIndex: i]], NULL);
+
+      if ([state rangeOfString: @"Normal"].location != NSNotFound
+          && [state rangeOfString: @"_NET_WM_STATE_HIDDEN"].location == NSNotFound)
+        {
+          [shown addObject: [ids objectAtIndex: i]];
+        }
+    }
+  return shown;
+}
+
 static BOOL ShowsWindow(int pid, NSString *title)
 {
-  return pid > 0
-    && [Trim(ShX([NSString stringWithFormat:
-                             @"search --onlyvisible --pid %d --name '%@'", pid, title]))
-         length] > 0;
+  return [ShownWindows(pid, title) count] > 0;
 }
 
 /* Whether, within timeout seconds, name runs and shows a window titled
@@ -86,13 +119,60 @@ static BOOL WaitActive(NSString *name, NSTimeInterval timeout)
   return NO;
 }
 
+/* name hides itself, as its Hide command does. */
+static BOOL HideItself(NSString *name)
+{
+  BOOL done = NO;
+
+  NS_DURING
+    {
+      id app = [NSConnection rootProxyForConnectionWithRegisteredName: name host: @""];
+
+      [app setProtocolForProxy: @protocol(DCApplication)];
+      [(id<DCApplication>)app hide: nil];
+      done = (app != nil);
+    }
+  NS_HANDLER
+    done = NO;
+  NS_ENDHANDLER
+  return done;
+}
+
+static BOOL WaitHidden(int pid, NSString *title, NSTimeInterval timeout)
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
+
+  do
+    {
+      if (!ShowsWindow(pid, title))
+        {
+          return YES;
+        }
+      [NSThread sleepForTimeInterval: 0.3];
+    }
+  while ([deadline timeIntervalSinceNow] > 0);
+  return NO;
+}
+
 /* A click on the tile called name as a user makes it: the pointer comes
  * from the middle of the screen onto the tile and presses at once, while
  * the Dock still grows under it. */
 static BOOL ClickTile(WTPClient *c, NSString *name, int height)
 {
-  NSDictionary *tile = ShTileNamed(c, name);
+  NSArray *tiles = ShTiles(c);
+  NSDictionary *tile = nil;
   NSRect r;
+  NSUInteger i;
+
+  /* The old application names the tile of a running program with more
+   * than its name. */
+  for (i = 0; i < [tiles count] && tile == nil; i++)
+    {
+      if ([[[tiles objectAtIndex: i] objectForKey: WTPTileName] hasPrefix: name])
+        {
+          tile = [tiles objectAtIndex: i];
+        }
+    }
 
   if (tile == nil)
     {
@@ -147,6 +227,43 @@ int main(void)
     PASS(PidOf(@"TextEdit") > 0 && [Trim(ShSh(@"pgrep -u $(id -u) -x TextEdit | wc -l", NULL))
                                      intValue] == 1,
          "S-DOCK-014 the clicks started one copy of each program")
+
+    /* S-DOCK-014: a click on the tile of a running program brings it
+     * forward and starts no second copy. */
+    PASS(ClickTile(client, @"TextEdit", height) && WaitActive(@"TextEdit", 10.0),
+         "S-DOCK-014 a click on the tile of the running TextEdit makes it the active program")
+    PASS(ClickTile(client, @"Terminal", height) && WaitActive(@"Terminal", 10.0),
+         "S-DOCK-014 and a click on the tile of Terminal brings Terminal back")
+
+    /* A program that hid itself shows its windows again. */
+    {
+      int pid = PidOf(@"TextEdit");
+
+      PASS(HideItself(@"TextEdit") && WaitHidden(pid, @"UNTITLED", 10.0),
+           "TextEdit hides itself")
+      ClickTile(client, @"TextEdit", height);
+      PASS(WaitShown(@"TextEdit", @"UNTITLED", 10.0) && WaitActive(@"TextEdit", 10.0),
+           "S-DOCK-031 a click on the tile of a hidden program unhides it and makes it active")
+    }
+
+    /* A program whose only window is minimized gets it back. */
+    {
+      int pid = PidOf(@"TextEdit");
+      NSArray *shown = ShownWindows(pid, @"UNTITLED");
+
+      if ([shown count] > 0)
+        {
+          ShX([NSString stringWithFormat: @"windowminimize %@", [shown objectAtIndex: 0]]);
+        }
+      PASS([shown count] > 0 && WaitHidden(pid, @"UNTITLED", 10.0),
+           "the window of TextEdit is minimized")
+      ClickTile(client, @"Terminal", height);
+      WaitActive(@"Terminal", 10.0);
+      ClickTile(client, @"TextEdit", height);
+      WTP_PASS_FIXED(WaitShown(@"TextEdit", @"UNTITLED", 10.0) && WaitActive(@"TextEdit", 10.0),
+                     "S-DOCK-031",
+                     "a click on the tile of a program with only minimized windows restores one");
+    }
 
     Stop(@"TextEdit");
     Stop(@"Terminal");
