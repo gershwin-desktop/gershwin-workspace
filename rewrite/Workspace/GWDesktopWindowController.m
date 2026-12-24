@@ -908,7 +908,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
     return YES;
   }
   if (sel_isEqual(action, @selector(closeViewerWindow:))) {
-    return [self frontmostViewerWindow] != nil;
+    return [self closeWindowTarget] != nil;
   }
   if (sel_isEqual(action, @selector(openSelection:))) {
     return [[_collection selectedItems] count] > 0;
@@ -966,10 +966,16 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   return nil;
 }
 
+/* The commands reach the Desktop whenever it is main or was clicked last,
+ * also while another window such as Preferences is key. */
+- (NSWindow *)closeWindowTarget
+{
+  return GWDesktopCloseWindowTarget([NSApp keyWindow], [self window], [self frontmostViewerWindow]);
+}
+
 - (void)closeViewerWindow:(id)sender
 {
-  NSWindow *key = [NSApp keyWindow] == [self window] ? nil : [NSApp keyWindow];
-  [GWCloseWindowTarget(key, [self frontmostViewerWindow]) performClose:sender];
+  [[self closeWindowTarget] performClose:sender];
 }
 
 - (void)openSelection:(id)sender

@@ -15,3 +15,4 @@ t_SpatialArrows_OBJC_FILES += ../WTPClient.m
 t_DesktopKeys_OBJC_FILES += ../WTPClient.m
 t_RenamePlace_OBJC_FILES += ../WTPClient.m
 t_DesktopArrange_OBJC_FILES += ../WTPClient.m
+t_KeyWindows_OBJC_FILES += ../WTPClient.m

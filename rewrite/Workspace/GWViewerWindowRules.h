@@ -24,6 +24,13 @@ BOOL GWViewerPathIsOnGoneMount(NSString *path, NSArray *mounts);
  * refuses and only beeps. */
 id GWCloseWindowTarget(id keyWindow, id own);
 
+/* The same with the Desktop in front or main: any other key window, such as
+ * Preferences or the About panel with no folder window open, closes first;
+ * with the Desktop itself key, which never closes, the frontmost folder
+ * window does (S-DESK-034, S-DESK-051).  nil when there is nothing to close,
+ * which dims the command. */
+id GWDesktopCloseWindowTarget(id keyWindow, id desktopWindow, id frontViewerWindow);
+
 /* A window that can be the target of a close animation (S-VIEW-338): the
  * desktop or a folder window. */
 @protocol GWCloseTargetSource <NSObject>

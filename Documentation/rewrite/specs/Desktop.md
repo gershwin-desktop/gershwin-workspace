@@ -207,8 +207,11 @@ Dock and the menu bar.
 - **S-DESK-051** Close Window closes the window that has the keyboard: a panel
   in front (Preferences, About, History, View Options, Get Info) goes and the
   folder window behind it stays.  The modal Go to Folder dialog has no close
-  box, so Command-W leaves it and the window behind it as they are.  Test:
-  Keys/t_KeyCommands.m, unit `rewrite/Tests/Workspace/t_CloseTarget.m`.
+  box, so Command-W leaves it and the window behind it as they are.  The
+  same holds with the Desktop clicked last or no folder window open at all:
+  Preferences, About, Look Inside, Get Info and Get Summary Info close by
+  Command-W in front of the Desktop too.  Test: Keys/t_KeyCommands.m,
+  Keys/t_KeyWindows.m, unit `rewrite/Tests/Workspace/t_CloseTarget.m`.
 - **S-DESK-018** A volume's icon reads its label again when it is shown, so
   a rename made since is visible.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_Volumes.m` (a rename shows at once).
 

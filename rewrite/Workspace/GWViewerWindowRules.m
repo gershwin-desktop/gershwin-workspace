@@ -10,6 +10,11 @@ id GWCloseWindowTarget(id keyWindow, id own)
   return keyWindow != nil ? keyWindow : own;
 }
 
+id GWDesktopCloseWindowTarget(id keyWindow, id desktopWindow, id frontViewerWindow)
+{
+  return GWCloseWindowTarget(keyWindow == desktopWindow ? nil : keyWindow, frontViewerWindow);
+}
+
 BOOL GWViewerOpensSpatial(NSInteger storedShowToolbar, BOOL defaultSpatial)
 {
   return storedShowToolbar < 0 ? defaultSpatial : storedShowToolbar == 0;

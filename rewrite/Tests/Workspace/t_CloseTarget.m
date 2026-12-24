@@ -125,6 +125,16 @@ int main(void)
              "a key panel goes before the folder window");
   PASS_EQUAL(GWCloseWindowTarget(nil, @"viewer"), @"viewer", "with no key window, the own one");
   PASS(GWCloseWindowTarget(nil, nil) == nil, "and nothing when there is neither");
+  PASS_EQUAL(GWDesktopCloseWindowTarget(@"prefs", @"desktop", nil), @"prefs",
+             "with the Desktop behind and no folder window, the key panel");
+  PASS_EQUAL(GWDesktopCloseWindowTarget(@"prefs", @"desktop", @"viewer"), @"prefs",
+             "the key panel goes before the frontmost folder window");
+  PASS_EQUAL(GWDesktopCloseWindowTarget(@"desktop", @"desktop", @"viewer"), @"viewer",
+             "with the Desktop key, the frontmost folder window");
+  PASS_EQUAL(GWDesktopCloseWindowTarget(nil, @"desktop", @"viewer"), @"viewer",
+             "with nothing key, the frontmost folder window");
+  PASS(GWDesktopCloseWindowTarget(@"desktop", @"desktop", nil) == nil,
+       "and nothing with the Desktop key and no folder window");
   END_SET("S-DESK-051 which window Close Window closes")
 
   [pool drain];
