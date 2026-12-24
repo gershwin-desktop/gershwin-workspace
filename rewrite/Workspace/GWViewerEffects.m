@@ -57,6 +57,43 @@ static NSRect RootRect(NSRect screen)
   [server activateWindow:[server windowIDForWindow:window]];
 }
 
++ (void)bringForward:(NSWindow *)window overFullScreenOf:(NSArray *)windows
+{
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  GWWindowID owner = 0;
+  for (NSWindow *other in windows) {
+    GWWindowID candidate = [server windowIDForWindow:other];
+    if (other != window && [other isVisible] && [server isFullScreen:candidate]) {
+      owner = candidate;
+      break;
+    }
+  }
+  /* A window shown for the first time has no window of its own yet. */
+  if (owner != 0 && [server windowIDForWindow:window] == 0) {
+    [window orderFront:nil];
+  }
+  GWWindowID own = [server windowIDForWindow:window];
+  /* The window manager reads the mark on every raise, so it is in place
+   * before the raise below. */
+  if (owner != 0 && own != 0) {
+    long value = (long)owner;
+    [server setLongs:&value count:1 type:@"WINDOW" property:@"WM_TRANSIENT_FOR" window:own];
+    /* Only until the user turns to another window: kept, the mark would
+     * pin window above the folder window for good, even after it left
+     * full screen. */
+    __block id token = [[NSNotificationCenter defaultCenter]
+        addObserverForName:NSWindowDidResignKeyNotification
+                    object:window
+                     queue:nil
+                usingBlock:^(NSNotification *note) {
+                  [server deleteProperty:@"WM_TRANSIENT_FOR" window:own];
+                  [[NSNotificationCenter defaultCenter] removeObserver:token];
+                  token = nil;
+                }];
+  }
+  [self activateWindow:window];
+}
+
 + (void)armBirthFromScreenRect:(NSRect)rect
 {
   ArmedBirth = NSIsEmptyRect(rect) ? nil : [NSValue valueWithRect:rect];

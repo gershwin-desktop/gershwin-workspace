@@ -14,3 +14,6 @@ t_ScaledTrashFlight_TOOL_LIBS += -lX11 -lXext
 
 t_ScaledDockClick_OBJC_FILES += ../WTPClient.m
 t_ScaledDockTrash_OBJC_FILES += ../WTPClient.m
+
+t_ScaledPreferencesFront_OBJC_FILES += ../WTPClient.m
+t_ScaledPreferencesFront_TOOL_LIBS += -lX11

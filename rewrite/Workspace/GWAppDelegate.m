@@ -675,7 +675,15 @@ static void CarrySelection(GWViewerWindowController *from, GWViewerWindowControl
 
 - (void)showPreferences:(id)sender
 {
-  [[GWPreferencesWindow sharedWindow] showWindow:sender];
+  NSMutableArray *viewers = [NSMutableArray array];
+  for (GWViewerWindowController *viewer in _focusOrder) {
+    [viewers addObject:[viewer window]];
+  }
+  NSWindow *window = [[GWPreferencesWindow sharedWindow] window];
+  /* A folder window that just opened may still get the window manager's
+   * focus offer; it must not take the keyboard back (S-VIEW-337). */
+  [[GWKeyHandover sharedHandover] beginForTaker:window at:[GWKeyHandover now]];
+  [GWViewerEffects bringForward:window overFullScreenOf:viewers];
 }
 
 - (void)showAboutPanel:(id)sender

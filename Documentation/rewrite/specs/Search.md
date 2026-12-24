@@ -915,14 +915,27 @@ Options panel, 4xx history and default applications.
 
 - **S-PREF-001** "Workspace Preferences" (menu Workspace > Preferences, a
   standard Preferences item) opens one window.  A second request brings it
-  to the front.  Its place is remembered in the defaults as the window
-  system's frame name `preferencesWin`; the default is a window of 396 by
-  303 inside its title bar (the old application's, with the Editor pane that
-  opens first) near the top left.  A taller pane grows it from its top, a
+  to the front and makes it key, every time: over a folder window that
+  covers it, with the desktop key, while another program has the keyboard,
+  and at any scale.  Over a folder window in full screen, which the window
+  manager keeps above every other window, the Preferences window is marked
+  as made for that window (`WM_TRANSIENT_FOR`) until it stops being key, so
+  it shows in front; a click on the folder window brings that back in
+  front.  A folder window that has just opened does not take the keyboard
+  back with the window manager's late focus offer (the handover of
+  S-VIEW-337).  Decided: the old application leaves the window hidden
+  behind a full screen folder window; that is a bug.  Its place is
+  remembered in the defaults as the window system's frame name
+  `preferencesWin`; the default is a window of 396 by 303 inside its title
+  bar (the old application's, with the Editor pane that opens first) near
+  the top left.  A taller pane grows it from its top, a
   shorter one keeps that height, and the window is moved up where it would
   reach under the Dock at the bottom of the screen.  Cards: none.  Test: unit
   `rewrite/Tests/Workspace/t_PreferencesWindow.m`,
-  `rewrite/Tests/Workspace/t_WindowPlace.m` (clear of the Dock).
+  `rewrite/Tests/Workspace/t_WindowPlace.m` (clear of the Dock); contract
+  `Tests/Contract/Shell/t_PreferencesFront.m` and
+  `Tests/Contract/Scale/t_ScaledPreferencesFront.m` (in front and key,
+  judged from the X stacking order).
 - **S-PREF-002** The window chooses its pane by a pop-up at its top, in this
   order: Editor, Terminal, Browser, Sorting Order, Icons, Spring-loading,
   Hidden Files, Desktop, File Operations, History.  The pop-up and the

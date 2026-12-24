@@ -36,6 +36,13 @@
  * also raises it above other applications' windows and restores it from
  * minimized (S-VIEW-336). */
 + (void)activateWindow:(NSWindow *)window;
+/* Brings a window that belongs to no folder (the Preferences window) to
+ * the front and makes it key, also over a full screen folder window:
+ * the window manager keeps a full screen window above every other one
+ * except the windows it was made for, so window is marked as made for the
+ * full screen one among windows while it is shown, and unmarked when none
+ * is full screen (S-PREF-001). */
++ (void)bringForward:(NSWindow *)window overFullScreenOf:(NSArray *)windows;
 
 /* Publishes path on window; handler runs with each path the window
  * manager asks the window to show. */
