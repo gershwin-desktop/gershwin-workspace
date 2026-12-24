@@ -1074,6 +1074,8 @@ and types are those in Core 3.3 unless stated.
   `linkConfirm`, `recycleConfirm`, `duplicateConfirm`, `destroyConfirm`).
   Decided: the old "Show status window" checkbox is not built; the status
   window of file operations is always shown (S-OPS-201).
+  Out of the box only Delete Immediately is ticked (S-OPS-008); the
+  operations read the boxes the way the pane shows them.
    Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchSpecPins.m`.  See
   Operations spec for what each question asks.
 - **S-PREF-109** History.  A stepper and field "Number of saved paths" from 4

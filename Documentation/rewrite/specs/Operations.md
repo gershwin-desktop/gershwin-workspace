@@ -106,10 +106,15 @@ history.
   before they start; no other operation asks by default, because a copy or
   move the user just dragged needs no second thought and the others can be
   undone or recovered from the Trash.  A per-operation setting
-  (`<operation>Confirm` in the defaults, set from the Operation
-  preferences) turns the question on or off for any operation.  Rename,
-  new folder and new file never ask and never show progress.  Cards:
-  Q-A-0111.  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`, `rewrite/Tests/Core/t_OpsRefusals.m`.
+  (`<operation>Confirm` in the defaults, set from the Confirmation boxes
+  of the File Operations preferences, S-PREF-108) turns the question on or
+  off for any operation: a ticked box asks, from every entry point (the
+  menu, the key, a drag and drop, the Dock).  Move covers Put Back, Link
+  covers Make Alias and the alias drop, Delete Immediately covers Empty
+  Trash.  An untouched setting has the default the box shows: only Delete
+  Immediately is ticked out of the box.  Rename, new folder and new file
+  never ask and never show progress.  Cards:
+  Q-A-0111.  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`, `rewrite/Tests/Core/t_OpsRefusals.m`; contract `Confirm/t_Confirmations.m` (every box ticked).
 - **S-OPS-009** The alerts write the typographic apostrophe.  The questions
   are whole sentences, each one a single
   localizable string with its placeholders, never assembled from fragments
@@ -124,9 +129,15 @@ history.
     the Trash?" with "You can’t undo this action.", buttons Empty Trash
     (default) and Cancel.
   - Any other operation when its confirmation is turned on: one sentence
-    naming the count, the source folder and the destination ("Move one
-    item from: A to: B?"), buttons OK and Cancel.  Trash moves name the
-    Trash instead of a destination.
+    naming the item, or the count, and the folder it goes to by name, with
+    the operation as the default button and Cancel: "Are you sure you want
+    to move "name" to "folder"?" or "... move these N items to
+    "folder"?" (Move); the same with copy (Copy); "... make a link to
+    "name" in "folder"?" or "... make links to these N items in
+    "folder"?" (Make Link, Make Links); "... make an alias of "name"?" or
+    "... make aliases of these N items?" (Make Alias, Make Aliases); "...
+    duplicate "name"?" (Duplicate); "... move "name" to the Trash?"
+    (Move to Trash); "... put back "name"?" (Put Back).
   Paths and names in the text are never used as a format string.  Every
   question panel is 500 wide with no title text.  A confirmation before the
   work starts (the three kinds above) opens centred just below the menu bar,

@@ -180,8 +180,11 @@ static double Snapped(double value, GWSettingDescription *s)
     @[ @"destroyConfirm", @"Delete Immediately" ]
   ];
   for (NSArray *row in confirm) {
-    /* Ticked asks; the stored true means "skip the question". */
-    d = Describe(@"File Operations", [row objectAtIndex:0], GWSettingBool, @YES,
+    /* Ticked asks; the stored true means "skip the question".  Only what
+     * cannot be undone asks out of the box (S-OPS-008): a copy or move the
+     * user just dragged needs no second thought. */
+    NSString *key = [row objectAtIndex:0];
+    d = Describe(@"File Operations", key, GWSettingBool, @([key isEqual:@"destroyConfirm"]),
                  [row objectAtIndex:1]);
     d.storage = GWSettingStoredInverted;
     d.group = @"Confirmation";

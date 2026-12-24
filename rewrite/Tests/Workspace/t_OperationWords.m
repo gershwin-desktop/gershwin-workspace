@@ -263,19 +263,103 @@ int main(void)
   PASS_EQUAL([asked objectForKey:@"text"], @"You can\u2019t undo this action.",
              "and its explanation")
   PASS_EQUAL([asked objectForKey:@"buttons"], (@[ @"Empty Trash", @"Cancel" ]), "its buttons")
-  GWOperation *move = [queue addRequest:[GWOperationRequest requestWithKind:GWOperationKindMove
+  /* The other questions name the item, or the count, and where it goes,
+   * with the operation as the button that goes on. */
+  /* The questions above hold their items; a Trash would wait for them. */
+  for (GWOperation *held in @[ pending, several, empty ]) {
+    /* The error question below still talks to one of them. */
+    [held retain];
+    [queue cancelPendingOperation:held];
+  }
+  /* Every box ticked, for this process only, so each operation waits for
+   * its answer instead of running. */
+  [[NSUserDefaults standardUserDefaults] registerDefaults:@{
+    @"moveConfirm" : @NO,
+    @"copyConfirm" : @NO,
+    @"linkConfirm" : @NO,
+    @"recycleConfirm" : @NO,
+    @"duplicateConfirm" : @NO
+  }];
+  for (NSString *name in @[ @"m1", @"m2" ]) {
+    [@"1" writeToFile:P(src, name) atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+  }
+  struct {
+    GWOperationKind kind;
+    NSUInteger count;
+    NSString *title;
+    NSString *button;
+  } rows[] = {
+    { GWOperationKindMove, 1, @"Are you sure you want to move " Q("m1") @" to " Q("b") @"?",
+      @"Move" },
+    { GWOperationKindMove, 2, @"Are you sure you want to move these 2 items to " Q("b") @"?",
+      @"Move" },
+    { GWOperationKindCopy, 1, @"Are you sure you want to copy " Q("m1") @" to " Q("b") @"?",
+      @"Copy" },
+    { GWOperationKindCopy, 2, @"Are you sure you want to copy these 2 items to " Q("b") @"?",
+      @"Copy" },
+    { GWOperationKindLink, 1,
+      @"Are you sure you want to make a link to " Q("m1") @" in " Q("b") @"?", @"Make Link" },
+    { GWOperationKindLink, 2,
+      @"Are you sure you want to make links to these 2 items in " Q("b") @"?", @"Make Links" },
+    { GWOperationKindAlias, 1, @"Are you sure you want to make an alias of " Q("m1") @"?",
+      @"Make Alias" },
+    { GWOperationKindAlias, 2, @"Are you sure you want to make aliases of these 2 items?",
+      @"Make Aliases" },
+    { GWOperationKindDuplicate, 1, @"Are you sure you want to duplicate " Q("m1") @"?",
+      @"Duplicate" },
+    { GWOperationKindDuplicate, 2, @"Are you sure you want to duplicate these 2 items?",
+      @"Duplicate" },
+    { GWOperationKindTrash, 1, @"Are you sure you want to move " Q("m1") @" to the Trash?",
+      @"Move to Trash" },
+    { GWOperationKindTrash, 2, @"Are you sure you want to move these 2 items to the Trash?",
+      @"Move to Trash" },
+  };
+  NSError *failure = nil;
+  for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+    NSArray *names = rows[i].count == 1 ? @[ @"m1" ] : @[ @"m1", @"m2" ];
+    BOOL toFolder = rows[i].kind != GWOperationKindTrash &&
+                    rows[i].kind != GWOperationKindDuplicate &&
+                    rows[i].kind != GWOperationKindAlias;
+    GWOperation *op = [queue addRequest:[GWOperationRequest requestWithKind:rows[i].kind
                                                                      source:src
-                                                                destination:b
-                                                                      names:@[ @"w" ]]
+                                                                destination:toFolder ? b : nil
+                                                                      names:names]
+                               delegate:hold
+                                  error:&failure];
+    PASS(op != nil, "the request is taken (%s)", [[failure description] UTF8String])
+    [GWStubAsked() removeAllObjects];
+    [ops operation:op
+        confirmWithReply:^(BOOL yes){
+        }];
+    asked = LastAsked();
+    PASS_EQUAL([asked objectForKey:@"title"], rows[i].title, "%s", [rows[i].title UTF8String])
+    PASS_EQUAL([asked objectForKey:@"buttons"], (@[ rows[i].button, @"Cancel" ]),
+               "with %s and Cancel", [rows[i].button UTF8String])
+    [queue cancelPendingOperation:op];
+  }
+  [@"1" writeToFile:P(trash.path, @"back") atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+  GWOperation *back = [queue addRequest:[GWOperationRequest requestWithKind:GWOperationKindPutBack
+                                                                     source:trash.path
+                                                                destination:nil
+                                                                      names:@[ @"back" ]]
                                delegate:hold
                                   error:NULL];
-  [ops operation:move confirmWithReply:^(BOOL yes) {
-  }];
+  [GWStubAsked() removeAllObjects];
+  [ops operation:back
+      confirmWithReply:^(BOOL yes){
+      }];
   asked = LastAsked();
-  NSString *moveTitle = [NSString stringWithFormat:@"Move one item from: %@ to: %@?", src, b];
-  PASS_EQUAL([asked objectForKey:@"title"], moveTitle,
-             "another operation names the count, the source and the destination")
-  PASS_EQUAL([asked objectForKey:@"buttons"], (@[ @"OK", @"Cancel" ]), "with OK and Cancel")
+  PASS_EQUAL([asked objectForKey:@"title"], @"Are you sure you want to put back " Q("back") @"?",
+             "a put back")
+  PASS_EQUAL([asked objectForKey:@"buttons"], (@[ @"Put Back", @"Cancel" ]), "with Put Back")
+  [queue cancelPendingOperation:back];
+  [[NSUserDefaults standardUserDefaults] registerDefaults:@{
+    @"moveConfirm" : @YES,
+    @"copyConfirm" : @YES,
+    @"linkConfirm" : @YES,
+    @"recycleConfirm" : @YES,
+    @"duplicateConfirm" : @YES
+  }];
   END_SET("S-OPS-009 the questions are whole sentences")
 
   START_SET("S-OPS-102 the conflict question")

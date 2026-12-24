@@ -994,7 +994,7 @@ Cards: Q-B-0208.  Test: unit `rewrite/Tests/Core/t_CoreSpecPins.m` (stored befor
 | `browserColsWidth` | text | per theme | Default width of a column in column view. |
 | `NoWarnOnQuit` | bool | false | Skip the confirmation on quit. |
 | `no_desktop` | bool | false | Do not show the desktop. |
-| `moveConfirm`, `copyConfirm`, `linkConfirm`, `recycleConfirm`, `duplicateConfirm`, `destroyConfirm` | bool each | false | A true value skips the confirmation for that operation; the key is the operation name followed by "Confirm". |
+| `moveConfirm`, `copyConfirm`, `linkConfirm`, `recycleConfirm`, `duplicateConfirm`, `destroyConfirm` | bool each | true, `destroyConfirm` false | A true value skips the confirmation for that operation; the key is the operation name followed by "Confirm".  Unset, only Delete Immediately and Empty Trash ask (S-OPS-008). |
 | `defaulteditor` | string | built-in | Name of the editor application. |
 | `defxterm`, `defaultxtermargs`, `terminal_services` | string, string, bool | built-in, none, false | Terminal program, its arguments, and whether the terminal service is used. |
 | `GSMetadataIndexingEnabled` | bool | false | Start the content indexer. |

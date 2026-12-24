@@ -242,6 +242,9 @@ int main(void)
            "%s unticked (skips) is stored as true", [key UTF8String])
       PASS([d.group isEqual:@"Confirmation"], "%s sits in the Confirmation group",
            [key UTF8String])
+      /* Only what cannot be undone asks out of the box (S-OPS-008). */
+      PASS([d.defaultValue isEqual:@([key isEqual:@"destroyConfirm"])], "%s is %s by default",
+           [key UTF8String], [key isEqual:@"destroyConfirm"] ? "ticked" : "unticked")
     }
     END_SET("S-PREF-108 file operations")
 

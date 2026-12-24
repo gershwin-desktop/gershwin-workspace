@@ -8,6 +8,7 @@
 #import "GWAskWithin.h"
 #import "GWFileCopier.h"
 #import "GWOperationPrivate.h"
+#import "GWPreferencesDescriptions.h"
 #import "GWTrash.h"
 #import "GWUndoStack.h"
 
@@ -84,6 +85,8 @@ static NSString *ConfirmKey(GWOperationKind kind)
     case GWOperationKindPutBack:
       return @"moveConfirm";
     case GWOperationKindLink:
+    case GWOperationKindAlias:
+      /* Make Alias is the link the user makes from the menu. */
       return @"linkConfirm";
     case GWOperationKindDuplicate:
       return @"duplicateConfirm";
@@ -160,12 +163,13 @@ static NSString *ConfirmKey(GWOperationKind kind)
 
 + (BOOL)kindNeedsConfirmation:(GWOperationKind)kind defaults:(NSUserDefaults *)defaults
 {
-  /* Only what cannot be undone asks by default (S-OPS-008); the key of the
-   * operation, when true, skips the question (Core.md 3.3). */
-  if (kind != GWOperationKindDelete && kind != GWOperationKindEmptyTrash) {
-    return NO;
-  }
-  return ![defaults boolForKey:ConfirmKey(kind)];
+  /* The Confirmation box of the operation, read the way the preferences
+   * show it, so a ticked box asks and an untouched one has the default
+   * the pane shows: only what cannot be undone (S-OPS-008, S-PREF-108). */
+  NSString *key = ConfirmKey(kind);
+  GWSettingDescription *setting =
+      key != nil ? [GWPreferencesDescriptions descriptionForKey:key] : nil;
+  return setting != nil && [[GWPreferencesDescriptions valueOf:setting in:defaults] boolValue];
 }
 
 #pragma mark Checks

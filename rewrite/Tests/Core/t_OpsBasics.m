@@ -161,8 +161,27 @@ int main(void)
            ![GWOperationQueue kindNeedsConfirmation:GWOperationKindNewFolder defaults:defaults],
        "rename and new folder never ask")
   [defaults.values setObject:@YES forKey:@"destroyConfirm"];
-  PASS(![GWOperationQueue kindNeedsConfirmation:GWOperationKindDelete defaults:defaults],
+  PASS(![GWOperationQueue kindNeedsConfirmation:GWOperationKindDelete defaults:defaults] &&
+           ![GWOperationQueue kindNeedsConfirmation:GWOperationKindEmptyTrash defaults:defaults],
        "destroyConfirm skips the question")
+  /* A ticked box of the Confirmation group is stored as false and asks,
+   * for every operation it names (S-PREF-108). */
+  NSArray *ticked = @[
+    @[ @"moveConfirm", @(GWOperationKindMove) ], @[ @"moveConfirm", @(GWOperationKindPutBack) ],
+    @[ @"copyConfirm", @(GWOperationKindCopy) ], @[ @"linkConfirm", @(GWOperationKindLink) ],
+    @[ @"linkConfirm", @(GWOperationKindAlias) ], @[ @"recycleConfirm", @(GWOperationKindTrash) ],
+    @[ @"duplicateConfirm", @(GWOperationKindDuplicate) ]
+  ];
+  for (NSArray *row in ticked) {
+    GWOperationKind kind = (GWOperationKind)[[row lastObject] integerValue];
+    [defaults.values setObject:@NO forKey:[row firstObject]];
+    PASS([GWOperationQueue kindNeedsConfirmation:kind defaults:defaults], "%s ticked asks for %s",
+         [[row firstObject] UTF8String], [GWOperationNameForKind(kind) UTF8String])
+    [defaults.values setObject:@YES forKey:[row firstObject]];
+    PASS(![GWOperationQueue kindNeedsConfirmation:kind defaults:defaults], "%s unticked does not",
+         [[row firstObject] UTF8String])
+    [defaults.values removeObjectForKey:[row firstObject]];
+  }
   END_SET("requests")
 
   START_SET("copy")

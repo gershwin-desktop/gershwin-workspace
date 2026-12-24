@@ -757,9 +757,12 @@ static NSString *ProtocolState(GWOperationState state)
 {
   GWOperationRequest *request = operation.request;
   NSUInteger count = [request.names count];
+  NSString *first = [request.names firstObject];
+  /* The folder by its name, as its icon shows it, not by its path. */
+  NSString *destination = [request.destination lastPathComponent];
   NSString *title = nil;
   NSString *text = nil;
-  NSArray *buttons = @[ @"OK", @"Cancel" ];
+  NSArray *buttons = nil;
   /* Whole sentences, one string each, never assembled from fragments
    * (S-OPS-009). */
   switch (request.kind) {
@@ -782,20 +785,68 @@ static NSString *ProtocolState(GWOperationState state)
       buttons = @[ @"Empty Trash", @"Cancel" ];
       break;
     case GWOperationKindTrash:
-      title = count == 1 ? [NSString stringWithFormat:@"Move one item from: %@ to the Trash?",
-                                                      request.source]
-                         : [NSString stringWithFormat:@"Move %lu items from: %@ to the Trash?",
-                                                      (unsigned long)count, request.source];
+      title = count == 1
+                  ? [NSString stringWithFormat:@"Are you sure you want to move %@ to the Trash?",
+                                               Quoted(first)]
+                  : [NSString stringWithFormat:@"Are you sure you want to move these %lu "
+                                               @"items to the Trash?",
+                                               (unsigned long)count];
+      buttons = @[ @"Move to Trash", @"Cancel" ];
       break;
-    default: {
-      NSString *verb = ActionWord(request.kind);
-      title = count == 1 ? [NSString stringWithFormat:@"%@ one item from: %@ to: %@?", verb,
-                                                      request.source, request.destination]
-                         : [NSString stringWithFormat:@"%@ %lu items from: %@ to: %@?", verb,
-                                                      (unsigned long)count, request.source,
-                                                      request.destination];
+    case GWOperationKindMove:
+      title = count == 1 ? [NSString stringWithFormat:@"Are you sure you want to move %@ to %@?",
+                                                      Quoted(first), Quoted(destination)]
+                         : [NSString stringWithFormat:@"Are you sure you want to move these %lu "
+                                                      @"items to %@?",
+                                                      (unsigned long)count, Quoted(destination)];
+      buttons = @[ @"Move", @"Cancel" ];
       break;
-    }
+    case GWOperationKindCopy:
+      title = count == 1 ? [NSString stringWithFormat:@"Are you sure you want to copy %@ to %@?",
+                                                      Quoted(first), Quoted(destination)]
+                         : [NSString stringWithFormat:@"Are you sure you want to copy these %lu "
+                                                      @"items to %@?",
+                                                      (unsigned long)count, Quoted(destination)];
+      buttons = @[ @"Copy", @"Cancel" ];
+      break;
+    case GWOperationKindLink:
+      title = count == 1
+                  ? [NSString stringWithFormat:@"Are you sure you want to make a link to %@ in %@?",
+                                               Quoted(first), Quoted(destination)]
+                  : [NSString stringWithFormat:@"Are you sure you want to make links to these %lu "
+                                               @"items in %@?",
+                                               (unsigned long)count, Quoted(destination)];
+      buttons = @[ count == 1 ? @"Make Link" : @"Make Links", @"Cancel" ];
+      break;
+    case GWOperationKindAlias:
+      title = count == 1
+                  ? [NSString stringWithFormat:@"Are you sure you want to make an alias of %@?",
+                                               Quoted(first)]
+                  : [NSString stringWithFormat:@"Are you sure you want to make aliases of these "
+                                               @"%lu items?",
+                                               (unsigned long)count];
+      buttons = @[ count == 1 ? @"Make Alias" : @"Make Aliases", @"Cancel" ];
+      break;
+    case GWOperationKindDuplicate:
+      title =
+          count == 1
+              ? [NSString stringWithFormat:@"Are you sure you want to duplicate %@?", Quoted(first)]
+              : [NSString stringWithFormat:@"Are you sure you want to duplicate these %lu items?",
+                                           (unsigned long)count];
+      buttons = @[ @"Duplicate", @"Cancel" ];
+      break;
+    case GWOperationKindPutBack:
+      title =
+          count == 1
+              ? [NSString stringWithFormat:@"Are you sure you want to put back %@?", Quoted(first)]
+              : [NSString stringWithFormat:@"Are you sure you want to put back these %lu items?",
+                                           (unsigned long)count];
+      buttons = @[ @"Put Back", @"Cancel" ];
+      break;
+    default:
+      /* No other operation has a Confirmation box (S-PREF-108). */
+      reply(YES);
+      return;
   }
   void (^answer)(BOOL) = [reply copy];
   [GWOperationsQuestion confirmTitle:title
