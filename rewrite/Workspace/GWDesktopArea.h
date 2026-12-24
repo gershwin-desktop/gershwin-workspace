@@ -39,6 +39,16 @@ NSDictionary *GWDesktopKeptPlaces(NSDictionary *stored, NSDictionary *shown, NSA
  * click on an inactive application does (S-DESK-004). */
 BOOL GWDesktopEventActivates(NSEventType type, BOOL applicationActive);
 
+/* Whether an event on the desktop window is reported to the window manager
+ * as making Workspace the frontmost application: every press is, active or
+ * not.  The window manager never sees a press on the desktop, and the menu
+ * bar follows its frontmost application, not the focus (S-DESK-004). */
+BOOL GWDesktopEventReportsFrontmost(NSEventType type);
+
+/* The window manager's client message that makes an application frontmost
+ * by its process id (S-PLAT-302). */
+extern NSString *const GWDesktopActivateApplicationMessage;
+
 /* Whether the press at point (screen) that put away a Dock stack, and went
  * no further, fell on the empty desktop and so clears the desktop's
  * selection as a press there does (S-DESK-005): not in any of ownFrames,

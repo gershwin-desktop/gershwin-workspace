@@ -69,9 +69,17 @@ Dock and the menu bar.
 - **S-DESK-004** A click on the desktop makes Workspace the frontmost
   application, but only a click does: the desktop also receives the focus
   when a folder window goes away or is replaced, and that must not activate
-  the application or take the active window from another one.  Cards: none.
-  Test: Workspace/t_DesktopStart.m (the click rule, GWDesktopEventActivates;
-  the focus half is not unit: needs a live window server).
+  the application or take the active window from another one.  The menu
+  bar shows the menus of the application the window manager names frontmost
+  (`_ACTIVE_APPLICATION`), and the window manager never sees a press on the
+  desktop, so every left or right press on it (empty or on an icon) sends
+  the window manager's `_ACTIVATE_APPLICATION` message with Workspace's
+  process id, whether or not the toolkit believes it is active already:
+  focus alone left the menus of the application in front.  Cards: none.
+  Test: Workspace/t_DesktopStart.m (the click rule, GWDesktopEventActivates,
+  GWDesktopEventReportsFrontmost), Shell/t_DesktopActivation.m (real clicks
+  on the empty desktop and on an icon after clicks into the text editor make
+  Workspace frontmost every time).
   The desktop window lies at the desktop level and a click never makes it
   key, so while a folder window or a panel is key every press on the desktop
   is a first mouse event: the icon view takes it (`acceptsFirstMouse`), or the

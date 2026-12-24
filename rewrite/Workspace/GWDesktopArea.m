@@ -82,9 +82,16 @@ NSDictionary *GWDesktopKeptPlaces(NSDictionary *stored, NSDictionary *shown, NSA
   return places;
 }
 
+NSString *const GWDesktopActivateApplicationMessage = @"_ACTIVATE_APPLICATION";
+
 BOOL GWDesktopEventActivates(NSEventType type, BOOL applicationActive)
 {
-  return (type == NSLeftMouseDown || type == NSRightMouseDown) && !applicationActive;
+  return GWDesktopEventReportsFrontmost(type) && !applicationActive;
+}
+
+BOOL GWDesktopEventReportsFrontmost(NSEventType type)
+{
+  return type == NSLeftMouseDown || type == NSRightMouseDown;
 }
 
 BOOL GWDesktopStackPressClearsSelection(NSPoint point, NSArray *ownFrames, BOOL overForeignWindow,

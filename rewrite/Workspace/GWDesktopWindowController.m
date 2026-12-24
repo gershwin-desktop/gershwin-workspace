@@ -132,9 +132,16 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   /* The window lies at the desktop level, where the toolkit leaves a click
    * from making it key; without a key window no menu command finds the
    * desktop's icons. */
-  if (([event type] == NSLeftMouseDown || [event type] == NSRightMouseDown) &&
-      ![self isKeyWindow]) {
-    [self makeKeyWindow];
+  if (GWDesktopEventReportsFrontmost([event type])) {
+    if (![self isKeyWindow]) {
+      [self makeKeyWindow];
+    }
+    /* The window manager names the frontmost application, whose menus the
+     * menu bar shows, and it never sees a press on the desktop: focus alone
+     * left the menus of the application in front before.  The toolkit can
+     * still believe it is active then, so every press is reported. */
+    [[GWWindowServer sharedServer]
+        activateApplicationWithPid:[[NSProcessInfo processInfo] processIdentifier]];
   }
   [super sendEvent:event];
 }
@@ -184,6 +191,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   _volumeItems = @[];
   _scale = [[GWSettings sharedSettings] scaleFactor];
   _monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer]];
+  [[GWWindowServer sharedServer]
+      setApplicationActivationMessage:GWDesktopActivateApplicationMessage];
   /* A content rectangle has its place in device pixels and its size in
    * points (S-PLAT-206).  Given the screen's pixels as points, the window
    * was born larger than the screen and kept a minimum size one pixel

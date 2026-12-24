@@ -19,6 +19,18 @@ int main(void)
     PASS(!GWDesktopEventActivates(NSLeftMouseDown, YES), "an active application stays as it is");
     PASS(!GWDesktopEventActivates(NSKeyDown, NO), "a key does not activate");
     PASS(!GWDesktopEventActivates(NSLeftMouseUp, NO), "a release does not activate");
+    /* The window manager never sees a click on the desktop, and the
+     * toolkit's idea of being active can be stale, so every press tells
+     * the window manager, which hands the menu bar to Workspace. */
+    PASS(GWDesktopEventReportsFrontmost(NSLeftMouseDown) &&
+             GWDesktopEventReportsFrontmost(NSRightMouseDown),
+         "every press makes Workspace the frontmost application, active or not");
+    PASS(!GWDesktopEventReportsFrontmost(NSLeftMouseUp) &&
+             !GWDesktopEventReportsFrontmost(NSKeyDown) &&
+             !GWDesktopEventReportsFrontmost(NSMouseMoved),
+         "a release, a key or a move does not");
+    PASS_EQUAL(GWDesktopActivateApplicationMessage, @"_ACTIVATE_APPLICATION",
+               "the window manager's message for it");
     END_SET("S-DESK-004 only a click activates")
 
     START_SET("S-DESK-014 the desktop's folders are made")
