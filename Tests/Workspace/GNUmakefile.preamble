@@ -267,3 +267,6 @@ t_GWStderrCapture_OBJC_FILES += ../../Workspace/GWStderrCapture.m
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/FileViewer
 t_GWToolbarPalette_OBJC_FILES += ../../Workspace/FileViewer/GWToolbarPalette.m
 t_GWToolbarPalette_TOOL_LIBS += -lgnustep-gui
+
+# The test protocol's item selection, driven in-process by stand-in views.
+t_WTPItemSelection_OBJC_FILES += ../../Workspace/WTPItemSelection.m

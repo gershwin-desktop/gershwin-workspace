@@ -111,6 +111,7 @@ WorkspaceOpening.m \
 AppDataTrash.m \
 Workspace+UITesting.m \
 Workspace+WTP.m \
+WTPItemSelection.m \
 X11AppSupport.m \
 GWProcessMonitor.m \
 GWProcessOwnership.m \

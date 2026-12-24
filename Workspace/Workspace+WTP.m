@@ -29,6 +29,8 @@
 #import "ViewOptions/GWViewOptionsModel.h"
 #import "DSStore.h"
 
+#import "WTPItemSelection.h"
+
 @interface WTPServer : NSObject <WTP>
 @end
 
@@ -804,44 +806,13 @@ static NSMutableArray *WTPSoonCalls = nil;
   NSWindow *win = [self windowNumbered: window];
   id itemView = [self itemViewOfWindow: win];
   id viewer = [self viewerOfWindow: win];
-  NSMutableArray *paths = [NSMutableArray array];
-  NSArray *reps;
-  NSUInteger i;
-  NSUInteger j;
 
   if (itemView == nil)
     {
       return WTPFail(@"no such viewer or desktop window");
     }
-  /* Items are named as the window shows them; on the desktop that is the
-   * only way to find the root disk and volumes, which are not in its folder. */
-  reps = [itemView respondsToSelector: @selector(reps)] ? [itemView reps] : nil;
-  for (i = 0; i < [names count]; i++)
-    {
-      NSString *name = [names objectAtIndex: i];
-      NSString *path = nil;
-
-      for (j = 0; j < [reps count]; j++)
-        {
-          id rep = [reps objectAtIndex: j];
-
-          if ([rep respondsToSelector: @selector(node)] && [[[rep node] name] isEqual: name])
-            {
-              path = [[rep node] path];
-              break;
-            }
-        }
-      if (path == nil && viewer != nil)
-        {
-          path = [[[viewer shownFolderNode] path] stringByAppendingPathComponent: name];
-        }
-      if (path != nil)
-        {
-          [paths addObject: path];
-        }
-    }
   [win makeKeyAndOrderFront: nil];
-  [itemView selectRepsOfPaths: paths];
+  WTPSelectNamedItems(itemView, viewer, names);
   return WTPOK();
 }
 
