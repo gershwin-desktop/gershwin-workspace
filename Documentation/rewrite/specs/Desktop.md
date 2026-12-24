@@ -945,9 +945,16 @@ not a separate process.
   convention; the old Dock has neither, and a hung application could not be
   ended from it); "Keep in Dock" for a running unpinned application and "Remove from Dock"
   for a pinned one.  A choice for an application that ended while the menu
-  was open does nothing.  Cards: Q-B-0160.  Test: unit
-  `rewrite/Tests/Workspace/t_DockController.m` and Shell/t_DockPrograms.m
-  (the window list).
+  was open does nothing.  Hide, Unhide and Quit reach a GNUstep application
+  on the name it serves, as one-way requests the Dock does not wait for: it
+  hides, unhides or terminates itself (asking about unsaved work as it
+  likes).  Unhide is the click on the tile (S-DOCK-014).  A program that
+  serves no name is handled through the window manager and its process
+  (S-PLAT-305).  The Dock records which applications it hid, since that is
+  not reported, and offers Unhide for them.  Cards: Q-B-0160.  Test: unit
+  `rewrite/Tests/Workspace/t_DockController.m`, Shell/t_DockPrograms.m
+  (the window list) and Shell/t_DockClick.m (Hide, Unhide and Quit of a
+  running program).
 - **S-DOCK-033** The menu of a folder tile has, in this order, the two stack choices of
   S-DOCK-045, a separator, "Open", "Show In File Viewer" and "Remove from
   Dock".  Cards: none.

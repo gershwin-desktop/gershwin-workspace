@@ -128,6 +128,15 @@ static BOOL IsPlainFolder(NSString *path)
 
 /* Never key or main: a click on the Dock leaves the focus where it is
  * (S-DOCK-001). */
+/* What the Dock asks of a GNUstep application on the name it serves.  All
+ * one way, so the Dock never waits while the application answers: Quit
+ * may ask about unsaved documents first. */
+@protocol GWDockApplicationRequests
+- (oneway void)hide:(id)sender;
+- (oneway void)unhide:(id)sender;
+- (oneway void)terminate:(id)sender;
+@end
+
 @interface GWDockPanel : NSPanel
 @end
 
@@ -1417,31 +1426,44 @@ static BOOL IsPlainFolder(NSString *path)
   [self raiseWindows:tile.windowIDs];
 }
 
-/* The application's own route (S-DOCK-014): a GNUstep application serves
- * its name, and told to unhide it shows the windows it hid and makes
- * itself active.  NSRunningApplication cannot do this here: GNUstep finds
- * no running application by process id.  A program that serves no name
- * is left to the window manager; one that does not answer in a moment
- * costs no more than that moment. */
-- (BOOL)askToUnhide:(GWDockTile *)tile
+/* The application's own route (S-DOCK-014, S-DOCK-032): a GNUstep
+ * application serves its name and hides, unhides and quits itself.
+ * NSRunningApplication cannot do this here: GNUstep finds no running
+ * application by process id.  nil for a program that serves no name or
+ * does not answer in a moment; it is left to the window manager. */
+- (id<GWDockApplicationRequests>)applicationProxyOf:(GWDockTile *)tile
 {
   if ([tile.name length] == 0) {
-    return NO;
+    return nil;
   }
   NSConnection *connection = [NSConnection connectionWithRegisteredName:tile.name host:@""];
   if (connection == nil) {
-    return NO;
+    return nil;
   }
   [connection setRequestTimeout:AskTimeout];
   [connection setReplyTimeout:AskTimeout];
   @try {
-    id application = [connection rootProxy];
+    NSDistantObject *application = [connection rootProxy];
+    [application setProtocolForProxy:@protocol(GWDockApplicationRequests)];
+    return (id<GWDockApplicationRequests>)application;
+  }
+  @catch (NSException *exception) {
+    return nil;
+  }
+}
+
+/* Told to unhide, a GNUstep application shows the windows it hid and
+ * makes itself active. */
+- (BOOL)askToUnhide:(GWDockTile *)tile
+{
+  id<GWDockApplicationRequests> application = [self applicationProxyOf:tile];
+  @try {
     [application unhide:nil];
-    return application != nil;
   }
   @catch (NSException *exception) {
     return NO;
   }
+  return application != nil;
 }
 
 /* The window manager's part: the windows of the application and of the
@@ -2492,9 +2514,7 @@ static BOOL IsPlainFolder(NSString *path)
       }
       [self addItem:@"Show In File Viewer" action:@selector(revealTile:) tile:tile to:menu];
       if (tile.running) {
-        NSRunningApplication *app =
-            [NSRunningApplication runningApplicationWithProcessIdentifier:tile.pid];
-        BOOL hidden = app != nil ? [app isHidden] : [_hiddenPids containsObject:@(tile.pid)];
+        BOOL hidden = [_hiddenPids containsObject:@(tile.pid)];
         [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
         [self addItem:hidden ? @"Unhide" : @"Hide"
                action:@selector(hideTile:)
@@ -2708,13 +2728,6 @@ static BOOL IsPlainFolder(NSString *path)
   [_dockOwner dockRevealPath:tile.path];
 }
 
-- (NSRunningApplication *)runningApplicationOf:(GWDockTile *)tile
-{
-  return [self tileIsLive:tile]
-             ? [NSRunningApplication runningApplicationWithProcessIdentifier:tile.pid]
-             : nil;
-}
-
 /* An application that ended while the menu was open is left alone
  * (S-DOCK-032). */
 - (BOOL)tileIsLive:(GWDockTile *)tile
@@ -2762,44 +2775,40 @@ static BOOL IsPlainFolder(NSString *path)
   return kept;
 }
 
+/* Hide: a GNUstep application hides itself, so it knows to show its
+ * windows again; the windows of any other program are minimized.  The Dock
+ * records the state, which is not reported (S-PLAT-305).  Unhide is the
+ * click on the tile: the application is asked to unhide and every window
+ * of it comes back (S-DOCK-014). */
 - (void)hideTile:(NSMenuItem *)sender
 {
   GWDockTile *tile = [sender representedObject];
   if (![self tileIsLive:tile]) {
     return;
   }
-  NSRunningApplication *app = [self runningApplicationOf:tile];
-  BOOL hidden = app != nil ? [app isHidden] : [_hiddenPids containsObject:@(tile.pid)];
-  if (!hidden) {
-    [self noteHiddenWindows:[self windowIDsOfTile:tile]];
-  }
-  if (app != nil) {
-    if ([app isHidden]) {
-      [app unhide];
-    }
-    else {
-      [app hide];
-    }
+  if ([_hiddenPids containsObject:@(tile.pid)]) {
+    [self activateRunningTile:tile];
     return;
   }
+  NSArray *windows = [self windowIDsOfTile:tile];
+  [self noteHiddenWindows:windows];
   if (_hiddenPids == nil) {
     _hiddenPids = [NSMutableSet set];
   }
-  BOOL hide = ![_hiddenPids containsObject:@(tile.pid)];
+  [_hiddenPids addObject:@(tile.pid)];
+  id<GWDockApplicationRequests> application = [self applicationProxyOf:tile];
+  if (application != nil) {
+    @try {
+      [application hide:nil];
+    }
+    @catch (NSException *exception) {
+      /* It ended meanwhile: nothing is left to hide. */
+    }
+    return;
+  }
   GWWindowServer *server = [GWWindowServer sharedServer];
-  for (NSNumber *window in [self windowIDsOfTile:tile]) {
-    if (hide) {
-      [server minimizeWindow:[window unsignedLongValue]];
-    }
-    else {
-      [server activateWindow:[window unsignedLongValue]];
-    }
-  }
-  if (hide) {
-    [_hiddenPids addObject:@(tile.pid)];
-  }
-  else {
-    [_hiddenPids removeObject:@(tile.pid)];
+  for (NSNumber *window in windows) {
+    [server minimizeWindow:[window unsignedLongValue]];
   }
 }
 
@@ -2811,17 +2820,24 @@ static BOOL IsPlainFolder(NSString *path)
   }
 }
 
-/* An application that announces itself terminates itself; for the others
- * every window gets the close request and a process that still runs after
- * the grace interval gets SIGTERM (S-PLAT-305). */
+/* A GNUstep application terminates itself, asking about unsaved work as
+ * it likes; for the others every window gets the close request and a
+ * process that still runs after the grace interval gets SIGTERM
+ * (S-PLAT-305). */
 - (void)quitTile:(NSMenuItem *)sender
 {
   GWDockTile *tile = [sender representedObject];
   if (![self tileIsLive:tile]) {
     return;
   }
-  NSRunningApplication *app = [self runningApplicationOf:tile];
-  if (app != nil && [app terminate]) {
+  id<GWDockApplicationRequests> application = [self applicationProxyOf:tile];
+  if (application != nil) {
+    @try {
+      [application terminate:nil];
+    }
+    @catch (NSException *exception) {
+      /* It ended meanwhile: nothing is left to quit. */
+    }
     return;
   }
   for (NSNumber *window in [self windowIDsOfTile:tile]) {

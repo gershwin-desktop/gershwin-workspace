@@ -154,6 +154,61 @@ static BOOL WaitHidden(int pid, NSString *title, NSTimeInterval timeout)
   return NO;
 }
 
+/* The tile whose name starts with name, nil when there is none. */
+static NSDictionary *TileStarting(WTPClient *c, NSString *name)
+{
+  NSArray *tiles = ShTiles(c);
+  NSUInteger i;
+
+  for (i = 0; i < [tiles count]; i++)
+    {
+      if ([[[tiles objectAtIndex: i] objectForKey: WTPTileName] hasPrefix: name])
+        {
+          return [tiles objectAtIndex: i];
+        }
+    }
+  return nil;
+}
+
+static NSNumber *DockNumber(WTPClient *c)
+{
+  return [[ShWindowsOfKind(c, WTPKindDock) lastObject] objectForKey: WTPWindowNumber];
+}
+
+static NSString *TileCentre(WTPClient *c, NSString *name)
+{
+  NSRect r = NSRectFromString([TileStarting(c, name) objectForKey: WTPTileFrame]);
+
+  return NSStringFromPoint(NSMakePoint(NSMidX(r), NSMidY(r)));
+}
+
+/* The titles of the menu of the tile called name. */
+static NSArray *TileMenu(WTPClient *c, NSString *name)
+{
+  NSArray *items = ShPlain([c.app contextMenuItemsAtPoint: TileCentre(c, name)
+                                                 inWindow: DockNumber(c)]);
+  NSMutableArray *titles = [NSMutableArray array];
+  NSUInteger i;
+
+  for (i = 0; i < [items count]; i++)
+    {
+      id title = [[items objectAtIndex: i] objectForKey: WTPMenuTitle];
+
+      if (title != nil)
+        {
+          [titles addObject: title];
+        }
+    }
+  return titles;
+}
+
+static BOOL ChooseInTileMenu(WTPClient *c, NSString *name, NSString *item)
+{
+  return [WTPClient succeeded: [c.app performContextMenuItem: item
+                                                     atPoint: TileCentre(c, name)
+                                                    inWindow: DockNumber(c)]];
+}
+
 /* A click on the tile called name as a user makes it: the pointer comes
  * from the middle of the screen onto the tile and presses at once, while
  * the Dock still grows under it. */
@@ -263,6 +318,36 @@ int main(void)
       WTP_PASS_FIXED(WaitShown(@"TextEdit", @"UNTITLED", 10.0) && WaitActive(@"TextEdit", 10.0),
                      "S-DOCK-031",
                      "a click on the tile of a program with only minimized windows restores one");
+    }
+
+    /* S-DOCK-032: Hide, Unhide and Quit of the tile's menu reach the
+     * program. */
+    {
+      int pid = PidOf(@"TextEdit");
+      NSDate *deadline;
+
+      /* The old application's Hide does not always take away the windows of
+       * a program here. */
+      WTP_PASS_FIXED(ShowsWindow(pid, @"UNTITLED")
+                       && ChooseInTileMenu(client, @"TextEdit", @"Hide")
+                       && WaitHidden(pid, @"UNTITLED", 10.0),
+                     "S-DOCK-032", "Hide in the tile's menu hides TextEdit");
+      [client waitUntilIdle: 10.0];
+      WTP_PASS_FIXED([TileMenu(client, @"TextEdit") containsObject: @"Unhide"],
+                     "S-DOCK-032", "the menu of the hidden program offers Unhide (%s)",
+                     WTPStr(TileMenu(client, @"TextEdit")));
+      WTP_PASS_FIXED(ChooseInTileMenu(client, @"TextEdit", @"Unhide")
+                       && WaitShown(@"TextEdit", @"UNTITLED", 10.0),
+                     "S-DOCK-032", "Unhide shows its window again");
+      [client waitUntilIdle: 10.0];
+      PASS(ChooseInTileMenu(client, @"TextEdit", @"Quit"),
+           "S-DOCK-032 Quit is chosen in the tile's menu")
+      deadline = [NSDate dateWithTimeIntervalSinceNow: 10.0];
+      while (PidOf(@"TextEdit") == pid && [deadline timeIntervalSinceNow] > 0)
+        {
+          [NSThread sleepForTimeInterval: 0.3];
+        }
+      PASS(PidOf(@"TextEdit") != pid, "S-DOCK-032 TextEdit quits")
     }
 
     Stop(@"TextEdit");

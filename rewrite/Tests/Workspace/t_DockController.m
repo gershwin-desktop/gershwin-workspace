@@ -452,6 +452,42 @@ static NSDictionary *Entry(NSString *name, NSString *path)
 }
 @end
 
+/* Stands in for a GNUstep application the Dock asks on the name it
+ * serves: records the requests. */
+@interface RequestRecorder : NSObject
+@property (nonatomic, retain) NSMutableArray *requests;
+@end
+@implementation RequestRecorder
+@synthesize requests;
+- (void)note:(NSString *)request
+{
+  if (requests == nil) {
+    self.requests = [NSMutableArray array];
+  }
+  [requests addObject:request];
+}
+- (void)hide:(id)sender
+{
+  [self note:@"hide"];
+}
+- (void)unhide:(id)sender
+{
+  [self note:@"unhide"];
+}
+- (void)terminate:(id)sender
+{
+  [self note:@"terminate"];
+}
+@end
+
+/* The application the Dock finds serving a tile's name, nil for none. */
+static RequestRecorder *ServingApplication;
+
+static id ServingApplicationOf(id self, SEL _cmd, GWDockTile *tile)
+{
+  return ServingApplication;
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -890,6 +926,35 @@ int main(void)
            alphaTile.pid == 0,
        "a choice for an application that ended while the menu was open does nothing");
   END_SET("S-DOCK-032 Q-B-0160 the menu of an application tile")
+
+  START_SET("S-DOCK-032 hide, unhide and quit go to the application")
+  /* The name an application serves is where the Dock reaches it. */
+  class_replaceMethod([GWDockWindowController class], @selector(applicationProxyOf:),
+                      (IMP)ServingApplicationOf, "@@:@");
+  ServingApplication = [[RequestRecorder alloc] init];
+  dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
+  alphaTile = TileNamed(dock, @"Alpha");
+  [alphaTile handleLaunchEvent:GWLaunchEventDidLaunch];
+  alphaTile.pid = 77777;
+  [dock hideTile:ItemTitled([dock menuAt:CentreOf(dock, alphaTile)], @"Hide")];
+  PASS([ServingApplication.requests isEqual:@[ @"hide" ]],
+       "Hide asks a GNUstep application to hide itself");
+  menu = [dock menuAt:CentreOf(dock, alphaTile)];
+  PASS(ItemTitled(menu, @"Unhide") != nil && ItemTitled(menu, @"Hide") == nil,
+       "the menu then offers Unhide");
+  [dock hideTile:ItemTitled(menu, @"Unhide")];
+  PASS([ServingApplication.requests isEqual:(@[ @"hide", @"unhide" ])],
+       "Unhide asks it to unhide itself");
+  PASS(ItemTitled([dock menuAt:CentreOf(dock, alphaTile)], @"Hide") != nil,
+       "and the menu offers Hide again");
+  [dock quitTile:ItemTitled([dock menuAt:CentreOf(dock, alphaTile)], @"Quit")];
+  PASS([[ServingApplication.requests lastObject] isEqual:@"terminate"],
+       "Quit asks it to terminate itself");
+  [NSObject cancelPreviousPerformRequestsWithTarget:dock];
+  [ServingApplication release];
+  ServingApplication = nil;
+  [alphaTile handleLaunchEvent:GWLaunchEventEnded];
+  END_SET("S-DOCK-032 hide, unhide and quit go to the application")
 
   START_SET("S-DOCK-068 a plain X11 program's tile")
   dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
