@@ -23,6 +23,7 @@
 #import "GWPlaceCounterpart.h"
 #import "GWPreferencesWindow.h"
 #import "GWRecentFolders.h"
+#import "GWRequestServices.h"
 #import "GWRewindWindow.h"
 #import "GWRunPanel.h" /* (T-039) */
 #import "GWShellServices.h"
@@ -163,6 +164,10 @@ static void CreateStandardFolders(void)
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note
 {
+  /* The toolkit has registered the name this process serves by now, which
+   * a second copy gets with a suffix; before the Dock lists the running
+   * applications through NSWorkspace. */
+  GWBecomeWorkspaceApplication();
   [self startDock];
   CreateStandardFolders();
   /* Before any sidebar is built (S-SRCH-506). */

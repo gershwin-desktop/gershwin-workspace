@@ -33,6 +33,14 @@
 # started with those arguments as well (Contract/Scale: -GSScaleFactor 1.5),
 # for what holds only from the start, as a scale factor does.
 #
+# A suite whose directory holds a script BeforeApp has it run with sh in
+# that directory, after the home is emptied and before the application
+# starts, for a session the application finds when it starts (defaults an
+# earlier application wrote, a process already holding a name).  It gets a
+# scratch directory as its argument and WTP_APP in the environment; the
+# processes it leaves running it lists, one id a line, in the file pids of
+# that directory, and they are stopped with the application.
+#
 # The suites create, rename and trash files in the home directory, and
 # GNUstep takes that directory from the password database, not from $HOME.
 # So the script runs only as a scratch account whose home holds the marker
@@ -99,6 +107,7 @@ xpid=""
 buspid=""
 wmpid=""
 wspid=""
+beforedir=""
 
 # stop PID: TERM, then KILL if it hangs; only ever called with our own pids.
 stop() {
@@ -134,6 +143,12 @@ stop_app() {
   fi
   stop "$wspid"
   wspid=""
+  if [ -n "$beforedir" ] && [ -f "$beforedir/pids" ]; then
+    for p in $(cat "$beforedir/pids"); do
+      stop "$p"
+    done
+  fi
+  beforedir=""
   for helper in gdnc gpbs fswatcher ddbd; do
     pkill -u "$user" -x "$helper" 2>/dev/null
   done
@@ -293,6 +308,13 @@ for suite in $suites; do
   # Words only: the file holds options such as -GSScaleFactor 1.5.
   appargs=""
   [ -f "$work/Tests/$suite/AppArguments" ] && appargs=$(cat "$work/Tests/$suite/AppArguments")
+  if [ -f "$work/Tests/$suite/BeforeApp" ]; then
+    beforedir=$work/before-$name
+    mkdir -p "$beforedir"
+    (cd "$work/Tests/$suite" && WTP_APP=$app sh ./BeforeApp "$beforedir") \
+      >"$logs/$name-before.log" 2>&1 ||
+      echo "WARNING: $suite: BeforeApp failed, see $logs/$name-before.log"
+  fi
   if [ -n "${CONTRACT_GDB:-}" ]; then
     # A crash in CI leaves no core to look at afterwards, so the stacks are
     # taken while the process is still there.

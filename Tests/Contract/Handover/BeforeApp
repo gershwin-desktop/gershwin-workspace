@@ -1,0 +1,93 @@
+#!/bin/sh
+#
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Simon Peter
+#
+# The session the earlier Workspace leaves behind when the new one starts in
+# its place (run by run-contract.sh before the application, see there).
+#
+# Its Dock configuration names the applications, keyed by position, as the
+# earlier Workspace stores them.  And for the new application another
+# process holds the name Workspace and answers the workspace requests of
+# GNUstep's NSWorkspace with nothing useful, as the earlier Workspace still
+# running or a stale holder does: a launch it is handed does nothing, and
+# its list of running applications is no list of descriptions.  The earlier
+# Workspace itself serves that name, so it starts without the holder.
+
+dir=$1
+
+defaults write org.gnustep.Workspace applications \
+  '{ 1 = TextEdit; 2 = Terminal; 3 = SystemPreferences; }'
+
+[ "$WTP_APP" = new ] || exit 0
+
+# The holder is built here: a .m file in the suite would be taken for a test.
+cat >"$dir/holder.m" <<'HOLDER'
+/* Holds the name Workspace and answers the requests NSWorkspace hands to
+ * the workspace application with nothing useful.  Writes the file named by
+ * its argument once the name is its own. */
+#import <Foundation/Foundation.h>
+
+@interface Holder : NSObject
+@end
+
+@implementation Holder
+
+/* No list of application descriptions. */
+- (NSArray *) launchedApplications
+{
+  return [NSArray arrayWithObjects: [NSNumber numberWithInt: 1],
+                                    [NSNumber numberWithInt: 2], nil];
+}
+
+- (NSDictionary *) activeApplication
+{
+  return nil;
+}
+
+/* Says yes and starts nothing. */
+- (BOOL) launchApplication: (NSString *)name
+                  showIcon: (BOOL)showIcon
+                autolaunch: (BOOL)autolaunch
+{
+  return YES;
+}
+
+- (BOOL) openFile: (NSString *)path
+  withApplication: (NSString *)application
+    andDeactivate: (BOOL)deactivate
+{
+  return YES;
+}
+
+@end
+
+int main(int argc, char **argv)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSConnection *connection = [NSConnection new];
+  Holder *holder = [Holder new];
+
+  [connection setRootObject: holder];
+  if (argc < 2 || ![connection registerName: @"Workspace"])
+    {
+      return 1;
+    }
+  [[NSData data] writeToFile: [NSString stringWithUTF8String: argv[1]] atomically: NO];
+  [[NSRunLoop currentRunLoop] run];
+  [pool release];
+  return 0;
+}
+HOLDER
+cc=$(gnustep-config --variable=CC)
+# shellcheck disable=SC2046 # the flags are words
+$cc $(gnustep-config --objc-flags) -o "$dir/holder" "$dir/holder.m" \
+  $(gnustep-config --base-libs) || exit 1
+"$dir/holder" "$dir/registered" >"$dir/holder.log" 2>&1 &
+echo $! >"$dir/pids"
+i=0
+while [ $i -lt 50 ] && [ ! -f "$dir/registered" ]; do
+  sleep 0.2
+  i=$((i + 1))
+done
+[ -f "$dir/registered" ] || { echo "the holder could not take the name Workspace"; exit 1; }

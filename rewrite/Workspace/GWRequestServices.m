@@ -8,6 +8,7 @@
 #import "GWInspector.h"
 #import "GWLauncher.h"
 #import "GWNetworkCommands.h"
+#import <GNUstepGUI/GSServicesManager.h>
 
 #include <sys/stat.h>
 
@@ -64,15 +65,20 @@ static void Later(id target, SEL action, id argument)
 void GWBecomeWorkspaceApplication(void)
 {
   /* GNUstep's NSWorkspace hands its calls to the application that
-   * GSWorkspaceApplication names, "Workspace" in the global defaults.  This
-   * process serves that name, so its own NSWorkspace would send every open
-   * back here, where the open asks NSWorkspace again, without end.  Named
-   * itself, NSWorkspace does the work in place as in any workspace
-   * application.  The argument domain holds it, so nothing is written. */
+   * GSWorkspaceApplication names, "Workspace" in the global defaults, and
+   * only does the work in place when that name is the one this process
+   * serves its services on.  Handed on, an open or launch asks NSWorkspace
+   * again here, without end, or, when another process holds the name (the
+   * earlier Workspace still running, or anything else), it goes to that
+   * process: the launch is left to it and its list of running applications
+   * is taken as this one's.  So the name is always this process's own,
+   * whoever holds Workspace.  The argument domain holds it, so nothing is
+   * written. */
+  NSString *own = [[GSServicesManager manager] port] ?: [[NSProcessInfo processInfo] processName];
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
   NSMutableDictionary *arguments = [[defaults volatileDomainForName:NSArgumentDomain] mutableCopy]
                                        ?: [NSMutableDictionary dictionary];
-  [arguments setObject:[[NSProcessInfo processInfo] processName] forKey:@"GSWorkspaceApplication"];
+  [arguments setObject:own forKey:@"GSWorkspaceApplication"];
   [defaults removeVolatileDomainForName:NSArgumentDomain];
   [defaults setVolatileDomain:arguments forName:NSArgumentDomain];
 }

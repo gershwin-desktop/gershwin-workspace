@@ -595,15 +595,29 @@ static NSDictionary *URLEnvironment = nil;
   return [path stringByStandardizingPath];
 }
 
-+ (BOOL)isRunning:(NSString *)bundlePath
+/* The bundles of the applications NSWorkspace lists as running.  Entries
+ * that are no application descriptions are passed over, so a malformed
+ * list cannot end a launch with an exception. */
+static NSSet *LaunchedBundlePaths(void)
 {
-  for (NSDictionary *info in [[NSWorkspace sharedWorkspace] launchedApplications]) {
-    NSString *other = [[info objectForKey:@"NSApplicationPath"] stringByStandardizingPath];
-    if ([other isEqualToString:bundlePath]) {
-      return YES;
+  NSMutableSet *paths = [NSMutableSet set];
+  id list = [[NSWorkspace sharedWorkspace] launchedApplications];
+  if (![list isKindOfClass:[NSArray class]]) {
+    return paths;
+  }
+  for (id info in list) {
+    id path =
+        [info isKindOfClass:[NSDictionary class]] ? [info objectForKey:@"NSApplicationPath"] : nil;
+    if ([path isKindOfClass:[NSString class]]) {
+      [paths addObject:[path stringByStandardizingPath]];
     }
   }
-  return NO;
+  return paths;
+}
+
++ (BOOL)isRunning:(NSString *)bundlePath
+{
+  return bundlePath != nil && [LaunchedBundlePaths() containsObject:bundlePath];
 }
 
 /* The process started here for this application while it runs, else nil.
@@ -843,13 +857,7 @@ static NSDictionary *URLEnvironment = nil;
 + (void)queueRound:(NSTimer *)timer
 {
   /* The list is read once a round, not once for each application. */
-  NSMutableSet *listed = [NSMutableSet set];
-  for (NSDictionary *info in [[NSWorkspace sharedWorkspace] launchedApplications]) {
-    NSString *path = [[info objectForKey:@"NSApplicationPath"] stringByStandardizingPath];
-    if (path != nil) {
-      [listed addObject:path];
-    }
-  }
+  NSSet *listed = LaunchedBundlePaths();
   BOOL waiting = [[self openQueue]
       serviceWithState:^GWOpenTargetState(NSString *bundle) {
         NSDictionary *entry = [[self starting] objectForKey:bundle];

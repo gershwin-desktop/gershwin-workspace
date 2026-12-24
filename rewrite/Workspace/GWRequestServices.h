@@ -45,8 +45,9 @@
 
 @end
 
-/* Makes this process the workspace application of its own NSWorkspace,
- * once it serves the name Workspace (S-PLAT-704). */
+/* Makes this process the workspace application of its own NSWorkspace, so
+ * NSWorkspace never hands a call to another process (S-PLAT-704).  Called
+ * again once the toolkit has registered the name the process serves. */
 void GWBecomeWorkspaceApplication(void);
 
 /* Plain absolute paths of what arrived, which may be proxies of the

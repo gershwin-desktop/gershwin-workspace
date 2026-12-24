@@ -838,7 +838,9 @@ not a separate process.
   on-screen window of the application, including utility windows and
   panels, and not only at a launch notice.  The launch process id is
   recorded only when none is known; a later notice naming another process
-  does not replace it.  Cards: Q-B-0165, Q-B-0166.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (the process rule; the window rule is not pinned).
+  does not replace it.  The applications running when the Dock starts are
+  taken from NSWorkspace's list; an entry that is no application description
+  is passed over and never ends the start-up.  Cards: Q-B-0165, Q-B-0166.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (the process rule, the list rule; the window rule is not pinned).
 - **S-DOCK-023** A failed launch must not bounce for ever.  A launch can be a
   launcher or wrapper that exits after starting the program, so liveness is
   decided by walking the process table: the launched process or any process

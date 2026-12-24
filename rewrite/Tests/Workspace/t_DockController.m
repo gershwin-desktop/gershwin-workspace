@@ -151,6 +151,7 @@ static void UseMemoryDefaults(void)
 - (void)computeFramesInto:(NSMutableArray *)frames progress:(CGFloat)progress;
 - (GWDockTile *)applicationTileFor:(NSString *)name path:(NSString *)path;
 - (void)noteLaunchOf:(NSString *)name path:(NSString *)path pid:(int)pid;
+- (void)adoptLaunchedApplications:(id)list;
 - (NSUInteger)applicationSectionEnd;
 - (NSUInteger)folderSectionEnd;
 - (NSMenu *)menuAt:(NSPoint)point;
@@ -850,6 +851,36 @@ int main(void)
   [first terminate];
   [first waitUntilExit];
   END_SET("S-DOCK-022 Q-B-0166 the launch process is recorded only when none is known")
+
+  START_SET("S-DOCK-022 the running applications are adopted from whatever list arrives")
+  /* Another process holding the workspace name answered with a list of
+   * numbers; the Dock was built from it and the start-up ended there. */
+  NSTask *running = [NSTask launchedTaskWithLaunchPath:@"/bin/sleep" arguments:@[ @"30" ]];
+  dock = MakeDock(@{});
+  BOOL threw = NO;
+  @try {
+    [dock adoptLaunchedApplications:@[
+      @1, @"Gamma",
+      @{@"NSApplicationName" : @2,
+        @"NSApplicationPath" : @[]},
+      @{
+        @"NSApplicationName" : @"Gamma",
+        @"NSApplicationPath" : gamma,
+        @"NSApplicationProcessIdentifier" : @([running processIdentifier])
+      }
+    ]];
+    [dock adoptLaunchedApplications:@{ @"NSApplicationName" : @"Gamma" }];
+    [dock adoptLaunchedApplications:@"Gamma"];
+  }
+  @catch (NSException *exception) {
+    threw = YES;
+  }
+  PASS(!threw, "entries that are no application descriptions are passed over");
+  PASS(TileNamed(dock, @"Gamma").pid == [running processIdentifier],
+       "the description among them is adopted");
+  [running terminate];
+  [running waitUntilExit];
+  END_SET("S-DOCK-022 the running applications are adopted from whatever list arrives")
 
   START_SET("S-PREF-401 an application launched from the Dock is made known to the list")
   dock = MakeDock(@{});

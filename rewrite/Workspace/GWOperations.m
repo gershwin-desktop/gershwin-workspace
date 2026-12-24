@@ -643,8 +643,10 @@ static BOOL IsPreferenceFile(NSString *path)
   [connection addRequestMode:NSEventTrackingRunLoopMode];
   if ([connection registerName:@"Workspace"]) {
     _requests = connection;
-    GWBecomeWorkspaceApplication();
   }
+  /* Also when another process holds the name: NSWorkspace would hand this
+   * process's own launches to it. */
+  GWBecomeWorkspaceApplication();
 }
 
 - (void)afterOperation:(GWOperation *)operation perform:(void (^)(void))block

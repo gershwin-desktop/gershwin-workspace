@@ -1734,11 +1734,17 @@ shape.
   with a list of paths opens their Info windows (S-INSP-304).  The
   `application:openFile:` that `wopen` sends is `openFile:` without an
   application.  A folder named to `openFile:` without an application opens
-  in its window.  The process that serves the name is the workspace
-  application of its own NSWorkspace (`GSWorkspaceApplication` set to its
-  name in the argument domain, nothing written), so an open it makes is
-  never sent back to itself.  The connection is served also while a modal
-  panel is up.  Cards: Q-B-0105, Q-B-0084.  Test: Shell/t_Services.m.
+  in its window.  The application is always the workspace application of
+  its own NSWorkspace (`GSWorkspaceApplication` set to the name it serves
+  its services on, in the argument domain, nothing written), also when
+  another process holds `Workspace` (the earlier Workspace still running, a
+  stale holder): an open or launch it makes is never sent back to itself
+  nor handed to that process, and its list of running applications is its
+  own.  Set before anything asks NSWorkspace and again once the toolkit has
+  registered the service name.  The connection is served also while a modal
+  panel is up.  Cards: Q-B-0105, Q-B-0084.  Test: Shell/t_Services.m,
+  Handover/t_HandoverStart.m and Handover/t_HandoverDockClick.m (another
+  process holds the name and answers with nothing useful).
 - **S-PLAT-705** Dock service.  Under the Distributed Objects name `DockIcon`,
   clients (the window manager and applications) set a badge count, whether it
   is visible, a progress value, whether progress is visible, urgency, and

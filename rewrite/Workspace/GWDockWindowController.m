@@ -1042,13 +1042,34 @@ static BOOL IsPlainFolder(NSString *path)
   [_tiles removeObjectIdenticalTo:tile];
 }
 
+/* The list NSWorkspace gives may come from another process, so whatever is
+ * not an application description is passed over: one bad entry must not
+ * end the start-up of the Dock and of everything after it. */
+- (void)adoptLaunchedApplications:(id)list
+{
+  if (![list isKindOfClass:[NSArray class]]) {
+    return;
+  }
+  for (id info in list) {
+    if (![info isKindOfClass:[NSDictionary class]]) {
+      continue;
+    }
+    id name = [info objectForKey:@"NSApplicationName"];
+    id path = [info objectForKey:@"NSApplicationPath"];
+    id pid = [info objectForKey:@"NSApplicationProcessIdentifier"];
+    if (![name isKindOfClass:[NSString class]] ||
+        (path != nil && ![path isKindOfClass:[NSString class]])) {
+      continue;
+    }
+    [self noteLaunchOf:name
+                  path:path
+                   pid:[pid respondsToSelector:@selector(intValue)] ? [pid intValue] : 0];
+  }
+}
+
 - (void)adoptRunningApplications
 {
-  for (NSDictionary *info in [[NSWorkspace sharedWorkspace] launchedApplications]) {
-    [self noteLaunchOf:[info objectForKey:@"NSApplicationName"]
-                  path:[info objectForKey:@"NSApplicationPath"]
-                   pid:[[info objectForKey:@"NSApplicationProcessIdentifier"] intValue]];
-  }
+  [self adoptLaunchedApplications:[[NSWorkspace sharedWorkspace] launchedApplications]];
   /* X11 programs announce nothing: their windows are scanned, again along
    * the back-off while applications are still starting (S-PLAT-504). */
   _adoptionSchedule = [[GWScanSchedule alloc] initWithFirstDelay:0.5];
