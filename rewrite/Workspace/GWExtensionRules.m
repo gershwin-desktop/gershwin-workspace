@@ -130,6 +130,36 @@ NSInteger GWExtensionBadgeCount(id extension, NSString *path, BOOL *failed)
   }
 }
 
+NSImage *GWExtensionEmblem(id extension, NSString *path, CGFloat side, BOOL *failed)
+{
+  if (![extension respondsToSelector:@selector(extensionEmblemForPath:side:)]) {
+    return nil;
+  }
+  @try {
+    id image = [extension extensionEmblemForPath:path side:side];
+    return [image isKindOfClass:[NSImage class]] ? image : nil;
+  }
+  @catch (NSException *exception) {
+    if (failed != NULL) {
+      *failed = YES;
+    }
+    return nil;
+  }
+}
+
+/* Measured on the shipping application's folder icons from 16 to 92
+ * points: the disc is 0.48 of the side, its center at 0.52 of the side
+ * across and 0.6 down, less half a pixel each way. */
+NSRect GWExtensionEmblemRect(NSRect icon, BOOL flipped)
+{
+  CGFloat s = NSWidth(icon);
+  CGFloat side = round(s * 0.48);
+  CGFloat left = round(s * 0.52 + 0.5 - side / 2);
+  CGFloat top = round(s * 0.6 - 0.5 - side / 2);
+  CGFloat y = flipped ? NSMinY(icon) + top : NSMaxY(icon) - top - side;
+  return NSMakeRect(NSMinX(icon) + left, y, side, side);
+}
+
 /* Measured on the shipping application's icons: no count below 48 points,
  * a pill of a third of the side, its text at about six tenths of the
  * pill's height and three quarters of that height narrower than the pill. */

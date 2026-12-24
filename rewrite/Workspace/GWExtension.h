@@ -51,6 +51,10 @@
 - (NSImage *)extensionBadgeImageForPath:(NSString *)path;
 /* A count drawn on the icon of path, 0 for none (S-EXT-025). */
 - (NSInteger)extensionBadgeCountForPath:(NSString *)path;
+/* A mark drawn over the middle of the icon of path as part of the icon
+ * itself, or nil (S-EXT-029).  side is the side in points of the square it
+ * is drawn in, so it can be drawn crisply at that size. */
+- (NSImage *)extensionEmblemForPath:(NSString *)path side:(CGFloat)side;
 @end
 
 #endif

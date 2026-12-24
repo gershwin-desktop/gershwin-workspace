@@ -31,6 +31,9 @@ extern NSString *const GWExtensionBadgesDidChangeNotification;
  * order (S-EXT-025). */
 - (NSImage *)badgeImageForPath:(NSString *)path;
 - (NSInteger)badgeCountForPath:(NSString *)path;
+/* The first emblem of the extensions for a square of side points
+ * (S-EXT-029). */
+- (NSImage *)emblemForPath:(NSString *)path side:(CGFloat)side;
 
 /* Draws the badges of path over an icon drawn in iconRect of a flipped
  * or unflipped view (S-EXT-026). */

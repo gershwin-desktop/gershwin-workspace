@@ -230,7 +230,8 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
 @implementation GWGitExtension {
   NSString *_git;
   __weak id<GWExtensionHost> _host;
-  NSImage *_badge;
+  /* Side in points -> the emblem drawn for it. */
+  NSMutableDictionary *_emblems;
   /* Tree -> @[ count, date read ]. */
   NSMutableDictionary *_counts;
   NSMutableSet *_counting;
@@ -832,43 +833,21 @@ static NSTextField *PanelLabel(NSString *text, NSRect frame)
   }
 }
 
-- (NSImage *)extensionBadgeImageForPath:(NSString *)path
+- (NSImage *)extensionEmblemForPath:(NSString *)path side:(CGFloat)side
 {
   if (![self knowsTreeTop:path]) {
     return nil;
   }
-  if (_badge == nil) {
-    _badge = [self makeBadge];
+  if (_emblems == nil) {
+    _emblems = [NSMutableDictionary dictionary];
   }
-  return _badge;
-}
-
-/* An orange tile with a branch drawn on it, so no artwork is needed. */
-- (NSImage *)makeBadge
-{
-  NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(32, 32)];
-  [image lockFocus];
-  [[NSColor colorWithCalibratedRed:0.94 green:0.31 blue:0.2 alpha:1] set];
-  [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(1, 1, 30, 30) xRadius:6 yRadius:6] fill];
-  [[NSColor whiteColor] set];
-  NSBezierPath *branch = [NSBezierPath bezierPath];
-  [branch setLineWidth:3];
-  [branch moveToPoint:NSMakePoint(11, 7)];
-  [branch lineToPoint:NSMakePoint(11, 25)];
-  [branch moveToPoint:NSMakePoint(11, 13)];
-  [branch curveToPoint:NSMakePoint(21, 21)
-         controlPoint1:NSMakePoint(11, 18)
-         controlPoint2:NSMakePoint(21, 15)];
-  [branch stroke];
-  for (NSValue *centre in @[
-         [NSValue valueWithPoint:NSMakePoint(11, 7)], [NSValue valueWithPoint:NSMakePoint(11, 25)],
-         [NSValue valueWithPoint:NSMakePoint(21, 22)]
-       ]) {
-    NSPoint p = [centre pointValue];
-    [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(p.x - 3.5, p.y - 3.5, 7, 7)] fill];
+  NSNumber *key = @(side);
+  NSImage *emblem = [_emblems objectForKey:key];
+  if (emblem == nil) {
+    emblem = GWGitEmblemImage(side);
+    [_emblems setObject:emblem forKey:key];
   }
-  [image unlockFocus];
-  return image;
+  return emblem;
 }
 
 - (NSInteger)extensionBadgeCountForPath:(NSString *)path
@@ -956,3 +935,66 @@ static NSTextField *PanelLabel(NSString *text, NSRect frame)
 }
 
 @end
+
+/* The distance of p from the segment from a to b. */
+static CGFloat EmblemDistance(NSPoint p, NSPoint a, NSPoint b)
+{
+  CGFloat dx = b.x - a.x, dy = b.y - a.y;
+  CGFloat t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy);
+  t = MAX(0, MIN(1, t));
+  return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/* Whether a point of the emblem, as a fraction of its side from its
+ * center with y growing downwards as it was measured, is shaded: inside
+ * the disc and outside the branch cut out of it.  The branch is a line
+ * from beyond the upper left edge down to the right dot at 45 degrees and
+ * from where it crosses a line straight down to the lower dot. */
+static BOOL EmblemShades(NSPoint p)
+{
+  static const CGFloat HalfLine = 0.045, DotRadius = 0.095;
+  NSPoint right = NSMakePoint(0.18, 0), bottom = NSMakePoint(-0.07, 0.25);
+  return hypot(p.x, p.y) <= 0.5 && hypot(p.x - right.x, p.y - right.y) > DotRadius &&
+         hypot(p.x - bottom.x, p.y - bottom.y) > DotRadius &&
+         EmblemDistance(p, NSMakePoint(-0.7, -0.88), right) > HalfLine &&
+         EmblemDistance(p, NSMakePoint(-0.07, -0.25), bottom) > HalfLine;
+}
+
+/* The pixels are worked out one by one, four by four samples each, so
+ * the picture looks the same with every drawing backend. */
+NSImage *GWGitEmblemImage(CGFloat side)
+{
+  static const int Samples = 4;
+  NSInteger pixels = MAX(1, (NSInteger)ceil(side));
+  NSBitmapImageRep *rep =
+      [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
+                                              pixelsWide:pixels
+                                              pixelsHigh:pixels
+                                           bitsPerSample:8
+                                         samplesPerPixel:4
+                                                hasAlpha:YES
+                                                isPlanar:NO
+                                          colorSpaceName:NSCalibratedRGBColorSpace
+                                             bytesPerRow:pixels * 4
+                                            bitsPerPixel:32];
+  unsigned char *data = [rep bitmapData];
+  for (NSInteger row = 0; row < pixels; row++) {
+    for (NSInteger column = 0; column < pixels; column++) {
+      int inside = 0;
+      for (int i = 0; i < Samples * Samples; i++) {
+        NSPoint p = NSMakePoint((column + (i % Samples + 0.5) / Samples) / pixels - 0.5,
+                                (row + (i / Samples + 0.5) / Samples) / pixels - 0.5);
+        inside += EmblemShades(p) ? 1 : 0;
+      }
+      /* A shade of the folder under it rather than a color of its own:
+       * black, a little darker towards the bottom. */
+      CGFloat alpha = 0.14 + 0.04 * (row + 0.5) / pixels;
+      unsigned char *pixel = data + (row * pixels + column) * 4;
+      pixel[0] = pixel[1] = pixel[2] = 0;
+      pixel[3] = (unsigned char)round(255 * alpha * inside / (Samples * Samples));
+    }
+  }
+  NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(side, side)];
+  [image addRepresentation:rep];
+  return image;
+}

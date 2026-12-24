@@ -35,6 +35,13 @@ BOOL GWExtensionAppendItems(id extension, NSMenu *menu, NSArray *paths, NSString
  * none or raised, in which case failed is set. */
 NSImage *GWExtensionBadgeImage(id extension, NSString *path, BOOL *failed);
 NSInteger GWExtensionBadgeCount(id extension, NSString *path, BOOL *failed);
+/* The emblem of path for a square of side points, likewise. */
+NSImage *GWExtensionEmblem(id extension, NSString *path, CGFloat side, BOOL *failed);
+
+/* Where an emblem is drawn over icon (S-EXT-029): a disc of about half the
+ * icon's side over the middle of a folder's body, a little right of and
+ * below the icon's center. */
+NSRect GWExtensionEmblemRect(NSRect icon, BOOL flipped);
 
 /* The smallest icon side that shows a count (S-EXT-026). */
 extern const CGFloat GWExtensionCountSmallestIcon;

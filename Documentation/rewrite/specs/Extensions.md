@@ -104,9 +104,9 @@ it finds the bundles, starts each once, and hands them the selection.
   adds nothing.  The menu of empty space has no extension items.  An
   item validates with its own target, as menus do.  Cards: none.  Test:
   Shell/t_Extensions.m (the Git and Cloud submenus come last).
-- **S-EXT-025** A badge is a picture, a count or both, asked of each
-  extension in load order; the first picture and the first count above
-  zero are drawn.  Both are asked each time an icon is drawn, so an
+- **S-EXT-025** A badge is an emblem, a picture, a count or any of them,
+  asked of each extension in load order; the first emblem, the first
+  picture and the first count above zero are drawn.  Both are asked each time an icon is drawn, so an
   extension answers from what it already knows; what needs the disk is read
   off the main thread and the icons are drawn again, so a disk that stopped
   answering leaves the window usable.  Cards: none.  Test: white-box
@@ -128,7 +128,8 @@ it finds the bundles, starts each once, and hands them the selection.
   none.  Test: unit `rewrite/Tests/Workspace/t_ExtensionBadges.m` (the sizes and
   places in a bitmap) and `rewrite/Tests/Workspace/t_ListColumnLayout.m` (the list and
   column views ask for each row's badges, and are drawn again when an extension
-  says they changed, S-EXT-027).
+  says they changed, S-EXT-027).  Contract: Shell/t_GitBadgeLook.m (the
+  pill's place, size and color on screen, and none in the list view).
 - **S-EXT-027** When an extension says its badges changed, every icon view
   is drawn again once, however many changes came in one pass.  Cards:
   none.  Test: unit `rewrite/Tests/Workspace/t_ExtensionsManager.m`.
@@ -139,6 +140,15 @@ it finds the bundles, starts each once, and hands them the selection.
   application's protocol (which hands over nodes of its own framework) do
   not load in WorkspaceNext.  Cards: none.  Test: missing (an install
   check).
+- **S-EXT-029** An emblem (`-extensionEmblemForPath:side:`) is a mark drawn
+  as part of the icon itself, over the middle of a folder's body: a
+  square of 0.48 of the icon's side, its center 0.52 of the side across
+  and 0.6 down, less half a point each way, as the shipping application
+  places its Git emblem (at 48 points 23 at 14, 17; at 16 points 8 at 5,
+  5).  The extension is asked for it at that side, so it is drawn for
+  exactly that size, and it is drawn on every icon size, the list's and
+  column view's 16 point icons included.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_ExtensionBadges.m`.
 
 ---
 
@@ -225,14 +235,24 @@ part of git is built in.
   shows "(no output)", as the old windows do.  Add and Discard Changes show
   a window only when git fails.  Cards: none.
   Test: Shell/t_Extensions.m.
-- **S-EXT-106** The top folder of a working tree wears the Git badge (an
-  orange tile with a branch), whether or not git is installed.  With git,
+- **S-EXT-106** The top folder of a working tree wears the Git emblem
+  (S-EXT-029) as the shipping application draws it, whether or not git is
+  installed: a black disc at 0.14 alpha at its top to 0.18 at its bottom,
+  so the folder shows through a little darker, with a branch cut out of
+  it, measured as fractions of the disc's side from its center: a line
+  0.09 wide from beyond the upper left edge down at 45 degrees to a dot
+  0.19 across at 0.18 right of the center, and from where it crosses a
+  line straight down at 0.07 left of the center to a like dot 0.25 below
+  the center.  It has no picture in the lower right corner.  With git,
   it also wears the number of changed entries (`git status
   --porcelain=v1 -z`, renamed entries counted once).  The number is read
   in the background, at most once in 10 seconds per tree and only while
   the folder's icon is drawn, at most four trees at a time; after a
   command of the menu on a tree it is read again.  Cards: none.  Test:
-  white-box `rewrite/Tests/Extensions/t_Git.m` (the status format).
+  white-box `rewrite/Tests/Extensions/t_Git.m` (the status format), unit
+  `rewrite/Tests/Extensions/t_GitBadge.m` (the emblem's pixels), contract
+  Shell/t_GitBadgeLook.m (the folder is shaded on screen as by the old
+  application).
 - **S-EXT-107** The count follows changes made outside Workspace: each
   counted tree (at most 16, the least recently counted dropped first) is
   watched recursively through the file-event stream with a latency of one

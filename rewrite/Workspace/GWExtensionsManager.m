@@ -157,6 +157,21 @@ static const NSUInteger FailureLimit = 3;
   return nil;
 }
 
+- (NSImage *)emblemForPath:(NSString *)path side:(CGFloat)side
+{
+  for (GWLoadedExtension *loaded in [self activeExtensions]) {
+    BOOL failed = NO;
+    NSImage *image = GWExtensionEmblem(loaded.instance, path, side, &failed);
+    if (failed) {
+      [self noteFailureOf:loaded reason:@"in an emblem"];
+    }
+    if (image != nil) {
+      return image;
+    }
+  }
+  return nil;
+}
+
 - (NSInteger)badgeCountForPath:(NSString *)path
 {
   for (GWLoadedExtension *loaded in [self activeExtensions]) {
@@ -172,8 +187,9 @@ static const NSUInteger FailureLimit = 3;
   return 0;
 }
 
-/* The picture at the lower right, where the alias arrow (lower left)
- * leaves room (S-EXT-026). */
+/* The emblem over the middle (S-EXT-029), the picture at the lower right,
+ * where the alias arrow (lower left) leaves room, and the count at the top
+ * right (S-EXT-026). */
 - (void)drawBadgesForPath:(NSString *)path inIconRect:(NSRect)icon flipped:(BOOL)flipped
 {
   /* An extension answers on the main thread and reads the file system to
@@ -182,6 +198,11 @@ static const NSUInteger FailureLimit = 3;
    * extension badges. */
   if ([_extensions count] == 0 || path == nil || [GWStallGuard mayStallAtPath:path]) {
     return;
+  }
+  NSRect emblemRect = GWExtensionEmblemRect(icon, flipped);
+  NSImage *emblem = [self emblemForPath:path side:NSWidth(emblemRect)];
+  if (emblem != nil) {
+    GWDrawImageUpright(emblem, emblemRect, 1.0);
   }
   NSImage *image = [self badgeImageForPath:path];
   if (image != nil) {

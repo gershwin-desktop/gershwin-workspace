@@ -3,7 +3,8 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* Where an extension's badges are drawn over an icon (S-EXT-026): the
+/* Where an extension's badges are drawn over an icon (S-EXT-026, S-EXT-029):
+ * the emblem over the middle of a folder's body, the
  * picture at the lower right at four tenths of the icon's side and no
  * smaller than 10 points, the count as a pure red pill inside the top
  * right corner with "99+" above 99, on icons of 48 points and more.  The
@@ -37,10 +38,12 @@
 }
 @end
 
-/* Answers a solid blue picture and a count. */
+/* Answers a solid blue picture, a solid blue emblem and a count. */
 @interface BadgeExtension : NSObject <GWWorkspaceExtension>
 @property (nonatomic) NSInteger count;
 @property (nonatomic) BOOL picture;
+@property (nonatomic) BOOL emblem;
+@property (nonatomic) CGFloat emblemSide;
 @end
 
 @implementation BadgeExtension
@@ -59,6 +62,19 @@
 - (NSInteger)extensionBadgeCountForPath:(NSString *)path
 {
   return self.count;
+}
+- (NSImage *)extensionEmblemForPath:(NSString *)path side:(CGFloat)side
+{
+  self.emblemSide = side;
+  if (!self.emblem) {
+    return nil;
+  }
+  NSImage *image = [[[NSImage alloc] initWithSize:NSMakeSize(side, side)] autorelease];
+  [image lockFocus];
+  [[NSColor blueColor] set];
+  NSRectFill(NSMakeRect(0, 0, side, side));
+  [image unlockFocus];
+  return image;
 }
 @end
 
@@ -161,6 +177,28 @@ static NSRect RedBounds(NSBitmapImageRep *rep)
   }
   NSRect bounds = NSMakeRect(left, top, right - left + 1, bottom - top + 1);
   NSLog(@"red bounds %@", NSStringFromRect(bounds));
+  return bounds;
+}
+
+/* The rows and columns that are blue; NSZeroRect for none. */
+static NSRect BlueBounds(NSBitmapImageRep *rep)
+{
+  NSInteger left = -1, right = -1, top = -1, bottom = -1;
+  for (NSInteger y = 0; y < [rep pixelsHigh]; y++) {
+    for (NSInteger x = 0; x < [rep pixelsWide]; x++) {
+      if (Is(rep, x, y, 'b')) {
+        left = left < 0 || x < left ? x : left;
+        right = MAX(right, x);
+        top = top < 0 ? y : top;
+        bottom = y;
+      }
+    }
+  }
+  if (left < 0) {
+    return NSZeroRect;
+  }
+  NSRect bounds = NSMakeRect(left, top, right - left + 1, bottom - top + 1);
+  NSLog(@"blue bounds %@", NSStringFromRect(bounds));
   return bounds;
 }
 
@@ -288,6 +326,26 @@ int main(void)
   extension.count = 0;
   rep = Capture(manager, icon);
   PASS(PillWidth(rep, 48) == 0, "no count, no pill");
+
+  /* S-EXT-029: the emblem over the middle of the folder's body, where the
+   * shipping application's disc stands, measured at 16, 32, 48 and 92
+   * points: 0.48 of the side, a little right of and below the middle. */
+  extension.emblem = YES;
+  NSRect blue = BlueBounds(Capture(manager, icon48));
+  PASS(extension.emblemSide == 23, "a 48 point icon asks for a 23 point emblem");
+  PASS(NSEqualRects(blue, NSMakeRect(40 + 14, 40 + 17, 23, 23)),
+       "drawn 14 right of and 17 below the icon's top left corner");
+  PASS(NSEqualRects(BlueBounds(CaptureView(manager, icon48, NO)),
+                    NSMakeRect(40 + 14, 160 - 88 + 17, 23, 23)),
+       "in an unflipped view at the same place");
+  blue = BlueBounds(Capture(manager, NSMakeRect(40, 40, 92, 92)));
+  PASS(NSEqualRects(blue, NSMakeRect(40 + 26, 40 + 33, 44, 44)), "at 92 points 44 at 26, 33");
+  blue = BlueBounds(Capture(manager, NSMakeRect(40, 40, 32, 32)));
+  PASS(NSEqualRects(blue, NSMakeRect(40 + 10, 40 + 11, 15, 15)), "at 32 points 15 at 10, 11");
+  blue = BlueBounds(Capture(manager, NSMakeRect(40, 40, 16, 16)));
+  PASS(NSEqualRects(blue, NSMakeRect(40 + 5, 40 + 5, 8, 8)),
+       "and on a list row's 16 point icon 8 at 5, 5");
+  extension.emblem = NO;
   END_SET("S-EXT-026 the picture and the count over an icon")
   [pool release];
   return 0;

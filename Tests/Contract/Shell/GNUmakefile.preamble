@@ -39,6 +39,7 @@ t_DesktopBesideDock_OBJC_FILES += ../WTPClient.m
 t_DiskImages_OBJC_FILES += ../WTPClient.m
 t_DesktopVolumes_OBJC_FILES += ../WTPClient.m
 t_DesktopActivation_OBJC_FILES += ../WTPClient.m
+t_GitBadgeLook_OBJC_FILES += ../WTPClient.m
 # (S-LOOK-411) The AppImage test writes its images with ../AppImageFixture.h,
 # which uses zlib.
 t_AppImage_OBJC_FILES += ../WTPClient.m
