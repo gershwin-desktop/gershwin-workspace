@@ -47,11 +47,30 @@ NSString *GWElevationToolPath(void);
  * as LD_LIBRARY_PATH, executable and the helper flag (S-OPS-012). */
 NSArray *GWAdministratorSideCommand(NSString *executable);
 
+/* The same for any other helper of executable, started with arguments
+ * instead of the helper flag (the Inspector's lock helper, S-INSP-205). */
+NSArray *GWAdministratorSideCommandWithArguments(NSString *executable, NSArray *arguments);
+
 /* The command that runs executable as the administrator side: the
  * elevation tool, its password prompt option and the side command.  nil
  * when there is no route: no elevation tool, or the process is the
  * administrator already. */
 NSArray *GWAdministratorCommand(NSString *executable);
+
+/* The elevation tool with its password prompt and the side command with
+ * arguments; nil as above. */
+NSArray *GWAdministratorCommandWithArguments(NSString *executable, NSArray *arguments);
+
+/* How an elevated command ended, by its exit status: done, refused by the
+ * elevation tool (no password or a wrong one: its prompt has told the
+ * user, so nothing more is said, S-OPS-013), or failed, which the user is
+ * told, with what the command wrote when it wrote anything. */
+typedef enum { GWElevatedEndDone, GWElevatedEndRefused, GWElevatedEndFailed } GWElevatedEnd;
+GWElevatedEnd GWElevatedEndForExitStatus(int status);
+
+/* The status an elevated helper ends with when it ran and failed, never
+ * the one the elevation tool uses for a refusal. */
+enum { GWElevatedHelperFailedStatus = 2 };
 
 /* The administrator side, for an executable started with the helper flag:
  * reads one operation from standard input, runs it and reports on standard

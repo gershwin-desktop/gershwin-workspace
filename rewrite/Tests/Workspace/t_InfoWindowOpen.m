@@ -16,6 +16,38 @@
 
 extern NSMutableArray *GWStubAsked(void);
 
+/* The lock helper's command replaced by a shell that ends as told, so the
+ * test sees what the user is told for each end (S-INSP-205). */
+@interface ScriptedLock : GWInspector
+@property (nonatomic, copy) NSString *script;
+@end
+
+@implementation ScriptedLock
+@synthesize script;
+- (NSArray *)lockCommandForLocked:(BOOL)locked path:(NSString *)path
+{
+  return @[ @"/bin/sh", @"-c", script ];
+}
+@end
+
+/* Sets the lock of the first window's item through the helper and waits
+ * for its end; what the user was told, or nil. */
+static NSDictionary *LockTold(ScriptedLock *inspector)
+{
+  NSWindow *window = [[inspector infoWindows] objectAtIndex:0];
+  [GWStubAsked() removeAllObjects];
+  [inspector infoWindow:[window windowController]
+              setLocked:YES
+                 ofPath:[[window windowController] valueForKey:@"path"]];
+  NSDate *giveUp = [NSDate dateWithTimeIntervalSinceNow:10];
+  while ([[inspector valueForKey:@"_lockRequests"] count] > 0 &&
+         [giveUp timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  }
+  return [GWStubAsked() lastObject];
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -141,6 +173,34 @@ int main(void)
   [[renameWindow windowController] performSelector:@selector(rename:) withObject:field];
   PASS([GWStubAsked() count] == 1, "a name that cannot be used is refused too");
   END_SET("S-INSP-202 Return in the Name field goes through the rename checks")
+
+  START_SET("S-INSP-205 the lock helper runs as the administrator, and its end is told")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  /* The command is the administrator command of the operations, with its
+   * library folders, so the helper starts where the application could. */
+  GWInspector *plain = [[[GWInspector alloc] init] autorelease];
+  NSString *binary = [[NSBundle mainBundle] executablePath];
+  NSArray *arguments = @[ @"--set-locked", @"1", [paths objectAtIndex:0] ];
+  PASS_EQUAL([plain lockCommandForLocked:YES path:[paths objectAtIndex:0]],
+             GWAdministratorCommandWithArguments(binary, arguments),
+             "the lock helper is started as the administrator side is");
+  ScriptedLock *locker = [[[ScriptedLock alloc] init] autorelease];
+  [locker showInfoForPaths:@[ [paths objectAtIndex:0] ]];
+  locker.script = @"exit 0";
+  PASS(LockTold(locker) == nil, "a helper that did it tells nothing");
+  locker.script = @"echo 'sudo: a password is required' >&2; exit 1";
+  PASS(LockTold(locker) == nil,
+       "a refused password tells nothing more: the password prompt said so (S-OPS-013)");
+  locker.script = @"echo 'helper: error while loading shared libraries' >&2; exit 127";
+  PASS_EQUAL([LockTold(locker) objectForKey:@"text"],
+             @"helper: error while loading shared libraries",
+             "a helper that could not start is told with what it wrote");
+  locker.script = @"echo 'noise' >&2; exit 2";
+  PASS_EQUAL([LockTold(locker) objectForKey:@"text"], @"The change could not be made.",
+             "a helper that ran and failed is told that the change could not be made");
+  END_SET("S-INSP-205 the lock helper runs as the administrator, and its end is told")
 
   [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
   [pool drain];

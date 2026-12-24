@@ -131,16 +131,17 @@ static const CGFloat CascadeStep = 22;
          setLocked:(BOOL)locked
             ofPath:(NSString *)path
 {
-  NSString *sudo = GWElevationToolPath(); /* (T-036) shared lookup */
-  NSString *binary = [[NSBundle mainBundle] executablePath];
-  if (sudo == nil || binary == nil) {
+  NSArray *command = [self lockCommandForLocked:locked path:path];
+  if (command == nil) {
     [controller reportFailure:@"Locking this item needs administrator rights."];
     [controller refresh];
     return;
   }
   NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:sudo];
-  [task setArguments:@[ @"-A", binary, @"--set-locked", locked ? @"1" : @"0", path ]];
+  [task setLaunchPath:[command firstObject]];
+  [task setArguments:[command subarrayWithRange:NSMakeRange(1, [command count] - 1)]];
+  /* What a helper that could not start wrote is what the user is told. */
+  [task setStandardError:[NSPipe pipe]];
   [[NSNotificationCenter defaultCenter] addObserver:self
                                            selector:@selector(lockTaskEnded:)
                                                name:NSTaskDidTerminateNotification
@@ -160,6 +161,14 @@ static const CGFloat CascadeStep = 22;
   }
 }
 
+- (NSArray *)lockCommandForLocked:(BOOL)locked path:(NSString *)path
+{
+  /* As an administrator operation is run: the elevation tool clears the
+   * environment, and the command names the library folders itself. */
+  return GWAdministratorCommandWithArguments([[NSBundle mainBundle] executablePath],
+                                             @[ @"--set-locked", locked ? @"1" : @"0", path ]);
+}
+
 - (void)lockTaskEnded:(NSNotification *)note
 {
   NSTask *task = [note object];
@@ -172,8 +181,16 @@ static const CGFloat CascadeStep = 22;
   if (controller == nil) {
     return;
   }
-  if ([task terminationStatus] != 0) {
-    [controller reportFailure:nil];
+  /* The same rule as an administrator operation (S-OPS-013): a refused
+   * password was told by the password prompt; a helper that ran and
+   * failed says nothing useful, one that could not start says why. */
+  int status = [task terminationStatus];
+  NSData *written = [[[task standardError] fileHandleForReading] readDataToEndOfFile];
+  if (GWElevatedEndForExitStatus(status) == GWElevatedEndFailed) {
+    NSString *text = [[[NSString alloc] initWithData:written encoding:NSUTF8StringEncoding]
+        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    BOOL said = status != GWElevatedHelperFailedStatus && [text length] > 0;
+    [controller reportFailure:said ? text : nil];
   }
   [controller refresh];
 }
@@ -253,22 +270,25 @@ int GWInspectorLockHelperMain(const char *flag, const char *path)
 {
   @autoreleasepool {
     /* Only through the elevation tool, which names the user it acts for. */
+    /* Never the status of a refused password (GWElevatedEndForExitStatus). */
+    const int failed = GWElevatedHelperFailedStatus;
     const char *invoker = getenv("SUDO_UID");
     if (geteuid() != 0 || invoker == NULL || flag == NULL || path == NULL) {
-      return 1;
+      return failed;
     }
     char *end = NULL;
     unsigned long uid = strtoul(invoker, &end, 10);
     if (end == invoker || *end != '\0') {
-      return 1;
+      return failed;
     }
     BOOL locked = strcmp(flag, "1") == 0;
     if (!locked && strcmp(flag, "0") != 0) {
-      return 1;
+      return failed;
     }
     NSString *target =
         [[NSFileManager defaultManager] stringWithFileSystemRepresentation:path
                                                                     length:strlen(path)];
-    return [GWItemInfo helperSetLocked:locked ofPath:target invokingUser:(uid_t)uid] == 0 ? 0 : 1;
+    return [GWItemInfo helperSetLocked:locked ofPath:target invokingUser:(uid_t)uid] == 0 ? 0
+                                                                                          : failed;
   }
 }

@@ -17,6 +17,9 @@
 - (void)showInfoForPaths:(NSArray *)paths;
 /* The open Info windows, oldest first. */
 - (NSArray *)infoWindows;
+/* The command that runs the lock helper on path as the administrator, or
+ * nil when there is no route (S-INSP-205). */
+- (NSArray *)lockCommandForLocked:(BOOL)locked path:(NSString *)path;
 @end
 
 /* The privileged helper's entry (S-INSP-205): main() calls it when the

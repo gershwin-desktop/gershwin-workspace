@@ -242,6 +242,12 @@ static int AddLoadedFolder(struct dl_phdr_info *info, size_t size, void *data)
 
 NSArray *GWAdministratorSideCommand(NSString *executable)
 {
+  return GWAdministratorSideCommandWithArguments(
+      executable, @[ [NSString stringWithUTF8String:GWFileOperationHelperFlag] ]);
+}
+
+NSArray *GWAdministratorSideCommandWithArguments(NSString *executable, NSArray *arguments)
+{
   if (executable == nil) {
     return nil;
   }
@@ -261,16 +267,28 @@ NSArray *GWAdministratorSideCommand(NSString *executable)
   dl_iterate_phdr(AddLoadedFolder, (__bridge void *)folders);
   NSString *libraries =
       [@"LD_LIBRARY_PATH=" stringByAppendingString:[folders componentsJoinedByString:@":"]];
-  return @[
-    @"/usr/bin/env", libraries, executable,
-    [NSString stringWithUTF8String:GWFileOperationHelperFlag]
-  ];
+  return [@[ @"/usr/bin/env", libraries, executable ] arrayByAddingObjectsFromArray:arguments];
 }
 
 NSArray *GWAdministratorCommand(NSString *executable)
 {
+  return GWAdministratorCommandWithArguments(
+      executable, @[ [NSString stringWithUTF8String:GWFileOperationHelperFlag] ]);
+}
+
+GWElevatedEnd GWElevatedEndForExitStatus(int status)
+{
+  /* sudo(8) ends with 1 when it was given no password or a wrong one,
+   * and its prompt has said so; a helper reports its own failures with
+   * another status (GWElevatedHelperFailedStatus). */
+  return status == 0 ? GWElevatedEndDone
+                     : (status == 1 ? GWElevatedEndRefused : GWElevatedEndFailed);
+}
+
+NSArray *GWAdministratorCommandWithArguments(NSString *executable, NSArray *arguments)
+{
   NSString *tool = GWElevationToolPath();
-  NSArray *side = GWAdministratorSideCommand(executable);
+  NSArray *side = GWAdministratorSideCommandWithArguments(executable, arguments);
   if (tool == nil || side == nil || geteuid() == 0) {
     return nil;
   }
@@ -867,8 +885,10 @@ NSDictionary *GWRunAsAdministrator(NSArray *command, GWOperationRequest *request
      * end before the ready message is the side failing to start, such as
      * a library its loader cannot find, which the user must hear about
      * since the password was accepted. */
-    BOOL refused =
-        !ready && pid > 0 && ((WIFEXITED(status) && WEXITSTATUS(status) == 1) || [relay isStopped]);
+    BOOL refused = !ready && pid > 0 &&
+                   ((WIFEXITED(status) &&
+                     GWElevatedEndForExitStatus(WEXITSTATUS(status)) == GWElevatedEndRefused) ||
+                    [relay isStopped]);
     *failure = [NSError errorWithDomain:GWOperationErrorDomain
                                    code:refused ? GWOperationErrorAdministratorRefused
                                                 : GWOperationErrorAdministratorEnded

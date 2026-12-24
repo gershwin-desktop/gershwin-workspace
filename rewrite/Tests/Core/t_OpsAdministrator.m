@@ -304,6 +304,15 @@ int main(int argc, char **argv)
            ([[elevated objectAtIndex:1] isEqual:@"-A"] &&
             [[elevated subarrayWithRange:NSMakeRange(2, [elevated count] - 2)] isEqual:side]),
        "the elevation tool with its password prompt runs that command")
+  PASS_EQUAL(GWAdministratorSideCommandWithArguments(tool, @[ @"--x", @"1" ]),
+             ([[side subarrayWithRange:NSMakeRange(0, 3)]
+                 arrayByAddingObjectsFromArray:@[ @"--x", @"1" ]]),
+             "another helper of the application starts the same way, with its own arguments")
+  PASS(GWElevatedEndForExitStatus(0) == GWElevatedEndDone &&
+           GWElevatedEndForExitStatus(1) == GWElevatedEndRefused &&
+           GWElevatedEndForExitStatus(GWElevatedHelperFailedStatus) == GWElevatedEndFailed &&
+           GWElevatedEndForExitStatus(127) == GWElevatedEndFailed,
+       "status 1 is the refusal of the elevation tool, any other but 0 a failure")
   END_SET("the command (S-OPS-012)")
 
   START_SET("who the password window names")

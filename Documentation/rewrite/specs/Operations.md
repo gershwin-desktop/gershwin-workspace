@@ -998,11 +998,15 @@ the user browses on.
   bit.  On the BSDs it is set directly; on Linux setting it needs privilege,
   so the application re-runs its own binary through the system's
   askpass-aware elevation (the same password window as an administrator
-  operation); Windows has neither and does not offer Locked at all.  The
+  operation, started the same way: the command names the folders of the
+  application's libraries, and its end follows S-OPS-013: a refused
+  password is not told again, a helper that could not start is told with
+  what it wrote, one that ran and failed with "The change could not be
+  made."); Windows has neither and does not offer Locked at all.  The
   privileged helper acts only on an absolute path that is a regular file or a
   folder owned by the invoking user, never on a symbolic link, and opens the
   item once and changes the open descriptor, so a path swapped after the check
-  cannot redirect it.  Cards: Q-A-0063, Q-A-0064.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m`.
+  cannot redirect it.  Cards: Q-A-0063, Q-A-0064.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m`, `rewrite/Tests/Workspace/t_InfoWindowOpen.m`; contract `Items/t_Administrator.m` (needs an account that may elevate).
 - **S-INSP-206** Writing metadata of a locked item (comment, label, icon,
   hide extension) first unlocks it for the write and locks it again after,
   because locked items refuse attribute writes.  The same rule serves the

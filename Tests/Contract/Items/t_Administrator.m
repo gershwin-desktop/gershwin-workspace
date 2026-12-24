@@ -11,7 +11,9 @@
  * where the account may become the administrator through the elevation
  * tool with the password prompt the application has (SUDO_ASKPASS, which
  * CI can point at a test prompt): then the drop of a desktop file on such
- * a folder moves it there, and both views show the result. */
+ * a folder moves it there, and both views show the result; and Locked in
+ * an Info window, which Linux lets only the administrator set, locks the
+ * item (S-INSP-205). */
 
 #import "../Shell/ShellHelpers.h"
 #import "ItemsSupport.h"
@@ -343,6 +345,88 @@ int main(void)
   [fm removeItemAtPath:locked error:NULL];
   [fm removeItemAtPath:file error:NULL];
   END_SET("Items: a drop on a folder the user may not change, after Authenticate")
+
+  START_SET("Items: Locked in the Info window, through the password prompt")
+  NSString *root, *file, *flags;
+  NSNumber *w, *modal, *info = nil;
+  NSArray *all;
+  NSDate *deadline;
+  NSUInteger i;
+  int status = -1;
+  BOOL pressed;
+
+  client = [WTPClient connectWithTimeout:3.0];
+  if (client == nil || geteuid() == 0) {
+    SKIP("no application, or permissions do not bind root")
+  }
+#if !defined(__linux__)
+  SKIP("only Linux needs the administrator for the immutable flag")
+#endif
+  ShSh(@"sudo -k; timeout 20 sudo -A true", &status);
+  if (status != 0) {
+    SKIP("the account cannot become the administrator with the password prompt it has")
+  }
+  root = ItemsTempRoot(@"admin-lock");
+  file = [root stringByAppendingPathComponent:@"lockme.txt"];
+  ItemsWrite(file, @"l");
+  ShSh([NSString stringWithFormat:@"lsattr -d '%@' >/dev/null 2>&1", file], &status);
+  if (status != 0) {
+    [fm removeItemAtPath:root error:NULL];
+    SKIP("the file system of the temporary folder has no immutable flag")
+  }
+  w = ItemsOpen(client, root);
+  [client.app selectItems:[NSArray arrayWithObject:@"lockme.txt"] inWindow:w];
+  [client waitUntilIdle:20.0];
+  [client.app performMenuItem:@"File > Get Info"];
+  [client waitUntilIdle:20.0];
+  all = [NSArray arrayWithArray:[client.app windows]];
+  for (i = 0; i < [all count] && info == nil; i++) {
+    NSDictionary *d = [NSDictionary dictionaryWithDictionary:[all objectAtIndex:i]];
+
+    if ([[d objectForKey:WTPWindowTitle] isEqual:@"lockme.txt Info"]) {
+      info = [d objectForKey:WTPWindowNumber];
+    }
+  }
+  PASS(info != nil, "the Info window of the file opens")
+  pressed = NO;
+  if (info != nil) {
+    /* The old application can answer late here. */
+    [[(NSDistantObject *)client.app connectionForProxy] setReplyTimeout:4.0];
+    NS_DURING
+    pressed = [WTPClient succeeded:[client.app pressButton:@"Locked" inWindow:info]];
+    NS_HANDLER
+    NS_ENDHANDLER
+    [[(NSDistantObject *)client.app connectionForProxy] setReplyTimeout:60.0];
+  }
+  WTP_PASS_FIXED(pressed, "S-INSP-205", "its Locked box can be ticked");
+  deadline = [NSDate dateWithTimeIntervalSinceNow:pressed ? 20.0 : 1.0];
+  do {
+    [NSThread sleepForTimeInterval:0.5];
+    flags = ShSh([NSString stringWithFormat:@"lsattr -d '%@' | cut -d' ' -f1", file], NULL);
+  } while ([flags rangeOfString:@"i"].location == NSNotFound && [deadline timeIntervalSinceNow] > 0);
+  WTP_PASS_FIXED([flags rangeOfString:@"i"].location != NSNotFound, "S-INSP-205",
+                 "after the password the file is locked (%s)", [flags UTF8String]);
+  /* The old application may be left without an answer: its end is no
+   * check of this test. */
+  [[(NSDistantObject *)client.app connectionForProxy] setReplyTimeout:10.0];
+  NS_DURING
+  [client waitUntilIdle:20.0];
+  modal = AModal(client, 1.0);
+  WTP_PASS_FIXED(pressed && modal == nil, "S-INSP-205", "and no alert says it failed");
+  if (modal != nil) {
+    [client.app pressButton:@"OK" inWindow:modal];
+  }
+  if (info != nil) {
+    ItemsClose(client, info);
+  }
+  ItemsClose(client, w);
+  NS_HANDLER
+  WTP_PASS_FIXED(NO, "S-INSP-205", "and the application still answers");
+  NS_ENDHANDLER
+  [[(NSDistantObject *)client.app connectionForProxy] setReplyTimeout:60.0];
+  ShSh([NSString stringWithFormat:@"timeout 20 sudo -A chattr -i '%@'", file], NULL);
+  [fm removeItemAtPath:root error:NULL];
+  END_SET("Items: Locked in the Info window, through the password prompt")
 
   [pool release];
   return 0;
