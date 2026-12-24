@@ -34,6 +34,7 @@ t_SystemVolumes_OBJC_FILES += ../WTPClient.m
 t_DockDrop_OBJC_FILES += ../WTPClient.m
 t_ShortcutKeys_OBJC_FILES += ../WTPClient.m
 t_DockStackClick_OBJC_FILES += ../WTPClient.m
+t_DockClick_OBJC_FILES += ../WTPClient.m
 t_DesktopBesideDock_OBJC_FILES += ../WTPClient.m
 t_DiskImages_OBJC_FILES += ../WTPClient.m
 t_DesktopVolumes_OBJC_FILES += ../WTPClient.m

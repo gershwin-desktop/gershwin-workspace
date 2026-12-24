@@ -831,6 +831,31 @@ int main(void)
        "so does the launch that follows a running application found gone");
   END_SET("S-PREF-401 an application launched from the Dock is made known to the list")
 
+  START_SET("S-DOCK-031 one click opens a tile whatever the stored settings say")
+  /* A value left by an older version must not make the Dock wait for a
+   * second click: the Dock has no such setting. */
+  dock = MakeDock(@{
+    @"applications" : @{ @"0" : Entry(@"Alpha", alpha), @"1" : Entry(@"Beta", beta) },
+    @"singleclicklaunch" : @NO
+  });
+  GWDockTile *clicked = TileNamed(dock, @"Alpha");
+  NSPoint clickAt = CentreOf(dock, clicked);
+  [dock pressAt:clickAt];
+  [dock releaseAt:clickAt clicks:1];
+  PASS(clicked.launchState == GWLaunchStateLaunching,
+       "one click launches a stopped application although singleclicklaunch is stored off");
+  /* The tile under a still pointer moves while the Dock grows; a release a
+   * few points from the press is the same click. */
+  clicked = TileNamed(dock, @"Beta");
+  NSRect clickedFrame = FrameOf(dock, clicked);
+  clickAt = NSMakePoint(NSMaxX(clickedFrame) - 1, NSMidY(clickedFrame));
+  [dock pressAt:clickAt];
+  [dock releaseAt:NSMakePoint(clickAt.x + 3, clickAt.y) clicks:1];
+  PASS(clicked.launchState == GWLaunchStateLaunching,
+       "a release a few points off the pressed tile still opens it");
+  [NSObject cancelPreviousPerformRequestsWithTarget:dock];
+  END_SET("S-DOCK-031 one click opens a tile whatever the stored settings say")
+
   START_SET("S-DOCK-032 Q-B-0160 the menu of an application tile")
   dock = MakeDock(
       @{@"applications" : @{ @"0" : Entry(@"Alpha", alpha), @"1" : Entry(@"Beta", beta) }});

@@ -2298,10 +2298,19 @@ static BOOL IsPlainFolder(NSString *path)
      * it again (S-DOCK-047). */
     return;
   }
-  /* Every tile answers the first click, whatever the defaults say; waiting
-   * for a double click would make it late, and its second click is ignored
-   * (S-DOCK-045). */
-  if ([self indexOfTileAt:point] == [_tiles indexOfObjectIdenticalTo:tile] && clicks == 1) {
+  /* Every tile answers the first click, whatever a setting of an older
+   * version says; the second click of a double click is ignored, so it
+   * neither launches twice nor puts a stack away again (S-DOCK-031,
+   * S-DOCK-045). */
+  if (clicks != 1) {
+    return;
+  }
+  /* The tiles grow and move while the pointer comes to rest, so the tile
+   * under a pointer that did not move can change between press and
+   * release; a release that stayed within the drag distance is the click
+   * on the pressed tile (S-DOCK-031). */
+  BOOL still = hypot(point.x - _pressPoint.x, point.y - _pressPoint.y) <= DragThreshold;
+  if (still || [self indexOfTileAt:point] == [_tiles indexOfObjectIdenticalTo:tile]) {
     [self activateTile:tile];
   }
 }
