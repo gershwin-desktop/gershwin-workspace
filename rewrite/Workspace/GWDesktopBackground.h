@@ -20,7 +20,7 @@ typedef NS_ENUM(NSInteger, GWBackgroundStyle) {
 
 /* Where the picture of one monitor goes, in the monitor's own points, for
  * a picture of imageSize points (S-DESK-027).  Tiling answers the first
- * tile; a picture not smaller than the monitor is centred instead. */
+ * tile, at the top left, for a picture of any size. */
 NSRect GWBackgroundPictureRect(NSSize imageSize, NSRect monitor, GWBackgroundStyle style);
 
 /* The colour of a stored `backcolor` record (red, green, blue, alpha; a

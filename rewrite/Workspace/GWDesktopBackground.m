@@ -12,9 +12,6 @@ NSRect GWBackgroundPictureRect(NSSize imageSize, NSRect monitor, GWBackgroundSty
   if (imageSize.width <= 0 || imageSize.height <= 0) {
     return NSZeroRect;
   }
-  if (style == GWBackgroundTile && imageSize.width >= m.width && imageSize.height >= m.height) {
-    style = GWBackgroundCenter;
-  }
   switch (style) {
     case GWBackgroundFit:
       return NSMakeRect(0, 0, m.width, m.height);
@@ -101,9 +98,10 @@ NSImage *GWBackgroundRendering(NSImage *picture, NSSize pictureSize, NSColor *co
   [color set];
   NSRectFill(monitor);
   NSRect place = GWBackgroundPictureRect(pictureSize, monitor, style);
-  BOOL tiled = style == GWBackgroundTile && !(pictureSize.width >= monitorSize.width &&
-                                              pictureSize.height >= monitorSize.height);
-  if (picture != nil && tiled) {
+  /* Tiles at the picture's own size from the top left, whatever its size:
+   * a large picture shows its top left corner, which tells tile from
+   * center. */
+  if (picture != nil && style == GWBackgroundTile && !NSIsEmptyRect(place)) {
     for (CGFloat y = NSMinY(place); y > -pictureSize.height; y -= pictureSize.height) {
       for (CGFloat x = 0; x < monitorSize.width; x += pictureSize.width) {
         [picture drawInRect:NSMakeRect(x, y, pictureSize.width, pictureSize.height)

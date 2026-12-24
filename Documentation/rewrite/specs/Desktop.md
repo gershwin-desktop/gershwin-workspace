@@ -284,10 +284,15 @@ Dock and the menu bar.
   scale.  Center draws the picture at its own size at the middle of the
   monitor; fit stretches it over the whole monitor; tile repeats it from the
   top left; scale makes it as large as fits with its aspect kept and centers
-  it.  A picture that is not smaller than the monitor in both directions is
-  shown centered instead of tiled.  Note: the names "fit" and "scale" are
+  it.  Tile keeps the picture at its own size (S-DESK-028) whatever that
+  size is, and every monitor is tiled from its own top left, so a picture
+  larger than the monitor shows its top left corner.  Decided: the old app
+  showed such a picture centered, so tile looked like center with the usual
+  screen-sized pictures and seemed not to work; the classic convention
+  tiles it.  Note: the names "fit" and "scale" are
   the stored codes and the preference labels; the behaviour above is what
-  they must keep to stay compatible with stored values.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_DesktopPicture.m`.
+  they must keep to stay compatible with stored values.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_DesktopPicture.m` (the places, and the
+  rendering of a tiled picture at 1 and 2 pixels a point).
 - **S-DESK-028** The picture is rendered once per monitor into that monitor's
   device pixels and drawn 1:1, so it is resampled once and is sharp at any
   scale factor and with monitors of different scale.  A centered or tiled
