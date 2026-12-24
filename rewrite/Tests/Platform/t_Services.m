@@ -336,6 +336,13 @@ int main(void)
                    [[properties objectForKey:@"progress"] doubleValue] == 0.25,
                "a launcher entry update reaches the delegate with its properties");
         }
+        {
+          /* The earlier Workspace still running holds the name. */
+          GWFileManagerService *second =
+              [[[GWFileManagerService alloc] initWithDelegate:recorder] autorelease];
+          PASS(![second registerAtAddress:address],
+               "a second service finds the name taken, does not register and goes on");
+        }
         [service unregister];
       }
       if (bus != nil) {

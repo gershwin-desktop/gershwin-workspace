@@ -1708,7 +1708,10 @@ shape.
   accepted, before the windows have appeared; wrong arguments are answered
   with the standard invalid-arguments error and an unknown method with the
   standard unknown-method error.  The fixed names are what other applications
-  depend on.  Cards: Q-B-0025, Q-B-0026.  Test: Shell/t_Services.m.
+  depend on.  When another process holds the name (the earlier Workspace
+  still running) the service is not registered and the application goes on
+  without it.  Cards: Q-B-0025, Q-B-0026.  Test: Shell/t_Services.m, unit
+  `rewrite/Tests/Platform/t_Services.m` (the name taken).
 - **S-PLAT-702** The bus is served from the run loop: messages are read when
   the socket becomes readable, replies are flushed explicitly (nothing polls
   for them), and thread support of the bus library is turned on before the

@@ -20,6 +20,9 @@
   DBusConnection *_connection;
 #endif
   NSFileHandle *_socket;
+  /* The bus library aborts the process when a filter it never got is
+   * removed, as on a name another process holds. */
+  BOOL _filtering;
 }
 
 - (instancetype)initWithDelegate:(id<GWFileManagerDelegate>)delegate
@@ -269,8 +272,8 @@ static DBusHandlerResult handleMessage(DBusConnection *connection, DBusMessage *
   }
   dbus_bus_add_match(_connection, "type='signal',interface='com.canonical.Unity.LauncherEntry'",
                      NULL);
-  dbus_connection_add_filter(_connection, handleMessage, (__bridge void *)self, NULL);
-  if (!dbus_connection_get_unix_fd(_connection, &fd)) {
+  _filtering = dbus_connection_add_filter(_connection, handleMessage, (__bridge void *)self, NULL);
+  if (!_filtering || !dbus_connection_get_unix_fd(_connection, &fd)) {
     [self unregister];
     return NO;
   }
@@ -313,7 +316,10 @@ static DBusHandlerResult handleMessage(DBusConnection *connection, DBusMessage *
     _socket = nil;
   }
   if (_connection != NULL) {
-    dbus_connection_remove_filter(_connection, handleMessage, (__bridge void *)self);
+    if (_filtering) {
+      dbus_connection_remove_filter(_connection, handleMessage, (__bridge void *)self);
+      _filtering = NO;
+    }
     dbus_connection_close(_connection);
     dbus_connection_unref(_connection);
     _connection = NULL;
