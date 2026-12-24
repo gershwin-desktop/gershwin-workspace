@@ -173,11 +173,7 @@ static double Snapped(double value, GWSettingDescription *s)
   d.rangeTitles = @[ @"Small", @"Large" ];
   [t addObject:d];
 
-  /* S-PREF-108 */
-  d = Describe(@"File Operations", @"fopstatusnotshown", GWSettingBool, @YES,
-               @"Show status window");
-  d.storage = GWSettingStoredInverted;
-  [t addObject:d];
+  /* S-PREF-108: no switch for the status window, which is always shown. */
   NSArray *confirm = @[
     @[ @"moveConfirm", @"Move" ], @[ @"copyConfirm", @"Copy" ], @[ @"linkConfirm", @"Link" ],
     @[ @"recycleConfirm", @"Move to Trash" ], @[ @"duplicateConfirm", @"Duplicate" ],

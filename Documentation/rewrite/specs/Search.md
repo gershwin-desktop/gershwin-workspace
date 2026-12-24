@@ -1067,12 +1067,13 @@ and types are those in Core 3.3 unless stated.
   workspaces (sticky, S-DESK-001) and a switch to turn that off would leave
   the desktop and its disks on one workspace only; the spec of the window wins
   over the old pane.
-- **S-PREF-108** File Operations.  A checkbox "Show status window" (stored
-  inverted as `fopstatusnotshown`), and a group "Confirmation" of six checkboxes:
+- **S-PREF-108** File Operations.  A group "Confirmation" of six checkboxes:
   Move, Copy, Link, Move to Trash, Duplicate, Delete Immediately; a ticked box
   means the question is asked; unticked skips it, stored as true under the
   operation name followed by "Confirm" (`moveConfirm`, `copyConfirm`,
   `linkConfirm`, `recycleConfirm`, `duplicateConfirm`, `destroyConfirm`).
+  Decided: the old "Show status window" checkbox is not built; the status
+  window of file operations is always shown (S-OPS-201).
    Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchSpecPins.m`.  See
   Operations spec for what each question asks.
 - **S-PREF-109** History.  A stepper and field "Number of saved paths" from 4

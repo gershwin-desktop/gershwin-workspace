@@ -7,7 +7,6 @@
 #import "GWWindowPlace.h"
 
 static NSString *const TopLeftKey = @"GWProgressPanelTopLeft";
-static NSString *const NotShownKey = @"fopstatusnotshown";
 
 static const CGFloat PanelWidth = 460;
 static const CGFloat RowHeight = 64;
@@ -396,11 +395,6 @@ static NSImage *IconFor(GWOperation *operation)
   return shared;
 }
 
-+ (BOOL)isEnabled
-{
-  return ![[NSUserDefaults standardUserDefaults] boolForKey:NotShownKey];
-}
-
 - (instancetype)init
 {
   self = [super init];
@@ -461,7 +455,7 @@ static NSString *DestinationOf(GWOperation *operation)
 
 - (void)addOperation:(GWOperation *)operation
 {
-  if (![[self class] isEnabled] || [self rowFor:operation] != nil) {
+  if ([self rowFor:operation] != nil) {
     return;
   }
   if (_window == nil) {

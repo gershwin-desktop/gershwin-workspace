@@ -982,7 +982,6 @@ Cards: Q-B-0208.  Test: unit `rewrite/Tests/Core/t_CoreSpecPins.m` (stored befor
 | `browserColsWidth` | text | per theme | Default width of a column in column view. |
 | `NoWarnOnQuit` | bool | false | Skip the confirmation on quit. |
 | `no_desktop` | bool | false | Do not show the desktop. |
-| `fopstatusnotshown` | bool | false | True hides the progress window of file operations. |
 | `moveConfirm`, `copyConfirm`, `linkConfirm`, `recycleConfirm`, `duplicateConfirm`, `destroyConfirm` | bool each | false | A true value skips the confirmation for that operation; the key is the operation name followed by "Confirm". |
 | `defaulteditor` | string | built-in | Name of the editor application. |
 | `defxterm`, `defaultxtermargs`, `terminal_services` | string, string, bool | built-in, none, false | Terminal program, its arguments, and whether the terminal service is used. |

@@ -57,10 +57,8 @@ int main(void)
     [GWPreferencesDescriptions setValue:@0.75 of:delay in:defaults];
     PASS([[defaults objectForKey:@"SpringLoadedFoldersDelay"] isEqual:@"0.75"],
          "S-PREF-105 the delay is stored in dot-decimal")
-    GWSettingDescription *status = [GWPreferencesDescriptions descriptionForKey:@"fopstatusnotshown"];
-    [GWPreferencesDescriptions setValue:@YES of:status in:defaults];
-    PASS([[defaults objectForKey:@"fopstatusnotshown"] boolValue] == NO,
-         "S-PREF-108 the status window switch is stored inverted")
+    PASS([GWPreferencesDescriptions descriptionForKey:@"fopstatusnotshown"] == nil,
+         "S-PREF-108 there is no switch for the status window, which always shows")
     GWSettingDescription *program = [GWPreferencesDescriptions descriptionForKey:@"defxterm"];
     PASS(![GWPreferencesDescriptions setValue:@"my term" of:program in:defaults],
          "S-PREF-101 a program name with a space is refused")

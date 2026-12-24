@@ -296,10 +296,11 @@ history.
   until it is), so quick operations never flash a window.  The window is created at
   start-up of the first row, not deferred: its frame changes as rows come
   and go and a window not yet on screen is placed by the window manager on
-  its own terms.  It goes away with its last row.  Whether it is used at all
-  is the preference "show status window" (default on); with it off the
-  operations still run and end, without rows.  Cards: Q-A-0124.  Test:
-  missing (white-box `Tests/Operation/t_GWProgressPanelPlace.m`).
+  its own terms.  It goes away with its last row.  It is always used: there
+  is no "show status window" preference, and the old `fopstatusnotshown`
+  default is not read.  Cards: Q-A-0124.  Test: unit
+  `rewrite/Tests/Workspace/t_ProgressWindow.m` (a row although the old
+  default says not shown).
 - **S-OPS-202** Placement.  The window opens where the user last left it
   (stored as its top-left point in `GWProgressPanelTopLeft`), provided it
   lies wholly on a screen; otherwise horizontally centred near the top of the

@@ -31,10 +31,8 @@ NSString *GWRemainingTimeText(NSTimeInterval seconds);
 
 + (instancetype)sharedProgress;
 
-/* Whether rows are shown at all: the preference "show status window",
- * stored inverted as fopstatusnotshown (S-OPS-201, S-PREF-108). */
-+ (BOOL)isEnabled;
-
+/* Every operation gets a row: the window is always shown (S-OPS-201,
+ * S-PREF-108). */
 - (void)addOperation:(GWOperation *)operation;
 - (void)updateOperation:(GWOperation *)operation;
 - (void)removeOperation:(GWOperation *)operation;

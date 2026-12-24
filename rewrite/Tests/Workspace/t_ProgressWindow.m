@@ -177,6 +177,24 @@ int main(void)
   PASS([rows count] == 1 && title != nil && stops, "with its title and its Stop button");
   END_SET("S-OPS-201 the window of a later operation holds its row again")
 
+  /* The window is always shown: the old "Show status window" switch is not
+   * offered, and a stored "not shown" is not read. */
+  START_SET("S-OPS-201 S-PREF-108 the window shows whatever an old setting says")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  [defaults registerDefaults:@{@"fopstatusnotshown" : @YES}];
+  if (![defaults boolForKey:@"fopstatusnotshown"]) {
+    SKIP("this account stores the window as shown")
+  }
+  GWOperationsProgress *progress = [GWOperationsProgress sharedProgress];
+  [progress addOperation:[operations objectAtIndex:2]];
+  PASS([RowsOf(progress.window) count] == 2,
+       "an operation gets its row although fopstatusnotshown is true (%lu rows)",
+       (unsigned long)[RowsOf(progress.window) count]);
+  END_SET("S-OPS-201 S-PREF-108 the window shows whatever an old setting says")
+
   /* Let the copies end before the folder goes. */
   [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.0]];
   [files removeItemAtPath:root error:NULL];
