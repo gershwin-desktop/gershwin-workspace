@@ -81,9 +81,20 @@ NSArray *GWTrashFlightPlan(NSArray *sources, NSArray *paths)
 
 #pragma mark - The overlay (S-PLAT-312)
 
+void GWTrashFlightPlace(NSRect icon, NSRect frame, CGFloat scale, NSRect *shape, NSRect *drawn)
+{
+  /* Pixels for the window server, points for the view: taking the pixels
+   * for points put the icon scale times as far from the window's corner and
+   * scale times as large, off its path and partly off the screen. */
+  NSRect local = NSOffsetRect(icon, -NSMinX(frame), -NSMinY(frame));
+  *shape =
+      NSMakeRect(NSMinX(local), NSHeight(frame) - NSMaxY(local), NSWidth(local), NSHeight(local));
+  *drawn = GWScaledRect(local, 1 / scale);
+}
+
 @interface GWTrashFlightView : NSView
 @property (nonatomic, copy) NSArray *images;
-@property (nonatomic, copy) NSArray *rects; /* NSValue, window coordinates */
+@property (nonatomic, copy) NSArray *rects; /* NSValue, view points */
 @end
 
 @implementation GWTrashFlightView
@@ -146,10 +157,13 @@ NSArray *GWTrashFlightPlan(NSArray *sources, NSArray *paths)
   _starts = starts;
   _target = target;
   bounds = NSIntegralRect(NSInsetRect(bounds, -2, -2));
-  _overlay = [[NSWindow alloc] initWithContentRect:bounds
+  _overlay = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 10, 10)
                                          styleMask:NSBorderlessWindowMask
                                            backing:NSBackingStoreBuffered
                                              defer:NO];
+  /* The icons' rectangles are device pixels, as a window's frame is; a
+   * content rectangle would take the size for points (S-PLAT-206). */
+  [_overlay setFrame:bounds display:NO];
   [_overlay setReleasedWhenClosed:NO];
   [_overlay setLevel:NSScreenSaverWindowLevel];
   [_overlay setIgnoresMouseEvents:YES];
@@ -160,8 +174,7 @@ NSArray *GWTrashFlightPlan(NSArray *sources, NSArray *paths)
    * around its whole rectangle, the bounds of the flight path. */
   GWWindowServer *server = [GWWindowServer sharedServer];
   [server setType:GWWindowTypeOverlay forWindow:[server windowIDForWindow:_overlay]];
-  _view =
-      [[GWTrashFlightView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(bounds), NSHeight(bounds))];
+  _view = [[GWTrashFlightView alloc] initWithFrame:[[_overlay contentView] frame]];
   _view.images = images;
   [_overlay setContentView:_view];
   _keepAlive = self;
@@ -195,13 +208,11 @@ NSArray *GWTrashFlightPlan(NSArray *sources, NSArray *paths)
   NSMutableArray *local = [NSMutableArray array];
   NSMutableArray *pixels = [NSMutableArray array];
   for (NSValue *start in _starts) {
-    NSRect rect = NSOffsetRect(GWTrashFlightRectAtTime([start rectValue], _target, t),
-                               -NSMinX(frame), -NSMinY(frame));
-    [local addObject:[NSValue valueWithRect:rect]];
-    [pixels addObject:[NSValue
-                          valueWithRect:NSMakeRect(NSMinX(rect) * scale,
-                                                   (NSHeight(frame) - NSMaxY(rect)) * scale,
-                                                   NSWidth(rect) * scale, NSHeight(rect) * scale)]];
+    NSRect shape, drawn;
+    GWTrashFlightPlace(GWTrashFlightRectAtTime([start rectValue], _target, t), frame, scale, &shape,
+                       &drawn);
+    [local addObject:[NSValue valueWithRect:drawn]];
+    [pixels addObject:[NSValue valueWithRect:shape]];
   }
   /* The icons shrink as they go, so the shape follows every frame. */
   GWWindowServer *server = [GWWindowServer sharedServer];

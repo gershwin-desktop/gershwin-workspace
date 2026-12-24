@@ -55,6 +55,13 @@ BOOL GWReducedMotion(void)
 }
 @end
 
+/* Equal but for the rounding of a division. */
+static BOOL Near(NSRect a, NSRect b)
+{
+  return fabs(NSMinX(a) - NSMinX(b)) < 0.001 && fabs(NSMinY(a) - NSMinY(b)) < 0.001 &&
+         fabs(NSWidth(a) - NSWidth(b)) < 0.001 && fabs(NSHeight(a) - NSHeight(b)) < 0.001;
+}
+
 static FakeSource *Source(NSArray *paths)
 {
   FakeSource *source = [[FakeSource new] autorelease];
@@ -95,6 +102,26 @@ int main(void)
   [GWTrashFlight flyPaths:@[ @"/d" ] fromSources:@[ desktop ] toRect:NSMakeRect(500, 0, 48, 48)];
   PASS(!desktop.toldFlying, "with reduced motion nothing is hidden")
   END_SET("no flight")
+
+  START_SET("S-PLAT-206 the icon's place in the overlay")
+  {
+    NSRect shape, drawn;
+    /* Device pixels throughout: the overlay's frame and the icon. */
+    NSRect frame = NSMakeRect(100, 100, 400, 300);
+    NSRect icon = NSMakeRect(300, 200, 72, 72);
+    GWTrashFlightPlace(icon, frame, 1, &shape, &drawn);
+    PASS(NSEqualRects(shape, NSMakeRect(200, 128, 72, 72)),
+         "unscaled, the shape is the icon from the window's top left");
+    PASS(NSEqualRects(drawn, NSMakeRect(200, 100, 72, 72)),
+         "unscaled, the view draws it from the bottom left");
+    GWTrashFlightPlace(icon, frame, 1.5, &shape, &drawn);
+    PASS(NSEqualRects(shape, NSMakeRect(200, 128, 72, 72)),
+         "scaled, the shape stays where the icon is on the screen, in pixels (%s)",
+         [NSStringFromRect(shape) UTF8String]);
+    PASS(Near(drawn, NSMakeRect(200 / 1.5, 100 / 1.5, 48, 48)),
+         "scaled, the view draws it in points (%s)", [NSStringFromRect(drawn) UTF8String]);
+  }
+  END_SET("S-PLAT-206 the icon's place in the overlay")
 
   [pool release];
   return 0;

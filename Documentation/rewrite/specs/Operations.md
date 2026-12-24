@@ -1339,9 +1339,17 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   of the whole window) and again on each change.  The window is left out of the
   window manager's care (override redirect, set before it is first shown), so
   the window manager casts no drop shadow around its rectangle, which would
-  outline the whole flight path.  Cards: Q-B-0247.  Test: unit
-  `rewrite/Tests/Platform/t_WindowShape.m`; contract
-  `Tests/Contract/Shell/t_TrashFlightShadow.m`.
+  outline the whole flight path.  The icons' rectangles, the Trash tile and
+  the window's frame are device pixels and so is the shape; only the view
+  draws in points (S-PLAT-206): taking the pixels for points flew the icons
+  scale times too large and far, partly off the screen, so with a scale
+  factor no flight was seen.  Cards: Q-B-0247.  Test: unit
+  `rewrite/Tests/Platform/t_WindowShape.m`, `rewrite/Tests/Workspace/t_TrashFlight.m`;
+  contract `Tests/Contract/Shell/t_TrashFlightShadow.m`,
+  `Tests/Contract/Shell/t_TrashFlight.m` (the flight maps, moves from the
+  icon to the Trash tile and shows the icon, from each view, by the menu and
+  the keyboard, and from the Desktop) and `Tests/Contract/Scale/t_ScaledTrashFlight.m`
+  (the same with a scale factor).
 - **S-PLAT-313** The name label of a Dock tile (S-DOCK-056) is drawn in a
   window with a clear border that the window manager leaves alone (override
   redirect, set when the window is made, before it is first shown, and kept

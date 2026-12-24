@@ -43,6 +43,12 @@ id<GWTrashFlightSource> GWTrashFlightSourceForWindow(id<GWTrashFlightWindow> win
  * none left out. */
 NSArray *GWTrashFlightPlan(NSArray *sources, NSArray *paths);
 
+/* Where an icon at icon (screen device pixels, bottom left origin) shows
+ * in the overlay at frame (the same space) of a window scale: shape is in
+ * window pixels from the top left, as the window server shapes a window,
+ * and drawn is in the view's points from the bottom left (S-PLAT-206). */
+void GWTrashFlightPlace(NSRect icon, NSRect frame, CGFloat scale, NSRect *shape, NSRect *drawn);
+
 @interface GWTrashFlight : NSObject
 /* Flies the icons of paths to target (screen coordinates).  Nothing plays
  * without a target, without a visible icon, or with reduced motion; every
