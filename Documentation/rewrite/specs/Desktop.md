@@ -1018,6 +1018,11 @@ not a separate process.
   A drag from a window offers move, copy and link but not delete, and a drop
   answered with an operation that was not offered is never delivered, so the
   Trash (and an eject) answer with a move then.  Test: Shell/t_DockDrop.m.
+  Whether a drag is over the bar or beside it is judged in the view's
+  points, so a drop reaches the Trash at any scale factor.  Test:
+  Scale/t_ScaledDockTrash.m (a real drag from the desktop onto the Trash
+  tile at 1.5), Scale/t_ScaledDockClick.m (the real clicks of
+  Shell/t_DockClick.m at 1.5).
 - **S-DOCK-041** Items dropped on a folder tile go into that folder, unless
   they are already there, the folder is one of them, or the folder is inside
   one of them, or the folder is not writable.  A move is the default when the

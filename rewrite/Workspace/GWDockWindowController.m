@@ -3047,7 +3047,10 @@ static BOOL IsPlainFolder(NSString *path)
  * bar at rest is what the user sees. */
 - (NSView *)desktopViewForDrag:(id<NSDraggingInfo>)info
 {
-  if (NSPointInRect([info draggingLocation], [self restBar])) {
+  /* The drag's place is in the window's base coordinates, which a scale
+   * factor makes device pixels; the bar is laid out in the view's points. */
+  NSPoint point = [_view convertPoint:[info draggingLocation] fromView:nil];
+  if (NSPointInRect(point, [self restBar])) {
     return nil;
   }
   return [[(GWAppDelegate *)[NSApp delegate] desktop] dropView];
