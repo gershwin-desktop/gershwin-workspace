@@ -23,6 +23,12 @@ NSString *GWCloudFindExecutable(NSString *name, NSString *searchPath);
  * this computer (S-EXT-204). */
 BOOL GWCloudDaemonLaunch(NSDictionary *settings, NSArray **arguments, NSDictionary **environment);
 
+/* The folder whose changes tell that the settings file at settingsPath
+ * appeared or went: the file's folder, or while that is missing its
+ * nearest existing ancestor, so the watch can move down as the folders
+ * are made (S-EXT-209). */
+NSString *GWCloudWatchedFolder(NSString *settingsPath);
+
 /* The folder a storage is opened on: one per storage in cloudFolder. */
 NSString *GWCloudMountFolder(NSString *cloudFolder, NSString *remote);
 

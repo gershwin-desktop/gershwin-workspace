@@ -71,6 +71,31 @@ int main(void)
        "storage names follow rclone's rule");
   END_SET("settings and daemon")
 
+  START_SET("S-EXT-209 the folder watched for the settings file")
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *top = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSString stringWithFormat:@"t_Cloud-watch-%d", getpid()]];
+  NSString *folder = [top stringByAppendingPathComponent:@"config/rclone"];
+  NSString *file = [folder stringByAppendingPathComponent:@"gershwin-rc.plist"];
+  [fm createDirectoryAtPath:top withIntermediateDirectories:YES attributes:nil error:NULL];
+  PASS_EQUAL(GWCloudWatchedFolder(file), top,
+             "while the settings folder is missing, its nearest existing ancestor is watched");
+  [fm createDirectoryAtPath:[top stringByAppendingPathComponent:@"config"]
+      withIntermediateDirectories:YES
+                       attributes:nil
+                            error:NULL];
+  PASS_EQUAL(GWCloudWatchedFolder(file), [top stringByAppendingPathComponent:@"config"],
+             "the watch moves down as the folders are made");
+  [fm createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL];
+  PASS_EQUAL(GWCloudWatchedFolder(file), folder, "then the settings folder itself is watched");
+  /* A file where the folder should be is no folder to watch. */
+  [fm removeItemAtPath:folder error:NULL];
+  [@"x" writeToFile:folder atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+  PASS_EQUAL(GWCloudWatchedFolder(file), [top stringByAppendingPathComponent:@"config"],
+             "a file in the place of a folder is skipped");
+  [fm removeItemAtPath:top error:NULL];
+  END_SET("S-EXT-209 the folder watched for the settings file")
+
   START_SET("submenu")
   /* Menus are windows in this toolkit, so they need the application and
    * a display: a private one. */

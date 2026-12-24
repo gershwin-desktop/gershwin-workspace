@@ -7,9 +7,14 @@
 #import "CloudRCClient.h"
 #import "CloudSignIn.h"
 #import "GWCloudRules.h"
+#import <GWCoreServices/GWCoreServices.h>
 
 /* The daemon is started at most this often (S-EXT-204). */
 static const NSTimeInterval DaemonRetry = 30;
+/* Turned on, the storages are read again after this, when the daemon the
+ * Sharing preferences start after writing the settings answers
+ * (S-EXT-209). */
+static const NSTimeInterval DaemonStartup = 2;
 
 #pragma mark - Background work
 
@@ -227,6 +232,17 @@ static const NSTimeInterval DaemonRetry = 30;
 
 #pragma mark - The extension
 
+@interface GWCloudExtension ()
+- (void)settingsFolderChanged;
+@end
+
+static void SettingsFolderChanged(ConstFSEventStreamRef stream, void *info, size_t count,
+                                  void *paths, const FSEventStreamEventFlags flags[],
+                                  const FSEventStreamEventId ids[])
+{
+  [(__bridge GWCloudExtension *)info settingsFolderChanged];
+}
+
 @implementation GWCloudExtension {
   __weak id<GWExtensionHost> _host;
   NSString *_settingsPath;
@@ -243,6 +259,11 @@ static const NSTimeInterval DaemonRetry = 30;
   /* A sign-in in the web browser, and its panel with Stop. */
   CloudSignIn *_signIn;
   NSPanel *_signInPanel;
+  /* The folder watched for the settings file, and whether the file was
+   * there when last looked (S-EXT-209). */
+  FSEventStreamRef _watch;
+  NSString *_watchedFolder;
+  BOOL _on;
 }
 
 - (instancetype)init
@@ -265,11 +286,97 @@ static const NSTimeInterval DaemonRetry = 30;
   return self;
 }
 
+- (void)dealloc
+{
+  [self stopWatchingSettings];
+}
+
 - (void)extensionDidLoadWithHost:(id<GWExtensionHost>)host
 {
   _host = host;
+  _on = [self client] != nil;
+  [self watchSettings];
   /* Ready before the first menu is asked for. */
   [self refresh];
+}
+
+#pragma mark Following the Sharing preferences
+
+/* The system's Sharing preferences turn Cloud Storage on by writing the
+ * settings file and off by removing it, while Workspace runs; a file
+ * event on the folder says when, so nothing is asked on a timer
+ * (S-EXT-209).  The folder may not exist yet: then its nearest ancestor is
+ * watched, one level only, and the watch moves down as folders appear. */
+- (void)watchSettings
+{
+  NSString *folder = GWCloudWatchedFolder(_settingsPath);
+  if (_watch != NULL && [folder isEqualToString:_watchedFolder]) {
+    return;
+  }
+  [self stopWatchingSettings];
+  FSEventStreamContext context = { 0, (__bridge void *)self, NULL, NULL, NULL };
+  _watch = FSEventStreamCreate(GW_ALLOCATOR_DEFAULT, SettingsFolderChanged, &context,
+                               GW_CF_ARRAY(@[ folder ]), kFSEventStreamEventIdSinceNow, 0.1,
+                               kFSEventStreamCreateFlagWatchRoot);
+  if (_watch == NULL) {
+    return;
+  }
+  GWEventStreamSetRecursive(_watch, false);
+  FSEventStreamScheduleWithRunLoop(_watch, GW_CF_RUNLOOP([NSRunLoop mainRunLoop]),
+                                   GW_RUNLOOP_DEFAULT_MODE);
+  if (!FSEventStreamStart(_watch)) {
+    [self stopWatchingSettings];
+    return;
+  }
+  _watchedFolder = folder;
+}
+
+- (void)stopWatchingSettings
+{
+  if (_watch != NULL) {
+    FSEventStreamStop(_watch);
+    FSEventStreamInvalidate(_watch);
+    FSEventStreamRelease(_watch);
+    _watch = NULL;
+  }
+  _watchedFolder = nil;
+}
+
+- (void)settingsFolderChanged
+{
+  /* A folder on the way was made or removed. */
+  [self watchSettings];
+  BOOL on = [self client] != nil;
+  if (!on) {
+    if (_on) {
+      _on = NO;
+      _remotes = @[];
+      _mounts = @{};
+      [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                               selector:@selector(readStoragesQuietly)
+                                                 object:nil];
+    }
+    return;
+  }
+  /* On, or new settings (turned off and on again has a new password): the
+   * storages of before may not be those of now. */
+  if (!_on) {
+    _remotes = @[];
+    _mounts = @{};
+  }
+  _on = YES;
+  [self readStoragesQuietly];
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(readStoragesQuietly)
+                                             object:nil];
+  [self performSelector:@selector(readStoragesQuietly) withObject:nil afterDelay:DaemonStartup];
+}
+
+/* The Sharing preferences start the daemon right after writing the
+ * settings; a second one started here would only fail to listen. */
+- (void)readStoragesQuietly
+{
+  [self readStoragesStartingDaemon:NO];
 }
 
 /* nil while Cloud Storage is turned off (S-EXT-201). */
@@ -303,6 +410,13 @@ static const NSTimeInterval DaemonRetry = 30;
 
 - (void)refresh
 {
+  [self readStoragesStartingDaemon:YES];
+}
+
+/* Reads the storages in the background; when the daemon does not answer
+ * and startDaemon is set, starts it. */
+- (void)readStoragesStartingDaemon:(BOOL)startDaemon
+{
   CloudRCClient *client = [self client];
   if (client == nil || _refreshing) {
     return;
@@ -316,20 +430,26 @@ static const NSTimeInterval DaemonRetry = 30;
         return remotes != nil ? @[ remotes, mounts ?: @{} ] : nil;
       }
       then:^(id result) {
-        [weakSelf refreshed:result];
+        [weakSelf refreshed:result startDaemon:startDaemon];
       }];
 }
 
-- (void)refreshed:(id)result
+- (void)refreshed:(id)result startDaemon:(BOOL)startDaemon
 {
   _refreshing = NO;
+  /* Turned off while the daemon was asked. */
+  if ([self client] == nil) {
+    return;
+  }
   if ([result isKindOfClass:[NSArray class]]) {
     _remotes = [result objectAtIndex:0];
     _mounts = [result objectAtIndex:1];
     return;
   }
   /* No answer: nothing started the daemon since the last login. */
-  [self startDaemonIfNeeded];
+  if (startDaemon) {
+    [self startDaemonIfNeeded];
+  }
 }
 
 /* The Sharing preferences start the daemon when Cloud Storage is turned

@@ -21,6 +21,10 @@ Cloud_OBJC_FILES = GWCloudExtension.m GWCloudRules.m CloudRCClient.m CloudSignIn
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace
 Cloud_BUNDLE_LIBS += -lgnustep-gui -lgnustep-base
 
+# File events tell when the Sharing preferences turn Cloud Storage on or off.
+CORESERVICES_DIR = $(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1
+Cloud_BUNDLE_LIBS += -L$(CORESERVICES_DIR) -lGWCoreServices
+
 GS_WITH_ARC = 1
 ADDITIONAL_OBJCFLAGS += -Wall
 # The reused rclone client and sign-in count references by hand.

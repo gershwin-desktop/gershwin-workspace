@@ -56,6 +56,21 @@ BOOL GWCloudDaemonLaunch(NSDictionary *settings, NSArray **arguments, NSDictiona
   return YES;
 }
 
+NSString *GWCloudWatchedFolder(NSString *settingsPath)
+{
+  NSString *folder = [settingsPath stringByDeletingLastPathComponent];
+  BOOL isFolder = NO;
+  while (!([[NSFileManager defaultManager] fileExistsAtPath:folder isDirectory:&isFolder] &&
+           isFolder)) {
+    NSString *parent = [folder stringByDeletingLastPathComponent];
+    if ([parent isEqualToString:folder] || [parent length] == 0) {
+      return folder;
+    }
+    folder = parent;
+  }
+  return folder;
+}
+
 NSString *GWCloudMountFolder(NSString *cloudFolder, NSString *remote)
 {
   return [cloudFolder stringByAppendingPathComponent:remote];

@@ -33,6 +33,9 @@ t_CloudKinds_OBJC_FILES += CloudRCClient.m
 # with ARC like the extension, with the client and sign-in it names.
 t_CloudExtension_OBJC_FILES += Support/CloudExtensionShim.m \
   CloudRCClient.m CloudSignIn.m GWCloudRules.m
+# (S-EXT-209) The same build follows the settings file with file events.
+t_CloudSettingsWatch_OBJC_FILES += Support/CloudExtensionShim.m \
+  CloudRCClient.m CloudSignIn.m GWCloudRules.m
 Support/CloudExtensionShim.m_FILE_FLAGS += -fobjc-arc
 ../../Extensions/Cloud/GWCloudRules.m_FILE_FLAGS += -fobjc-arc
 ADDITIONAL_INCLUDE_DIRS += -ISupport

@@ -64,3 +64,5 @@ t_LaunchRequest_TOOL_LIBS += -lgnustep-gui
 
 t_DockLabelShadow_OBJC_FILES += ../WTPClient.m
 t_DockLabelShadow_TOOL_LIBS += -lX11
+# (S-EXT-209) Cloud Storage follows the Sharing preferences.
+t_CloudSharing_OBJC_FILES += ../WTPClient.m

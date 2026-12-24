@@ -273,7 +273,8 @@ the system's Sharing preferences sets up; the extension is its client.
   `rewrite/Tests/Extensions/t_Cloud.m`.
 - **S-EXT-203** The menu never waits for the daemon.  The storages and
   the open ones are read in the background when the extension starts,
-  each time the menu is built and after every change; the menu shows what
+  when Cloud Storage is turned on (S-EXT-209), each time the menu is built
+  and after every change; the menu shows what
   was read last.  Every call to the daemon runs on a thread of its own,
   and its result comes back on the main thread, also while a modal panel
   runs.  The shared cookie store of URL connections is made on the main
@@ -318,5 +319,17 @@ the system's Sharing preferences sets up; the extension is its client.
 - **S-EXT-209** Cloud Storage is turned on and off in the system's Sharing
   preferences, which write the settings file of S-EXT-201 (and start the
   daemon) and on turning off stop the daemon and remove the file.  Workspace's
-  own preferences have no Sharing pane (S-PREF-111).  Cards: none.  Test:
-  white-box `rewrite/Tests/Core/t_PreferencesDescriptions.m` (no such pane).
+  own preferences have no Sharing pane (S-PREF-111).  Workspace follows the
+  file while it runs, without a restart: whether the Cloud submenu is shown
+  is decided by the file each time a menu is built, and file events on the
+  file's folder (on its nearest existing ancestor while the folder is
+  missing, one level only, moving down as folders appear; nothing is asked
+  on a timer) tell the extension at once.  Turned on, it reads the storages
+  right away and once more two seconds later, without starting a daemon,
+  since the Sharing preferences start theirs; turned off, it forgets the
+  storages read last.  Note: the old application reads the storages only
+  when a menu is built.  Cards: none.  Test: Shell/t_Extensions.m (the
+  submenu goes and comes back), Shell/t_CloudSharing.m (the daemon is asked
+  before any menu); white-box `rewrite/Tests/Extensions/t_CloudSettingsWatch.m`,
+  `rewrite/Tests/Extensions/t_Cloud.m` (the watched folder),
+  `rewrite/Tests/Core/t_PreferencesDescriptions.m` (no such pane).

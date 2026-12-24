@@ -5,7 +5,7 @@
 
 /* t_Extensions.m - the installed extensions as the user meets them
  * (Extensions.md S-EXT-003, S-EXT-020, S-EXT-101, S-EXT-102, S-EXT-105,
- * S-EXT-201) and the Dock's tiles of minimized windows (Desktop.md
+ * S-EXT-201, S-EXT-209) and the Dock's tiles of minimized windows (Desktop.md
  * S-DOCK-060, S-DOCK-061, S-DOCK-064).  Git runs only locally; no remote
  * and no network is used.  Cloud Storage is turned on with settings that
  * name no user, so no daemon is ever started. */
@@ -308,6 +308,20 @@ int main(void)
      * differs between file systems. */
     WTP_PASS_FIXED(cloud != NSNotFound && git == cloud + 1 && git == [titles count] - 1, "S-EXT-003",
                    "extensions add their items in the order of their names (%s)", WTPStr(titles));
+    /* The system's Sharing preferences turn Cloud Storage off and on while
+     * Workspace runs, by removing and writing the settings file. */
+    [fm removeItemAtPath:settings error:NULL];
+    titles = MenuTitlesAt(client, w, @"plain");
+    PASS(![titles containsObject:@"Cloud"],
+         "S-EXT-209 turned off while running, the Cloud submenu goes without a restart (%s)",
+         WTPStr(titles))
+    [[NSDictionary dictionaryWithObjectsAndKeys:@"http://127.0.0.1:9/", @"URL", @"", @"User", @"",
+                                                @"Password", nil] writeToFile:settings
+                                                                   atomically:YES];
+    titles = MenuTitlesAt(client, w, @"plain");
+    PASS([titles containsObject:@"Cloud"],
+         "S-EXT-209 turned on again, the Cloud submenu is back without a restart (%s)",
+         WTPStr(titles))
     [fm removeItemAtPath:settings error:NULL];
   }
   [client.app closeWindow:w];
