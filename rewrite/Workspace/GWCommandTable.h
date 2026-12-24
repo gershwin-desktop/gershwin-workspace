@@ -33,6 +33,17 @@ enum { GWHelpLinkGershwin = 0, GWHelpLinkFeedback = 1, GWHelpLinkLegal = 2 };
 + (NSMenu *)buildMainMenu;
 /* The item of the installed main menu at the English path, or nil. */
 + (NSMenuItem *)menuItemAtPath:(NSString *)path;
+/* The same, with every item of each menu on the way validated first: an
+ * item whose title follows the selection (File > Compress) is found by the
+ * title it has now, not by the one the last validation left it with. */
++ (NSMenuItem *)menuItemAtPath:(NSString *)path validating:(BOOL (^)(NSMenuItem *item))validate;
+/* Calls block for each item but separators of the menu at menuPath ("" for
+ * the menu bar) with the item's path and what validate answered for it,
+ * after validate has seen it, so that the path names the item by the title
+ * it has now.  NO when there is no menu at menuPath. */
++ (BOOL)enumerateItemsUnder:(NSString *)menuPath
+                 validating:(BOOL (^)(NSMenuItem *item))validate
+                 usingBlock:(void (^)(NSMenuItem *item, NSString *path, BOOL enabled))block;
 /* A menu item for the command at path, for a context menu; title may
  * replace the table's (a Compress item names what it compresses). */
 + (NSMenuItem *)itemForPath:(NSString *)path title:(NSString *)title;

@@ -395,35 +395,38 @@ static NSDictionary *MenuItemDescription(NSMenuItem *item, NSString *path, BOOL 
   };
 }
 
+/* Items are validated before a path names them: validation retitles an
+ * item that follows the selection (File > Compress names it, Move to Trash
+ * reads Put Back in the Trash).  Nothing else need have validated the menu
+ * since the selection changed, as the session's menu client does so only
+ * once the pass of the run loop has ended; without this a listing named
+ * Compress by the selection before, and a path found no item by its
+ * current title. */
+- (BOOL (^)(NSMenuItem *))validator
+{
+  __weak GWTestProtocolServer *weakSelf = self;
+  return ^BOOL(NSMenuItem *item) {
+    return [weakSelf validateItem:item];
+  };
+}
+
 - (NSArray *)menuItemsUnder:(NSString *)menuPath
 {
-  menuPath = Plain(menuPath);
-  NSMenu *menu = [NSApp mainMenu];
-  if ([menuPath length] > 0) {
-    menu = [[GWCommandTable menuItemAtPath:menuPath] submenu];
-  }
-  /* Listing a menu stands for opening it, which lets a menu that is
-   * filled on demand (Recent Folders) bring itself up to date. */
-  if ([[menu delegate] respondsToSelector:@selector(menuNeedsUpdate:)]) {
-    [[menu delegate] menuNeedsUpdate:menu];
-  }
+  /* Listing a menu stands for opening it: a menu filled on demand (Recent
+   * Folders) brings itself up to date, and every item is validated. */
   NSMutableArray *result = [NSMutableArray array];
-  for (NSMenuItem *item in [menu itemArray]) {
-    if ([item isSeparatorItem]) {
-      continue;
-    }
-    NSString *path = [menuPath length] > 0 ? [[menuPath stringByAppendingString:@" > "]
-                                                 stringByAppendingString:[item title]]
-                                           : [item title];
-    [result addObject:MenuItemDescription(item, path, [self validateItem:item])];
-  }
+  [GWCommandTable enumerateItemsUnder:Plain(menuPath)
+                           validating:[self validator]
+                           usingBlock:^(NSMenuItem *item, NSString *path, BOOL enabled) {
+                             [result addObject:MenuItemDescription(item, path, enabled)];
+                           }];
   return result;
 }
 
 - (NSDictionary *)performMenuItem:(NSString *)menuPath
 {
   menuPath = Plain(menuPath);
-  NSMenuItem *item = [GWCommandTable menuItemAtPath:menuPath];
+  NSMenuItem *item = [GWCommandTable menuItemAtPath:menuPath validating:[self validator]];
   if (item == nil || [item hasSubmenu]) {
     return WTPFail([NSString stringWithFormat:@"no menu item %@", menuPath]);
   }

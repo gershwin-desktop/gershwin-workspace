@@ -262,15 +262,35 @@
   return main;
 }
 
+/* The menu brings itself up to date first, as a submenu filled on demand
+ * does (T-034); then validate, when given, sees each item, as it can
+ * retitle one. */
+static void UpdateMenu(NSMenu *menu, BOOL (^validate)(NSMenuItem *item))
+{
+  if ([[menu delegate] respondsToSelector:@selector(menuNeedsUpdate:)]) {
+    [[menu delegate] menuNeedsUpdate:menu];
+  }
+  if (validate == nil) {
+    return;
+  }
+  for (NSMenuItem *item in [menu itemArray]) {
+    if (![item isSeparatorItem]) {
+      validate(item);
+    }
+  }
+}
+
 + (NSMenuItem *)menuItemAtPath:(NSString *)path
+{
+  return [self menuItemAtPath:path validating:nil];
+}
+
++ (NSMenuItem *)menuItemAtPath:(NSString *)path validating:(BOOL (^)(NSMenuItem *item))validate
 {
   NSMenu *menu = [NSApp mainMenu];
   NSMenuItem *found = nil;
   for (NSString *title in [path componentsSeparatedByString:@" > "]) {
-    /* A submenu filled on demand is brought up to date first (T-034). */
-    if ([[menu delegate] respondsToSelector:@selector(menuNeedsUpdate:)]) {
-      [[menu delegate] menuNeedsUpdate:menu];
-    }
+    UpdateMenu(menu, validate);
     found = (NSMenuItem *)[menu itemWithTitle:title];
     if (found == nil) {
       return nil;
@@ -278,6 +298,32 @@
     menu = [found submenu];
   }
   return found;
+}
+
++ (BOOL)enumerateItemsUnder:(NSString *)menuPath
+                 validating:(BOOL (^)(NSMenuItem *item))validate
+                 usingBlock:(void (^)(NSMenuItem *item, NSString *path, BOOL enabled))block
+{
+  NSMenu *menu = [NSApp mainMenu];
+  if ([menuPath length] > 0) {
+    menu = [[self menuItemAtPath:menuPath validating:validate] submenu];
+  }
+  if (menu == nil) {
+    return NO;
+  }
+  UpdateMenu(menu, nil);
+  for (NSMenuItem *item in [menu itemArray]) {
+    if ([item isSeparatorItem]) {
+      continue;
+    }
+    /* Validated before its title is read for the path. */
+    BOOL enabled = validate(item);
+    NSString *path = [menuPath length] > 0
+                         ? [NSString stringWithFormat:@"%@ > %@", menuPath, [item title]]
+                         : [item title];
+    block(item, path, enabled);
+  }
+  return YES;
 }
 
 + (NSMenu *)actionMenuForSelectionCount:(NSUInteger)count firstName:(NSString *)name
