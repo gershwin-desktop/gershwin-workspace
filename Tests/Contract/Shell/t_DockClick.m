@@ -201,28 +201,30 @@ static BOOL ChooseInTileMenu(WTPClient *c, NSString *name, NSString *item)
  * the Dock still grows under it. */
 static BOOL ClickTile(WTPClient *c, NSString *name, int height)
 {
-  NSArray *tiles = ShTiles(c);
-  NSDictionary *tile = nil;
-  NSRect r;
-  NSUInteger i;
+  NSRect r = NSZeroRect, was;
+  int i;
 
-  /* The old application names the tile of a running program with more
-   * than its name. */
-  for (i = 0; i < [tiles count] && tile == nil; i++)
-    {
-      if ([[[tiles objectAtIndex: i] objectForKey: WTPTileName] hasPrefix: name])
-        {
-          tile = [tiles objectAtIndex: i];
-        }
-    }
-
-  if (tile == nil)
-    {
-      return NO;
-    }
-  r = NSRectFromString([tile objectForKey: WTPTileFrame]);
+  /* The tile is found where it rests: the Dock is still shrinking back
+   * from the last click for a moment after the pointer left it, and a
+   * frame read then can put the click on the tile beside it. */
   ShX(@"mousemove 400 300");
   [NSThread sleepForTimeInterval: 1.0];
+  for (i = 0; i < 20; i++)
+    {
+      was = r;
+      /* The old application names the tile of a running program with
+       * more than its name. */
+      if (TileStarting(c, name) == nil)
+        {
+          return NO;
+        }
+      r = NSRectFromString([TileStarting(c, name) objectForKey: WTPTileFrame]);
+      if (i > 0 && NSEqualRects(r, was))
+        {
+          break;
+        }
+      [NSThread sleepForTimeInterval: 0.3];
+    }
   ShX([NSString stringWithFormat:
                   @"mousemove %d %d mousedown 1 sleep 0.1 mouseup 1",
                   (int)NSMidX(r), height - (int)NSMidY(r)]);
