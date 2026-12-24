@@ -1175,13 +1175,13 @@ not a separate process.
   seconds after the pointer rests, so sweeping across the Dock flashes no
   labels, moves at once to the next tile, follows a magnified tile even while
   the pointer stands still, and goes away when a drag or a menu begins.  The
-  label window has a clear border of 4 pixels (the window manager draws no
-  shadow for transparent edges), is never key or main, and its frame is in
+  label window has a clear border of 4 pixels, gets no shadow from the
+  window manager (S-PLAT-313), is never key or main, and its frame is in
   pixels.  The box is 20 points high, 8 points wider than the name on each
   side, 8 points from the tile, with an arrow 6 points deep; it takes no
   clicks and stays inside the screen with its border.  Without magnification
   the pointer is read once a frame while a label is up and four times a
-  second otherwise.  Cards: Q-B-0171, Q-B-0172, Q-B-0173.  Test: Misc/t_DockMenuLabel.m (no label over a tile's menu), unit `rewrite/Tests/Workspace/t_InteractionRules.m`.
+  second otherwise.  Cards: Q-B-0171, Q-B-0172, Q-B-0173.  Test: Misc/t_DockMenuLabel.m (no label over a tile's menu), Shell/t_DockLabelShadow.m (no shadow, clear border), unit `rewrite/Tests/Workspace/t_InteractionRules.m`.
 
 ### 2.10 Badges, progress and urgency
 

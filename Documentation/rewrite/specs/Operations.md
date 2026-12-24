@@ -1330,6 +1330,14 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   outline the whole flight path.  Cards: Q-B-0247.  Test: unit
   `rewrite/Tests/Platform/t_WindowShape.m`; contract
   `Tests/Contract/Shell/t_TrashFlightShadow.m`.
+- **S-PLAT-313** The name label of a Dock tile (S-DOCK-056) is drawn in a
+  window with a clear border that the window manager leaves alone (override
+  redirect, set when the window is made, before it is first shown, and kept
+  while it is hidden and shown again or moved to the next tile).  A managed
+  window there got a drop shadow around its whole rectangle on some maps,
+  depending on when the window manager made the shadow.  Test: contract
+  `Tests/Contract/Shell/t_DockLabelShadow.m` (on first show, on a move to the
+  next tile and on a later show, grabbed at once and once settled).
 
 ## 3.5 Pointer (4xx)
 

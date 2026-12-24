@@ -5,6 +5,7 @@
 
 #import "GWDockLabel.h"
 #import "GWInteractionRules.h"
+#import <GWPlatform/GWPlatform.h>
 
 static const CGFloat Border = 4;
 static const CGFloat Arrow = 6;
@@ -116,6 +117,12 @@ static const CGFloat TextPad = 8;
   [_panel setBackgroundColor:[NSColor clearColor]];
   [_panel setIgnoresMouseEvents:YES];
   [_panel setLevel:NSPopUpMenuWindowLevel];
+  /* Left out of the window manager's care before it is first shown: a
+   * managed window got a drop shadow around its whole rectangle, clear
+   * border included, on some maps (S-PLAT-313).  The attribute stays with
+   * the window when it is hidden, moved and shown again. */
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  [server setType:GWWindowTypeOverlay forWindow:[server windowIDForWindow:_panel]];
   _view = [[GWDockLabelView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
   [_panel setContentView:_view];
 }

@@ -5,8 +5,8 @@
 
 /* The name label of a Dock tile (S-DOCK-056): a rounded box with a small
  * arrow at the tile, in a window that is never key or main, takes no
- * clicks and keeps a clear border so the window manager draws no shadow
- * around it. */
+ * clicks and keeps a clear border, left out of the window manager's care
+ * so it never draws a shadow around it (S-PLAT-313). */
 
 #import <AppKit/AppKit.h>
 #import <GWPlatform/GWGeometry.h>
