@@ -440,6 +440,12 @@ static void CarrySelection(GWViewerWindowController *from, GWViewerWindowControl
 
 - (void)viewerDidBecomeActive:(GWViewerWindowController *)viewer
 {
+  /* A window that already closed can still become key on its way out;
+   * taken as the active one, the Go menu would show its places in that
+   * closed window, where nobody sees them. */
+  if ([_viewers indexOfObjectIdenticalTo:viewer] == NSNotFound) {
+    return;
+  }
   _desktopActive = NO;
   _active = viewer;
   [self noteFocus:viewer];

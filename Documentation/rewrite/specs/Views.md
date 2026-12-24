@@ -1553,7 +1553,10 @@ schedule file.
   flags (S-PLAT-403); the command asks the keyboard for Option when it runs
   (the event's flags count as well, which a click in the sidebar carries).
   If the counterpart folder does not exist, the place itself opens, so the
-  choice never does nothing and no folder is created.  Decision: the old
+  choice never does nothing and no folder is created.  A Go place shows in
+  the browsing window that was active last, and never in one that has
+  closed: a window can still become key on its way out, which does not
+  make it the active one again.  Decision: the old
   app opens the counterpart the same way and shows no alternate titles;
   the Utilities, Documents and the other places do nothing different with
   Option there either.  Cards: Q-B-0038, Q-B-0091, Q-B-0245.  Test: unit
