@@ -96,7 +96,7 @@ t_DockStack_OBJC_FILES += GWDockStack.m GWDragEscape.m
 # as it is, with ARC like the application, with the progress window's model
 # it reports to.
 t_ImageWriteOperation_OBJC_FILES += GWImageWriteOperation.m \
-  GWOperationsProgress.m GWOperationsQuestion.m
+  GWOperationsProgress.m GWOperationsQuestion.m GWQuestionRules.m
 ../../Workspace/GWImageWriteOperation.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWOperationsProgress.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWOperationsQuestion.m_FILE_FLAGS += -fobjc-arc
@@ -378,13 +378,13 @@ t_LookInsidePlugIn_OBJC_FILES += GWLookInsidePreview.m \
 # application delegate is a stand-in of the shim.
 t_NetworkConnect_OBJC_FILES += Support/NetworkCommandsShim.m \
   GWImageWriteOperation.m GWOperationsProgress.m \
-  GWOperationsQuestion.m
+  GWOperationsQuestion.m GWQuestionRules.m
 Support/NetworkCommandsShim.m_FILE_FLAGS += -fobjc-arc
 
 # (S-ISO-304) The write operation's reader is built in as it is, with the
 # same sources as t_ImageWriteOperation.
 t_ImageWriteStop_OBJC_FILES += GWImageWriteOperation.m \
-  GWOperationsProgress.m GWOperationsQuestion.m
+  GWOperationsProgress.m GWOperationsQuestion.m GWQuestionRules.m
 
 # (S-EXT-026) The badges are drawn by the extension manager, built in as it
 # is, with ARC like the application, with the rules it calls.

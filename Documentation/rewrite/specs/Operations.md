@@ -139,13 +139,25 @@ history.
     duplicate "name"?" (Duplicate); "... move "name" to the Trash?"
     (Move to Trash); "... put back "name"?" (Put Back).
   Paths and names in the text are never used as a format string.  Every
-  question panel is 500 wide with no title text.  A confirmation before the
-  work starts (the three kinds above) opens centred just below the menu bar,
-  like the small dialogs; a question during the work (S-OPS-101, S-OPS-109)
-  opens in the middle of the screen, and the Progress window does not show
-  behind it while the operation waits for the answer (S-OPS-201).  Cards:
-  Q-A-0112, Q-A-0005.  Test: unit `rewrite/Tests/Workspace/t_OperationWords.m`,
-  Misc/t_QuestionPlacement.m (width and place, no Progress window).
+  question and alert with up to three buttons and no checkbox is the
+  toolkit's alert panel, the one Help > Workspace Help shows, with the
+  application's icon: the confirmations above, the refusals and errors
+  (S-OPS-004 to S-OPS-007, S-OPS-113), the "could not be ejected" alert and
+  the other alerts of the application, so they all look and answer alike.
+  Escape presses the question's cancel choice, whatever it is called.  Only
+  the conflict question (S-OPS-101), with more choices and a checkbox than
+  the alert panel holds, and the notices that hold nothing up (S-DESK-049,
+  S-SHELL-123), which the alert panel cannot show without a modal session,
+  are panels of their own laid out the same way.  Every question panel is
+  500 wide with no title text.  The alert panel is placed where the theme
+  places Workspace Help's, centred just below the menu bar like the small
+  dialogs, which is where a confirmation before the work starts (the three
+  kinds above) belongs; the conflict question opens in the middle of the
+  screen.  The Progress window does not show behind a question while the
+  operation waits for the answer (S-OPS-201).  Cards: Q-A-0112,
+  Q-A-0005.  Test: unit `rewrite/Tests/Workspace/t_OperationWords.m`,
+  `rewrite/Tests/Workspace/t_QuestionRules.m`, Misc/t_QuestionPlacement.m
+  (width and place, no Progress window).
 - **S-OPS-010** A caller that has already asked the user (the data-trash
   dialog of S-OPS-408, an external Trash request with its confirmed flag,
   Undo) passes that fact with the request and the operation does not ask

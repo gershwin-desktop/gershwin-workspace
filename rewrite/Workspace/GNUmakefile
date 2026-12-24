@@ -14,7 +14,7 @@ APP_NAME = WorkspaceNext
 WorkspaceNext_OBJC_FILES = main.m GWAppDelegate.m GWCommandTable.m GWDesktopWindowController.m \
 	GWIconLayout.m GWListLayout.m GWColumnLayout.m GWItemCollectionController.m GWFileActions.m \
 	GWViewerChrome.m GWTopSeparator.m GWViewOptionsPanel.m GWViewerWindowController.m GWTestProtocolServer.m \
-	GWOperations.m GWOperationsQuestion.m GWOperationsProgress.m \
+	GWOperations.m GWOperationsQuestion.m GWQuestionRules.m GWOperationsProgress.m \
 	GWDesktopLayout.m GWDockTile.m GWDockWindowController.m
 # The label dot every presentation's icon picture carries (S-VIEW-011).
 WorkspaceNext_OBJC_FILES += GWLabelDot.m

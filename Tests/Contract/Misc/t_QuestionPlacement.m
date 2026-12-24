@@ -7,7 +7,8 @@
  * (S-OPS-009, S-OPS-201, S-DESK-048a), seen from the X side because a
  * modal panel does not answer the test protocol: Go to Folder and the Empty Trash question open
  * under the menu bar, the file conflict question in the middle of the screen, all 500 wide with
- * an empty title bar, and no Progress window shows while a question is up. */
+ * an empty title bar, the Empty Trash question as the Workspace Help alert, and no Progress
+ * window shows while a question is up. */
 
 #import <Foundation/Foundation.h>
 #import "Testing.h"
@@ -136,6 +137,26 @@ int main(void)
          WTPStr(NSStringFromRect(frame)))
     ShX(@"key Escape");
     [NSThread sleepForTimeInterval: 1.0];
+
+    /* S-OPS-009: the question is the same alert panel as Workspace Help's, so both open at
+     * the same place and width. */
+    {
+      NSRect trash = frame;
+
+      [client waitUntilIdle: 10.0];
+      NS_DURING
+        [client.app performMenuItem: @"Help > Workspace Help"];
+      NS_HANDLER
+      NS_ENDHANDLER
+      [NSThread sleepForTimeInterval: 1.5];
+      frame = NamelessFrame();
+      PASS(frame.size.width == trash.size.width && frame.origin.x == trash.origin.x
+           && frame.origin.y == trash.origin.y,
+           "S-OPS-009 the Empty Trash question opens as the Workspace Help alert does (%s, %s)",
+           WTPStr(NSStringFromRect(trash)), WTPStr(NSStringFromRect(frame)))
+      ShX(@"key Return");
+      [NSThread sleepForTimeInterval: 1.0];
+    }
     [[NSFileManager defaultManager] removeItemAtPath: root error: NULL];
   END_SET("Misc: question placement")
 

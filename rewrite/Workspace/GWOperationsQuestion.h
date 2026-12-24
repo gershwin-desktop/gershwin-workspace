@@ -5,10 +5,12 @@
 
 /* The modal questions of the operations (S-OPS-009, S-OPS-101, S-OPS-109,
  * S-OPS-113) and the refusals before one starts (S-OPS-004 to S-OPS-007).
- * One panel class serves all of them, since the conflict question has five
- * choices and a checkbox, which an alert cannot hold (S-OPS-101).  Panels
- * are shown one at a time, in the order they were asked; an answer is given
- * to the asker's block exactly once. */
+ * They are the toolkit's alert panel, the one Help > Workspace Help shows;
+ * only a question the alert cannot hold, the conflict question with its
+ * five choices and checkbox (S-OPS-101), has a panel of its own, and so do
+ * the notices, which the alert panel cannot show without a modal session.
+ * Questions are shown one at a time, in the order they were asked; an
+ * answer is given to the asker's block exactly once. */
 
 #import <AppKit/AppKit.h>
 
@@ -35,9 +37,9 @@
      cancelIndex:(NSInteger)cancelIndex
            reply:(void (^)(NSUInteger index))reply;
 
-/* A confirmation before the work starts (S-OPS-009): as the question above, but opened under
- * the menu bar like the small dialogs, where a question during the work opens in the middle of
- * the screen. */
+/* A confirmation before the work starts (S-OPS-009): as the question above.  A question of
+ * its own panel opens under the menu bar like the small dialogs, where one during the work
+ * opens in the middle of the screen; the alert panel is placed by the theme. */
 + (void)confirmTitle:(NSString *)title
                 text:(NSString *)text
              buttons:(NSArray *)buttons
@@ -47,9 +49,9 @@
 /* An alert with one OK button (S-OPS-004 to S-OPS-007, S-OPS-113). */
 + (void)tellTitle:(NSString *)title text:(NSString *)text;
 
-/* The same panel as a notice that nothing waits for: it is not queued with
- * the questions, holds up no operation and leaves the key window alone
- * (S-DESK-049). */
+/* A notice that nothing waits for, in a panel of its own laid out as the
+ * alert panel is: it is not queued with the questions, holds up no
+ * operation and leaves the key window alone (S-DESK-049). */
 + (void)noteTitle:(NSString *)title text:(NSString *)text;
 
 /* YES while a panel is up or waiting to be shown. */

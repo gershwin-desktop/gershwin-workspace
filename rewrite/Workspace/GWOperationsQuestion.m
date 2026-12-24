@@ -5,6 +5,7 @@
 
 #import "GWOperationsQuestion.h"
 #import "GWPanelMetrics.h"
+#import "GWQuestionRules.h"
 
 static const CGFloat IconSide = 48;
 static const CGFloat MinimumWidth = 500;
@@ -341,6 +342,31 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
   return panel;
 }
 
+/* The toolkit's alert panel, the one Help > Workspace Help shows, so every
+ * question and alert of the application looks and answers the same way:
+ * the theme sizes and places it, and Return presses the default. */
++ (NSUInteger)runAlertFor:(GWQuestion *)question
+{
+  NSAlert *alert = [[NSAlert alloc] init];
+  [alert setMessageText:question.title ?: @""];
+  [alert setInformativeText:question.text ?: @""];
+  /* The application's icon, as on the alert panel of Workspace Help; the
+   * alert would otherwise wear the caution sign. */
+  [alert setIcon:question.picture ?: [NSApp applicationIconImage]];
+  NSUInteger count = [question.buttons count];
+  NSUInteger cancel = GWQuestionCancelIndex(count, question.cancelIndex);
+  for (NSUInteger i = 0; i < count; i++) {
+    NSButton *button = [alert addButtonWithTitle:[question.buttons objectAtIndex:i]];
+    /* Escape presses the cancel choice whatever it is called; the alert
+     * itself gives it only to a button titled Cancel. */
+    if (i == cancel && i > 0) {
+      [button setKeyEquivalent:@"\e"];
+      [button setKeyEquivalentModifierMask:0];
+    }
+  }
+  return GWQuestionIndexForAlertReturn([alert runModal], count, question.cancelIndex);
+}
+
 + (void)showNext:(id)unused
 {
   if (Showing || [Pending count] == 0) {
@@ -349,6 +375,15 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
   GWQuestion *question = [Pending firstObject];
   [Pending removeObjectAtIndex:0];
   Showing = YES;
+  if (GWQuestionFitsAlert([question.buttons count], [question.checkboxes count])) {
+    NSUInteger index = [self runAlertFor:question];
+    Showing = NO;
+    if (question.reply != nil) {
+      question.reply(index, @[]);
+    }
+    [self scheduleNext];
+    return;
+  }
   GWQuestionTarget *target = [[GWQuestionTarget alloc] init];
   NSMutableArray *boxes = [NSMutableArray array];
   NSPanel *panel = [self panelFor:question target:target checkboxes:boxes];
