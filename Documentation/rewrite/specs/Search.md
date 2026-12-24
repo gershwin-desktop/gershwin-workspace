@@ -946,10 +946,14 @@ Options panel, 4xx history and default applications.
   while open (S-CORE-105).  No control waits for a button: a text is written
   once it is entered (Return, or the field losing the focus), and a list is
   written as soon as an entry is added or removed.  Decided: the old app's
-  Set and "Activate changes" buttons are not built.  Cards: Q-C-0237,
+  Set and "Activate changes" buttons are not built.  Every write is announced at
+  once, with the settings notice and with the toolkit's defaults notice,
+  which the toolkit itself posts only when it next saves the defaults, so a
+  reader that follows the defaults (the desktop picture) is not left behind.  Cards: Q-C-0237,
   Q-B-0208.  Test: Misc/t_Settings.m (an external value survives the
   application's own writes); unit `rewrite/Tests/Workspace/t_PrefsImmediate.m`
-  (no Set or "Activate changes", texts and lists written at once).
+  (no Set or "Activate changes", texts and lists written at once) and
+  `rewrite/Tests/Core/t_PrefsDesktopBackground.m` (the defaults notice).
 - **S-PREF-005** Nothing is written at quit that the user did not change.
   Note: the old app writes a block of settings (editor, terminal, thumbnails,
   history size, sort order, hidden paths) at quit, which overwrites values
@@ -1039,7 +1043,9 @@ and types are those in Core 3.3 unless stated.
   The Background tab is a "Background" group above them with a color well,
   "Use image" with a Choose button (which also switches the picture on) and
   the placement pop-up; each control writes its keys into `desktopinfo` at
-  once (S-DESK-029), keeping the other keys, and the desktop follows.  A
+  once (S-DESK-029), keeping the other keys, and the desktop follows at
+  once: switching "Use image" on or off, or another placement, shows on the
+  desktop without delay.  A
   color never stored shows the desktop's own.  Test: unit
   `rewrite/Tests/Core/t_PrefsDesktopBackground.m` (the record) and
   `rewrite/Tests/Workspace/t_PrefsBackground.m` (the controls and the picture

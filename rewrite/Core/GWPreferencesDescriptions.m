@@ -40,6 +40,18 @@ static GWSettingDescription *Describe(NSString *pane, NSString *key, GWSettingTy
   return d;
 }
 
+/* The toolkit posts its defaults notice only when it next saves the
+ * defaults, so what follows the defaults (the desktop picture, the Dock)
+ * would show a change late.  Posted at once after every write. */
+static void AnnounceWrite(NSUserDefaults *defaults, NSString *pane, NSString *key)
+{
+  NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+  [center postNotificationName:GWSettingsDidChangeNotification
+                        object:nil
+                      userInfo:@{ GWSettingsGroupKey : pane, GWSettingsKeyKey : key }];
+  [center postNotificationName:NSUserDefaultsDidChangeNotification object:defaults];
+}
+
 @implementation GWPreferencesDescriptions
 
 + (NSArray *)paneNames
@@ -292,10 +304,7 @@ static GWSettingDescription *Describe(NSString *pane, NSString *key, GWSettingTy
   else {
     [defaults setObject:stored forKey:s.key];
   }
-  [[NSNotificationCenter defaultCenter]
-      postNotificationName:GWSettingsDidChangeNotification
-                    object:nil
-                  userInfo:@{ GWSettingsGroupKey : s.pane, GWSettingsKeyKey : s.key }];
+  AnnounceWrite(defaults, s.pane, s.key);
   if ([s.notification length] > 0) {
     if (s.distributed) {
       [[NSDistributedNotificationCenter defaultCenter]
@@ -334,10 +343,7 @@ static GWSettingDescription *Describe(NSString *pane, NSString *key, GWSettingTy
     return;
   }
   [defaults setObject:stored forKey:@"desktopinfo"];
-  [[NSNotificationCenter defaultCenter]
-      postNotificationName:GWSettingsDidChangeNotification
-                    object:nil
-                  userInfo:@{ GWSettingsGroupKey : @"Desktop", GWSettingsKeyKey : @"desktopinfo" }];
+  AnnounceWrite(defaults, @"Desktop", @"desktopinfo");
 }
 
 @end
