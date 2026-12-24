@@ -66,6 +66,10 @@ typedef NS_ENUM(NSInteger, GWExtensionDisplayMode) {
  * 48 when unset (Core.md 3.3, S-VIEW-349). */
 @property (nonatomic, readonly) double iconSize;
 
+/* FSNWrapsIconLabels: whether a name too long for a line below its icon
+ * goes on to a second line; on when unset (S-PREF-104). */
+@property (nonatomic, readonly) BOOL wrapsIconLabels;
+
 /* Starts applying the distributed notices of other tools (dot files, default
  * order, reserved mount names) as if the user had made the change (S-CORE-110). */
 - (void)observeExternalChanges;

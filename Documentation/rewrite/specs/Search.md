@@ -1019,7 +1019,10 @@ and types are those in Core 3.3 unless stated.
   none.  Test: unit `rewrite/Tests/Core/t_SearchSpecPins.m`.
 - **S-PREF-104** Icons.  "use thumbnails" (`use_thumbnails`, default on), and
   "Show long names on two lines" (`FSNWrapsIconLabels`, default on; the
-  second line applies only when the label is below the icon), and a slider
+  second line applies only when the label is below the icon; off, a long
+  name keeps to one line and loses its middle to an ellipsis, and the rows
+  of icons are a line lower, as in the old application; every shown view,
+  the desktop's included, follows at once), and a slider
   "Icon size:" from "Small" to "Large" (`iconsize`, 16 to 128 points in the
   classic steps of 4, default 48) with a tick mark per step that it snaps
   to; it is the size of every folder that has no size of its own
@@ -1029,8 +1032,9 @@ and types are those in Core 3.3 unless stated.
   slider (16 to 128 by 4); a folder's own size, set in View Options, may
   still be up to 512.  Cards: none.  Test: unit
   `rewrite/Tests/Core/t_SearchSpecPins.m` (defaults),
-  `t_PreferencesDescriptions.m` (the steps) and
-  `rewrite/Tests/Workspace/t_PrefsImmediate.m` (the slider).
+  `t_PreferencesDescriptions.m` (the steps),
+  `rewrite/Tests/Workspace/t_PrefsImmediate.m` (the slider) and
+  `rewrite/Tests/Workspace/t_IconLayout.m` (names on one line, at once).
 - **S-PREF-105** Spring-loading.  A checkbox "Spring-loaded folders and
   windows" (`SpringLoadedFolders`, default on) and under it a slider "Delay:"
   from "Short" to "Long" (`SpringLoadedFoldersDelay`, 0.1 to 2.0 seconds,

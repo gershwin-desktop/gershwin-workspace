@@ -202,7 +202,9 @@ them.
   as many characters as fit, at least one, so the name always advances.  A
   second line that is too long loses its middle to an ellipsis, with no space
   before it, so the end of the name still shows.  Below a desktop icon a line
-  is at most 114 points wide, so a name keeps to its column.
+  is at most 114 points wide, so a name keeps to its column.  With "Show
+  long names on two lines" off (S-PREF-104) a name below its icon keeps to
+  one line, losing its middle to an ellipsis, and the cell holds one line.
   Cards: Q-A-0222, Q-A-0223.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m`
   and `t_DesktopHit.m`; contract `Shell/t_DesktopLook.m`.
 - **S-VIEW-025** A long label widens its icon's frame up to twice the cell

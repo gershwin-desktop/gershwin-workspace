@@ -28,6 +28,7 @@ static NSString *const ExtensionModeKey = @"GSFilenameExtensionDisplayMode";
 static NSString *const SpringDelayKey = @"SpringLoadedFoldersDelay";
 static NSString *const ScaleFactorKey = @"GSScaleFactor";
 static NSString *const IconSizeKey = @"iconsize";
+static NSString *const WrapsIconLabelsKey = @"FSNWrapsIconLabels";
 static NSString *const MountNamesKey = @"GSReservedMountNames";
 static NSString *const PreviewKey = @"GWShowPreviewByViewType";
 
@@ -218,6 +219,12 @@ static NSString *const MountNamesNotice = @"GSReservedMountNamesDidChangeNotific
     return 48;
   }
   return MIN(MAX([stored doubleValue], 16), 512);
+}
+
+- (BOOL)wrapsIconLabels
+{
+  id stored = [_defaults objectForKey:WrapsIconLabelsKey];
+  return [stored respondsToSelector:@selector(boolValue)] ? [stored boolValue] : YES;
 }
 
 - (double)scaleFactor

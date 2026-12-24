@@ -298,6 +298,37 @@ int main(void)
   PASS(!tooMany && !stuck, "never more than two lines, and the first always advances");
   END_SET("S-VIEW-024 titles are shortened to two lines")
 
+  START_SET("S-PREF-104 with long names on one line a name loses its middle, at once")
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSDictionary *attributes = @{ NSFontAttributeName : [NSFont systemFontOfSize:12] };
+  NSString *alphabet = @"abcdefghijklmnopqrstuvwxyz";
+  NSString *ellipsis = [NSString stringWithFormat:@"%C", (unichar)0x2026];
+  NSString *name = [NSString
+      stringWithFormat:@"%@ %@ %@ %@ %@", alphabet, alphabet, alphabet, alphabet, alphabet];
+  [defaults setBool:NO forKey:@"FSNWrapsIconLabels"];
+  layout = LayoutOf(@[ file ]);
+  [layout tileForVisibleSize:NSMakeSize(600, 400)];
+  CGFloat room = [layout plateWidth];
+  NSArray *lines = LinesOf(layout, root, name);
+  NSArray *halves = [[lines lastObject] componentsSeparatedByString:ellipsis];
+  PASS([lines count] == 1 && [halves count] == 2 && [name hasPrefix:[halves firstObject]] &&
+           [name hasSuffix:[halves lastObject]] &&
+           [[lines lastObject] sizeWithAttributes:attributes].width <= room,
+       "a name too long for a line keeps its start and end around an ellipsis, on one line");
+  CGFloat oneLine = layout.grid.cellHeight;
+  /* As the Preferences window writes it. */
+  [defaults setBool:YES forKey:@"FSNWrapsIconLabels"];
+  [[NSNotificationCenter defaultCenter] postNotificationName:GWSettingsDidChangeNotification
+                                                      object:nil
+                                                    userInfo:@{
+                                                      GWSettingsGroupKey : @"Icons",
+                                                      GWSettingsKeyKey : @"FSNWrapsIconLabels"
+                                                    }];
+  PASS([LinesOf(layout, root, name) count] == 2 && layout.grid.cellHeight > oneLine,
+       "switched back on, a shown view breaks it onto two lines again and its rows grow");
+  [defaults removeObjectForKey:@"FSNWrapsIconLabels"];
+  END_SET("S-PREF-104 with long names on one line a name loses its middle, at once")
+
   START_SET("S-VIEW-026 a title is measured once")
   layout = LayoutOf(@[ file ]);
   [layout tileForVisibleSize:NSMakeSize(600, 400)];

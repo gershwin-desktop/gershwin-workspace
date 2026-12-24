@@ -171,17 +171,44 @@ NSRect GWPlateTitleRect(NSRect plate)
   return NSInsetRect(plate, GWPlateTitleMargin, 0);
 }
 
+/* text with its middle given up to an ellipsis until it fits width, so
+ * its start and its end still show. */
+static NSString *MiddleShortened(NSString *text, NSDictionary *attributes, CGFloat width)
+{
+  if ([text sizeWithAttributes:attributes].width <= width) {
+    return text;
+  }
+  NSString *ellipsis = [NSString stringWithFormat:@"%C", (unichar)0x2026];
+  NSString *shortened = text;
+  for (NSUInteger keep = [text length] - 1;
+       keep > 0 && [shortened sizeWithAttributes:attributes].width > width; keep--) {
+    /* No space stands before the ellipsis. */
+    NSString *head = [[text substringToIndex:keep - keep / 2]
+        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    shortened = [NSString stringWithFormat:@"%@%@%@", head, ellipsis,
+                                           [text substringFromIndex:[text length] - keep / 2]];
+  }
+  return shortened;
+}
+
 /* A name broken onto at most two lines (S-VIEW-024): after the last space,
  * hyphen or underscore that keeps the first line within width, else as
  * many characters as fit; a second line that is too long loses its middle
- * to an ellipsis, so the end of the name still shows. */
-static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat width, CGFloat *widest)
+ * to an ellipsis, so the end of the name still shows.  With wraps off the
+ * name keeps to one line and loses its middle instead (S-PREF-104). */
+static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat width, BOOL wraps,
+                           CGFloat *widest)
 {
   CGFloat whole = [name sizeWithAttributes:attributes].width;
   if (whole <= width) {
     /* The common case is measured once only. */
     *widest = whole;
     return @[ name ];
+  }
+  if (!wraps) {
+    NSString *line = MiddleShortened(name, attributes, width);
+    *widest = [line sizeWithAttributes:attributes].width;
+    return @[ line ];
   }
   NSUInteger fit = 1;
   while (fit < [name length] &&
@@ -197,20 +224,7 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
     cut = found.location + 1;
   }
   NSString *first = [name substringToIndex:cut];
-  NSString *rest = [name substringFromIndex:cut];
-  if ([rest sizeWithAttributes:attributes].width > width) {
-    NSString *ellipsis = [NSString stringWithFormat:@"%C", (unichar)0x2026];
-    NSString *shortened = rest;
-    for (NSUInteger keep = [rest length] - 1;
-         keep > 0 && [shortened sizeWithAttributes:attributes].width > width; keep--) {
-      /* No space stands before the ellipsis. */
-      NSString *head = [[rest substringToIndex:keep - keep / 2]
-          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-      shortened = [NSString stringWithFormat:@"%@%@%@", head, ellipsis,
-                                             [rest substringFromIndex:[rest length] - keep / 2]];
-    }
-    rest = shortened;
-  }
+  NSString *rest = MiddleShortened([name substringFromIndex:cut], attributes, width);
   *widest =
       MAX([first sizeWithAttributes:attributes].width, [rest sizeWithAttributes:attributes].width);
   return @[ first, rest ];
@@ -235,7 +249,7 @@ typedef struct {
   const void *stored;
   CGFloat iconSize, textSize, spacing, plateWidth;
   NSInteger mode;
-  BOOL labelOnRight, wideCells, showInfo, snap, arranged;
+  BOOL labelOnRight, wideCells, showInfo, snap, arranged, wraps;
 } GWLayoutInputs;
 
 /* Everything a reload reads except the visible size. */
@@ -244,7 +258,8 @@ static BOOL SameInputs(const GWLayoutInputs *a, const GWLayoutInputs *b)
   return a->items == b->items && a->stored == b->stored && a->iconSize == b->iconSize &&
          a->textSize == b->textSize && a->spacing == b->spacing && a->plateWidth == b->plateWidth &&
          a->mode == b->mode && a->labelOnRight == b->labelOnRight && a->wideCells == b->wideCells &&
-         a->showInfo == b->showInfo && a->snap == b->snap && a->arranged == b->arranged;
+         a->showInfo == b->showInfo && a->snap == b->snap && a->arranged == b->arranged &&
+         a->wraps == b->wraps;
 }
 
 /* What the rectangles depend on; places only change in a reload, which
@@ -254,14 +269,14 @@ static BOOL SameGeometryInputs(const GWLayoutInputs *a, const GWLayoutInputs *b)
   return a->items == b->items && a->iconSize == b->iconSize && a->textSize == b->textSize &&
          a->plateWidth == b->plateWidth && a->mode == b->mode &&
          a->labelOnRight == b->labelOnRight && a->wideCells == b->wideCells &&
-         a->showInfo == b->showInfo;
+         a->showInfo == b->showInfo && a->wraps == b->wraps;
 }
 
 /* What the size of a name plate depends on. */
 static BOOL SameLabelInputs(const GWLayoutInputs *a, const GWLayoutInputs *b)
 {
   return a->items == b->items && a->textSize == b->textSize && a->plateWidth == b->plateWidth &&
-         a->mode == b->mode && a->showInfo == b->showInfo;
+         a->mode == b->mode && a->showInfo == b->showInfo && a->wraps == b->wraps;
 }
 
 typedef struct {
@@ -308,6 +323,7 @@ static int CompareIndexes(const void *a, const void *b)
   NSMutableDictionary *_imageSizes;
   CGFloat _platesTextSize;
   CGFloat _platesWidth;
+  BOOL _platesWrap;
   NSDictionary *_textAttributes;
   NSMutableDictionary *_expected; /* name -> NSValue */
   NSMutableSet *_promoted;        /* names whose stored place came from _expected */
@@ -373,8 +389,22 @@ static int CompareIndexes(const void *a, const void *b)
                                              selector:@selector(extensionBadgesDidChange:)
                                                  name:GWExtensionBadgesDidChangeNotification
                                                object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(settingDidChange:)
+                                                 name:GWSettingsDidChangeNotification
+                                               object:nil];
   }
   return self;
+}
+
+/* Long names on one or two lines show at once in every shown view, the
+ * desktop's included (S-PREF-104). */
+- (void)settingDidChange:(NSNotification *)note
+{
+  if ([[[note userInfo] objectForKey:GWSettingsKeyKey] isEqual:@"FSNWrapsIconLabels"]) {
+    [self tileForVisibleSize:_visible];
+    [self setNeedsDisplay:YES];
+  }
 }
 
 - (void)dealloc
@@ -479,11 +509,18 @@ static int CompareIndexes(const void *a, const void *b)
   return _labelOnRight ? MAX(_iconSize * 2, 120) - padding : 2 * _grid.cellWidth - padding;
 }
 
-/* The pitch holds the icon, a two-line plate and the info line at every
- * text size (S-VIEW-002). */
+/* Whether a long name may take a second line: below the icon as the
+ * Preferences say (S-PREF-104), always beside it. */
+- (BOOL)wrapsNames
+{
+  return _labelOnRight || [[GWSettings sharedSettings] wrapsIconLabels];
+}
+
+/* The pitch holds the icon, a plate of as many lines as a name may take
+ * and the info line at every text size (S-VIEW-002). */
 - (void)updateGrid
 {
-  CGFloat lines = 2 + (_showItemInfo ? 1 : 0);
+  CGFloat lines = ([self wrapsNames] ? 2 : 1) + (_showItemInfo ? 1 : 0);
   if (_labelOnRight) {
     _grid.cellWidth = _iconSize + 8 + MAX(_iconSize * 2, 120);
     _grid.cellHeight = MAX(_iconSize + 2 * IconTop, lines * [self lineHeight] + 4);
@@ -516,17 +553,19 @@ static int CompareIndexes(const void *a, const void *b)
 - (GWPlate *)plateFor:(GWItem *)item
 {
   CGFloat width = [self plateWidth];
-  if (_platesTextSize != _textSize || _platesWidth != width) {
+  BOOL wraps = [self wrapsNames];
+  if (_platesTextSize != _textSize || _platesWidth != width || _platesWrap != wraps) {
     [_plates removeAllObjects];
     _platesTextSize = _textSize;
     _platesWidth = width;
+    _platesWrap = wraps;
   }
   NSString *name = item.displayName;
   GWPlate *plate = [_plates objectForKey:name];
   if (plate == nil) {
     NSDictionary *attributes = [self textAttributes];
     plate = [[GWPlate alloc] init];
-    plate->_lines = PlateLines(name, attributes, width, &plate->_width);
+    plate->_lines = PlateLines(name, attributes, width, wraps, &plate->_width);
     [_plates setObject:plate forKey:name];
   }
   return plate;
@@ -586,7 +625,8 @@ static int CompareIndexes(const void *a, const void *b)
                          .wideCells = _wideCells,
                          .showInfo = _showItemInfo,
                          .snap = _snapToGrid,
-                         .arranged = _arranged };
+                         .arranged = _arranged,
+                         .wraps = [self wrapsNames] };
   return now;
 }
 
