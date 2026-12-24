@@ -131,8 +131,8 @@ for discovery: the window opens at once and fills as servers are found.
 
 - **S-NET-110** The Network window wears the globe `Network.icns` (S-DESK-050)
   wherever its place is drawn, and its path bar shows that one place, named
-  Network, not the folders the application keeps it in.  Mounted shares wear
-  the same globe.  Cards: none (old application's A/B shots).  Test: unit
+  Network, not the folders the application keeps it in.  It is the only
+  place that wears the globe: a mounted share is a disk (S-DESK-050).  Cards: none (old application's A/B shots).  Test: unit
   `rewrite/Tests/Workspace/t_VolumePictures.m`.
 
 ## 1.3 Connect to Server (2xx)

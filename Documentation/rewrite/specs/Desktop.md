@@ -172,24 +172,26 @@ Dock and the menu bar.
 - **S-DESK-017** Once a path is a desktop disk, every presentation of that
   path is a disk: the path bar, the window of its parent folder and the Info
   window show the disk's icon and kind, not a folder's (the pictures of a
-  disc and a share are S-DESK-050).  Volumes that the
+  disc is S-DESK-050).  Volumes that the
   workspace's own list does not report (FUSE mounts made by the network
   volume manager) are tracked by the desktop itself.  Cards: Q-B-0217.  Test:
   missing (Shell/t_NeedsWTP.m skips).
-- **S-DESK-050** Two volumes wear a picture of the old application's own
-  instead of the theme's disk: a network share (a mount of a network file
-  system or of a FUSE program that is not a disc program) wears the globe
-  `Network.icns`, and an optical disc wears `CD.icns`.  A disc is a volume
-  of a drive named sr, scd, cd or acd with a number, of the file system
-  iso9660, cd9660 or udf, or mounted by the FUSE program fuseiso.  Any other
-  volume, an image of a hard disk mounted through a loop device included,
-  wears the hard disk of the installed theme (S-DESK-016), also in the path
+- **S-DESK-050** A mounted volume wears the hard disk of the installed
+  theme (S-DESK-016) or, when it is an optical disc, `CD.icns`; never the
+  globe, which only the Network place wears (S-NET-110).  This holds for a
+  share as well: a mount of a network file system or of a FUSE program that
+  reaches a server is a disk where it is shown.  A disc is a volume of a
+  drive named sr, scd, cd or acd with a number, of the file system iso9660,
+  cd9660 or udf, or mounted by the FUSE program fuseiso.  Any other volume,
+  an image of a hard disk mounted through a loop device included, wears the
+  theme's hard disk, also in the path
   bar, the sidebar and the Info window.  The picture is the same wherever the volume is
   drawn: the desktop icon, the path bar, the sidebar's rows and the Info
   window; the three files ship as `.icns` in the application's Resources,
   which GNUstep reads itself, so nothing is converted.  Cards: none (old
   application's A/B shots).  Test: unit
-  `rewrite/Tests/Workspace/t_VolumePictures.m`.
+  `rewrite/Tests/Workspace/t_VolumePictures.m`, Shell/t_DesktopVolumes.m (an sshfs
+  share beside the System Disk).
 - **S-DESK-051** Close Window closes the window that has the keyboard: a panel
   in front (Preferences, About, History, View Options, Get Info) goes and the
   folder window behind it stays.  The modal Go to Folder dialog has no close

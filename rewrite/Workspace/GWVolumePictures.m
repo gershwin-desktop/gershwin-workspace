@@ -25,11 +25,10 @@ static BOOL IsOpticalDevice(NSString *device)
   return NO;
 }
 
-NSString *GWVolumePictureName(GWVolumeKind kind, NSString *fileSystemType, NSString *device)
+NSString *GWVolumePictureName(NSString *fileSystemType, NSString *device)
 {
-  if (kind == GWVolumeKindNetwork) {
-    return GWPictureNetwork;
-  }
+  /* A mounted volume is a disk or a disc, a share included, so its kind
+   * plays no part: only the Network place wears the globe (S-NET-110). */
   /* An image of a disc mounted through a FUSE program is a disc as well. */
   NSSet *discTypes = [NSSet setWithObjects:@"iso9660", @"cd9660", @"udf", @"fuse.fuseiso", nil];
   if ([discTypes containsObject:fileSystemType] || IsOpticalDevice(device)) {
@@ -91,7 +90,7 @@ BOOL GWPathIsNetworkPlace(NSString *path)
 
 NSImage *GWVolumePicture(GWVolume *volume)
 {
-  NSString *name = GWVolumePictureName([volume kind], [volume fileSystemType], [volume device]);
+  NSString *name = GWVolumePictureName([volume fileSystemType], [volume device]);
   /* Any other volume is a hard disk, also an image of one; the own pictures
    * are shared, so a caller who sets the size gets a copy. */
   return name != nil ? [GWOwnPicture(name) copy] : GWThemeHardDiskPicture();

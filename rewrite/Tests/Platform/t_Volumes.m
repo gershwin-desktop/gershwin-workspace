@@ -178,6 +178,45 @@ int main(void)
     PASS([Named(list, @"/run/media/ada/Win") kind] == GWVolumeKindDisk &&
              [Named(list, @"/run/media/ada/Win") removable],
          "a FUSE mount that names no program is a disk, under the per-user run media folder");
+    {
+      /* Only a FUSE program that reaches a server makes a share; any other
+       * FUSE mount (a document portal, a union of folders, a phone) is a
+       * disk when a device holds it, else nothing a user mounted, so it
+       * neither wears the globe nor appears on the desktop. */
+      NSArray *fuse = [[[[GWVolumeClassifier alloc] initWithSystem:GWSystemLinux
+                                                              user:@"ada"
+                                                  labelDirectories:@[]] autorelease]
+          volumesFromEntries:[GWMountEntry
+                                 entriesFromTable:@"portal /run/user/1000/doc fuse.portal rw 0 0\n"
+                                                   "gvfsd-fuse /run/user/1000/gvfs "
+                                                   "fuse.gvfsd-fuse rw 0 0\n"
+                                                   "lxcfs /var/lib/lxcfs fuse.lxcfs rw 0 0\n"
+                                                   "/dev/sde1 /media/ada/Stick fuse.exfat rw 0 0\n"
+                                                   "jmtpfs /media/ada/Phone fuse.jmtpfs rw 0 0\n"
+                                                   "gdrive: /home/ada/Cloud fuse.rclone rw 0 0\n"
+                                                   "bucket /mnt/s3 fuse.s3fs rw 0 0\n"
+                                                   "ftp /mnt/ftp fuse.curlftpfs rw 0 0\n"
+                                                   "//srv/x /mnt/smb cifs rw 0 0\n"
+                                                   "srv:/x /mnt/bsd nfs rw 0 0\n"]];
+      PASS([Named(fuse, @"/run/user/1000/doc") kind] == GWVolumeKindOther &&
+               ![Named(fuse, @"/run/user/1000/doc") userMounted] &&
+               [Named(fuse, @"/run/user/1000/gvfs") kind] == GWVolumeKindOther &&
+               ![Named(fuse, @"/run/user/1000/gvfs") userMounted] &&
+               ![Named(fuse, @"/var/lib/lxcfs") userMounted],
+           "a FUSE mount of the system that reaches no server is no share and not on the desktop");
+      PASS([Named(fuse, @"/media/ada/Stick") kind] == GWVolumeKindDisk &&
+               [Named(fuse, @"/media/ada/Stick") ejectable],
+           "a FUSE file system on a device is a disk");
+      PASS([Named(fuse, @"/media/ada/Phone") kind] == GWVolumeKindOther &&
+               [Named(fuse, @"/media/ada/Phone") userMounted],
+           "a FUSE mount in a volume folder is on the desktop, but no share");
+      PASS([Named(fuse, @"/home/ada/Cloud") kind] == GWVolumeKindNetwork &&
+               [Named(fuse, @"/mnt/s3") kind] == GWVolumeKindNetwork &&
+               [Named(fuse, @"/mnt/ftp") kind] == GWVolumeKindNetwork &&
+               [Named(fuse, @"/mnt/smb") kind] == GWVolumeKindNetwork &&
+               [Named(fuse, @"/mnt/bsd") kind] == GWVolumeKindNetwork,
+           "cloud storage, FTP, SMB and NFS are shares");
+    }
     PASS([Named(list, @"/media/ada/USB STICK") userMounted] &&
              [Named(list, @"/media/ada/Image") userMounted] &&
              [Named(list, @"/mnt/nfs") userMounted] && ![Named(list, @"/") userMounted],

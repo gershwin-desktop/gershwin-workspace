@@ -1477,7 +1477,13 @@ shape.
   and svnd are where images attach on the BSDs).  A disk image mounted by a
   FUSE program is a disc wherever it is mounted, also when it was mounted
   before the application started; network shares FUSE places under the volumes
-  folder are not images.  A disk image another part of the system mounted
+  folder are not images.  A share is a mount of a network file system
+  (nfs, cifs, smbfs, afpfs, davfs, 9p, ncpfs, ceph, afs, coda) or of a FUSE
+  program that reaches a server (sshfs, rclone, curlftpfs, s3fs, smbnetfs,
+  davfs2 and the like), on every system; any other FUSE mount (a document
+  portal, a union of folders, a phone, exFAT on a device) is a disk when a
+  device holds it and otherwise an other mount, which is on the desktop only
+  inside a volume folder.  A disk image another part of the system mounted
   outside these folders (a loop device under `/mnt`) is a system mount and
   not a user-mounted volume.  A mount two levels under another user's media
   folder (`/media/<other>/x`) is that user's (S-VIEW-372).  Cards: Q-B-0108, Q-A-0267, Q-A-0284.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.

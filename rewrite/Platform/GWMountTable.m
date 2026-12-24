@@ -229,9 +229,26 @@ static BOOL IsNetworkFileSystemType(NSString *type)
   static NSSet *networkTypes;
   if (networkTypes == nil) {
     networkTypes = [NSSet setWithObjects:@"nfs", @"nfs4", @"cifs", @"smbfs", @"smb3", @"afpfs",
-                                         @"davfs", @"9p", @"ncpfs", nil];
+                                         @"davfs", @"9p", @"ncpfs", @"ceph", @"afs", @"coda", nil];
   }
   return [networkTypes containsObject:type];
+}
+
+/* The FUSE programs that reach a server.  Every other FUSE program serves
+ * something local (a document portal, a union of folders, a phone, a file
+ * system the kernel lacks), so it is no share: such a mount had worn the
+ * globe and appeared on the desktop as if it were one. */
+static BOOL IsNetworkFUSEProgram(NSString *program)
+{
+  static NSSet *networkPrograms;
+  if (networkPrograms == nil) {
+    networkPrograms = [NSSet
+        setWithObjects:@"sshfs", @"rclone", @"curlftpfs", @"ftpfs", @"s3fs", @"gcsfuse", @"goofys",
+                       @"smbnetfs", @"httpfs", @"httpfs2", @"afpfs", @"afp_client", @"davfs2",
+                       @"wdfs", @"webdavfs", @"glusterfs", @"ceph-fuse", @"blobfuse", @"blobfuse2",
+                       @"onedriver", @"google-drive-ocamlfuse", @"dropbox-fuse", nil];
+  }
+  return program != nil && [networkPrograms containsObject:program];
 }
 
 GWMountEntry *GWMountEntryOwningPath(NSString *path, NSArray *entries)
@@ -749,9 +766,7 @@ static void readLabelDirectory(NSString *directory, NSMutableDictionary *labels)
     [volume setKind:GWVolumeKindImage];
     [volume setRemovable:YES];
   }
-  else if ([program length] > 0 || IsNetworkFileSystemType(type)) {
-    /* A FUSE mount that names no program (ntfs-3g shows as plain fuseblk)
-     * is a disk, not a share. */
+  else if (IsNetworkFUSEProgram(program) || IsNetworkFileSystemType(type)) {
     [volume setKind:GWVolumeKindNetwork];
   }
   else if ([self isImageDevice:[entry device]]) {

@@ -14,30 +14,30 @@ int main(void)
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
 
   START_SET("S-DESK-050 the picture of a volume")
-  PASS_EQUAL(GWVolumePictureName(GWVolumeKindNetwork, @"fuse.sshfs", @"user@host:/share"),
-             @"Network", "a share through FUSE wears the globe");
-  PASS_EQUAL(GWVolumePictureName(GWVolumeKindNetwork, @"nfs4", @"host:/export"), @"Network",
-             "so does a kernel mount of a share");
-  PASS_EQUAL(GWVolumePictureName(GWVolumeKindImage, @"fuse.fuseiso", @"fuseiso"), @"CD",
+  /* A mounted volume is a disk or a disc wherever its files are; only the
+   * Network place wears the globe (S-NET-110). */
+  PASS(GWVolumePictureName(@"fuse.sshfs", @"user@host:/share") == nil,
+       "a share through FUSE wears the hard disk");
+  PASS(GWVolumePictureName(@"nfs4", @"host:/export") == nil, "so does a kernel mount of a share");
+  PASS(GWVolumePictureName(@"fuse.rclone", @"gdrive:") == nil, "and cloud storage");
+  PASS_EQUAL(GWVolumePictureName(@"iso9660", @"host:/image.iso"), @"CD",
+             "a disc file system is a disc also on a server");
+  PASS_EQUAL(GWVolumePictureName(@"fuse.fuseiso", @"fuseiso"), @"CD",
              "a disc image mounted through FUSE wears the disc");
-  PASS_EQUAL(GWVolumePictureName(GWVolumeKindDisk, @"iso9660", @"/dev/sr0"), @"CD",
-             "a disc in a drive does");
-  PASS_EQUAL(GWVolumePictureName(GWVolumeKindImage, @"iso9660", @"/dev/loop3"), @"CD",
+  PASS_EQUAL(GWVolumePictureName(@"iso9660", @"/dev/sr0"), @"CD", "a disc in a drive does");
+  PASS_EQUAL(GWVolumePictureName(@"iso9660", @"/dev/loop3"), @"CD",
              "a loop mounted disc image does by its file system");
-  PASS_EQUAL(GWVolumePictureName(GWVolumeKindDisk, @"udf", @"/dev/sdb1"), @"CD", "a UDF disc does");
-  PASS_EQUAL(GWVolumePictureName(GWVolumeKindDisk, @"cd9660", @"/dev/cd0"), @"CD",
-             "a disc of a BSD drive does");
-  PASS_EQUAL(GWVolumePictureName(GWVolumeKindDisk, @"unknown", @"/dev/scd1"), @"CD",
+  PASS_EQUAL(GWVolumePictureName(@"udf", @"/dev/sdb1"), @"CD", "a UDF disc does");
+  PASS_EQUAL(GWVolumePictureName(@"cd9660", @"/dev/cd0"), @"CD", "a disc of a BSD drive does");
+  PASS_EQUAL(GWVolumePictureName(@"unknown", @"/dev/scd1"), @"CD",
              "a drive is a drive whatever it holds");
-  PASS(GWVolumePictureName(GWVolumeKindDisk, @"ext4", @"/dev/sdb1") == nil,
-       "a disk keeps the theme's picture");
-  PASS(GWVolumePictureName(GWVolumeKindImage, @"ext4", @"/dev/loop0") == nil,
-       "so does an image of a disk");
-  PASS(GWVolumePictureName(GWVolumeKindDisk, @"vfat", @"/dev/sdc1") == nil, "and a stick");
-  PASS(GWVolumePictureName(GWVolumeKindOther, @"tmpfs", @"tmpfs") == nil, "and anything else");
-  PASS(GWVolumePictureName(GWVolumeKindDisk, @"ext4", @"/dev/cdrom-backup") == nil,
+  PASS(GWVolumePictureName(@"ext4", @"/dev/sdb1") == nil, "a disk keeps the theme's picture");
+  PASS(GWVolumePictureName(@"ext4", @"/dev/loop0") == nil, "so does an image of a disk");
+  PASS(GWVolumePictureName(@"vfat", @"/dev/sdc1") == nil, "and a stick");
+  PASS(GWVolumePictureName(@"tmpfs", @"tmpfs") == nil, "and anything else");
+  PASS(GWVolumePictureName(@"ext4", @"/dev/cdrom-backup") == nil,
        "a device name that only starts like a drive is none");
-  PASS(GWVolumePictureName(GWVolumeKindDisk, nil, nil) == nil, "nothing known is the theme's");
+  PASS(GWVolumePictureName(nil, nil) == nil, "nothing known is the theme's");
   END_SET("S-DESK-050 the picture of a volume")
 
   START_SET("S-DESK-016 a plain volume wears the theme's hard disk")

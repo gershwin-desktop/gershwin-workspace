@@ -12,9 +12,9 @@ extern NSString *const GWPictureNetwork;
 extern NSString *const GWPictureEject;
 
 /* S-DESK-050: the own picture a volume wears instead of the theme's disk,
- * or nil for the theme's.  A shared network folder wears the globe; an
- * optical disc, read from its device or its file system, the disc. */
-NSString *GWVolumePictureName(GWVolumeKind kind, NSString *fileSystemType, NSString *device);
+ * or nil for the theme's: an optical disc, read from its device or its
+ * file system, wears the disc.  A share is a disk like any other. */
+NSString *GWVolumePictureName(NSString *fileSystemType, NSString *device);
 
 /* S-DOCK-040: the picture of the Dock's last tile.  A drag that carries
  * only mount points turns it into the eject symbol, whatever else is in
