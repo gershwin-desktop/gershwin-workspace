@@ -388,6 +388,16 @@ BOOL GWMountPointIsOfAnotherUser(NSString *mountPoint, NSString *user)
   return NO;
 }
 
+BOOL GWMountPointIsHidden(NSString *mountPoint)
+{
+  for (NSString *component in [mountPoint pathComponents]) {
+    if ([component length] > 1 && [component hasPrefix:@"."]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
 static BOOL isDigit(unichar c)
 {
   return c >= '0' && c <= '9';
@@ -572,11 +582,16 @@ NSUInteger GWLabelLengthLimit(NSString *type)
          (_removable || _kind == GWVolumeKindNetwork || (_kind == GWVolumeKindImage && _isFUSE));
 }
 
+- (BOOL)hidden
+{
+  return GWMountPointIsHidden(_mountPoint);
+}
+
 - (BOOL)listedInSidebar
 {
   /* A disc image is listed however it was mounted, also through FUSE,
    * which holds it on no device; a share through FUSE is not a disk. */
-  return [self userMounted] && !_ofAnotherUser &&
+  return [self userMounted] && !_ofAnotherUser && ![self hidden] &&
          ([_device hasPrefix:@"/dev/"] || _kind == GWVolumeKindImage);
 }
 

@@ -166,9 +166,13 @@ Dock and the menu bar.
   stripped by a heuristic for the name, and its type is read from the device
   tree, not from the mount point.  The root is drawn with the hard disk
   picture the installed theme provides (a grey drive seen from above), not
-  with a computer or monitor picture (T-039).  Cards: Q-B-0098, Q-B-0120,
+  with a computer or monitor picture (T-039).  A volume whose mount point
+  has a component that starts with a dot (`/media/.hidden`,
+  `/run/user/1000/.cache/x`) is one a program keeps for itself and is shown
+  neither on the desktop nor in the sidebar.  Cards: Q-B-0098, Q-B-0120,
   Q-B-0061, Q-B-0212.  Test: Shell/t_Desktop.m (root before files; skips until WTP
-  lists the desktop), old unit Tests/Desktop/t_GWVolumeIDMountTable.m.
+  lists the desktop), Shell/t_DesktopVolumes.m (a share under a dot folder),
+  unit `rewrite/Tests/Platform/t_Volumes.m`, old unit Tests/Desktop/t_GWVolumeIDMountTable.m.
 - **S-DESK-017** Once a path is a desktop disk, every presentation of that
   path is a disk: the path bar, the window of its parent folder and the Info
   window show the disk's icon and kind, not a folder's (the pictures of a

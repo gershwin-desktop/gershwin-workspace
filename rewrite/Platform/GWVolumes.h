@@ -62,6 +62,9 @@ BOOL GWIsPseudoFileSystem(NSString *type);
  * application lists a root-owned mount under the user's own folder). */
 BOOL GWMountPointIsOfAnotherUser(NSString *mountPoint, NSString *user);
 
+/* YES when a component of mountPoint starts with a dot. */
+BOOL GWMountPointIsHidden(NSString *mountPoint);
+
 /* S-PLAT-603: the entry whose mount point is the deepest directory prefix
  * of path, from one read of the table. */
 GWMountEntry *GWMountEntryOwningPath(NSString *path, NSArray *entries);
@@ -110,9 +113,13 @@ NSUInteger GWLabelLengthLimit(NSString *fileSystemType);
 @property (nonatomic, readonly) BOOL userMounted;
 /* Under another user's volume folder (S-PLAT-602). */
 @property (nonatomic, readonly) BOOL ofAnotherUser;
+/* A component of the mount point starts with a dot ("/media/.hidden",
+ * "/run/user/1000/.cache/x"): a mount a program keeps for itself, which
+ * neither the desktop nor the sidebar shows (S-DESK-016). */
+@property (nonatomic, readonly) BOOL hidden;
 /* A volume the sidebar lists (S-VIEW-372): user mounted, of this user,
- * and held on a device or a disc image (also one mounted through FUSE).
- * A share mounted through FUSE is only on the desktop. */
+ * not hidden, and held on a device or a disc image (also one mounted
+ * through FUSE).  A share mounted through FUSE is only on the desktop. */
 @property (nonatomic, readonly) BOOL listedInSidebar;
 @end
 

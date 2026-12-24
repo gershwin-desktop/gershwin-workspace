@@ -1034,7 +1034,7 @@ is persisted; everything else is shared.
   disks of this user, by name: a mount that is held on a device (`/dev/...`),
   lies in a volume folder (S-PLAT-602) and not in another user's folder
   (`/media/<other>/...`, `/run/media/<other>/...`; the folder is judged, not
-  the owner of the files).  A disc image this user mounted is listed too,
+  the owner of the files) and not under a dot folder (S-DESK-016).  A disc image this user mounted is listed too,
   also one mounted through FUSE, which has no device (a double-clicked
   `.iso`, S-PLAT-609), and it leaves the list when it is unmounted by any
   route.  This is a deliberate difference: the old application lists such

@@ -289,6 +289,27 @@ int main(void)
       PASS(![Named(volumes, @"/media/bob/HisDisc") listedInSidebar],
            "another user's disc image is not");
       PASS(![Named(volumes, @"/media/ada/Share") listedInSidebar], "a share through FUSE is not");
+      {
+        /* A mount a program keeps under a dot folder for itself is shown
+         * neither on the desktop nor in the sidebar (S-DESK-016). */
+        NSArray *dots = [rules
+            volumesFromEntries:[GWMountEntry
+                                   entriesFromTable:@"/dev/loop1 /media/.hidden ext4 rw 0 0\n"
+                                                     "/dev/sdf1 /media/ada/.x/In ext4 rw 0 0\n"
+                                                     "a@h:/ /run/user/1000/.cloud fuse.rclone "
+                                                     "rw 0 0\n"
+                                                     "/dev/sdg1 /media/ada/My.Disk ext4 rw 0 0\n"]];
+        PASS([Named(dots, @"/media/.hidden") hidden] &&
+                 ![Named(dots, @"/media/.hidden") listedInSidebar] &&
+                 [Named(dots, @"/media/ada/.x/In") hidden] &&
+                 ![Named(dots, @"/media/ada/.x/In") listedInSidebar] &&
+                 [Named(dots, @"/run/user/1000/.cloud") hidden],
+             "a volume with a dot folder in its mount point is hidden");
+        PASS(![Named(dots, @"/media/ada/My.Disk") hidden] &&
+                 [Named(dots, @"/media/ada/My.Disk") listedInSidebar] &&
+                 ![Named(volumes, @"/media/ada/Mine") hidden] && !GWMountPointIsHidden(@"/"),
+             "a dot inside a name hides nothing");
+      }
       PASS(GWMountPointIsOfAnotherUser(@"/media/bob/x/y", @"ada") &&
                !GWMountPointIsOfAnotherUser(@"/media/bob", @"ada") &&
                !GWMountPointIsOfAnotherUser(@"/media/ada/x", @"ada") &&

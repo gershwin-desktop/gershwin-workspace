@@ -194,6 +194,46 @@ int main(void)
     [fm removeItemAtPath: disk error: NULL];
   END_SET("S-DESK-050 a share wears the hard disk")
 
+  START_SET("S-DESK-016 a share under a dot folder is not shown")
+    NSString *shown = [home stringByAppendingPathComponent:
+                                [NSString stringWithFormat: @"wtp-dv-shown-%d", (int)getpid()]];
+    NSString *dot = [home stringByAppendingPathComponent:
+                              [NSString stringWithFormat: @".wtp-dv-%d", (int)getpid()]];
+    NSString *hidden = [dot stringByAppendingPathComponent: @"Share"];
+
+    if (client == nil || dn == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    if (!fuse)
+      {
+        SKIP("no sshfs, fusermount or sftp server here")
+      }
+    /* The hidden share first: once the other one is shown, the desktop has
+     * read the table with both in it. */
+    if (!Mount(ssh, back, hidden) || !Mount(ssh, back, shown))
+      {
+        Unmount(hidden);
+        ShSh([NSString stringWithFormat: @"rmdir '%@' '%@' '%@'", shown, hidden, dot], NULL);
+        SKIP("sshfs cannot mount here")
+      }
+    if (AwaitItem(client, dn, shown, 15.0) == nil)
+      {
+        Unmount(shown);
+        Unmount(hidden);
+        ShSh([NSString stringWithFormat: @"rmdir '%@' '%@' '%@'", shown, hidden, dot], NULL);
+        SKIP("the application shows no share outside the volume folders")
+      }
+    [NSThread sleepForTimeInterval: 1.0];
+    [client waitUntilIdle: 10.0];
+    PASS(ItemAt(client, dn, hidden) == nil,
+         "a share mounted under a dot folder is not on the desktop (%s)",
+         WTPStr([[ShItems(client, dn) valueForKey: WTPItemPath] description]))
+    Unmount(shown);
+    Unmount(hidden);
+    ShSh([NSString stringWithFormat: @"rmdir '%@' '%@' '%@'", shown, hidden, dot], NULL);
+  END_SET("S-DESK-016 a share under a dot folder is not shown")
+
   [fm removeItemAtPath: back error: NULL];
   [fm removeItemAtPath: ssh error: NULL];
   [pool release];

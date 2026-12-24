@@ -486,7 +486,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 }
 
 /* The root first, then the volumes a user mounts: removable disks,
- * images and network shares (S-DESK-016). */
+ * images and network shares, but none a program keeps under a dot folder
+ * for itself (S-DESK-016). */
 - (void)takeVolumes:(NSArray *)volumes
 {
   NSBundle *bundle = [NSBundle mainBundle];
@@ -497,7 +498,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
                                                                   value:@"System Disk"
                                                                   table:nil]]];
   for (GWVolume *volume in volumes) {
-    if (volume.userMounted) {
+    if (volume.userMounted && !volume.hidden) {
       [items addObject:[[GWDesktopVolumeItem alloc] initWithMountPoint:volume.mountPoint
                                                                   name:volume.name]];
     }

@@ -220,7 +220,9 @@ int main(void)
                                                    "fuseiso /media/ada/Disc fuse.fuseiso ro 0 0\n"
                                                    "a@h:/ /media/ada/Share fuse.sshfs rw 0 0\n"
                                                    "/dev/sdb1 /mnt/Sys ext4 rw 0 0\n"
-                                                   "/dev/loop4 /mnt/Loop ext4 rw 0 0\n"];
+                                                   "/dev/loop4 /mnt/Loop ext4 rw 0 0\n"
+                                                   "/dev/loop3 /media/.hidden ext4 rw 0 0\n"
+                                                   "/dev/sdc1 /media/ada/.cache/x ext4 rw 0 0\n"];
   NSArray *rows = GWSidebarVolumeRows([rules volumesFromEntries:table]);
   NSDictionary *mine =
       [NSDictionary dictionaryWithObjectsAndKeys:@"Mine", @"title", @"/media/ada/Mine", @"path",
@@ -234,7 +236,7 @@ int main(void)
   NSArray *wanted = [NSArray arrayWithObjects:alpha, disc, mine, nil];
   PASS([rows isEqual:wanted],
        "only the user's own disks and disc images are listed, by name, and "
-       "they can be ejected (%s)",
+       "they can be ejected; none under a dot folder (%s)",
        [[rows description] UTF8String]);
   END_SET("S-VIEW-312, S-VIEW-372 volume rows with an eject button")
 
