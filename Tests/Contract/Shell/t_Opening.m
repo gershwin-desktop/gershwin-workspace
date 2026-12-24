@@ -257,7 +257,7 @@ int main(void)
              "S-SHELL-109 Open on the script %s shows it in the text editor", [name UTF8String])
         PASS(![fm fileExistsAtPath: [marker stringByAppendingString: suffix]],
              "S-SHELL-109 and does not run %s", [name UTF8String])
-        ShSh(@"pkill -9 -u $(id -u) -x TextEdit; while pgrep -u $(id -u) -x TextEdit >/dev/null; do sleep 0.2; done", NULL);
+        ShStopProgram(@"TextEdit", 10.0);
         [NSThread sleepForTimeInterval: 2.0];
         ShWaitNoWindowNamed(search, 10.0);
         [client waitUntilIdle: 10.0];
@@ -321,7 +321,7 @@ int main(void)
       {
         ShX(@"key Escape"); /* it asks which program to use */
       }
-    ShSh(@"pkill -9 -u $(id -u) -x TextEdit; while pgrep -u $(id -u) -x TextEdit >/dev/null; do sleep 0.2; done", NULL);
+    ShStopProgram(@"TextEdit", 10.0);
     [NSThread sleepForTimeInterval: 2.0];
     [client waitUntilIdle: 10.0];
 

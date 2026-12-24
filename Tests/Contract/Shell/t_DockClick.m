@@ -27,19 +27,6 @@ static NSString *Trim(NSString *s)
               [NSCharacterSet whitespaceAndNewlineCharacterSet]];
 }
 
-/* The process of the session user called name, 0 when none runs. */
-static int PidOf(NSString *name)
-{
-  return [Trim(ShSh([NSString stringWithFormat:
-                                @"pgrep -u $(id -u) -x %@ | head -n 1", name], NULL))
-           intValue];
-}
-
-static void Stop(NSString *name)
-{
-  ShSh([NSString stringWithFormat: @"pkill -9 -u $(id -u) -x %@", name], NULL);
-}
-
 /* The windows of the process pid titled title that are on the screen: a
  * minimized window stays mapped under some window managers, so the state
  * the window manager gives it decides. */
@@ -85,7 +72,7 @@ static BOOL WaitShown(NSString *name, NSString *title, NSTimeInterval timeout)
 
   do
     {
-      if (ShowsWindow(PidOf(name), title))
+      if (ShowsWindow(ShPidOf(name), title))
         {
           return YES;
         }
@@ -107,7 +94,7 @@ static BOOL WaitActive(NSString *name, NSTimeInterval timeout)
 
   do
     {
-      int pid = PidOf(name);
+      int pid = ShPidOf(name);
 
       if (pid > 0 && ActivePid() == pid)
         {
@@ -268,8 +255,8 @@ int main(void)
       {
         SKIP("the Dock of this session keeps no TextEdit and Terminal tiles")
       }
-    Stop(@"TextEdit");
-    Stop(@"Terminal");
+    ShStopProgram(@"TextEdit", 10.0);
+    ShStopProgram(@"Terminal", 10.0);
     [client waitUntilIdle: 10.0];
 
     /* S-DOCK-031: one click starts a program that does not run. */
@@ -279,8 +266,7 @@ int main(void)
          "S-DOCK-031 so does one click on the tile of Terminal")
     PASS(WaitActive(@"Terminal", 10.0), "the program started last is the active one")
     [NSThread sleepForTimeInterval: 1.0];
-    PASS(PidOf(@"TextEdit") > 0 && [Trim(ShSh(@"pgrep -u $(id -u) -x TextEdit | wc -l", NULL))
-                                     intValue] == 1,
+    PASS([ShLivePids(@"TextEdit") count] == 1,
          "S-DOCK-014 the clicks started one copy of each program")
 
     /* S-DOCK-014: a click on the tile of a running program brings it
@@ -292,7 +278,7 @@ int main(void)
 
     /* A program that hid itself shows its windows again. */
     {
-      int pid = PidOf(@"TextEdit");
+      int pid = ShPidOf(@"TextEdit");
 
       PASS(HideItself(@"TextEdit") && WaitHidden(pid, @"UNTITLED", 10.0),
            "TextEdit hides itself")
@@ -303,7 +289,7 @@ int main(void)
 
     /* A program whose only window is minimized gets it back. */
     {
-      int pid = PidOf(@"TextEdit");
+      int pid = ShPidOf(@"TextEdit");
       NSArray *shown = ShownWindows(pid, @"UNTITLED");
 
       if ([shown count] > 0)
@@ -323,7 +309,7 @@ int main(void)
     /* S-DOCK-032: Hide, Unhide and Quit of the tile's menu reach the
      * program. */
     {
-      int pid = PidOf(@"TextEdit");
+      int pid = ShPidOf(@"TextEdit");
       NSDate *deadline;
 
       /* The old application's Hide does not always take away the windows of
@@ -343,15 +329,15 @@ int main(void)
       PASS(ChooseInTileMenu(client, @"TextEdit", @"Quit"),
            "S-DOCK-032 Quit is chosen in the tile's menu")
       deadline = [NSDate dateWithTimeIntervalSinceNow: 10.0];
-      while (PidOf(@"TextEdit") == pid && [deadline timeIntervalSinceNow] > 0)
+      while (ShPidOf(@"TextEdit") == pid && [deadline timeIntervalSinceNow] > 0)
         {
           [NSThread sleepForTimeInterval: 0.3];
         }
-      PASS(PidOf(@"TextEdit") != pid, "S-DOCK-032 TextEdit quits")
+      PASS(ShPidOf(@"TextEdit") != pid, "S-DOCK-032 TextEdit quits")
     }
 
-    Stop(@"TextEdit");
-    Stop(@"Terminal");
+    ShStopProgram(@"TextEdit", 10.0);
+    ShStopProgram(@"Terminal", 10.0);
     [client waitUntilIdle: 10.0];
   END_SET("Dock tiles answer a real click")
 

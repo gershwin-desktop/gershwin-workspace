@@ -80,10 +80,7 @@ static void ClickTile(WTPClient *c, NSString *prefix)
 
 static NSUInteger ProcessCount(NSString *name)
 {
-  NSString *out = ShSh([NSString stringWithFormat: @"pgrep -u $(id -u) -x %@ | wc -l", name], NULL);
-
-  return (NSUInteger)[[out stringByTrimmingCharactersInSet:
-                               [NSCharacterSet whitespaceAndNewlineCharacterSet]] integerValue];
+  return [ShLivePids(name) count];
 }
 
 static BOOL WaitTile(WTPClient *c, NSString *prefix, BOOL wantRunning, NSTimeInterval timeout)
@@ -402,10 +399,8 @@ int main(void)
       PASS(WaitTile(client, @"TextEdit", YES, 5.0) && ProcessCount(@"TextEdit") == 1,
            "Q-B-0237 the launched application is kept in the Dock as one running entry")
       {
-        NSString *xw = ShX([NSString stringWithFormat: @"search --onlyvisible --pid %@",
-                                     [ShSh(@"pgrep -u $(id -u) -x TextEdit | head -n 1", NULL)
-                                         stringByTrimmingCharactersInSet:
-                                             [NSCharacterSet whitespaceAndNewlineCharacterSet]]]);
+        NSString *xw = ShX([NSString stringWithFormat: @"search --onlyvisible --pid %d",
+                                     ShPidOf(@"TextEdit")]);
 
         if ([[xw stringByTrimmingCharactersInSet:
                      [NSCharacterSet whitespaceAndNewlineCharacterSet]] length] == 0)

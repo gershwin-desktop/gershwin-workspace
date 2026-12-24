@@ -337,19 +337,66 @@ static inline NSString *ShX(NSString *args)
   return ShSh([NSString stringWithFormat: @"DISPLAY=%@ xdotool %@", ShDisplay(), args], NULL);
 }
 
-/* Pid of the application under test: the owner of the Distributed Objects
- * name is not exposed, so look for the process of the session user that
- * has the Workspace binary name. */
+/* The pids of the processes of the session user called name that still
+ * run, lowest first.  pgrep also lists a killed process nobody has reaped
+ * yet, and in the CI containers an orphan goes to an init that reaps
+ * nothing: a program one test started and killed would then count as
+ * running for the rest of the suite. */
+static inline NSArray *ShLivePids(NSString *name)
+{
+  NSString *out = ShSh([NSString stringWithFormat:
+                                   @"ps -u $(id -u) -o pid= -o stat= -o comm= "
+                                   @"| awk '$2 !~ /^Z/ && $3 == \"%@\" { print $1 }' | sort -n",
+                                   name],
+                       NULL);
+  NSArray *lines = [out componentsSeparatedByString: @"\n"];
+  NSMutableArray *pids = [NSMutableArray array];
+  NSUInteger i;
+
+  for (i = 0; i < [lines count]; i++)
+    {
+      if ([[lines objectAtIndex: i] intValue] > 0)
+        {
+          [pids addObject: [lines objectAtIndex: i]];
+        }
+    }
+  return pids;
+}
+
+/* The lowest pid of a running process called name, 0 when none runs. */
+static inline int ShPidOf(NSString *name)
+{
+  NSArray *pids = ShLivePids(name);
+
+  return [pids count] > 0 ? [[pids objectAtIndex: 0] intValue] : 0;
+}
+
+/* Kills every process of the session user called name and waits up to
+ * timeout seconds until none runs; returns whether none does. */
+static inline BOOL ShStopProgram(NSString *name, NSTimeInterval timeout)
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
+
+  ShSh([NSString stringWithFormat: @"pkill -9 -u $(id -u) -x %@", name], NULL);
+  while ([ShLivePids(name) count] > 0)
+    {
+      if ([deadline timeIntervalSinceNow] <= 0)
+        {
+          return NO;
+        }
+      [NSThread sleepForTimeInterval: 0.2];
+    }
+  return YES;
+}
+
 /* The process of the application under test: run-contract.sh names its
  * executable, which differs between the old and the new application. */
 static inline NSString *ShAppPid(void)
 {
   NSString *name = [[[NSProcessInfo processInfo] environment] objectForKey: @"WTP_APP_NAME"];
-  NSString *p = ShSh([NSString stringWithFormat: @"pgrep -u $(id -u) -x %@ | head -n 1",
-                                                 [name length] > 0 ? name : @"Workspace"],
-                     NULL);
+  int pid = ShPidOf([name length] > 0 ? name : @"Workspace");
 
-  return [p stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  return pid > 0 ? [NSString stringWithFormat: @"%d", pid] : @"";
 }
 
 /* The mapped X windows of the application.  A modal dialog does not answer
