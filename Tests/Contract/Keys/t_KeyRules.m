@@ -82,6 +82,10 @@ int main(void)
     [NSThread sleepForTimeInterval: 1.3];
     Keys(w, @"f");
     PASS([SelOf(w) isEqual: @"fig.txt"], "S-CORE-070 Shift-Return does not start a rename");
+    /* The old application opens the file on Shift-Return.  The text editor
+     * it starts must not outlive the test: its window would take the clicks
+     * on the desktop of the tests that run after this one. */
+    ShStopProgram(@"TextEdit", 10.0);
 
     /* S-CORE-078: Tab in an edited name ends the edit and the next Tab
      * steps on from that item. */
