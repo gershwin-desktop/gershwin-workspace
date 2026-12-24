@@ -943,11 +943,13 @@ Options panel, 4xx history and default applications.
   through the Settings object, which posts the change notice of its group
   (S-CORE-104, 110).  A pane that shows a setting that can change elsewhere
   (the `defaults` tool, a menu, another pane, the Dock's own menu) updates
-  while open (S-CORE-105).  A change the user cannot make without a button
-  (a text with an Apply button) is written when the button is pressed, and
-  the button is disabled again.  Cards: Q-C-0237, Q-B-0208.  Test:
-  Misc/t_Settings.m (an external value survives the application's own
-  writes).
+  while open (S-CORE-105).  No control waits for a button: a text is written
+  once it is entered (Return, or the field losing the focus), and a list is
+  written as soon as an entry is added or removed.  Decided: the old app's
+  Set and "Activate changes" buttons are not built.  Cards: Q-C-0237,
+  Q-B-0208.  Test: Misc/t_Settings.m (an external value survives the
+  application's own writes); unit `rewrite/Tests/Workspace/t_PrefsImmediate.m`
+  (no Set or "Activate changes", texts and lists written at once).
 - **S-PREF-005** Nothing is written at quit that the user did not change.
   Note: the old app writes a block of settings (editor, terminal, thumbnails,
   history size, sort order, hidden paths) at quit, which overwrites values
@@ -973,9 +975,10 @@ and types are those in Core 3.3 unless stated.
   `rewrite/Tests/Core/t_SearchSpecPins.m` (key, notice; the file panel needs
   a window), `rewrite/Tests/Workspace/t_PreferencesWindow.m` (the layout).
 - **S-PREF-101** Terminal.  A checkbox "Use Terminal service" and two text
-  fields: the program and its arguments, plus a Set button.  While the service
-  is used the fields are not selectable and Set is disabled.  A program name
-  with a space is refused; the arguments may be empty but may not be only
+  fields: the program and its arguments, each written once it is entered
+  (S-PREF-004).  While the service is used the fields are not selectable.  A
+  program name with a space is refused with a message and the field shows the
+  stored value again; the arguments may be empty but may not be only
   spaces.  Keys: `terminal_services`, `defxterm`, `defaultxtermargs`.  A
   change applies to the next Open in Terminal.  Cards: none.  Test: unit
   `rewrite/Tests/Core/t_SearchSpecPins.m` and `t_PreferencesDescriptions.m`.
@@ -1014,7 +1017,8 @@ and types are those in Core 3.3 unless stated.
   "Activate changes" button that writes the names, one per line, into that
   folder's `.hidden` file and tells the windows (S-CORE-009).  A Load button
   picks another folder.  Folders lists the hidden paths (`hiddendirs`), with
-  Add and Remove and "Activate changes"; they apply at once when activated.  Dot files themselves are switched by the View menu and
+  Add and Remove; each applies at once (S-PREF-004), with no "Activate
+  changes" button.  Dot files themselves are switched by the View menu and
   Command-Shift-period (S-CORE-011), not here.  Cards: none.  Test: unit
   `rewrite/Tests/Core/t_SearchSpecPins.m` (the `hiddendirs` record only; the
   lists and `.hidden` file writing are in the window).

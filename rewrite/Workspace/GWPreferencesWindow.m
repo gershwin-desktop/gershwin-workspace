@@ -118,13 +118,9 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   /* The control of each setting shown, and the setting of each control. */
   NSMutableDictionary *_controlsByKey;
   NSMapTable *_settingsByControl;
-  /* Text settings wait for Set (S-PREF-004). */
-  NSButton *_apply;
-  NSMutableArray *_textFields;
-  /* The Hidden Files list as edited, written by Activate. */
+  /* The Hidden Files list, written as soon as it is edited. */
   NSMutableArray *_hiddenPaths;
   NSTableView *_hiddenTable;
-  NSButton *_activate;
   /* Desktop, Background tab: the color, the picture switch, its file name and placement. */
   NSColorWell *_colorWell;
   NSButton *_useImage;
@@ -172,7 +168,6 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   [window setFrameAutosaveName:@"preferencesWin"];
   _controlsByKey = [NSMutableDictionary dictionary];
   _settingsByControl = [NSMapTable strongToStrongObjectsMapTable];
-  _textFields = [NSMutableArray array];
   _panes = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 200, 24)];
   [_panes setFont:PaneFont()];
   [_panes setTarget:self];
@@ -227,10 +222,7 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   [_pane removeFromSuperview];
   [_controlsByKey removeAllObjects];
   [_settingsByControl removeAllObjects];
-  [_textFields removeAllObjects];
-  _apply = nil;
   _hiddenTable = nil;
-  _activate = nil;
   _colorWell = nil;
   _useImage = nil;
   _imageName = nil;
@@ -247,13 +239,6 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
     }
     group = setting.group;
     y = [self addControlFor:setting at:y] + LineGap;
-  }
-  if ([_textFields count] > 0) {
-    _apply = [self buttonTitled:@"Set" action:@selector(applyTexts:)];
-    [_apply setFrameOrigin:NSMakePoint(PaneWidth - Margin - NSWidth([_apply frame]), y)];
-    [_apply setAutoresizingMask:NSViewMinXMargin];
-    [_apply setEnabled:NO];
-    y = NSMaxY([_apply frame]) + LineGap;
   }
   [self refreshValues];
   /* The pane is as wide as its widest control needs, never under 396, and
@@ -410,10 +395,12 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
       NSTextField *field =
           [[NSTextField alloc] initWithFrame:NSMakeRect(x + 90, y, width - 90, 22)];
       [field setFont:PaneFont()];
+      /* Written on Return and when the field loses the focus (S-PREF-004). */
+      [field setTarget:self];
+      [field setAction:@selector(textChanged:)];
       [field setDelegate:self];
       [_pane addSubview:field];
       [self remember:field for:setting];
-      [_textFields addObject:field];
       return NSMaxY([field frame]);
     }
     case GWSettingApplication: {
@@ -470,15 +457,13 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   [scroll setDocumentView:_hiddenTable];
   [_pane addSubview:scroll];
   _hiddenPaths = [[GWPreferencesDescriptions valueOf:setting in:[self defaults]] mutableCopy];
+  /* The table counted its rows when it got its data source, before the list. */
+  [_hiddenTable reloadData];
   CGFloat below = NSMaxY([scroll frame]) + 6;
   NSButton *add = [self buttonTitled:@"Add" action:@selector(addHiddenPath:)];
   [add setFrameOrigin:NSMakePoint(x, below)];
   NSButton *remove = [self buttonTitled:@"Remove" action:@selector(removeHiddenPath:)];
   [remove setFrameOrigin:NSMakePoint(NSMaxX([add frame]) + 6, below)];
-  _activate = [self buttonTitled:@"Activate changes" action:@selector(activateHiddenPaths:)];
-  [_activate setFrameOrigin:NSMakePoint(x + width - NSWidth([_activate frame]), below)];
-  [_activate setEnabled:NO];
-  [_settingsByControl setObject:setting forKey:_activate];
   return NSMaxY([add frame]);
 }
 
@@ -659,9 +644,6 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   if (_colorWell != nil) {
     [self refreshBackground];
   }
-  if (_apply != nil) {
-    [_apply setEnabled:[self textsDiffer] && [self dependencyHolds:@"!terminal_services"]];
-  }
   _updating = NO;
 }
 
@@ -708,35 +690,37 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   [self controlChanged:field];
 }
 
-#pragma mark - Text with Set
+#pragma mark - Text
 
-- (BOOL)textsDiffer
+/* A text is written once it is entered, by Return or by leaving the field;
+ * a refused one shows the stored value again (S-PREF-004, S-PREF-101). */
+- (void)textChanged:(NSTextField *)field
 {
-  for (NSTextField *field in _textFields) {
-    GWSettingDescription *setting = [_settingsByControl objectForKey:field];
-    if (![[field stringValue] isEqual:[GWPreferencesDescriptions valueOf:setting
-                                                                      in:[self defaults]]]) {
-      return YES;
-    }
+  if (_updating) {
+    return;
   }
-  return NO;
+  GWSettingDescription *setting = [_settingsByControl objectForKey:field];
+  if (setting == nil) {
+    return;
+  }
+  NSString *text = [field stringValue];
+  if ([text isEqual:[GWPreferencesDescriptions valueOf:setting in:[self defaults]]]) {
+    return;
+  }
+  _updating = YES;
+  BOOL taken = [GWPreferencesDescriptions setValue:text of:setting in:[self defaults]];
+  _updating = NO;
+  if (!taken) {
+    [field setStringValue:[GWPreferencesDescriptions valueOf:setting in:[self defaults]] ?: @""];
+    NSRunAlertPanel(@"Workspace Preferences", @"%@ is not valid.", @"OK", nil, nil, text);
+  }
 }
 
-- (void)controlTextDidChange:(NSNotification *)note
+- (void)controlTextDidEndEditing:(NSNotification *)note
 {
-  [_apply setEnabled:[self textsDiffer]];
-}
-
-- (void)applyTexts:(id)sender
-{
-  for (NSTextField *field in _textFields) {
-    GWSettingDescription *setting = [_settingsByControl objectForKey:field];
-    if (![GWPreferencesDescriptions setValue:[field stringValue] of:setting in:[self defaults]]) {
-      NSRunAlertPanel(@"Workspace Preferences", @"%@ is not valid.", @"OK", nil, nil,
-                      setting.label);
-    }
+  if ([[note object] isKindOfClass:[NSTextField class]]) {
+    [self textChanged:[note object]];
   }
-  [self refreshValues];
 }
 
 #pragma mark - Application
@@ -791,8 +775,7 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   if (![_hiddenPaths containsObject:[panel filename]]) {
     [_hiddenPaths addObject:[panel filename]];
   }
-  [_hiddenTable reloadData];
-  [_activate setEnabled:YES];
+  [self hiddenPathsEdited];
 }
 
 - (void)removeHiddenPath:(id)sender
@@ -802,15 +785,15 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
     return;
   }
   [_hiddenPaths removeObjectAtIndex:(NSUInteger)row];
-  [_hiddenTable reloadData];
-  [_activate setEnabled:YES];
+  [self hiddenPathsEdited];
 }
 
-- (void)activateHiddenPaths:(id)sender
+/* Through the Settings object, which tells the windows at once
+ * (S-PREF-106). */
+- (void)hiddenPathsEdited
 {
-  /* Through the Settings object, which tells the windows (S-PREF-106). */
+  [_hiddenTable reloadData];
   [[GWSettings sharedSettings] setHiddenPaths:_hiddenPaths];
-  [_activate setEnabled:NO];
 }
 
 @end
