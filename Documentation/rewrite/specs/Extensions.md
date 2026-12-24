@@ -255,7 +255,7 @@ part of git is built in.
 
 Purpose.  Files go to a cloud storage, and a storage opens as a folder.
 The work is done by rclone's remote control daemon, which the Cloud tab of
-the Sharing preferences sets up; the extension is its client.
+the system's Sharing preferences sets up; the extension is its client.
 
 - **S-EXT-201** Cloud Storage is on while the settings file
   `~/.config/rclone/gershwin-rc.plist` exists with the daemon's address
@@ -315,7 +315,8 @@ the Sharing preferences sets up; the extension is its client.
 - **S-EXT-208** An error of the daemon is shown in the application's alert
   with the daemon's own message.  Cards: none.  Test: unit
   `rewrite/Tests/Extensions/t_CloudExtension.m` (Remove Storage only).
-- **S-EXT-209** Cloud Storage is turned on and off in the Sharing pane of
-  the preferences (S-PREF-111), which writes and removes the settings file
-  of S-EXT-201.  Cards: none.  Test: white-box
-  `rewrite/Tests/Core/t_PreferencesDescriptions.m` (the pane exists).
+- **S-EXT-209** Cloud Storage is turned on and off in the system's Sharing
+  preferences, which write the settings file of S-EXT-201 (and start the
+  daemon) and on turning off stop the daemon and remove the file.  Workspace's
+  own preferences have no Sharing pane (S-PREF-111).  Cards: none.  Test:
+  white-box `rewrite/Tests/Core/t_PreferencesDescriptions.m` (no such pane).

@@ -925,11 +925,11 @@ Options panel, 4xx history and default applications.
   `rewrite/Tests/Workspace/t_WindowPlace.m` (clear of the Dock).
 - **S-PREF-002** The window chooses its pane by a pop-up at its top, in this
   order: Editor, Terminal, Browser, Sorting Order, Icons, Spring-loading,
-  Hidden Files, Desktop, File Operations, History, Sharing.  The pop-up and the
+  Hidden Files, Desktop, File Operations, History.  The pop-up and the
   shown pane stay in step whether the user picks one or another part of the
   application asks for a pane (the Dock menu's "Dock Preferences..." shows
   the Desktop pane on its Dock tab).  The last pane shown is not remembered;
-  the window opens on the first.  Decided: a tab row is not used (eleven panes
+  the window opens on the first.  Decided: a tab row is not used (ten panes
   do not fit).  Cards: Q-C-0238.  Test: unit
   `rewrite/Tests/Core/t_PreferencesDescriptions.m` (pane order; the pop-up
   needs a window).
@@ -1068,13 +1068,10 @@ and types are those in Core 3.3 unless stated.
   and status bar (View menu, global to all windows), hidden-file display (View
   menu).  Cards: Q-B-0095.  Test: unit
   `rewrite/Tests/Core/t_SearchSpecPins.m`.
-- **S-PREF-111** Sharing.  One switch, "Use Cloud Storage", with a note that
-  the Cloud menu then appears in folder windows (S-EXT-209).  It is on when
-  `~/.config/rclone/gershwin-rc.plist` exists.  Turning it on writes that
-  file, readable by the user only and never over an existing one, with the
-  daemon's address `http://127.0.0.1:5572/`, the user's login name and a new
-  random password of 24 hexadecimal digits; turning it off removes the file.
-  Cards: none.  Test: white-box
+- **S-PREF-111** There is no Sharing pane.  Cloud Storage is turned on and
+  off in the system's Sharing preferences, which write and remove the
+  settings file of S-EXT-201; Workspace follows that file as it changes,
+  without a restart (S-EXT-209).  Cards: none.  Test: white-box
   `rewrite/Tests/Core/t_PreferencesDescriptions.m` (the pane list).
 
 ### 3.3 Generation from setting descriptions
