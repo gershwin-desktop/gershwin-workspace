@@ -903,8 +903,9 @@ not a separate process.
 
 - **S-DOCK-031** A click on an application tile launches or activates the
   application: a stopped one starts (bouncing), a running one comes to the
-  front and unhides.  The default `singleclicklaunch` (bool) chooses whether
-  one click is enough or two are needed.  A press that moves is a drag
+  front and unhides.  One click is always enough; there is no setting for
+  it (the old `singleclicklaunch` default is not read), while items in
+  windows and on the desktop always open on a double click.  A press that moves is a drag
   (S-DOCK-036), never a click.  Cards: Q-B-0237.  Test: Shell/t_Dock.m (one
   click on a dead pinned tile launches it).  Open question 1.
   The square of a held tile is shaded until the button is released or the
@@ -1390,9 +1391,9 @@ stated):
 - Pointer, strut and window-type behaviour follows EWMH exactly as the old
   app's tests pin it (S-DOCK-001, S-DOCK-004).
 
-- A Dock tile launches with one click, as Finder's Dock does and the
-  contract test expects; `singleclicklaunch` absent reads as true and the key
-  stays as the opt-out for two clicks (S-DOCK-031).
+- A Dock tile launches with one click, as the classic Dock does and the
+  contract test expects; there is no opt-out for two clicks and the old
+  `singleclicklaunch` key is not read (S-DOCK-031).
 - The desktop grid keeps the measured margins: 26 points at the left side,
   12 at the top, 8 at the bottom, unless the IconLayout metrics define them;
   at the right side the half column of S-DESK-020 is the margin (T-039).

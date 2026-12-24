@@ -141,9 +141,9 @@ static double Snapped(double value, GWSettingDescription *s)
   d = Describe(@"Hidden Files", @"hiddendirs", GWSettingPathList, @[], @"Hidden folders");
   [t addObject:d];
 
-  /* S-PREF-107: the Desktop and Dock settings this pane offers. */
-  [t addObject:Describe(@"Desktop", @"singleclicklaunch", GWSettingBool, @NO,
-                        @"Single Click Launch")];
+  /* S-PREF-107: the Dock settings this pane offers.  No switch for single
+   * click launch: an item in a window or on the desktop opens on a double
+   * click, a Dock tile always on one click. */
 
   /* S-PREF-203: the Dock menu and the Desktop pane share these records.  The
    * choices are numbered as the stored codes. */

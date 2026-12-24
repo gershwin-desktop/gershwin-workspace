@@ -4,8 +4,8 @@
  */
 
 /* The part of the Desktop pane (S-PREF-107) that exists as described
- * settings: Single Click Launch, and the "Dock" group's Position and
- * Magnification, which are the same records the Dock's separator menu
+ * settings: the "Dock" group's Position and Magnification (there is no
+ * Single Click Launch switch), which are the same records the Dock's separator menu
  * writes.  The Background tab, Omnipresent, Show Dock, Style and the size
  * setting have no record yet. */
 
@@ -21,13 +21,12 @@ int main(void)
     NSArray *keys = [desktop valueForKey:@"key"];
     PASS([[GWPreferencesDescriptions paneNames] containsObject:@"Desktop"],
          "Desktop is a pane of the preferences window");
-    PASS([keys containsObject:@"singleclicklaunch"] && [keys containsObject:@"dockposition"] &&
-             [keys containsObject:@"dockmagnification"],
-         "the pane describes Single Click Launch, the Dock position and magnification");
-    GWSettingDescription *launch =
-        [GWPreferencesDescriptions descriptionForKey:@"singleclicklaunch"];
-    PASS(launch.type == GWSettingBool && [launch.defaultValue isEqual:@NO] && launch.group == nil,
-         "Single Click Launch is a switch, off by default, outside the Dock group");
+    PASS([keys containsObject:@"dockposition"] && [keys containsObject:@"dockmagnification"],
+         "the pane describes the Dock position and magnification");
+    /* Items open on a double click, Dock tiles on one: nothing to choose. */
+    PASS(![keys containsObject:@"singleclicklaunch"] &&
+             [GWPreferencesDescriptions descriptionForKey:@"singleclicklaunch"] == nil,
+         "there is no Single Click Launch switch");
     GWSettingDescription *position = [GWPreferencesDescriptions descriptionForKey:@"dockposition"];
     GWSettingDescription *magnify =
         [GWPreferencesDescriptions descriptionForKey:@"dockmagnification"];

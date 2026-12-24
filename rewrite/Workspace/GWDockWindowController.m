@@ -69,7 +69,6 @@ static NSString *const PositionKey = @"dockposition";
 static NSString *const HiddenKey = @"hidedock";
 static NSString *const MagnifyKey = @"dockmagnification";
 static NSString *const LargeSizeKey = @"docklargesize";
-static NSString *const SingleClickKey = @"singleclicklaunch";
 static NSString *const StyleKey = @"dockstyle";
 static NSString *const ApplicationsKey = @"applications";
 static NSString *const FoldersKey = @"folders";
@@ -652,12 +651,6 @@ static BOOL IsPlainFolder(NSString *path)
 - (void)screenChanged:(NSNotification *)note
 {
   [self layOut];
-}
-
-- (BOOL)singleClickLaunches
-{
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  return [defaults objectForKey:SingleClickKey] == nil || [defaults boolForKey:SingleClickKey];
 }
 
 - (NSInteger)style
@@ -2305,12 +2298,10 @@ static BOOL IsPlainFolder(NSString *path)
      * it again (S-DOCK-047). */
     return;
   }
-  /* A folder answers the first click; waiting for a double click would
-   * make the stack late, and its second click is ignored (S-DOCK-045). */
-  NSInteger wanted = tile.kind == GWDockTileFolder || tile.kind == GWDockTileMiniature
-                         ? 1
-                         : ([self singleClickLaunches] ? 1 : 2);
-  if ([self indexOfTileAt:point] == [_tiles indexOfObjectIdenticalTo:tile] && clicks == wanted) {
+  /* Every tile answers the first click, whatever the defaults say; waiting
+   * for a double click would make it late, and its second click is ignored
+   * (S-DOCK-045). */
+  if ([self indexOfTileAt:point] == [_tiles indexOfObjectIdenticalTo:tile] && clicks == 1) {
     [self activateTile:tile];
   }
 }

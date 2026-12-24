@@ -1002,7 +1002,7 @@ Per-folder viewer state and window geometry (`viewersinfo`, `geometry`,
 `viewtype`, `lastselection`, `sidebarwidth`, `iconspos`, `iconsarr`, the
 ColumnView* keys, the per-viewer preference dictionaries); Dock and desktop
 (`dockposition`, `dockstyle`, `dockmagnification`, `dockmagnifiedsize`,
-`docklargesize`, `hidedock`, `singleclicklaunch`, `applications`, `folders`,
+`docklargesize`, `hidedock`, `applications`, `folders`,
 `folderstacks`, `desktopinfo`, `xbundle`, `GWDockLiveMiniatures`,
 `GWDockLiveMiniatureLimit`); panels (`GWLookInsideFrameSize`,
 `GWViewOptionsPanelPlacement`, `GWProgressPanelTopLeft`, `InfoWindowOpenSections`);

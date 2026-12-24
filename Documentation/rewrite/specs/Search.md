@@ -1038,15 +1038,16 @@ and types are those in Core 3.3 unless stated.
 - **S-PREF-107** Desktop.  Two tabs.  Background: a color well, "Use image"
   with a Choose button and a drop target for a picture file, and the placement
   center, fit, tile, scale.  General: "Omnipresent" (the desktop window shows
-  on all workspaces), "Single Click Launch" (`singleclicklaunch`) and a group
-  "Dock" with Show Dock, Position (Left, Right, Bottom), Style (Classic,
+  on all workspaces) and a group "Dock" with Show Dock, Position (Left, Right, Bottom), Style (Classic,
   Modern) and the size and magnification settings.  The settings are owned by
   the Desktop and Dock spec (S-DESK-..., Dock section); this pane is a client
   and writes through the same settings path as the Dock's separator menu, so
   the menu, the pane and the Dock cannot disagree; it updates while open when
-  the Dock settings change elsewhere.  Cards: Q-C-0237, Q-B-0179, Q-B-0204,
-  Q-B-0208.  Test: unit `rewrite/Tests/Core/t_PrefsDesktopPane.m` (Single Click
-  Launch and the Dock group: Show Dock as the opposite of `hidedock`, Position,
+  the Dock settings change elsewhere.  Decided: the old "Single Click
+  Launch" switch is not built: an item in a window or on the desktop never
+  opens on a single click, and a Dock tile always does (S-DOCK-031).  Cards: Q-C-0237, Q-B-0179, Q-B-0204,
+  Q-B-0208.  Test: unit `rewrite/Tests/Core/t_PrefsDesktopPane.m` (no Single
+  Click Launch, and the Dock group: Show Dock as the opposite of `hidedock`, Position,
   Style (`dockstyle`, Classic, Modern, 3D), the size (`docklargesize`, 16 to 128)
   and Magnification; the live update is `Tests/Workspace/t_PrefsLive.m`).
   The Background tab is a "Background" group above them with a color well,

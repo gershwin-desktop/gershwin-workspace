@@ -83,9 +83,9 @@ int main(void)
 
     START_SET("S-DESK-046 the notice follows a real change")
     GWSettingDescription *click =
-        [GWPreferencesDescriptions descriptionForKey:@"singleclicklaunch"];
+        [GWPreferencesDescriptions descriptionForKey:@"FSNWrapsIconLabels"];
     /* Another domain may already hold a value: start from the opposite. */
-    BOOL changed = ![defaults boolForKey:@"singleclicklaunch"];
+    BOOL changed = ![defaults boolForKey:@"FSNWrapsIconLabels"];
     __block NSInteger notices = 0;
     __block id seen = nil;
     id token = [[NSNotificationCenter defaultCenter]
@@ -94,7 +94,7 @@ int main(void)
                      queue:nil
                 usingBlock:^(NSNotification *note) {
                   notices++;
-                  seen = [defaults objectForKey:@"singleclicklaunch"];
+                  seen = [defaults objectForKey:@"FSNWrapsIconLabels"];
                 }];
     [GWPreferencesDescriptions setValue:@(changed) of:click in:defaults];
     PASS(notices == 1 && [seen boolValue] == changed,
