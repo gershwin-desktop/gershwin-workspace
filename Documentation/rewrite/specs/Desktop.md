@@ -930,7 +930,10 @@ not a separate process.
   front and unhides.  One click is always enough; there is no setting for
   it (the old `singleclicklaunch` default is not read), while items in
   windows and on the desktop always open on a double click.  The second
-  click of a double click does nothing.  A release within the drag
+  click of a double click does nothing; a click the toolkit counts as the
+  second of a pair whose first click opened nothing on that tile (its press
+  went to another window or the window manager kept it) is the one click
+  and answers.  A release within the drag
   distance of the press is a click on the pressed tile even when the
   growing tiles moved another one under the pointer.  A press that moves is
   a drag (S-DOCK-036), never a click.  Cards: Q-B-0237.  Test: unit
@@ -1070,7 +1073,7 @@ not a separate process.
 
 - **S-DOCK-045** A click on a folder tile shows its stack, a click on the
   tile of the stack that is open closes it, and the second click of a double
-  click is ignored (waiting for the double click would make the stack late).
+  click on the tile the first one opened is ignored (waiting for the double click would make the stack late).
   The view is one of Automatic (0), Fan (1), Grid (2), List (3), stored per
   folder as `view` in `folderstacks`; Automatic is a fan for up to 12 items on
   a Dock at the bottom and a grid otherwise; a fan needs a Dock at the

@@ -100,6 +100,19 @@ static BOOL IsApplicationPath(NSString *path)
          [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] && folder;
 }
 
+/* How far apart the clicks of a double click may be.  GNUstep's NSEvent
+ * answers 0; its X back end counts clicks with GSDoubleClickTime, in
+ * milliseconds, 300 when unset or below 200. */
+static NSTimeInterval DoubleClickInterval(void)
+{
+  NSTimeInterval interval = [NSEvent doubleClickInterval];
+  if (interval > 0) {
+    return interval;
+  }
+  NSInteger time = [[NSUserDefaults standardUserDefaults] integerForKey:@"GSDoubleClickTime"];
+  return (time < 200 ? 300 : time) / 1000.0;
+}
+
 /* What the Dock keeps and launches: an application or a program file (S-DOCK-068). */
 static BOOL IsLaunchable(NSString *path)
 {
@@ -430,6 +443,10 @@ static BOOL IsPlainFolder(NSString *path)
   NSWindow *_sprungWindow;
   /* The press began on the tile of the open stack. */
   BOOL _pressOnStack;
+  /* The tile the last click opened, and when, so the second click of a
+   * double click is told from a click whose first press never arrived. */
+  GWDockTile *_lastClicked;
+  NSTimeInterval _lastClickTime;
   /* Minimized windows shown live (S-DOCK-060, S-DOCK-061). */
   GWLiveMiniatures *_miniatures;
   /* S-PLAT-504, S-PLAT-505: the start-up scans and which one is current. */
@@ -2413,8 +2430,12 @@ static BOOL IsPlainFolder(NSString *path)
   /* Every tile answers the first click, whatever a setting of an older
    * version says; the second click of a double click is ignored, so it
    * neither launches twice nor puts a stack away again (S-DOCK-031,
-   * S-DOCK-045). */
-  if (clicks != 1) {
+   * S-DOCK-045).  A click counted as the second of a pair whose first one
+   * opened nothing here (its press went to another window or to the
+   * window manager) is the user's one click and answers. */
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  if (clicks != 1 && tile == _lastClicked &&
+      now - _lastClickTime <= DoubleClickInterval() * clicks) {
     return;
   }
   /* The tiles grow and move while the pointer comes to rest, so the tile
@@ -2423,6 +2444,8 @@ static BOOL IsPlainFolder(NSString *path)
    * on the pressed tile (S-DOCK-031). */
   BOOL still = hypot(point.x - _pressPoint.x, point.y - _pressPoint.y) <= DragThreshold;
   if (still || [self indexOfTileAt:point] == [_tiles indexOfObjectIdenticalTo:tile]) {
+    _lastClicked = tile;
+    _lastClickTime = now;
     [self activateTile:tile];
   }
 }

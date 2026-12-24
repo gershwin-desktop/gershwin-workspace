@@ -923,6 +923,31 @@ int main(void)
   [NSObject cancelPreviousPerformRequestsWithTarget:dock];
   END_SET("S-DOCK-031 one click opens a tile whatever the stored settings say")
 
+  START_SET("S-DOCK-031 S-DOCK-045 a click counts once, whatever count it arrives with")
+  /* The first press of a pair went elsewhere (another window, the window
+   * manager): the second arrives counted as a double click and is the only
+   * click the Dock sees. */
+  dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
+  GWDockTile *lone = TileNamed(dock, @"Alpha");
+  NSPoint loneAt = CentreOf(dock, lone);
+  [dock pressAt:loneAt];
+  [dock releaseAt:loneAt clicks:2];
+  PASS(lone.launchState == GWLaunchStateLaunching,
+       "a click counted as the second of a pair launches when no first one opened the tile");
+  [NSObject cancelPreviousPerformRequestsWithTarget:dock];
+  /* The second click of a real double click is still ignored. */
+  dock = MakeDock(@{@"dockposition" : @1, @"folders" : @[ docs ]});
+  GWDockTile *pairTile = TileNamed(dock, @"Docs");
+  NSPoint pairAt = CentreOf(dock, pairTile);
+  [dock pressAt:pairAt];
+  [dock releaseAt:pairAt clicks:1];
+  [dock pressAt:pairAt];
+  [dock releaseAt:pairAt clicks:2];
+  PASS([dock valueForKey:@"_stack"] != nil,
+       "the second click of a double click does not put away the stack the first opened");
+  [(GWDockStack *)[dock valueForKey:@"_stack"] close];
+  END_SET("S-DOCK-031 S-DOCK-045 a click counts once, whatever count it arrives with")
+
   START_SET("S-DOCK-032 Q-B-0160 the menu of an application tile")
   dock = MakeDock(
       @{@"applications" : @{ @"0" : Entry(@"Alpha", alpha), @"1" : Entry(@"Beta", beta) }});
