@@ -977,3 +977,11 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   group digits with the separator of the current locale.  Test: unit
   `rewrite/Tests/Workspace/t_GermanStrings.m`; contract
   `Tests/Contract/German/t_GermanAlerts.m`.
+- **S-SHELL-407** The Preferences window is localized.  A label is
+  looked up whole (S-PREF-201): first in the pane's own Preferences
+  table, then in the application's strings, then in GWCore's, which names
+  the panes, settings, choices, notes and groups (a group's caption with
+  its colon is one key).  Panes and settings stay stored by their English
+  names.  Test: unit `rewrite/Tests/Workspace/t_GermanStrings.m`,
+  `rewrite/Tests/Workspace/t_PreferencesWindow.m`; contract
+  `Tests/Contract/German/t_GermanAlerts.m`.

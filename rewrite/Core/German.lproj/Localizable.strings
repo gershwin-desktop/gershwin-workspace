@@ -1,6 +1,6 @@
 ﻿/***
 German.lproj/Localizable.strings
-updated by make_strings 2026-12-25 21:02:53 +0000
+updated by make_strings 2026-12-25 21:05:52 +0000
 add comments above this one
 ***/
 
@@ -30,6 +30,16 @@ add comments above this one
 /* File: GWItemInfo.m:292 */
 /* Comment: size of an empty file */
 "Zero bytes" = "Null Byte";
+
+/* File: GWItemInfo.m:718 */
+/* Comment: caption in the Info window */
+/* File: GWItemInfo.m:722 */
+/* Comment: caption in the Info window */
+/* File: GWItemInfo.m:755 */
+/* Comment: caption in the Info window */
+/* File: GWPreferencesDescriptions.m:228 */
+/* Comment: setting */
+"Size:" = "Größe:";
 
 
 /*** Strings from GWAdministrator.m ***/
@@ -258,13 +268,6 @@ add comments above this one
 /* File: GWItemInfo.m:129 */
 /* Comment: access */
 "Read only" = "Nur Lesen";
-/* File: GWItemInfo.m:718 */
-/* Comment: caption in the Info window */
-/* File: GWItemInfo.m:722 */
-/* Comment: caption in the Info window */
-/* File: GWItemInfo.m:755 */
-/* Comment: caption in the Info window */
-"Size:" = "Größe:";
 /* File: GWItemInfo.m:715 */
 /* Comment: caption in the Info window */
 "Used:" = "Belegt:";
@@ -390,6 +393,174 @@ add comments above this one
 /* File: GWOperationQueue.m:761 */
 /* Comment: reason, made a sentence */
 "there is nothing to undo" = "es gibt nichts zu widerrufen";
+
+
+/*** Strings from GWPreferencesDescriptions.m ***/
+/* File: GWPreferencesDescriptions.m:219 */
+/* Comment: choice of a setting */
+"3D" = "3D";
+/* File: GWPreferencesDescriptions.m:133 */
+/* Comment: setting */
+"Arguments:" = "Argumente:";
+/* File: GWPreferencesDescriptions.m:210 */
+/* Comment: choice of a setting */
+"Bottom" = "Unten";
+/* File: GWPreferencesDescriptions.m:217 */
+/* Comment: choice of a setting */
+"Classic" = "Klassisch";
+/* File: GWPreferencesDescriptions.m:257 */
+/* Comment: group of settings */
+"Confirmation" = "Bestätigung";
+/* File: GWPreferencesDescriptions.m:91 */
+/* Comment: group of settings */
+"Confirmation:" = "Bestätigung:";
+/* File: GWPreferencesDescriptions.m:242 */
+/* Comment: setting: confirm an operation */
+"Copy" = "Kopieren";
+/* File: GWPreferencesDescriptions.m:148 */
+/* Comment: choice of a setting */
+"Date" = "Datum";
+/* File: GWPreferencesDescriptions.m:121 */
+/* Comment: setting */
+"Default Editor:" = "Standard-Editor:";
+/* File: GWPreferencesDescriptions.m:177 */
+/* Comment: setting */
+"Delay:" = "Verzögerung:";
+/* File: GWPreferencesDescriptions.m:247 */
+/* Comment: setting: confirm an operation */
+"Delete Immediately" = "Sofort löschen";
+/* File: GWPreferencesDescriptions.m:104 */
+/* Comment: pane of the Preferences */
+"Desktop" = "Schreibtisch";
+/* File: GWPreferencesDescriptions.m:202 */
+/* Comment: group of settings */
+/* File: GWPreferencesDescriptions.m:206 */
+/* Comment: group of settings */
+/* File: GWPreferencesDescriptions.m:215 */
+/* Comment: group of settings */
+/* File: GWPreferencesDescriptions.m:224 */
+/* Comment: group of settings */
+/* File: GWPreferencesDescriptions.m:229 */
+/* Comment: group of settings */
+"Dock" = "Dock";
+/* File: GWPreferencesDescriptions.m:90 */
+/* Comment: group of settings */
+"Dock:" = "Dock:";
+/* File: GWPreferencesDescriptions.m:245 */
+/* Comment: setting: confirm an operation */
+"Duplicate" = "Duplizieren";
+/* File: GWPreferencesDescriptions.m:98 */
+/* Comment: pane of the Preferences */
+"Editor" = "Editor";
+/* File: GWPreferencesDescriptions.m:105 */
+/* Comment: pane of the Preferences */
+"File Operations" = "Dateioperationen";
+/* File: GWPreferencesDescriptions.m:103 */
+/* Comment: pane of the Preferences */
+"Hidden Files" = "Unsichtbare Dateien";
+/* File: GWPreferencesDescriptions.m:190 */
+/* Comment: setting */
+"Hidden folders:" = "Unsichtbare Ordner:";
+/* File: GWPreferencesDescriptions.m:106 */
+/* Comment: pane of the Preferences */
+"History" = "Verlauf";
+/* File: GWPreferencesDescriptions.m:165 */
+/* Comment: setting */
+"Icon size:" = "Symbolgröße:";
+/* File: GWPreferencesDescriptions.m:101 */
+/* Comment: pane of the Preferences */
+"Icons" = "Symbole";
+/* File: GWPreferencesDescriptions.m:169 */
+/* Comment: choice of a setting */
+/* File: GWPreferencesDescriptions.m:235 */
+/* Comment: choice of a setting */
+"Large" = "Groß";
+/* File: GWPreferencesDescriptions.m:208 */
+/* Comment: choice of a setting */
+"Left" = "Links";
+/* File: GWPreferencesDescriptions.m:243 */
+/* Comment: setting: confirm an operation */
+"Link" = "Verweisen";
+/* File: GWPreferencesDescriptions.m:183 */
+/* Comment: choice of a setting */
+"Long" = "Lang";
+/* File: GWPreferencesDescriptions.m:223 */
+/* Comment: setting */
+"Magnification" = "Vergrößerung";
+/* File: GWPreferencesDescriptions.m:218 */
+/* Comment: choice of a setting */
+"Modern" = "Modern";
+/* File: GWPreferencesDescriptions.m:241 */
+/* Comment: setting: confirm an operation */
+"Move" = "Bewegen";
+/* File: GWPreferencesDescriptions.m:244 */
+/* Comment: setting: confirm an operation */
+"Move to Trash" = "In den Papierkorb legen";
+/* File: GWPreferencesDescriptions.m:146 */
+/* Comment: choice of a setting */
+"Name" = "Name";
+/* File: GWPreferencesDescriptions.m:263 */
+/* Comment: setting */
+"Number of saved paths:" = "Anzahl gemerkter Pfade:";
+/* File: GWPreferencesDescriptions.m:150 */
+/* Comment: choice of a setting */
+"Owner" = "Eigentümer";
+/* File: GWPreferencesDescriptions.m:205 */
+/* Comment: setting */
+"Position:" = "Position:";
+/* File: GWPreferencesDescriptions.m:129 */
+/* Comment: setting */
+"Program:" = "Programm:";
+/* File: GWPreferencesDescriptions.m:209 */
+/* Comment: choice of a setting */
+"Right" = "Rechts";
+/* File: GWPreferencesDescriptions.m:182 */
+/* Comment: choice of a setting */
+"Short" = "Kurz";
+/* File: GWPreferencesDescriptions.m:200 */
+/* Comment: setting */
+"Show Dock" = "Dock anzeigen";
+/* File: GWPreferencesDescriptions.m:160 */
+/* Comment: setting */
+"Show long names on two lines" = "Lange Namen in zwei Zeilen anzeigen";
+/* File: GWPreferencesDescriptions.m:149 */
+/* Comment: choice of a setting */
+"Size" = "Größe";
+/* File: GWPreferencesDescriptions.m:168 */
+/* Comment: choice of a setting */
+/* File: GWPreferencesDescriptions.m:234 */
+/* Comment: choice of a setting */
+"Small" = "Klein";
+/* File: GWPreferencesDescriptions.m:142 */
+/* Comment: setting */
+"Sort by:" = "Sortieren nach:";
+/* File: GWPreferencesDescriptions.m:100 */
+/* Comment: pane of the Preferences */
+"Sorting Order" = "Sortierung";
+/* File: GWPreferencesDescriptions.m:175 */
+/* Comment: setting */
+"Spring-loaded folders and windows" = "Aufspringende Ordner und Fenster";
+/* File: GWPreferencesDescriptions.m:102 */
+/* Comment: pane of the Preferences */
+"Spring-loading" = "Aufspringen";
+/* File: GWPreferencesDescriptions.m:214 */
+/* Comment: setting */
+"Style:" = "Stil:";
+/* File: GWPreferencesDescriptions.m:99 */
+/* Comment: pane of the Preferences */
+"Terminal" = "Terminal";
+/* File: GWPreferencesDescriptions.m:144 */
+/* Comment: note of a setting */
+"The method will apply to all the folders that have no order specified" = "Die Sortierung gilt für alle Ordner, für die keine eigene festgelegt ist";
+/* File: GWPreferencesDescriptions.m:147 */
+/* Comment: choice of a setting */
+"Type" = "Typ";
+/* File: GWPreferencesDescriptions.m:127 */
+/* Comment: setting */
+"Use Terminal service" = "Terminal-Dienst verwenden";
+/* File: GWPreferencesDescriptions.m:158 */
+/* Comment: setting */
+"Use thumbnails" = "Miniaturen verwenden";
 
 
 /*** Strings from GWSort.m ***/

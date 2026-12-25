@@ -5,6 +5,7 @@
 
 #import "GWPreferencesWindow.h"
 #import "GWDesktopBackground.h"
+#import "GWLocalization.h"
 #import "GWPanelMetrics.h"
 #import "GWWindowPlace.h"
 #import <GWCore/GWCore.h>
@@ -181,7 +182,14 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
  * as the key, never put together from parts (S-PREF-201). */
 - (NSString *)localized:(NSString *)label
 {
-  return [_stringsBundle localizedStringForKey:label value:label table:@"Preferences"];
+  NSString *text = [_stringsBundle localizedStringForKey:label value:label table:@"Preferences"];
+  if (![text isEqualToString:label]) {
+    return text;
+  }
+  /* Then the application's own strings, then GWCore's, which names the
+   * settings (S-SHELL-400). */
+  text = [_stringsBundle localizedStringForKey:label value:label table:nil];
+  return [text isEqualToString:label] ? GWCoreLocalizedString(label) : text;
 }
 
 - (instancetype)init
@@ -197,7 +205,7 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
     return nil;
   }
   [window setReleasedWhenClosed:NO];
-  [window setTitle:@"Workspace Preferences"];
+  [window setTitle:GWLocalized(@"Workspace Preferences", @"window title")];
   _controlsByKey = [NSMutableDictionary dictionary];
   _settingsByControl = [NSMapTable strongToStrongObjectsMapTable];
   /* The panes are a row of pictured items, the one shown selected
@@ -619,13 +627,15 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
       _editorIcon = [[NSImageView alloc] initWithFrame:NSMakeRect(x, y, IconSide, IconSide)];
       [_editorIcon setImageScaling:NSImageScaleProportionallyUpOrDown];
       [_pane addSubview:_editorIcon];
-      NSTextField *name = [self labelWithText:@"No Default Editor"];
+      NSTextField *name =
+          [self labelWithText:GWLocalizedNoop(@"No Default Editor", @"Preferences")];
       CGFloat nameX = NSMaxX([_editorIcon frame]) + GWPrefsLabelGap;
       [name setFrame:NSMakeRect(nameX, y + floor((IconSide - NSHeight([name frame])) / 2),
                                 _paneWidth - GWPrefsSideMargin - nameX, NSHeight([name frame]))];
       [[name cell] setLineBreakMode:NSLineBreakByTruncatingMiddle];
       [_pane addSubview:name];
-      NSButton *choose = [self buttonTitled:@"Choose..." action:@selector(chooseApplication:)];
+      NSButton *choose = [self buttonTitled:GWLocalizedNoop(@"Choose...", @"Preferences")
+                                     action:@selector(chooseApplication:)];
       [choose setFrameOrigin:NSMakePoint(x, NSMaxY([_editorIcon frame]) + GWPrefsLineGap)];
       [self remember:name for:setting];
       [_settingsByControl setObject:setting forKey:choose];
@@ -657,9 +667,11 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   /* The table counted its rows when it got its data source, before the list. */
   [_hiddenTable reloadData];
   CGFloat below = NSMaxY([scroll frame]) + GWPrefsLineGap;
-  NSButton *add = [self buttonTitled:@"Add" action:@selector(addHiddenPath:)];
+  NSButton *add = [self buttonTitled:GWLocalizedNoop(@"Add", @"Preferences")
+                              action:@selector(addHiddenPath:)];
   [add setFrameOrigin:NSMakePoint(x, below)];
-  NSButton *remove = [self buttonTitled:@"Remove" action:@selector(removeHiddenPath:)];
+  NSButton *remove = [self buttonTitled:GWLocalizedNoop(@"Remove", @"Preferences")
+                                 action:@selector(removeHiddenPath:)];
   [remove setFrameOrigin:NSMakePoint(NSMaxX([add frame]) + GWPrefsLabelGap, below)];
   return NSMaxY([add frame]);
 }
@@ -671,17 +683,20 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
 - (CGFloat)addBackgroundAt:(CGFloat)y
 {
   CGFloat x = [self controlX];
-  [self addRowLabel:@"Background:" at:y height:GWPanelButtonHeight];
+  [self addRowLabel:GWLocalizedNoop(@"Background:", @"Preferences")
+                 at:y
+             height:GWPanelButtonHeight];
   _colorWell = [[NSColorWell alloc] initWithFrame:NSMakeRect(x, y, 44, GWPanelButtonHeight)];
   [_colorWell setTarget:self];
   [_colorWell setAction:@selector(backgroundChanged:)];
   [_pane addSubview:_colorWell];
   y = NSMaxY([_colorWell frame]) + GWPrefsRowGap;
-  NSButton *choose = [self buttonTitled:@"Choose..." action:@selector(chooseBackground:)];
+  NSButton *choose = [self buttonTitled:GWLocalizedNoop(@"Choose...", @"Preferences")
+                                 action:@selector(chooseBackground:)];
   [choose setFrameOrigin:NSMakePoint(_paneWidth - GWPrefsSideMargin - NSWidth([choose frame]), y)];
   [choose setAutoresizingMask:NSViewMinXMargin];
   _useImage = [self
-      checkboxTitled:@"Use image"
+      checkboxTitled:GWLocalizedNoop(@"Use image", @"Preferences")
                   at:NSMakePoint(x,
                                  y + floor((NSHeight([choose frame]) - GWPrefsCheckboxHeight) / 2))
               action:@selector(backgroundChanged:)];
@@ -694,15 +709,18 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   [_imageName setAutoresizingMask:NSViewWidthSizable];
   [_pane addSubview:_imageName];
   y = NSMaxY([choose frame]) + GWPrefsRowGap;
-  [self addRowLabel:@"Placement:" at:y height:GWPanelButtonHeight];
-  _imageStyle = [self popUpWithTitles:@[ @"Center", @"Fit", @"Tile", @"Scale" ]
+  [self addRowLabel:GWLocalizedNoop(@"Placement:", @"Preferences") at:y height:GWPanelButtonHeight];
+  _imageStyle = [self popUpWithTitles:@[
+    GWLocalizedNoop(@"Center", @"Preferences"), GWLocalizedNoop(@"Fit", @"Preferences"),
+    GWLocalizedNoop(@"Tile", @"Preferences"), GWLocalizedNoop(@"Scale", @"Preferences")
+  ]
                                    at:y
                                action:@selector(backgroundChanged:)];
   y = NSMaxY([_imageStyle frame]) + GWPrefsLineGap;
   GWPictureDropView *drop =
       [[GWPictureDropView alloc] initWithFrame:NSMakeRect(x, y, [self controlWidth], 36)];
   drop.preferences = self;
-  drop.prompt = [self localized:@"Drop a picture file here"];
+  drop.prompt = [self localized:GWLocalizedNoop(@"Drop a picture file here", @"Preferences")];
   [drop setAutoresizingMask:NSViewWidthSizable];
   [_pane addSubview:drop];
   return NSMaxY([drop frame]);
@@ -816,12 +834,14 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
       case GWSettingApplication: {
         NSString *path = [[NSWorkspace sharedWorkspace] fullPathForApplication:value];
         [_editorIcon setImage:path == nil ? nil : [[NSWorkspace sharedWorkspace] iconForFile:path]];
-        [control
-            setStringValue:[value length] == 0 ? @"No Default Editor"
-                           : path == nil
-                               ? [NSString
-                                     stringWithFormat:@"%@ seems not a valid application!", value]
-                               : value];
+        [control setStringValue:[value length] == 0 ? [self localized:@"No Default Editor"]
+                                : path == nil
+                                    ? [NSString
+                                          stringWithFormat:GWLocalized(
+                                                               @"%@ seems not a valid application!",
+                                                               @"Preferences"),
+                                                           value]
+                                    : value];
         break;
       }
       case GWSettingPathList:
@@ -908,7 +928,9 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   _updating = NO;
   if (!taken) {
     [field setStringValue:[GWPreferencesDescriptions valueOf:setting in:[self defaults]] ?: @""];
-    NSRunAlertPanel(@"Workspace Preferences", @"%@ is not valid.", @"OK", nil, nil, text);
+    NSRunAlertPanel(GWLocalized(@"Workspace Preferences", @"window title"),
+                    GWLocalized(@"%@ is not valid.", @"Preferences"), GWLocalized(@"OK", @"button"),
+                    nil, nil, text);
   }
 }
 
@@ -936,8 +958,9 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   NSString *path = [panel filename];
   NSBundle *bundle = [NSBundle bundleWithPath:path];
   if (bundle == nil || [bundle executablePath] == nil) {
-    NSRunAlertPanel(@"Workspace Preferences", @"%@ is not a valid application!", @"OK", nil, nil,
-                    [path lastPathComponent]);
+    NSRunAlertPanel(GWLocalized(@"Workspace Preferences", @"window title"),
+                    GWLocalized(@"%@ is not a valid application!", @"Preferences"),
+                    GWLocalized(@"OK", @"button"), nil, nil, [path lastPathComponent]);
     return;
   }
   [GWPreferencesDescriptions setValue:[[path lastPathComponent] stringByDeletingPathExtension]

@@ -60,6 +60,8 @@ int main(void)
   PASS_EQUAL(GWItemCountText(3), @"3 Objekte", "GWCore: three items are 3 Objekte");
   PASS_EQUAL(GWAccessTitle(GWAccessReadOnly), @"Nur Lesen", "GWCore: read only access");
   PASS_EQUAL(GWCoreLocalizedString(@"Kind:"), @"Art:", "GWCore: a caption of the Info window");
+  PASS_EQUAL(GWCoreLocalizedString(@"Sorting Order"), @"Sortierung",
+             "GWCore: a pane of the Preferences");
 
   PASS_EQUAL([GWNetworkMounter questionForServer:@"box"
                                       algorithms:@{
@@ -87,6 +89,8 @@ int main(void)
              @"%lu von %lu ausgew\u00e4hlt", "the application: the status bar");
   PASS_EQUAL([app localizedStringForKey:@"%@ Info" value:@"" table:nil], @"Informationen zu %@",
              "the application: the title of the Info window");
+  PASS_EQUAL([app localizedStringForKey:@"Workspace Preferences" value:@"" table:nil],
+             @"Workspace-Einstellungen", "the application: the Preferences window");
   END_SET("the strings resolve to German")
 
   [pool release];

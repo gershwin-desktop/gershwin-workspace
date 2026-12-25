@@ -4,6 +4,7 @@
  */
 
 #import "GWPreferencesDescriptions.h"
+#import "GWLocalization.h"
 #import "GWSettings.h"
 #import <unistd.h>
 
@@ -84,13 +85,25 @@ static double Snapped(double value, GWSettingDescription *s)
   return [[s.stops objectAtIndex:[s indexOfStopNearest:value]] doubleValue];
 }
 
+/* A group is shown as its name and a colon, looked up whole (S-PREF-201). */
+static NSString *const GroupCaptions[]
+    __attribute__((unused)) = { GWLocalizedNoop(@"Dock:", @"group of settings"),
+                                GWLocalizedNoop(@"Confirmation:", @"group of settings") };
+
 @implementation GWPreferencesDescriptions
 
 + (NSArray *)paneNames
 {
   return @[
-    @"Editor", @"Terminal", @"Sorting Order", @"Icons", @"Spring-loading", @"Hidden Files",
-    @"Desktop", @"File Operations", @"History"
+    GWLocalizedNoop(@"Editor", @"pane of the Preferences"),
+    GWLocalizedNoop(@"Terminal", @"pane of the Preferences"),
+    GWLocalizedNoop(@"Sorting Order", @"pane of the Preferences"),
+    GWLocalizedNoop(@"Icons", @"pane of the Preferences"),
+    GWLocalizedNoop(@"Spring-loading", @"pane of the Preferences"),
+    GWLocalizedNoop(@"Hidden Files", @"pane of the Preferences"),
+    GWLocalizedNoop(@"Desktop", @"pane of the Preferences"),
+    GWLocalizedNoop(@"File Operations", @"pane of the Preferences"),
+    GWLocalizedNoop(@"History", @"pane of the Preferences")
   ];
 }
 
@@ -104,17 +117,20 @@ static double Snapped(double value, GWSettingDescription *s)
   GWSettingDescription *d;
 
   /* S-PREF-100 */
-  d = Describe(@"Editor", @"defaulteditor", GWSettingApplication, @"", @"Default Editor:");
+  d = Describe(@"Editor", @"defaulteditor", GWSettingApplication, @"",
+               GWLocalizedNoop(@"Default Editor:", @"setting"));
   d.notification = @"GWDefaultEditorChangedNotification";
   [t addObject:d];
 
   /* S-PREF-101 */
   [t addObject:Describe(@"Terminal", @"terminal_services", GWSettingBool, @NO,
-                        @"Use Terminal service")];
-  d = Describe(@"Terminal", @"defxterm", GWSettingText, @"xterm", @"Program:");
+                        GWLocalizedNoop(@"Use Terminal service", @"setting"))];
+  d = Describe(@"Terminal", @"defxterm", GWSettingText, @"xterm",
+               GWLocalizedNoop(@"Program:", @"setting"));
   d.dependsOn = @"!terminal_services";
   [t addObject:d];
-  d = Describe(@"Terminal", @"defaultxtermargs", GWSettingText, @"", @"Arguments:");
+  d = Describe(@"Terminal", @"defaultxtermargs", GWSettingText, @"",
+               GWLocalizedNoop(@"Arguments:", @"setting"));
   d.dependsOn = @"!terminal_services";
   [t addObject:d];
 
@@ -122,38 +138,56 @@ static double Snapped(double value, GWSettingDescription *s)
    * their own, as the old application's do whatever its setting says. */
 
   /* S-PREF-103: applies at once (decided); 0 name ... 4 owner. */
-  d = Describe(@"Sorting Order", @"default_sortorder", GWSettingChoice, @0, @"Sort by:");
-  d.note = @"The method will apply to all the folders that have no order specified";
-  d.choiceTitles = @[ @"Name", @"Type", @"Date", @"Size", @"Owner" ];
+  d = Describe(@"Sorting Order", @"default_sortorder", GWSettingChoice, @0,
+               GWLocalizedNoop(@"Sort by:", @"setting"));
+  d.note = GWLocalizedNoop(@"The method will apply to all the folders that have no order specified",
+                           @"note of a setting");
+  d.choiceTitles = @[
+    GWLocalizedNoop(@"Name", @"choice of a setting"),
+    GWLocalizedNoop(@"Type", @"choice of a setting"),
+    GWLocalizedNoop(@"Date", @"choice of a setting"),
+    GWLocalizedNoop(@"Size", @"choice of a setting"),
+    GWLocalizedNoop(@"Owner", @"choice of a setting")
+  ];
   d.notification = @"GWSortTypeDidChangeNotification";
   d.distributed = YES;
   [t addObject:d];
 
   /* S-PREF-104 */
-  [t addObject:Describe(@"Icons", @"use_thumbnails", GWSettingBool, @YES, @"Use thumbnails")];
+  [t addObject:Describe(@"Icons", @"use_thumbnails", GWSettingBool, @YES,
+                        GWLocalizedNoop(@"Use thumbnails", @"setting"))];
   [t addObject:Describe(@"Icons", @"FSNWrapsIconLabels", GWSettingBool, @YES,
-                        @"Show long names on two lines")];
+                        GWLocalizedNoop(@"Show long names on two lines", @"setting"))];
   /* The edge of the icons of a folder that has no size of its own
    * (S-VIEW-349) and of the desktop (S-DESK-024): the standard icon sizes,
    * which icon themes draw, so every one is sharp. */
-  d = Describe(@"Icons", @"iconsize", GWSettingInteger, @48, @"Icon size:");
+  d = Describe(@"Icons", @"iconsize", GWSettingInteger, @48,
+               GWLocalizedNoop(@"Icon size:", @"setting"));
   SetStops(d, @[ @16, @22, @32, @48, @64, @96, @128 ]);
-  d.rangeTitles = @[ @"Small", @"Large" ];
+  d.rangeTitles = @[
+    GWLocalizedNoop(@"Small", @"choice of a setting"),
+    GWLocalizedNoop(@"Large", @"choice of a setting")
+  ];
   [t addObject:d];
 
   /* S-PREF-105 */
   [t addObject:Describe(@"Spring-loading", @"SpringLoadedFolders", GWSettingBool, @YES,
-                        @"Spring-loaded folders and windows")];
-  d = Describe(@"Spring-loading", @"SpringLoadedFoldersDelay", GWSettingReal, @0.5, @"Delay:");
+                        GWLocalizedNoop(@"Spring-loaded folders and windows", @"setting"))];
+  d = Describe(@"Spring-loading", @"SpringLoadedFoldersDelay", GWSettingReal, @0.5,
+               GWLocalizedNoop(@"Delay:", @"setting"));
   d.storage = GWSettingStoredAsText;
   d.minimum = 0.1;
   d.maximum = 2.0;
-  d.rangeTitles = @[ @"Short", @"Long" ];
+  d.rangeTitles = @[
+    GWLocalizedNoop(@"Short", @"choice of a setting"),
+    GWLocalizedNoop(@"Long", @"choice of a setting")
+  ];
   d.dependsOn = @"SpringLoadedFolders";
   [t addObject:d];
 
   /* S-PREF-106: the lists are the pane's own control. */
-  d = Describe(@"Hidden Files", @"hiddendirs", GWSettingPathList, @[], @"Hidden folders:");
+  d = Describe(@"Hidden Files", @"hiddendirs", GWSettingPathList, @[],
+               GWLocalizedNoop(@"Hidden folders:", @"setting"));
   [t addObject:d];
 
   /* S-PREF-107: the Dock settings this pane offers.  No switch for single
@@ -162,35 +196,55 @@ static double Snapped(double value, GWSettingDescription *s)
 
   /* S-PREF-203: the Dock menu and the Desktop pane share these records.  The
    * choices are numbered as the stored codes. */
-  d = Describe(@"Desktop", @"hidedock", GWSettingBool, @YES, @"Show Dock");
+  d = Describe(@"Desktop", @"hidedock", GWSettingBool, @YES,
+               GWLocalizedNoop(@"Show Dock", @"setting"));
   d.storage = GWSettingStoredInverted;
-  d.group = @"Dock";
+  d.group = GWLocalizedNoop(@"Dock", @"group of settings");
   [t addObject:d];
-  d = Describe(@"Desktop", @"dockposition", GWSettingChoice, @1, @"Position:");
-  d.group = @"Dock";
-  d.choiceTitles = @[ @"Left", @"Right", @"Bottom" ];
+  d = Describe(@"Desktop", @"dockposition", GWSettingChoice, @1,
+               GWLocalizedNoop(@"Position:", @"setting"));
+  d.group = GWLocalizedNoop(@"Dock", @"group of settings");
+  d.choiceTitles = @[
+    GWLocalizedNoop(@"Left", @"choice of a setting"),
+    GWLocalizedNoop(@"Right", @"choice of a setting"),
+    GWLocalizedNoop(@"Bottom", @"choice of a setting")
+  ];
   [t addObject:d];
-  d = Describe(@"Desktop", @"dockstyle", GWSettingChoice, @0, @"Style:");
-  d.group = @"Dock";
-  d.choiceTitles = @[ @"Classic", @"Modern", @"3D" ];
+  d = Describe(@"Desktop", @"dockstyle", GWSettingChoice, @0,
+               GWLocalizedNoop(@"Style:", @"setting"));
+  d.group = GWLocalizedNoop(@"Dock", @"group of settings");
+  d.choiceTitles = @[
+    GWLocalizedNoop(@"Classic", @"choice of a setting"),
+    GWLocalizedNoop(@"Modern", @"choice of a setting"),
+    GWLocalizedNoop(@"3D", @"choice of a setting")
+  ];
   [t addObject:d];
-  d = Describe(@"Desktop", @"dockmagnification", GWSettingBool, @YES, @"Magnification");
-  d.group = @"Dock";
+  d = Describe(@"Desktop", @"dockmagnification", GWSettingBool, @YES,
+               GWLocalizedNoop(@"Magnification", @"setting"));
+  d.group = GWLocalizedNoop(@"Dock", @"group of settings");
   [t addObject:d];
   /* The edge of the largest icon; the Dock reads it as a number. */
-  d = Describe(@"Desktop", @"docklargesize", GWSettingInteger, @96, @"Size:");
-  d.group = @"Dock";
+  d = Describe(@"Desktop", @"docklargesize", GWSettingInteger, @96,
+               GWLocalizedNoop(@"Size:", @"setting"));
+  d.group = GWLocalizedNoop(@"Dock", @"group of settings");
   /* Chosen by marks, not continuously: the standard icon sizes in the
    * Dock's range, each drawn sharply. */
   SetStops(d, @[ @32, @48, @64, @96, @128 ]);
-  d.rangeTitles = @[ @"Small", @"Large" ];
+  d.rangeTitles = @[
+    GWLocalizedNoop(@"Small", @"choice of a setting"),
+    GWLocalizedNoop(@"Large", @"choice of a setting")
+  ];
   [t addObject:d];
 
   /* S-PREF-108: no switch for the status window, which is always shown. */
   NSArray *confirm = @[
-    @[ @"moveConfirm", @"Move" ], @[ @"copyConfirm", @"Copy" ], @[ @"linkConfirm", @"Link" ],
-    @[ @"recycleConfirm", @"Move to Trash" ], @[ @"duplicateConfirm", @"Duplicate" ],
-    @[ @"destroyConfirm", @"Delete Immediately" ]
+    @[ @"moveConfirm", GWLocalizedNoop(@"Move", @"setting: confirm an operation") ],
+    @[ @"copyConfirm", GWLocalizedNoop(@"Copy", @"setting: confirm an operation") ],
+    @[ @"linkConfirm", GWLocalizedNoop(@"Link", @"setting: confirm an operation") ],
+    @[ @"recycleConfirm", GWLocalizedNoop(@"Move to Trash", @"setting: confirm an operation") ],
+    @[ @"duplicateConfirm", GWLocalizedNoop(@"Duplicate", @"setting: confirm an operation") ],
+    @[ @"destroyConfirm",
+       GWLocalizedNoop(@"Delete Immediately", @"setting: confirm an operation") ]
   ];
   for (NSArray *row in confirm) {
     /* Ticked asks; the stored true means "skip the question".  Only what
@@ -200,12 +254,13 @@ static double Snapped(double value, GWSettingDescription *s)
     d = Describe(@"File Operations", key, GWSettingBool, @([key isEqual:@"destroyConfirm"]),
                  [row objectAtIndex:1]);
     d.storage = GWSettingStoredInverted;
-    d.group = @"Confirmation";
+    d.group = GWLocalizedNoop(@"Confirmation", @"group of settings");
     [t addObject:d];
   }
 
   /* S-PREF-109 */
-  d = Describe(@"History", @"history_cache", GWSettingInteger, @20, @"Number of saved paths:");
+  d = Describe(@"History", @"history_cache", GWSettingInteger, @20,
+               GWLocalizedNoop(@"Number of saved paths:", @"setting"));
   d.minimum = 4;
   d.maximum = 10000;
   d.belowMinimumIsDefault = YES;

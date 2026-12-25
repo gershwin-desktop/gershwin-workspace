@@ -220,6 +220,38 @@ int main(void)
       }
   END_SET("German: Connect to Server")
 
+  START_SET("German: Preferences")
+    NSArray *all;
+    NSNumber *prefs = nil;
+    NSUInteger i;
+
+    C = [WTPClient connectWithTimeout: 3.0];
+    if (C == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    Menu(@"Workspace > Preferences...");
+    [C waitUntilIdle: 20.0];
+    [NSThread sleepForTimeInterval: 1.0];
+    all = WTPPlain([C.app windows]);
+    for (i = 0; i < [all count]; i++)
+      {
+        if ([[[all objectAtIndex: i] objectForKey: WTPWindowTitle]
+              isEqual: @"Workspace-Einstellungen"])
+          {
+            prefs = [[all objectAtIndex: i] objectForKey: WTPWindowNumber];
+          }
+      }
+    WTP_PASS_FIXED(prefs != nil, "S-SHELL-407",
+                   "the Preferences window is titled Workspace-Einstellungen (%s)",
+                   WTPStr([all valueForKey: WTPWindowTitle]));
+    if (prefs != nil)
+      {
+        [C.app closeWindow: prefs];
+        [C waitUntilIdle: 20.0];
+      }
+  END_SET("German: Preferences")
+
   [pool release];
   return 0;
 }
