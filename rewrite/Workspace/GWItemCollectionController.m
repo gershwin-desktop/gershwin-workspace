@@ -406,6 +406,13 @@ static __weak GWItemCollectionController *Highlighting;
   if (item == nil) {
     return;
   }
+  /* A list shrinks a multiple selection to the item clicked once the
+   * button comes up without a drag; an icon view does not (S-CORE-060).
+   * A click on the only selected row makes it the anchor too, wherever a
+   * Command-click had left it (S-CORE-056). */
+  if ([_layout extendsRanges] && (_pressModifiers & (NSShiftKeyMask | NSCommandKeyMask)) == 0) {
+    [_selection selectOnly:item.identity];
+  }
   if (_pressRenames && [_layout itemAtPoint:point] == item) {
     _pressRenames = NO;
     _renameAfterClick = item.identity;
@@ -416,13 +423,6 @@ static __weak GWItemCollectionController *Highlighting;
   }
   if (_pressClicks >= 2 && [_layout itemAtPoint:point] == item) {
     [self openItems:[self selectedItems]];
-    return;
-  }
-  /* A list shrinks a multiple selection to the item clicked once the
-   * button comes up without a drag; an icon view does not (S-CORE-060). */
-  if ([_layout extendsRanges] && (_pressModifiers & (NSShiftKeyMask | NSCommandKeyMask)) == 0 &&
-      [[self selectedItems] count] > 1) {
-    [_selection selectOnly:item.identity];
   }
 }
 

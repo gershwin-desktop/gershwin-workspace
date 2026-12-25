@@ -635,6 +635,21 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   same).  Cards: Q-C-0109, Q-C-0167, Q-A-0258.  Test: Viewers/t_Browsing.m
   (Q-C-0167), Viewers/t_ListSweep.m, Workspace/t_ItemCollection.m;
   Viewers/t_NeedsWTP.m (Q-C-0109).
+  Multiple selection in the list, measured on the old application with the
+  real pointer: a plain click selects one row and sets the anchor, also on
+  the one selected row; Command-click toggles a row and moves the anchor
+  there, even when it takes the row out; Shift-click selects the rows from
+  the anchor to the clicked one in the order shown and replaces the range
+  the last Shift-click added, so a shorter range gives rows up again, and
+  leaves rows selected apart from it alone; Shift with Up or Down moves the
+  end of that range; type-ahead selects only the row it finds and makes it
+  the anchor; a band from the empty space below the rows selects only the
+  rows it crosses, with Shift or Command it adds them.  A file added or
+  removed, another sort and a folder expanded keep the selection, the anchor
+  and the last range with their items (S-CORE-053); the range is taken in
+  the order on screen, never in the folder's own order.  The old application
+  loses the anchor when a file is added.  Test: Viewers/t_ListSelection.m,
+  unit `rewrite/Tests/Core/t_Selection.m`, `Workspace/t_ItemCollection.m`.
 - **S-VIEW-127** Look of the list (T-040, from the old application).  The
   column titles are the scroll view's header, 17 points tall, drawn with the
   theme's table header cells, the sort column's cell highlighted with its

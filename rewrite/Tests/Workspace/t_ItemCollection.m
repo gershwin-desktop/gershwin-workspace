@@ -220,6 +220,22 @@ int main(void)
              "an icon view toggles the clicked item");
   END_SET("S-CORE-058 Shift-click in a list and in an icon view")
 
+  START_SET("S-CORE-056 a click on the one selected row makes it the anchor")
+  [list pressAt:[listLayout pointInItemAtIndex:4] clickCount:1 modifiers:0];
+  [list releaseAt:[listLayout pointInItemAtIndex:4]];
+  [list pressAt:[listLayout pointInItemAtIndex:1] clickCount:1 modifiers:NSCommandKeyMask];
+  [list releaseAt:[listLayout pointInItemAtIndex:1]];
+  [list pressAt:[listLayout pointInItemAtIndex:4] clickCount:1 modifiers:NSCommandKeyMask];
+  [list releaseAt:[listLayout pointInItemAtIndex:4]];
+  PASS_EQUAL(Names([list selectedItems]), (@[ @"b.txt" ]), "Command-click took e.txt out");
+  [list pressAt:[listLayout pointInItemAtIndex:1] clickCount:1 modifiers:0];
+  [list releaseAt:[listLayout pointInItemAtIndex:1]];
+  [list pressAt:[listLayout pointInItemAtIndex:3] clickCount:1 modifiers:NSShiftKeyMask];
+  [list releaseAt:[listLayout pointInItemAtIndex:3]];
+  PASS_EQUAL(Names([list selectedItems]), (@[ @"b.txt", @"c.txt", @"d.txt" ]),
+             "the Shift range starts at the clicked row, not at the Command-click before");
+  END_SET("S-CORE-056 a click on the one selected row makes it the anchor")
+
   START_SET("S-CORE-053 the selection follows the rows in the order they are shown")
   /* A list sorted by another column shows the items in an order of its
    * own; a range covers the rows between, not the items between in the

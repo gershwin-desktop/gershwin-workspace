@@ -468,12 +468,13 @@ Cards: none.  Test: unit `rewrite/Tests/Core/t_Selection.m`.
 ### 2.2 Mouse selection
 
 **S-CORE-056** A plain click selects only the clicked item and makes it anchor and
-cursor.  A press on empty space deselects everything, unless Shift or Command is
+cursor; in a list or column view that holds for a click on the one selected item
+too, wherever a Command-click had left the anchor.  A press on empty space deselects everything, unless Shift or Command is
 held, in which case the selection is left alone.  A click into a folder window
 that is not key selects at once, and a drag starting there starts, in icon, list
 and column view (the old column view only activates; the classic convention
 selects).
-Cards: Q-A-0194.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`; contract `Viewers/t_SelectionPointer.m`.
+Cards: Q-A-0194.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`; contract `Viewers/t_SelectionPointer.m`, `Viewers/t_ListSelection.m`.
 
 **S-CORE-057** Command-click toggles the clicked item.  Even a click that
 deselects it moves the anchor there, so the next Shift range starts from it.
