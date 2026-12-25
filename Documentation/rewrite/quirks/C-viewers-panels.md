@@ -867,7 +867,7 @@ Field conventions: `Test` names the first test file under `Tests/` or `Tools/uit
 - Behaviour: In the carousel view, keyboard input goes to the list under it, and the carousel follows the selection; a click turns it, a double click opens the front item.
 - Why: Consistent keyboard model across views.
 - Cause: ours
-- Test: missing
+- Test: Tests/Contract/Viewers/t_ItemFlow.m, Tests/Contract/Viewers/t_Keyboard.m
 
 ### Q-C-0109: A right click on an unselected row makes that row the selection before the
 - Area: Browsing

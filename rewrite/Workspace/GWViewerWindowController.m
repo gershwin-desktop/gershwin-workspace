@@ -12,6 +12,8 @@
 #import "GWDesktopWindowController.h"
 #import "GWDiskImageOpen.h"
 #import "GWExtensionsManager.h"
+#import "GWFlowPane.h"
+#import "GWFlowSplit.h"
 #import "GWFolderBackground.h"
 #import "GWIconLayout.h"
 #import "GWKeyHandover.h"
@@ -58,7 +60,6 @@ static const NSUInteger ViewerStyleMask =
 static const CGFloat PathBarHeight = 30;
 static const CGFloat SidebarWidth = 166;
 static const CGFloat PreviewWidth = 288; /* (T-035) S-LOOK-200 */
-static const CGFloat CarouselHeight = 150;
 static const CGFloat CascadeStep = 24;
 static const CGFloat SpatialCascadeStep = 100;
 /* The content size of a window with no stored place (S-VIEW-323). */
@@ -73,10 +74,9 @@ static BOOL GlobalFlag(NSString *key)
   return value == nil || [value boolValue];
 }
 
-@interface GWViewerWindowController () <GWCollectionOwner, GWIconLayoutDelegate,
-                                        GWListLayoutDelegate, GWColumnLayoutDelegate,
-                                        GWToolbarValidator, GWPathTarget, GWFolderModelObserver,
-                                        GWSearchHost>
+@interface GWViewerWindowController () <
+    GWCollectionOwner, GWIconLayoutDelegate, GWListLayoutDelegate, GWColumnLayoutDelegate,
+    GWToolbarValidator, GWPathTarget, GWFolderModelObserver, GWSearchHost, GWFlowPaneDelegate>
 @end
 
 static NSString *StoreStamp(NSString *folder)
@@ -124,7 +124,7 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   GWTrashHeader *_trashHeader;
   GWSidebar *_sidebar;
   GWPreviewPane *_preview;
-  GWCarouselView *_carousel;
+  GWFlowPane *_flowPane; /* only while the window shows Item Flow */
   NSDate *_shownAt;
   BOOL _frameChanged;
   BOOL _positionsChanged;
@@ -471,8 +471,6 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   }
   _preview = [[GWPreviewPane alloc] initWithFrame:NSMakeRect(0, 0, PreviewWidth, 100)];
   [content addSubview:_preview];
-  _carousel = [[GWCarouselView alloc] initWithFrame:NSMakeRect(0, 0, 100, CarouselHeight)];
-  [content addSubview:_carousel];
   if (_spatial) {
     /* Last, so it lies over the items (S-VIEW-320). */
     NSRect bounds = [content bounds];
@@ -534,12 +532,12 @@ static NSString *MainThreadStoreStamp(NSString *folder)
                                   NSHeight(area))];
     area.size.width -= PreviewWidth;
   }
-  BOOL flow = [_viewType isEqualToString:GWViewTypeFlow];
-  [_carousel setHidden:!flow];
-  if (flow) {
-    [_carousel setFrame:NSMakeRect(NSMinX(area), NSMaxY(area) - CarouselHeight, NSWidth(area),
-                                   CarouselHeight)];
-    area.size.height -= CarouselHeight;
+  if (_flowPane != nil) {
+    /* The pane keeps its share of the area as the window is resized
+     * (S-VIEW-380). */
+    CGFloat height = GWFlowPaneHeight(NSHeight(area), GWFlowDefaultShare);
+    [_flowPane setFrame:NSMakeRect(NSMinX(area), NSMaxY(area) - height, NSWidth(area), height)];
+    area.size.height -= height;
   }
   [_scroll setFrame:area];
   /* Tiling the icon view lays it out already; a second pass would measure
@@ -574,8 +572,8 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   /* Results highlight no place (S-SRCH-005). */
   [_sidebar setHighlightedPath:[_search isActive] ? nil : _path];
   [_preview setItems:selected]; /* (T-035) a count for several (S-LOOK-200) */
-  [_carousel setItems:[[self layout] displayedItems]];
-  [_carousel setFrontItem:[selected lastObject]];
+  /* The first of the selection is in front, as in the earlier Workspace. */
+  [_flowPane setItems:[[self layout] displayedItems] frontItem:[selected firstObject]];
   [_toolbar validateItems];
   [_toolbar selectViewAction:[self actionOfViewType:_viewType]];
 }
@@ -1211,6 +1209,36 @@ static NSDictionary *SortKeyNames(void)
 
 #pragma mark - View type
 
+/* Item Flow is an optional part (S-VIEW-344): the GNUmakefile builds it in
+ * when the ItemFlow framework is installed. */
+static BOOL ItemFlowBuiltIn(void)
+{
+#ifdef GW_HAVE_ITEMFLOW
+  return YES;
+#else
+  return NO;
+#endif
+}
+
+/* The pane exists only while the window shows Item Flow: the framework
+ * draws in a subwindow of its own, which would cover the other views. */
+- (void)showFlowPane:(BOOL)shown
+{
+  if (shown == (_flowPane != nil)) {
+    return;
+  }
+  if (!shown) {
+    [_flowPane removeFromSuperview];
+    _flowPane = nil;
+    return;
+  }
+#ifdef GW_HAVE_ITEMFLOW
+  _flowPane = [[GWFlowPane alloc] initWithFrame:NSMakeRect(0, 0, 100, GWFlowMinimumHeight)];
+  _flowPane.delegate = self;
+  [[[self window] contentView] addSubview:_flowPane];
+#endif
+}
+
 - (id<GWLayoutView>)layout
 {
   if ([_viewType isEqualToString:GWViewTypeList] || [_viewType isEqualToString:GWViewTypeFlow]) {
@@ -1224,8 +1252,9 @@ static NSDictionary *SortKeyNames(void)
 
 - (void)applyViewType:(NSString *)type store:(BOOL)store
 {
-  /* A spatial window shows a stored flow view as a list (S-VIEW-344). */
-  if (_spatial && [type isEqualToString:GWViewTypeFlow]) {
+  /* A spatial window, and a build without the ItemFlow framework, show
+   * a stored flow view as a list (S-VIEW-344). */
+  if ((_spatial || !ItemFlowBuiltIn()) && [type isEqualToString:GWViewTypeFlow]) {
     type = GWViewTypeList;
   }
   if (![@[ GWViewTypeIcon, GWViewTypeList, GWViewTypeColumn, GWViewTypeFlow ]
@@ -1244,6 +1273,7 @@ static NSDictionary *SortKeyNames(void)
   [_scroll setDocumentView:[[self layout] documentView]];
   [_scroll setHasHorizontalScroller:![type isEqualToString:GWViewTypeIcon]];
   _collection.shownItems = nil;
+  [self showFlowPane:[type isEqualToString:GWViewTypeFlow]];
   [self tile];
   [self refreshFolderSizes];
   if (focused || store) {
@@ -1261,6 +1291,9 @@ static NSDictionary *SortKeyNames(void)
 {
   if (![@[ GWViewTypeIcon, GWViewTypeList, GWViewTypeColumn, GWViewTypeFlow ]
           containsObject:name]) {
+    return NO;
+  }
+  if ([name isEqualToString:GWViewTypeFlow] && (_spatial || !ItemFlowBuiltIn())) {
     return NO;
   }
   [self applyViewType:name store:YES];
@@ -1315,6 +1348,11 @@ static NSDictionary *SortKeyNames(void)
 - (NSScrollView *)itemScrollView
 {
   return _scroll;
+}
+
+- (GWFlowPane *)flowPane
+{
+  return _flowPane;
 }
 
 - (NSRect)screenRectOfPart:(GWItemPart)part forItem:(GWItem *)item
@@ -1754,7 +1792,7 @@ static NSDictionary *SortKeyNames(void)
     return [_viewType isEqualToString:GWViewTypeIcon];
   }
   if (sel_isEqual(action, @selector(viewAsFlow:))) {
-    return !_spatial;
+    return !_spatial && ItemFlowBuiltIn();
   }
   /* A spatial window has no sidebar to show or hide, nor a toolbar to
    * customize; the sidebar waits while the toolbar is hidden (S-VIEW-301).
@@ -1855,6 +1893,30 @@ static NSDictionary *SortKeyNames(void)
   }
   [item setState:state ? NSOnState : NSOffState];
   return [self validateAction:action];
+}
+
+#pragma mark - Item Flow
+
+- (void)flowPane:(GWFlowPane *)pane didBringItemToFront:(GWItem *)item
+{
+  /* The list follows the carousel (S-VIEW-344). */
+  [_collection selectItems:@[ item ]];
+  [_listLayout scrollItemToVisible:item];
+  [self touch];
+}
+
+- (void)flowPane:(GWFlowPane *)pane openItem:(GWItem *)item
+{
+  /* As a double click on its row would open it. */
+  [_collection selectItems:@[ item ]];
+  [self collectionOpenItems:@[ item ]];
+}
+
+- (void)flowPane:(GWFlowPane *)pane passKeyDown:(NSEvent *)event
+{
+  NSView *list = [_listLayout documentView];
+  [[self window] makeFirstResponder:list];
+  [list keyDown:event];
 }
 
 #pragma mark - Commands

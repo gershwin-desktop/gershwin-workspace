@@ -83,6 +83,20 @@ WorkspaceNext_OBJC_FILES += GWStationery.m
 # The sidebar and path bar of folder windows (T-040).
 WorkspaceNext_OBJC_FILES += GWSidebar.m GWVolumePictures.m
 WorkspaceNext_OBJC_FILES += GWLowDiskWarning.m GWDesktopArea.m
+# How the Item Flow pane and the list share a window (S-VIEW-380).
+WorkspaceNext_OBJC_FILES += GWFlowSplit.m
+# Item Flow (S-VIEW-344) is an optional part: built in when the ItemFlow
+# framework of gershwin-components is installed in a domain, else a flow
+# view shows as a list.  The framework draws with OpenGL on X11, which not
+# every system has.
+ITEMFLOW_HEADER := $(firstword $(wildcard $(addsuffix /ItemFlow/ItemFlowView.h,\
+	$(GNUSTEP_SYSTEM_HEADERS) $(GNUSTEP_NETWORK_HEADERS) $(GNUSTEP_LOCAL_HEADERS) \
+	$(GNUSTEP_USER_HEADERS))))
+ifneq ($(ITEMFLOW_HEADER),)
+WorkspaceNext_OBJC_FILES += GWFlowPane.m
+ADDITIONAL_OBJCFLAGS += -DGW_HAVE_ITEMFLOW=1
+ADDITIONAL_GUI_LIBS += -lItemFlow
+endif
 # The toolbar's pictures, the old app's own (T-040).
 WorkspaceNext_RESOURCE_FILES = $(wildcard Resources/*.tiff)
 # The application icon (S-DOCK-011).

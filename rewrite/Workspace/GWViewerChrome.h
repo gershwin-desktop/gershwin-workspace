@@ -4,7 +4,7 @@
  */
 
 /* The parts of a viewer window around its items (Views.md 4.2): toolbar,
- * status bar, preview pane and the Item Flow carousel; the sidebar and
+ * status bar and preview pane (the Item Flow pane is in GWFlowPane.h); the sidebar and
  * the path bar are in GWSidebar.h.  They draw and forward; the window
  * controller decides. */
 
@@ -102,10 +102,4 @@ extern const CGFloat GWTrashHeaderHeight;
 /* (T-035) The selection: one item is previewed, several are counted
  * (S-LOOK-200). */
 - (void)setItems:(NSArray *)items;
-@end
-
-/* The carousel over the list of an Item Flow view (S-VIEW-344). */
-@interface GWCarouselView : NSView
-@property (nonatomic, copy) NSArray *items;
-@property (nonatomic, strong) GWItem *frontItem;
 @end

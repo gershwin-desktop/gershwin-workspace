@@ -9,6 +9,7 @@
  * layouts are interchangeable views over the same collection, so a view
  * change keeps the selection. */
 
+#import "GWFlowPane.h"
 #import "GWHistoryWindow.h"
 #import "GWItemCollectionController.h"
 #import "GWViewerChrome.h"
@@ -81,6 +82,8 @@ extern NSString *const GWViewTypeFlow;
 - (NSArray *)protocolItems;
 - (id<GWLayoutView>)layout;
 - (NSScrollView *)itemScrollView;
+/* The Item Flow pane, while the window shows Item Flow (S-VIEW-344). */
+- (GWFlowPane *)flowPane;
 - (NSRect)screenRectOfPart:(GWItemPart)part forItem:(GWItem *)item;
 - (BOOL)itemIsVisible:(GWItem *)item;
 - (NSPoint)scrollOffset;

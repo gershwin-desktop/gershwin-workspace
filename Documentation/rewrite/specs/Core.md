@@ -583,7 +583,8 @@ Cards: Q-A-0192.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m`.
 **S-CORE-074** Typing reaches the item view of a folder window whichever part has
 focus (a window just opened, or after a click in the sidebar), except combinations
 with Command or Control, which stay with the window and its menu.  The same holds
-in list view, and in the carousel view the keys go to the list under it.
+in list view, and in Item Flow view the keys go to the list under its carousel
+(S-VIEW-344).
 Cards: Q-C-0131, Q-C-0091, Q-C-0108.  Test: Viewers/t_Keyboard.m.
 
 ### 2.5 Rename session

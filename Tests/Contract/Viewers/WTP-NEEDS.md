@@ -4,6 +4,8 @@ Covered now (t_Pointer.m, t_Keyboard.m): Q-C-0092, Q-C-0094, Q-C-0107,
 Q-C-0108, Q-C-0109, Q-C-0122, Q-C-0125, through `-toolbarItemsInWindow:`,
 `-typeIntoSearchField:inWindow:`, `-contextMenuItemsAtPoint:inWindow:`,
 `-scrollWindow:toOffset:` and the `scrollOffset` window key.
+Q-C-0108 in Item Flow (t_ItemFlow.m) through the `flowFrame` and
+`flowFront` window keys and real pointer events.
 
 Still open.  `t_NeedsWTP.m` has a skipping set for each; none is worth a
 method of its own.

@@ -66,6 +66,12 @@
                                                  part of the items, in the items' own
                                                  coordinates with y down; viewers only */
 #define WTPWindowSelectedPaths @"selectedPaths" /* NSArray of paths, viewers and desktop */
+#define WTPWindowFlowFrame @"flowFrame" /* NSString: the Item Flow pane over the list, screen
+                                           coordinates; viewers in flow view only, absent in
+                                           the old application */
+#define WTPWindowFlowFront @"flowFront" /* path of the item in front of the Item Flow; viewers
+                                           in flow view with items only, absent in the old
+                                           application */
 
 #define WTPKindViewer @"viewer"
 #define WTPKindDesktop @"desktop"

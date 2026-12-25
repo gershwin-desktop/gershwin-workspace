@@ -1358,12 +1358,41 @@ is persisted; everything else is shared.
 ### 4.7 Item Flow
 
 - **S-VIEW-344** Item Flow (optional build, kept by decision 6) shows a
-  carousel over a list.  Keyboard input goes to the list under the carousel
-  and the carousel follows the selection; a click turns it; a double click
-  opens the front item.  In builds without it, and in spatial windows, a
-  stored flow view shows as list view.  Its `vstl` is `Flwv` with the code
-  for flow.  Cards: Q-C-0108.  Test: Viewers/t_Keyboard.m (Q-C-0108,
-  skips until WTP can set the view type).
+  carousel over a list.  The carousel is the ItemFlowView of the ItemFlow
+  framework of gershwin-components (BSD-2-Clause), never a drawing of
+  Workspace's own; `rewrite/Workspace/GNUmakefile` builds the view in
+  (`GWFlowPane.m`, `-DGW_HAVE_ITEMFLOW`, `-lItemFlow`) when
+  `ItemFlow/ItemFlowView.h` is installed in a GNUstep domain.  The pane is
+  black: the carousel (the front item large, the others turned away to
+  either side, with reflections), under it the front item's name (bold,
+  white) and kind (grey), centered, and a dark rounded scroller 11 points
+  tall, 4 points above the pane's bottom edge, 64 % of the pane's width.
+  Keyboard input goes to the list under the carousel and the carousel
+  follows the selection, the first selected item in front.  A click on
+  the left or right third of the carousel turns it one item and selects
+  that item in the list; a click on the middle does nothing; a double
+  click on the middle opens the front item as a double click on its row
+  would (a folder in the window); the left and right arrow keys turn it
+  once the carousel was clicked, other keys go to the list.  The wheel
+  turns one item per step, and the scroller's knob scrubs through the
+  items, the list following.  The pane exists only while the window shows
+  Item Flow, as the framework draws in an X subwindow of its own that
+  would cover the other views; its items are loaded once it has drawn, so
+  the subwindow follows the pane from then on.  In builds without it, and
+  in spatial windows, a stored flow view shows as list view, the menu item
+  and toolbar segment are disabled, and the test protocol cannot choose
+  it.  Its `vstl` is `Flwv` with the code for flow.  WTP reports the pane
+  (`flowFrame`) and its front item (`flowFront`).  Cards: Q-C-0108.  Test:
+  Viewers/t_ItemFlow.m, Viewers/t_Keyboard.m (Q-C-0108),
+  Scale/t_ScaledItemFlow.m.
+- **S-VIEW-380** The pane takes 55 % of the height the pane and the list
+  share (rounded down), at least 90 points, while the list keeps at least
+  100 points (the list wins).  The share holds as the window is resized,
+  so the carousel is laid out again at its new height; the width does not
+  matter.  This is the earlier Workspace's behaviour: 257 of 468 points,
+  187 of 340, 120 of 220, 90 of 190.  Cards: none (black-box measurement
+  of the earlier Workspace).  Test: unit
+  `rewrite/Tests/Workspace/t_FlowSplit.m`, Viewers/t_ItemFlow.m.
 
 ### 4.8 Rewind
 

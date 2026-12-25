@@ -232,6 +232,15 @@ static NSNumber *NumberOf(NSWindow *window)
     [d setObject:viewer.path forKey:WTPWindowPath];
     [d setObject:viewer.viewType forKey:WTPWindowViewType];
     [d setObject:NSStringFromPoint([viewer scrollOffset]) forKey:WTPWindowScrollOffset];
+    GWFlowPane *flow = [viewer flowPane];
+    if (flow != nil) {
+      [d setObject:NSStringFromRect([window convertRectToScreen:[flow convertRect:[flow bounds]
+                                                                           toView:nil]])
+            forKey:WTPWindowFlowFrame];
+      if (flow.frontItem != nil) {
+        [d setObject:flow.frontItem.path forKey:WTPWindowFlowFront];
+      }
+    }
   }
   return d;
 }
