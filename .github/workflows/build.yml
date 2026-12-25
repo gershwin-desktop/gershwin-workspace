@@ -506,8 +506,11 @@ jobs:
             # Its Item Flow view is built in when the ItemFlow framework of
             # gershwin-components is installed (S-VIEW-344); where that
             # framework does not build, the rewrite builds without the view.
+            # OpenGL and X11 live under /usr/X11R6, which the framework's
+            # makefile does not search.
             (set +u; . /System/Library/Makefiles/GNUstep.sh &&
-              { { gmake -C "$BASE/gershwin-developer/Library/Sources/gershwin-components/ItemFlow" &&
+              { { gmake -C "$BASE/gershwin-developer/Library/Sources/gershwin-components/ItemFlow" \
+                    ADDITIONAL_LIB_DIRS=-L/usr/X11R6/lib ADDITIONAL_INCLUDE_DIRS=-I/usr/X11R6/include &&
                   gmake -C "$BASE/gershwin-developer/Library/Sources/gershwin-components/ItemFlow" install; } ||
                 echo "NOTE ItemFlow did not build: the rewrite builds without Item Flow"; } &&
               gmake -C "$BASE/gershwin-workspace/rewrite" &&

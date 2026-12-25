@@ -89,11 +89,15 @@ WorkspaceNext_OBJC_FILES += GWFlowSplit.m
 # Item Flow (S-VIEW-344) is an optional part: built in when the ItemFlow
 # framework of gershwin-components is installed in a domain, else a flow
 # view shows as a list.  The framework draws with OpenGL on X11, which not
-# every system has.
+# every system has.  Both its header and its library are looked for: an
+# install of a framework that failed to link leaves the headers alone.
 ITEMFLOW_HEADER := $(firstword $(wildcard $(addsuffix /ItemFlow/ItemFlowView.h,\
 	$(GNUSTEP_SYSTEM_HEADERS) $(GNUSTEP_NETWORK_HEADERS) $(GNUSTEP_LOCAL_HEADERS) \
 	$(GNUSTEP_USER_HEADERS))))
-ifneq ($(ITEMFLOW_HEADER),)
+ITEMFLOW_LIBRARY := $(firstword $(wildcard $(addsuffix /libItemFlow.*,\
+	$(GNUSTEP_SYSTEM_LIBRARIES) $(GNUSTEP_NETWORK_LIBRARIES) $(GNUSTEP_LOCAL_LIBRARIES) \
+	$(GNUSTEP_USER_LIBRARIES))))
+ifneq ($(and $(ITEMFLOW_HEADER),$(ITEMFLOW_LIBRARY)),)
 WorkspaceNext_OBJC_FILES += GWFlowPane.m
 ADDITIONAL_OBJCFLAGS += -DGW_HAVE_ITEMFLOW=1
 ADDITIONAL_GUI_LIBS += -lItemFlow
