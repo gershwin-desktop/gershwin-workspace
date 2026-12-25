@@ -19,3 +19,7 @@ CPPFLAGS := $(filter-out -I$(GNUSTEP_SYSTEM_HEADERS),$(CPPFLAGS))
 LOCAL_HEADERS_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 ADDITIONAL_INCLUDE_DIRS += -I$(LOCAL_HEADERS_ROOT)/CoreServices/derived_src \
   -I$(LOCAL_HEADERS_ROOT)/Core/derived_src -I$(LOCAL_HEADERS_ROOT)/Platform/derived_src
+
+# GWLocalization.h, the one way the code names a string the user reads
+# (S-SHELL-400), is private to the tree and shared by every part of it.
+ADDITIONAL_INCLUDE_DIRS += -I$(LOCAL_HEADERS_ROOT)/Localization

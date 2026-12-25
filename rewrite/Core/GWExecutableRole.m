@@ -4,6 +4,7 @@
  */
 
 #import "GWExecutableRole.h"
+#import "GWLocalization.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -158,13 +159,13 @@ NSString *GWExecutableRoleKind(GWExecutableRole role)
 {
   switch (role) {
     case GWExecutableRoleProgram:
-      return @"Executable";
+      return GWLocalizedNoop(@"Executable", @"kind of a file");
     case GWExecutableRoleLibrary:
-      return @"Shared Library";
+      return GWLocalizedNoop(@"Shared Library", @"kind of a file");
     case GWExecutableRoleObject:
-      return @"Object File";
+      return GWLocalizedNoop(@"Object File", @"kind of a file");
     case GWExecutableRoleCoreDump:
-      return @"Core Dump";
+      return GWLocalizedNoop(@"Core Dump", @"kind of a file");
     case GWExecutableRoleNone:
       break;
   }

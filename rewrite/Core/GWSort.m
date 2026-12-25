@@ -6,6 +6,7 @@
 #import "GWSort.h"
 #import "GWItem.h"
 #import "GWItemPrivate.h"
+#import "GWLocalization.h"
 
 #include <stdlib.h>
 
@@ -117,16 +118,18 @@ static NSComparisonResult CompareValues(unsigned long long a, unsigned long long
 
 static NSString *LabelName(GWLabel label)
 {
-  static NSString *const names[] = { nil,     @"Grey",   @"Green", @"Purple",
-                                     @"Blue", @"Yellow", @"Red",   @"Orange" };
-  static NSString *const english[] = { nil,     @"Gray",   @"Green", @"Purple",
-                                       @"Blue", @"Yellow", @"Red",   @"Orange" };
+  static NSString *const names[] = { nil,
+                                     GWLocalizedNoop(@"Gray", @"label"),
+                                     GWLocalizedNoop(@"Green", @"label"),
+                                     GWLocalizedNoop(@"Purple", @"label"),
+                                     GWLocalizedNoop(@"Blue", @"label"),
+                                     GWLocalizedNoop(@"Yellow", @"label"),
+                                     GWLocalizedNoop(@"Red", @"label"),
+                                     GWLocalizedNoop(@"Orange", @"label") };
   if (label <= GWLabelNone || label > GWLabelOrange) {
     return @"";
   }
-  return [[NSBundle bundleForClass:[GWItem class]] localizedStringForKey:names[label]
-                                                                   value:english[label]
-                                                                   table:nil];
+  return GWLocalizedKey(names[label]);
 }
 
 /* The primary key in its natural direction; NSOrderedSame falls through to

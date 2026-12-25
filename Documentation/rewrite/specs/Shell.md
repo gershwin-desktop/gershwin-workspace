@@ -899,3 +899,32 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   contract `Tests/Contract/Shell/t_KeyFocus.m` (an X11 clock has the focus,
   then the viewer is activated on request, through its frame and by a
   plain focus, and is key each time).
+
+# Part 7: localization (40x)
+
+- **S-SHELL-400** Every string the user reads (menus, windows, alerts,
+  sheets, toolbars, the Info window, preferences, operations, the Dock's
+  menus, Connect to Server and its questions, search, Look Inside, column
+  titles) goes through `GWLocalized(@"English text", @"comment")` of
+  `rewrite/Localization/GWLocalization.h`, which looks it up by its English
+  text in `Localizable.strings` of the bundle the code is built into: the
+  application, GWCore, GWPlatform or an extension (a framework or an
+  extension names one of its classes in `GW_LOCALIZATION_CLASS` from its
+  GNUmakefile).  A literal of a table that is looked up later is marked
+  with `GWLocalizedNoop` where it is written and translated with
+  `GWLocalizedKey` where it is shown.  Key and comment are each one
+  literal; a message with values is one format with placeholders, never
+  put together from translated pieces.  The language is the first of the
+  user's `NSLanguages` the bundle has, as everywhere in GNUstep; with
+  none, English.  Each part ships `English.lproj` and `German.lproj`,
+  installed by its GNUmakefile (`<name>_LANGUAGES`,
+  `<name>_LOCALIZED_RESOURCE_FILES`).  `make update-strings` in rewrite/
+  runs GNUstep's make_strings over every part (with the two macro names
+  renamed to the toolkit's, which make_strings knows) and keeps the
+  translations.  Test: unit `rewrite/Tests/Workspace/t_LocalizationKeys.m`.
+- **S-SHELL-401** The strings files hold exactly the keys the sources
+  name: no key is missing in English or German, no file holds a key no
+  source names, every German string is translated (make_strings flags a
+  new key untranslated), and a translation keeps the placeholders of its
+  key, in any order ("%2$@ ... %1$@").  Test: unit
+  `rewrite/Tests/Workspace/t_LocalizationKeys.m`.

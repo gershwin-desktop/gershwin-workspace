@@ -25,6 +25,12 @@ Cloud_BUNDLE_LIBS += -lgnustep-gui -lgnustep-base
 CORESERVICES_DIR = $(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1
 Cloud_BUNDLE_LIBS += -L$(CORESERVICES_DIR) -lGWCoreServices
 
+# The strings the user reads, in each language (S-SHELL-400); looked up
+# in this bundle, which its principal class names.
+Cloud_LANGUAGES = English German
+Cloud_LOCALIZED_RESOURCE_FILES = Localizable.strings
+ADDITIONAL_CPPFLAGS += -DGW_LOCALIZATION_CLASS=GWCloudExtension
+
 GS_WITH_ARC = 1
 ADDITIONAL_OBJCFLAGS += -Wall
 # The reused rclone client and sign-in count references by hand.

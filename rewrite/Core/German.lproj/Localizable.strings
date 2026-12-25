@@ -1,0 +1,146 @@
+﻿/***
+German.lproj/Localizable.strings
+updated by make_strings 2026-12-25 20:31:41 +0000
+add comments above this one
+***/
+
+
+/*** Keys found in multiple places ***/
+
+/* File: GWExecutableRole.m:162 */
+/* Comment: kind of a file */
+/* File: GWItem.m:299 */
+/* Comment: kind of a file */
+"Executable" = "Ausführbare Datei";
+
+
+/*** Strings from GWExecutableRole.m ***/
+/* File: GWExecutableRole.m:168 */
+/* Comment: kind of a file */
+"Core Dump" = "Speicherabzug";
+/* File: GWExecutableRole.m:166 */
+/* Comment: kind of a file */
+"Object File" = "Objektdatei";
+/* File: GWExecutableRole.m:164 */
+/* Comment: kind of a file */
+"Shared Library" = "Gemeinsame Bibliothek";
+
+
+/*** Strings from GWItem.m ***/
+/* File: GWItem.m:235 */
+/* Comment: kind of a file */
+"AVI Movie" = "AVI-Film";
+/* File: GWItem.m:234 */
+/* Comment: kind of a file */
+"AppImage Application" = "AppImage-Programm";
+/* File: GWItem.m:280 */
+/* Comment: kind of a file */
+"Application" = "Programm";
+/* File: GWItem.m:231 */
+/* Comment: kind of a file */
+"BMP Image" = "BMP-Bild";
+/* File: GWItem.m:246 */
+/* Comment: kind of a file */
+"Bzip2 Archive" = "Bzip2-Archiv";
+/* File: GWItem.m:238 */
+/* Comment: kind of a file */
+"C Header" = "C-Header";
+/* File: GWItem.m:237 */
+/* Comment: kind of a file */
+"C Source" = "C-Quelltext";
+/* File: GWItem.m:241 */
+/* Comment: kind of a file */
+"CSS Stylesheet" = "CSS-Stylesheet";
+/* File: GWItem.m:248 */
+/* Comment: kind of a file */
+/* File: GWItem.m:249 */
+/* Comment: kind of a file */
+/* File: GWItem.m:250 */
+/* Comment: kind of a file */
+/* File: GWItem.m:251 */
+/* Comment: kind of a file */
+/* File: GWItem.m:252 */
+/* Comment: kind of a file */
+/* File: GWItem.m:253 */
+/* Comment: kind of a file */
+"Compressed Tar Archive" = "Komprimiertes Tar-Archiv";
+/* File: GWItem.m:233 */
+/* Comment: kind of a file */
+"Disk Image" = "Image-Datei";
+/* File: GWItem.m:300 */
+/* Comment: kind of a file */
+"Document" = "Dokument";
+/* File: GWItem.m:236 */
+/* Comment: kind of a file */
+"FLAC Audio" = "FLAC-Audio";
+/* File: GWItem.m:281 */
+/* Comment: kind of a file */
+"Folder" = "Ordner";
+/* File: GWItem.m:230 */
+/* Comment: kind of a file */
+"GIF Image" = "GIF-Bild";
+/* File: GWItem.m:245 */
+/* Comment: kind of a file */
+"Gzip Archive" = "Gzip-Archiv";
+/* File: GWItem.m:242 */
+/* Comment: kind of a file */
+"HTML Document" = "HTML-Dokument";
+/* File: GWItem.m:232 */
+/* Comment: kind of a file */
+"Icon Image" = "Symbolbild";
+/* File: GWItem.m:228 */
+/* Comment: kind of a file */
+/* File: GWItem.m:229 */
+/* Comment: kind of a file */
+"JPEG Image" = "JPEG-Bild";
+/* File: GWItem.m:240 */
+/* Comment: kind of a file */
+"JSON Document" = "JSON-Dokument";
+/* File: GWItem.m:239 */
+/* Comment: kind of a file */
+"JavaScript Source" = "JavaScript-Quelltext";
+/* File: GWItem.m:305 */
+/* Comment: kind of a file */
+"Other" = "Andere";
+/* File: GWItem.m:227 */
+/* Comment: kind of a file */
+"PNG Image" = "PNG-Bild";
+/* File: GWItem.m:226 */
+/* Comment: kind of a file */
+"Plain Text Document" = "Reines Textdokument";
+/* File: GWItem.m:244 */
+/* Comment: kind of a file */
+"Tar Archive" = "Tar-Archiv";
+/* File: GWItem.m:247 */
+/* Comment: kind of a file */
+"XZ Archive" = "XZ-Archiv";
+/* File: GWItem.m:243 */
+/* Comment: kind of a file */
+"ZIP Archive" = "ZIP-Archiv";
+/* File: GWItem.m:283 */
+/* Comment: kind of a file */
+"symbolic link" = "symbolischer Link";
+
+
+/*** Strings from GWSort.m ***/
+/* File: GWSort.m:125 */
+/* Comment: label */
+"Blue" = "Blau";
+/* File: GWSort.m:122 */
+/* Comment: label */
+"Gray" = "Grau";
+/* File: GWSort.m:123 */
+/* Comment: label */
+"Green" = "Grün";
+/* File: GWSort.m:128 */
+/* Comment: label */
+"Orange" = "Orange";
+/* File: GWSort.m:124 */
+/* Comment: label */
+"Purple" = "Lila";
+/* File: GWSort.m:127 */
+/* Comment: label */
+"Red" = "Rot";
+/* File: GWSort.m:126 */
+/* Comment: label */
+"Yellow" = "Gelb";

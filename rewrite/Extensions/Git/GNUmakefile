@@ -25,6 +25,12 @@ Git_BUNDLE_LIBS += -lgnustep-gui -lgnustep-base
 CORESERVICES_DIR = $(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1
 Git_BUNDLE_LIBS += -L$(CORESERVICES_DIR) -lGWCoreServices
 
+# The strings the user reads, in each language (S-SHELL-400); looked up
+# in this bundle, which its principal class names.
+Git_LANGUAGES = English German
+Git_LOCALIZED_RESOURCE_FILES = Localizable.strings
+ADDITIONAL_CPPFLAGS += -DGW_LOCALIZATION_CLASS=GWGitExtension
+
 GS_WITH_ARC = 1
 ADDITIONAL_OBJCFLAGS += -Wall
 

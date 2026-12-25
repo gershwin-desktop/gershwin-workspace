@@ -113,6 +113,12 @@ GWPlatform_OBJC_FILES += GWIdleHeapTrim.m
 # The process table is read with sysctl on the BSDs, so no libkvm.
 GWPlatform_LIBRARIES_DEPEND_UPON += -lgnustep-gui -lgnustep-base
 
+# The strings the user reads, in each language (S-SHELL-400); looked up
+# in this framework's bundle, which GWVolumes names.
+GWPlatform_LANGUAGES = English German
+GWPlatform_LOCALIZED_RESOURCE_FILES = Localizable.strings
+ADDITIONAL_CPPFLAGS += -DGW_LOCALIZATION_CLASS=GWVolumes
+
 GS_WITH_ARC = 1
 ADDITIONAL_OBJCFLAGS += -Wall -Werror=implicit-function-declaration
 

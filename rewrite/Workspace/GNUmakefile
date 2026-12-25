@@ -115,6 +115,9 @@ WorkspaceNext_RESOURCE_FILES += Resources/CD.icns Resources/Network.icns Resourc
 WorkspaceNext_RESOURCE_FILES += Resources/ToolkitEnvironment.plist
 # The preferences toolbar pictures are Lucide icons (ISC), shipped with their license.
 WorkspaceNext_RESOURCE_FILES += Resources/LICENSE-lucide
+# The strings the user reads, in each language (S-SHELL-400).
+WorkspaceNext_LANGUAGES = English German
+WorkspaceNext_LOCALIZED_RESOURCE_FILES = Localizable.strings
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1

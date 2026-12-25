@@ -82,6 +82,12 @@ ifeq ($(LZMA_PKG),yes)
   GWCore_LIBRARIES_DEPEND_UPON += $(shell pkg-config --libs liblzma)
 endif
 
+# The strings the user reads, in each language (S-SHELL-400); looked up
+# in this framework's bundle, which GWItem names.
+GWCore_LANGUAGES = English German
+GWCore_LOCALIZED_RESOURCE_FILES = Localizable.strings
+ADDITIONAL_CPPFLAGS += -DGW_LOCALIZATION_CLASS=GWItem
+
 GS_WITH_ARC = 1
 ADDITIONAL_OBJCFLAGS += -Wall -Werror=implicit-function-declaration
 
