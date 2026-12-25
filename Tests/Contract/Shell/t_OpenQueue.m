@@ -196,6 +196,25 @@ static NSUInteger WindowsOfInstance(NSString *instance)
   return [WindowsOf(instance) count];
 }
 
+/* Waits until the viewer numbered n is the key window of the application
+ * under test, so that File > Open acts on its selection: the focus the
+ * window manager gives it reaches the application a moment later. */
+static BOOL WaitKey(WTPClient *client, NSString *root, NSTimeInterval timeout)
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
+
+  do
+    {
+      if ([[ShViewerFor(client, root, 0.5) objectForKey: WTPWindowKey] boolValue])
+        {
+          return YES;
+        }
+      [NSThread sleepForTimeInterval: 0.2];
+    }
+  while ([deadline timeIntervalSinceNow] > 0);
+  return NO;
+}
+
 /* Gives the viewer of root the focus, so that whatever comes forward next
  * is seen to take it.  The window manager may take a moment, so the
  * request is made again a few times. */
@@ -326,6 +345,7 @@ int main(void)
     NSString *root, *app;
     NSNumber *n;
     NSDate *launched;
+    BOOL key;
 
     client = [WTPClient connectWithTimeout: 3.0];
     if (client == nil)
@@ -371,9 +391,11 @@ int main(void)
     PASS(FocusViewer(root), "the viewer takes the focus from the X11 program");
     [client.app selectItems: [NSArray arrayWithObject: @"two.wtpx11"] inWindow: n];
     [client waitUntilIdle: 10.0];
+    key = WaitKey(client, root, 5.0);
     [client.app performMenuItem: @"File > Open"];
     PASS(WaitActive(@"wtpxclock", 3.0),
-         "S-SHELL-154 opened again while it starts, the X11 program comes forward at once")
+         "S-SHELL-154 opened again while it starts, the X11 program comes forward at once"
+         " (the viewer was key: %d)", key)
     PASS(WindowsOfInstance(@"wtpxclock") == 1, "S-SHELL-154 and no second copy starts")
 
     /* Long after its start it is no longer taken for one that starts. */
@@ -384,6 +406,7 @@ int main(void)
     PASS(FocusViewer(root), "the viewer takes the focus from the X11 program again");
     [client.app selectItems: [NSArray arrayWithObject: @"three.wtpx11"] inWindow: n];
     [client waitUntilIdle: 10.0];
+    WaitKey(client, root, 5.0);
     [client.app performMenuItem: @"File > Open"];
     PASS(WaitActive(@"wtpxclock", 3.0),
          "S-SHELL-154 opened again after 30 s, the X11 program comes forward at once")
