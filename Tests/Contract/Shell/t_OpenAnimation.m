@@ -38,10 +38,24 @@ static int IgnoreErrors(Display *d, XErrorEvent *e)
 
 static Display *X;
 static int SW, SH;
-/* Half a tile's height above the top of the Dock: a launch bounces a
- * magenta tile up from there (a fifth of its height on WorkspaceNext), on
- * a busy machine while the picture still grows. */
-static CGFloat DockTop;
+/* The Dock's tiles, and half a tile's height around them (top left
+ * origin): a launch bounces a magenta tile there, on a busy machine while
+ * the picture still grows.  Earlier tests of a suite may leave the Dock on
+ * any side of the screen, so what lies there is left out of every box
+ * rather than cut off below a line. */
+static NSRect DockZone;
+/* DockZone in the coordinates of the grab being scanned. */
+static int SkipX0, SkipY0, SkipX1 = -1, SkipY1 = -1;
+
+static void SkipDockIn(NSRect grabbed)
+{
+  NSRect z = NSOffsetRect(DockZone, -NSMinX(grabbed), -NSMinY(grabbed));
+
+  SkipX0 = (int)floor(NSMinX(z));
+  SkipY0 = (int)floor(NSMinY(z));
+  SkipX1 = (int)ceil(NSMaxX(z));
+  SkipY1 = (int)ceil(NSMaxY(z));
+}
 
 static BOOL MagentaAbove(unsigned long p, int least)
 {
@@ -102,8 +116,13 @@ static NSRect MagentaBoxOf(XImage *base, XImage *img, NSRect r, BOOL (*magenta)(
     {
       for (x = xa; x < xb; x++)
         {
-          unsigned long p = Pixel(img, x, y);
+          unsigned long p;
 
+          if (x >= SkipX0 && x < SkipX1 && y >= SkipY0 && y < SkipY1)
+            {
+              continue;
+            }
+          p = Pixel(img, x, y);
           if (magenta(p) && (base == NULL || p != Pixel(base, x, y)))
             {
               x0 = MIN(x0, x);
@@ -143,6 +162,7 @@ static NSRect ShownIcon(NSDictionary *item)
     {
       r = NSRectFromString([item objectForKey: WTPItemFrame]);
     }
+  SkipDockIn(NSMakeRect(0, 0, SW, SH));
   if (NSIsEmptyRect(r) || (img = Grab()) == NULL)
     {
       return NSZeroRect;
@@ -197,10 +217,6 @@ static NSArray *Watch(NSArray *icons, void (^trigger)(void), NSString **why)
        * animation of an item next to it does not reach in. */
       areas[k] = NSIntersectionRect(NSInsetRect(icon, -NSWidth(icon), -NSHeight(icon)),
                                     NSMakeRect(0, 0, SW, SH));
-      if (NSMaxY(areas[k]) > DockTop)
-        {
-          areas[k].size.height = MAX(0, DockTop - NSMinY(areas[k]));
-        }
       all = NSUnionRect(all, areas[k]);
       [squares addObject: [NSMutableArray array]];
     }
@@ -212,10 +228,6 @@ static NSArray *Watch(NSArray *icons, void (^trigger)(void), NSString **why)
 
       wide = NSIntersectionRect(NSInsetRect(icon, -2.5 * NSWidth(icon), -2.5 * NSHeight(icon)),
                                 NSMakeRect(0, 0, SW, SH));
-      if (NSMaxY(wide) > DockTop)
-        {
-          wide.size.height = MAX(0, DockTop - NSMinY(wide));
-        }
       all = NSUnionRect(all, wide);
       /* With nothing next to it to keep apart, the squares are looked for
        * there too: the picture grows past the narrow area within a few
@@ -223,6 +235,7 @@ static NSArray *Watch(NSArray *icons, void (^trigger)(void), NSString **why)
       areas[0] = wide;
     }
   Growth = 0;
+  SkipDockIn(all);
   base = GrabArea(all);
   trigger();
   start = [NSDate date];
@@ -450,6 +463,7 @@ int main(void)
     NSNumber *win, *mwin, *desk;
     NSUInteger t;
     CGFloat bounce = 0;
+    NSRect docked = NSZeroRect;
     int i;
     __block NSRect icon;
 
@@ -466,16 +480,35 @@ int main(void)
     XSetErrorHandler(IgnoreErrors);
     SW = DisplayWidth(X, DefaultScreen(X));
     SH = DisplayHeight(X, DefaultScreen(X));
-    DockTop = SH;
     tiles = ShTiles(client);
     for (t = 0; t < [tiles count]; t++)
       {
-        NSRect r = NSRectFromString([[tiles objectAtIndex: t] objectForKey: WTPTileFrame]);
+        NSRect r = TopLeft(NSRectFromString([[tiles objectAtIndex: t]
+                                               objectForKey: WTPTileFrame]));
 
-        DockTop = MIN(DockTop, NSMinY(TopLeft(r)));
-        bounce = MAX(bounce, NSHeight(r) / 2);
+        /* Only tiles on the screen: one off it can report any frame. */
+        if (NSContainsRect(NSMakeRect(0, 0, SW, SH), r) && NSHeight(r) < SH / 4)
+          {
+            docked = NSIsEmptyRect(docked) ? r : NSUnionRect(docked, r);
+            bounce = MAX(bounce, NSHeight(r) / 2);
+          }
       }
-    DockTop -= bounce;
+    /* The tile of a program the test starts joins the row at its end, so
+     * the zone runs the whole length of the screen's side. */
+    if (NSIsEmptyRect(docked))
+      {
+        DockZone = NSZeroRect;
+      }
+    else if (SH - NSMaxY(docked) <= MIN(NSMinX(docked), SW - NSMaxX(docked))
+             || NSMinY(docked) <= MIN(NSMinX(docked), SW - NSMaxX(docked)))
+      {
+        /* Along the bottom (or the top) of the screen. */
+        DockZone = NSMakeRect(0, NSMinY(docked) - bounce, SW, NSHeight(docked) + 2 * bounce);
+      }
+    else
+      {
+        DockZone = NSMakeRect(NSMinX(docked) - bounce, 0, NSWidth(docked) + 2 * bounce, SH);
+      }
 
     /* Documents of an application that gives them its icon, registered
      * first so the application under test knows them when it shows them. */
