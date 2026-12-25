@@ -212,6 +212,16 @@ Dock and the menu bar.
   Preferences, About, Look Inside, Get Info and Get Summary Info close by
   Command-W in front of the Desktop too.  Test: Keys/t_KeyCommands.m,
   Keys/t_KeyWindows.m, unit `rewrite/Tests/Workspace/t_CloseTarget.m`.
+- **S-DESK-052** Over the desktop the pointer is the arrow and the icons take
+  every click and double click.  The I-beam shows only over the name field of
+  a rename, and the field goes with the rename however it ends (Return,
+  Escape, Tab, a click beside it).  Workspace leaves no window of its own,
+  seen or not, over the desktop, and a window of another program that was
+  minimized while it lay over the icons does not keep the pointer there,
+  whichever way it was minimized (WM_CHANGE_STATE, _NET_WM_STATE, Command-M).
+  The window manager may keep a minimized window mapped while the Dock shows
+  it live; it then must let the pointer through it.  Test:
+  Shell/t_DesktopPointer.m.
 - **S-DESK-018** A volume's icon reads its label again when it is shown, so
   a rename made since is visible.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_Volumes.m` (a rename shows at once).
 
