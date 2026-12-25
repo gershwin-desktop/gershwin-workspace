@@ -385,7 +385,8 @@ jobs:
         # gershwin-workspace/Tests/run-contract.sh.  The suites change files
         # in the home directory, so they run as a scratch account.
         run: |
-          apt-get -y install xdotool x11-utils imagemagick unzip dbus libxfixes-dev libxtst-dev x11-apps xterm
+          # archivemount: Mount of an archive (S-OPS-707), tried where FUSE is.
+          apt-get -y install xdotool x11-utils imagemagick unzip dbus libxfixes-dev libxtst-dev x11-apps xterm archivemount
           useradd -m -d /home/contract contract
           touch /home/contract/.contract-scratch
           mkdir -p "$GITHUB_WORKSPACE/contract-logs"

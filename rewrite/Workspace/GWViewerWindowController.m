@@ -5,7 +5,6 @@
 
 #import "GWViewerWindowController.h"
 #import "GWAliasCommands.h"
-#import "GWArchive.h"
 #import "GWArrangeLogically.h" /* (T-037) */
 #import "GWColumnLayout.h"
 #import "GWCommandTable.h"
@@ -1483,6 +1482,10 @@ static BOOL ItemFlowBuiltIn(void)
     if (GWOpenDiskImageItem(item)) {
       continue;
     }
+    /* An archive is extracted beside itself (S-OPS-702). */
+    if (GWOpenArchiveItem(item)) {
+      continue;
+    }
     /* A server of the Network folder is connected to (S-NET-103). */
     if ([GWNetworkCommands openNetworkEntry:item.path]) {
       continue;
@@ -1563,17 +1566,15 @@ static BOOL ItemFlowBuiltIn(void)
   }
   else {
     GWItem *first = [items firstObject];
-    /* One archive offers to be expanded instead (S-OPS-702). */
-    NSString *compress =
-        [items count] == 1 && first.kind != GWItemKindFolder && GWIsArchivePath(first.path)
-            ? @"Extract"
-            : [GWCommandTable compressTitleForCount:[items count] firstName:first.name];
-    paths = @[
+    NSMutableArray *list = [NSMutableArray arrayWithArray:@[
       @"File > Open", @"Open With", @"File > Open as Folder", @"File > Open in Terminal", @"-",
-      @"File > Move to Trash", @"-", @"File > Get Info", compress, @"File > Duplicate",
-      @"File > Make Alias", @"File > Show Original", @"File > Look Inside", @"-", @"Edit > Copy",
-      @"Edit > Cut", @"-", @"File > Label"
-    ];
+      @"File > Move to Trash", @"-", @"File > Get Info", @"File > Duplicate", @"File > Make Alias",
+      @"File > Show Original", @"File > Look Inside", @"-", @"Edit > Copy", @"Edit > Cut", @"-",
+      @"File > Label"
+    ]];
+    [list replaceObjectsInRange:NSMakeRange([list indexOfObject:@"File > Duplicate"], 0)
+           withObjectsFromArray:GWArchiveMenuPaths(items, first.name)];
+    paths = list;
   }
   for (NSString *path in paths) {
     if ([path isEqualToString:@"-"]) {
@@ -1591,9 +1592,6 @@ static BOOL ItemFlowBuiltIn(void)
     NSMenuItem *item = [path hasPrefix:@"Compress"]
                            ? [GWCommandTable itemForPath:@"File > Compress" title:path]
                            : [GWCommandTable itemForPath:path title:nil];
-    if ([path isEqualToString:@"Extract"]) {
-      item = [[NSMenuItem alloc] initWithTitle:path action:@selector(extract:) keyEquivalent:@""];
-    }
     if (item == nil) {
       continue;
     }
@@ -1753,16 +1751,24 @@ static BOOL ItemFlowBuiltIn(void)
    * folder is made there, as in the old application. */
   if ((sel_isEqual(action, @selector(openSelection:)) ||
        sel_isEqual(action, @selector(duplicate:)) || sel_isEqual(action, @selector(makeAlias:)) ||
-       sel_isEqual(action, @selector(newFolder:))) &&
+       sel_isEqual(action, @selector(newFolder:)) || sel_isEqual(action, @selector(extract:)) ||
+       sel_isEqual(action, @selector(mountArchive:))) &&
       [[GWOperations sharedOperations] isInTrash:_path]) {
     return NO;
   }
   if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(copy:)) ||
       sel_isEqual(action, @selector(duplicate:)) || sel_isEqual(action, @selector(moveToTrash:)) ||
-      sel_isEqual(action, @selector(compress:)) || sel_isEqual(action, @selector(extract:)) ||
-      sel_isEqual(action, @selector(setLabel:)) || sel_isEqual(action, @selector(openSelection:)) ||
+      sel_isEqual(action, @selector(compress:)) || sel_isEqual(action, @selector(setLabel:)) ||
+      sel_isEqual(action, @selector(openSelection:)) ||
       sel_isEqual(action, @selector(deleteImmediately:))) {
     return [_collection hasSelectedItems];
+  }
+  /* One archive, read from the selection's first item only (S-OPS-702). */
+  if (sel_isEqual(action, @selector(extract:)) || sel_isEqual(action, @selector(mountArchive:))) {
+    GWItem *only =
+        _collection.selection.count == 1 ? [[_collection selectedItemsUpTo:1] firstObject] : nil;
+    return GWIsExtractableItem(only) &&
+           (sel_isEqual(action, @selector(extract:)) || GWIsMountableArchivePath(only.path));
   }
   if (sel_isEqual(action, @selector(lookInside:))) {
     /* The menu item is always on offer, and shows the folder itself with
@@ -2026,7 +2032,12 @@ static BOOL ItemFlowBuiltIn(void)
 
 - (void)extract:(id)sender
 {
-  [GWOperations expandArchiveAtPath:[[self selectedPaths] firstObject]];
+  [GWOperations extractPaths:[self selectedPaths]];
+}
+
+- (void)mountArchive:(id)sender
+{
+  GWMountArchiveAtPath([[self selectedPaths] firstObject]);
 }
 
 - (void)lookInside:(id)sender

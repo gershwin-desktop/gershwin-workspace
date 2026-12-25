@@ -619,14 +619,6 @@ t_DockPrograms_OBJC_FILES += GWDockPrograms.m GWDockWindowMatch.m GWAppIdentity.
 ../../Workspace/GWAppIdentity.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWDockPrograms.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWDockBadge.m_FILE_FLAGS += -fobjc-arc
-# (S-OPS-702) The operations controller expands archives through GWArchive.
-t_OperationWords_OBJC_FILES += GWArchive.m
-t_OperationAlerts_OBJC_FILES += GWArchive.m
-t_InfoWindowSections_OBJC_FILES += GWArchive.m
-t_InfoSummary_OBJC_FILES += GWArchive.m
-t_InfoWindowFollow_OBJC_FILES += GWArchive.m
-t_InfoWindowOpen_OBJC_FILES += GWArchive.m
-../../Workspace/GWArchive.m_FILE_FLAGS += -fobjc-arc
 # The launcher finds the terminal a desktop entry asks for (S-SHELL-140).
 t_Launcher_OBJC_FILES += GWTerminalChoice.m
 t_Launcher_OBJC_FILES := $(sort $(t_Launcher_OBJC_FILES) GWExternalTool.m)

@@ -101,8 +101,9 @@ extern NSString *const GWOperationsActivityNotification;
 /* Whether something was cut or copied that Paste can put somewhere. */
 + (BOOL)hasPasteContent;
 + (BOOL)setLabel:(GWLabel)label ofPath:(NSString *)path;
+/* Compress and Extract run as operations with a progress row, Stop and
+ * the operations' alerts (S-OPS-701, S-OPS-702). */
 + (BOOL)compressPaths:(NSArray *)paths;
-/* Expands the archive beside itself on a thread of its own (S-OPS-702). */
-+ (void)expandArchiveAtPath:(NSString *)path;
++ (void)extractPaths:(NSArray *)paths;
 
 @end

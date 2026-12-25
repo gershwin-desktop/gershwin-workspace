@@ -86,6 +86,9 @@
     { @"File", @"Get Summary Info", @"i", cmd | NSControlKeyMask, "getSummaryInfo:", 0 },
     { @"File", @"-", @"", 0, NULL, 0 },
     { @"File", @"Compress", @"", 0, "compress:", 0 },
+    /* Enabled for archives only (S-OPS-702, S-OPS-707). */
+    { @"File", @"Extract", @"", 0, "extract:", 0 },
+    { @"File", @"Mount", @"", 0, "mountArchive:", 0 },
     { @"File", @"Duplicate", @"d", cmd, "duplicate:", 0 },
     { @"File", @"Make Alias", @"l", cmd, "makeAlias:", 0 },
     { @"File", @"Show Original", @"r", cmd, "showOriginal:", 0 },

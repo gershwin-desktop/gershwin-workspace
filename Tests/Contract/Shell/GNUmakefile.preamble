@@ -14,6 +14,7 @@ t_Menus_OBJC_FILES += ../WTPClient.m
 t_Dock_OBJC_FILES += ../WTPClient.m
 t_Desktop_OBJC_FILES += ../WTPClient.m
 t_Archive_OBJC_FILES += ../WTPClient.m
+t_ArchiveOps_OBJC_FILES += ../WTPClient.m
 t_Opening_OBJC_FILES += ../WTPClient.m
 t_NeedsWTP_OBJC_FILES += ../WTPClient.m
 t_Extensions_OBJC_FILES += ../WTPClient.m

@@ -98,6 +98,8 @@ int main(void)
                        @"  Get Summary Info [140000+i]\n"
                        @"  -\n"
                        @"  Compress\n"
+                       @"  Extract\n"
+                       @"  Mount\n"
                        @"  Duplicate [100000+d]\n"
                        @"  Make Alias [100000+l]\n"
                        @"  Show Original [100000+r]\n"

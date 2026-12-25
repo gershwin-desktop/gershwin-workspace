@@ -693,22 +693,74 @@ history.
 
 ## 1.8 Archives (7xx)
 
-- **S-OPS-701** Compress returns at once and the archive appears only when
-  it is complete: it is written under a temporary name and renamed.  A
-  stopped or failed compression removes what it wrote.  The command refuses
-  to start when the output path or destination already exists.  A dot file's
-  base name is its extension.  The work runs on a GNUstep thread, never a
-  libdispatch worker.  Cards: Q-B-0071, Q-B-0014.  Test: Shell/t_Archive.m.
+- **S-OPS-701** Compress is a file operation like a copy: it returns at
+  once, shows a row in the progress window ("Preparing to compress...",
+  then "Compressing "x"" or "Compressing 5 of 9 items") with
+  Stop, and reports a failure through the operations' alert, titled "The
+  archive "x.zip" could not be created." with the reason.  The
+  archive is a zip made by `bsdtar` (libarchive), which Linux, FreeBSD and
+  OpenBSD all offer; the names go to it on its standard input, NUL
+  terminated, so spaces, accents and leading dashes are kept.  One item
+  gives "name.zip" beside it, several give "Archive.zip"; a taken name is
+  numbered ("Archive 2.zip", "a.b 2.zip"), never replaced.  The archive
+  appears only when it is complete: it is written in the temporary folder
+  when that is on the same file system, else under a hidden name in the
+  destination, and moved into place with a hard link that cannot replace an
+  item.  A stopped or failed compression removes what it wrote.  The work
+  runs on the operation's thread; the tool is never waited for on the main
+  thread.  No undo.  Cards: Q-B-0071, Q-B-0014.  Test: Shell/t_Archive.m,
+  Shell/t_ArchiveOps.m, unit `rewrite/Tests/Core/t_OpsArchive.m`.
 
-- **S-OPS-702** The context menu of one archive (a file named .7z, .ar, .bz2,
-  .cab, .cbz, .cpio, .gz, .iso, .lzma, .rar, .tar, .tbz2, .tgz, .tlz, .txz,
-  .xz, .zip or .zst, in either case) offers "Extract" in place of Compress.
-  It expands into a new folder next to the archive, named without the
-  archive's extensions ("a.tar.gz" gives "a"), numbered ("a 2") when the name
-  is taken; a lone top folder of the archive becomes that folder.  It works
-  off the main thread; a failure leaves nothing behind and one alert says
-  that the item could not be expanded.  Test: Shell/t_SystemVolumes.m, unit
-  `rewrite/Tests/Workspace/t_Archive.m`.
+- **S-OPS-702** Extract.  An archive (a file named .7z, .ar, .cab, .cbz,
+  .cpio, .iso, .rar, .tar, .tbz, .tbz2, .tgz, .tlz, .txz, .tzst, .xar, .zip,
+  or .tar with .gz, .bz2, .xz, .lzma or .zst, in either case) and a
+  compressed file (.gz, .bz2, .xz, .lzma, .zst) offer "Extract" in the File
+  menu, enabled for one such file, and in its context menu in place of
+  Compress.  A double click on one extracts it too (a disk image, S-PLAT-609,
+  is attached instead).  Extract is a file operation with a progress row
+  ("Preparing to extract...", then "Extracting 3 of 10 items from
+  "a.zip""), Stop, and the operations' alert, titled
+  ""a.zip" could not be extracted.".  The archive is listed first,
+  which gives the totals and checks every member (S-OPS-704), then
+  extracted by `bsdtar`; a compressed file goes through `gzip`, `bzip2`,
+  `xz` or `zstd`.  A missing tool is named in the alert; no other tool is
+  tried.  Nothing is in Extract's undo.  Test: Shell/t_SystemVolumes.m,
+  Shell/t_ArchiveOps.m, unit `rewrite/Tests/Core/t_OpsArchive.m` and
+  `rewrite/Tests/Core/t_Archiving.m`.
+
+- **S-OPS-703** Where Extract puts things: beside the archive.  A lone top
+  folder is the result under its own name; a lone file or several items go
+  into a new folder named after the archive without its extensions
+  ("a.tar.gz" gives "a"); a compressed file gives the file it holds
+  ("notes.txt.gz" gives "notes.txt").  A taken name is numbered ("a 2",
+  "notes 2.txt"), never replaced.  The result appears only when complete,
+  as for Compress (S-OPS-701).
+
+- **S-OPS-704** An archive with a member that would land outside the folder
+  it is extracted to (an absolute name or a ".." part) is refused before
+  anything is written: "It holds the item "../f.txt", which would
+  be placed outside the folder it is extracted to."
+
+- **S-OPS-705** A damaged archive, or one protected by a password, fails with
+  one alert that names it and gives the reason ("The archive is protected by
+  a password, which is not supported."); nothing is left behind.  The tool
+  has no terminal, so it never waits for a password.
+
+- **S-OPS-706** Progress is counted per member: an item counts when the tool
+  reports it done, and its size is added then; the bar ends full.  Stop ends
+  the tool and its shell together and removes the partial output; a stop is
+  no failure and raises no alert (S-OPS-209).
+
+- **S-OPS-707** Mount.  "Mount" in the File menu and in the context menu of
+  one archive (not of a compressed file, which holds no folder) mounts it
+  read-only with `archivemount` (FUSE) on a folder named after it under
+  `gershwin-images`, as a disk image is (S-PLAT-609), on a background
+  thread; a window opens on it once it is mounted.  The mount is a volume:
+  it is on the desktop and in the sidebar, and ejects like a disk image.
+  When `archivemount` is not installed one alert names it and nothing else
+  is tried; OpenBSD has no port of it.  Test: Shell/t_ArchiveOps.m
+  (skipped without FUSE), unit `rewrite/Tests/Platform/t_DiskImages.m` and
+  `rewrite/Tests/Platform/t_Volumes.m`.
 
 ## 1.9 Finishing promptly (8xx)
 
@@ -1650,7 +1702,9 @@ shape.
   named after the image in `gershwin-images` under `$XDG_RUNTIME_DIR` (else
   `~/.cache`); the mount is waited for ten times 0.3 seconds.  Unmounting
   goes through the volume's Eject like any FUSE volume (S-PLAT-606).  The
-  rewrite has no archive file-system helper.  Test: white-box
+  rewrite has no archive file-system helper; an archive is mounted only by
+  Mount (S-OPS-707), and an `archivemount` mount is a volume like an
+  image.  Test: white-box
   `rewrite/Tests/Platform/t_DiskImages.m`.
 - **S-PLAT-610** Volume names come from the system's label directories (one
   entry per labelled file system, readable without privilege, its name

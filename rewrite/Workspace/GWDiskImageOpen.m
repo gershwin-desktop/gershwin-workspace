@@ -5,21 +5,81 @@
 
 #import "GWDiskImageOpen.h"
 #import "GWAppDelegate.h"
+#import "GWCommandTable.h"
+#import "GWOperations.h"
 #import "GWOperationsQuestion.h"
 #import <GWPlatform/GWPlatform.h>
+
+static GWDiskImageAttacher *attacher;
+/* Images and archives being attached: a second open of one waits for the
+ * first. */
+static NSMutableSet *attaching;
+
+static void MakeAttacher(void)
+{
+  if (attacher == nil) {
+    attacher = [[GWDiskImageAttacher alloc] init];
+    attaching = [NSMutableSet set];
+  }
+}
+
+static void OpenMountPoint(NSString *mountPoint)
+{
+  id delegate = [NSApp delegate];
+  if ([delegate respondsToSelector:@selector(openFolderAtPath:newBrowser:)]) {
+    [(GWAppDelegate *)delegate openFolderAtPath:mountPoint newBrowser:NO];
+  }
+}
+
+BOOL GWIsExtractableItem(GWItem *item)
+{
+  return item != nil && item.kind == GWItemKindFile && GWIsArchivePath(item.path);
+}
+
+BOOL GWOpenArchiveItem(GWItem *item)
+{
+  if (!GWIsExtractableItem(item)) {
+    return NO;
+  }
+  [GWOperations extractPaths:@[ item.path ]];
+  return YES;
+}
+
+BOOL GWIsMountableArchivePath(NSString *path)
+{
+  /* A compressed file holds no folder to show. */
+  return GWArchiveKindOfPath(path) == GWArchiveKindArchive;
+}
+
+void GWMountArchiveAtPath(NSString *path)
+{
+  MakeAttacher();
+  if (path == nil || [attaching containsObject:path]) {
+    return;
+  }
+  [attaching addObject:path];
+  [attacher attachArchive:path
+                    named:GWArchiveFolderName(path)
+               completion:^(NSString *mountPoint, NSString *message) {
+                 [attaching removeObject:path];
+                 if (mountPoint == nil) {
+                   [GWOperationsQuestion
+                       tellTitle:[NSString stringWithFormat:@"The archive \u201c%@\u201d could "
+                                                            @"not be mounted.",
+                                                            [path lastPathComponent]]
+                            text:message ?: @""];
+                   return;
+                 }
+                 OpenMountPoint(mountPoint);
+               }];
+}
 
 BOOL GWOpenDiskImageItem(GWItem *item)
 {
   if (item.kind != GWItemKindFile || !GWIsAttachableImagePath(item.path)) {
     return NO;
   }
-  static GWDiskImageAttacher *attacher;
-  /* Images being attached: a second open of one waits for the first. */
-  static NSMutableSet *attaching;
-  if (attacher == nil) {
-    attacher = [[GWDiskImageAttacher alloc] init];
-    attaching = [NSMutableSet set];
-  }
+  MakeAttacher();
   NSString *image = item.path;
   if ([attaching containsObject:image]) {
     return YES;
@@ -37,10 +97,18 @@ BOOL GWOpenDiskImageItem(GWItem *item)
                           text:message ?: @""];
                  return;
                }
-               id delegate = [NSApp delegate];
-               if ([delegate respondsToSelector:@selector(openFolderAtPath:newBrowser:)]) {
-                 [(GWAppDelegate *)delegate openFolderAtPath:mountPoint newBrowser:NO];
-               }
+               OpenMountPoint(mountPoint);
              }];
   return YES;
+}
+
+NSArray *GWArchiveMenuPaths(NSArray *items, NSString *firstName)
+{
+  GWItem *only = [items count] == 1 ? [items firstObject] : nil;
+  if (GWIsExtractableItem(only)) {
+    /* An archive is not compressed again from its menu, as before. */
+    return GWIsMountableArchivePath(only.path) ? @[ @"File > Extract", @"File > Mount" ]
+                                               : @[ @"File > Extract" ];
+  }
+  return @[ [GWCommandTable compressTitleForCount:[items count] firstName:firstName] ];
 }

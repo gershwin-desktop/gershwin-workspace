@@ -41,6 +41,10 @@ static NSString *PreparingTitle(GWOperationKind kind)
       return @"Preparing to move to the Trash...";
     case GWOperationKindEmptyTrash:
       return @"Preparing to empty the Trash...";
+    case GWOperationKindCompress:
+      return @"Preparing to compress...";
+    case GWOperationKindExtract:
+      return @"Preparing to extract...";
     default:
       return @"Preparing...";
   }
@@ -78,13 +82,18 @@ NSString *GWProgressTitle(GWOperationKind kind, NSArray *names, NSString *destin
         return [NSString stringWithFormat:@"Deleting %@", item];
       case GWOperationKindEmptyTrash:
         return @"Emptying the Trash";
+      case GWOperationKindCompress:
+        return [NSString stringWithFormat:@"Compressing %@", item];
+      case GWOperationKindExtract:
+        return [NSString stringWithFormat:@"Extracting %@", item];
       default:
         break;
     }
   }
   /* One folder counts the items inside it, not itself, as the old
-   * application does: a folder of 20000 files is "of 20000 items". */
-  if ([names count] == 1 && total > 1) {
+   * application does: a folder of 20000 files is "of 20000 items".  An
+   * archive's count is of its members already. */
+  if ([names count] == 1 && total > 1 && kind != GWOperationKindExtract) {
     total -= 1;
   }
   NSUInteger current = MAX((NSUInteger)1, MIN(done + 1, MAX(total, (NSUInteger)1)));
@@ -115,6 +124,12 @@ NSString *GWProgressTitle(GWOperationKind kind, NSArray *names, NSString *destin
     case GWOperationKindEmptyTrash:
       return [NSString stringWithFormat:@"Emptying the Trash: %lu of %lu items",
                                         (unsigned long)current, (unsigned long)all];
+    case GWOperationKindCompress:
+      return [NSString stringWithFormat:@"Compressing %lu of %lu items", (unsigned long)current,
+                                        (unsigned long)all];
+    case GWOperationKindExtract:
+      return [NSString stringWithFormat:@"Extracting %lu of %lu items from %@",
+                                        (unsigned long)current, (unsigned long)all, item];
     default:
       return @"";
   }

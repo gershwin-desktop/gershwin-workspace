@@ -5,7 +5,6 @@
 
 #import "GWDesktopWindowController.h"
 #import "GWAliasCommands.h"
-#import "GWArchive.h"
 #import "GWCommandTable.h"
 #import "GWDesktopArea.h"
 #import "GWDiskImageOpen.h"
@@ -678,6 +677,10 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
     if (GWOpenDiskImageItem(item)) {
       continue;
     }
+    /* An archive is extracted beside itself (S-OPS-702). */
+    if (GWOpenArchiveItem(item)) {
+      continue;
+    }
     if (item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path]) {
       /* The window grows from the icon acted on, for this open only
        * (S-VIEW-339). */
@@ -742,17 +745,16 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   else {
     NSArray *files = [self selectedFiles];
     GWItem *first = [files firstObject];
-    /* One archive offers to be expanded instead (S-OPS-702). */
-    NSString *compress = [files count] == 1 && [[self selectedDisks] count] == 0 &&
-                                 first.kind != GWItemKindFolder && GWIsArchivePath(first.path)
-                             ? @"Extract"
-                             : [GWCommandTable compressTitleForCount:[files count]
-                                                           firstName:first.name];
     NSMutableArray *list = [NSMutableArray arrayWithArray:@[
       @"File > Open", @"Open With", @"File > Open in Terminal", @"-", @"File > Move to Trash", @"-",
-      @"File > Get Info", compress, @"File > Duplicate", @"File > Make Alias",
-      @"File > Look Inside", @"-", @"Edit > Copy", @"Edit > Cut", @"-", @"File > Label"
+      @"File > Get Info", @"File > Duplicate", @"File > Make Alias", @"File > Look Inside", @"-",
+      @"Edit > Copy", @"Edit > Cut", @"-", @"File > Label"
     ]];
+    [list replaceObjectsInRange:NSMakeRange([list indexOfObject:@"File > Duplicate"], 0)
+           withObjectsFromArray:[[self selectedDisks] count] == 0
+                                    ? GWArchiveMenuPaths(files, first.name)
+                                    : @[ [GWCommandTable compressTitleForCount:[files count]
+                                                                     firstName:first.name] ]];
     if ([self validateAction:@selector(showOriginal:)]) {
       [list insertObject:@"File > Show Original"
                  atIndex:[list indexOfObject:@"File > Look Inside"]];
@@ -778,9 +780,6 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
     NSMenuItem *item = [path hasPrefix:@"Compress"]
                            ? [GWCommandTable itemForPath:@"File > Compress" title:path]
                            : [GWCommandTable itemForPath:path title:nil];
-    if ([path isEqualToString:@"Extract"]) {
-      item = [[NSMenuItem alloc] initWithTitle:path action:@selector(extract:) keyEquivalent:@""];
-    }
     if (item == nil) {
       continue;
     }
@@ -953,9 +952,17 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
    * application (S-DESK-039); a label then marks only files. */
   if (sel_isEqual(action, @selector(copy:)) || sel_isEqual(action, @selector(cut:)) ||
       sel_isEqual(action, @selector(duplicate:)) || sel_isEqual(action, @selector(moveToTrash:)) ||
-      sel_isEqual(action, @selector(compress:)) || sel_isEqual(action, @selector(extract:)) ||
+      sel_isEqual(action, @selector(compress:)) ||
       sel_isEqual(action, @selector(deleteImmediately:))) {
     return [_collection hasSelectedItems];
+  }
+  /* One archive, never a disk (S-OPS-702). */
+  if (sel_isEqual(action, @selector(extract:)) || sel_isEqual(action, @selector(mountArchive:))) {
+    NSArray *files = [self selectedFiles];
+    GWItem *only =
+        [files count] == 1 && [[self selectedDisks] count] == 0 ? [files firstObject] : nil;
+    return GWIsExtractableItem(only) &&
+           (sel_isEqual(action, @selector(extract:)) || GWIsMountableArchivePath(only.path));
   }
   /* Look Inside is always on offer, as in a folder window (S-LOOK-011). */
   if (sel_isEqual(action, @selector(setLabel:)) || sel_isEqual(action, @selector(find:)) ||
@@ -1111,7 +1118,12 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)extract:(id)sender
 {
-  [GWOperations expandArchiveAtPath:[[self selectedItemPaths] firstObject]];
+  [GWOperations extractPaths:[self selectedItemPaths]];
+}
+
+- (void)mountArchive:(id)sender
+{
+  GWMountArchiveAtPath([[self selectedItemPaths] firstObject]);
 }
 
 - (void)setLabel:(id)sender

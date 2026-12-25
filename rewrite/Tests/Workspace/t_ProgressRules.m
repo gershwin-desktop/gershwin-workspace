@@ -75,6 +75,24 @@ int main(void)
              @"Copying 340 of 340 items to " Q("y"), "and never passes the items inside")
   END_SET("S-OPS-205 titles of one item")
 
+  START_SET("S-OPS-701 titles of Compress and Extract")
+  PASS_EQUAL(
+      GWProgressTitle(GWOperationKindCompress, one, @"/d", GWOperationStagePreflighting, nil),
+      @"Preparing to compress...", "compress while counting")
+  PASS_EQUAL(
+      GWProgressTitle(GWOperationKindExtract, @[ @"a.zip" ], @"/d", GWOperationStageUndefined, nil),
+      @"Preparing to extract...", "extract while listing")
+  PASS_EQUAL(GWProgressTitle(GWOperationKindCompress, one, @"/d", run, Counters(0, 1)),
+             @"Compressing " Q("x"), "one file")
+  PASS_EQUAL(GWProgressTitle(GWOperationKindCompress, three, @"/d", run, Counters(4, 9)),
+             @"Compressing 5 of 9 items", "several items")
+  PASS_EQUAL(GWProgressTitle(GWOperationKindExtract, @[ @"a.zip" ], @"/d", run, Counters(2, 10)),
+             @"Extracting 3 of 10 items from " Q("a.zip"),
+             "an archive counts its members, all of them")
+  PASS_EQUAL(GWProgressTitle(GWOperationKindExtract, @[ @"a.gz" ], @"/d", run, Counters(0, 1)),
+             @"Extracting " Q("a.gz"), "one compressed file")
+  END_SET("S-OPS-701 titles of Compress and Extract")
+
   START_SET("S-OPS-205 titles of several items")
   PASS_EQUAL(GWProgressTitle(GWOperationKindCopy, three, @"/d/Documents", run, Counters(11, 340)),
              @"Copying 12 of 340 items to " Q("Documents"), "copy")

@@ -528,7 +528,8 @@ Dock and the menu bar.
   File: New Workspace Window (CN; it opens the root of the system disk in a
   browsing icon window, as the old application does; Test: Keys/t_NewWindow.m), New Folder (CSN) - Open (CO), Open With,
   Open as Folder (CTO), Open in Terminal (CST), Print (CP), Close Window
-  (CW) - Get Info (CI), Get Summary Info (CTI) - Compress, Duplicate (CD),
+  (CW) - Get Info (CI), Get Summary Info (CTI) - Compress, Extract, Mount
+  (both enabled for one archive only, S-OPS-702, S-OPS-707), Duplicate (CD),
   Make Alias (CL), Show Original (CR), Look Inside (CY), Share - Move to
   Trash (C Delete), Delete Immediately... - Find (CF), Label (None, Red,
   Orange, Yellow, Green, Blue, Purple, Gray) - Eject (CE), Write Image to
@@ -557,8 +558,10 @@ Dock and the menu bar.
   Share are items of the old menu with no function there or here yet: they
   are present and dimmed (Share is an empty submenu).  Print sends the
   selected files to `lp`.  Context menus, same order, no keys: a file:
-  Open, Open With, Open in Terminal - Move to Trash - Get Info, Compress,
-  Duplicate, Make Alias, Look Inside - Copy, Cut - Label; a disk on the
+  Open, Open With, Open in Terminal - Move to Trash - Get Info, Compress
+  (for one archive Extract and Mount instead, Mount only when it holds a
+  folder, S-OPS-702), Duplicate, Make Alias, Look Inside - Copy, Cut -
+  Label; a disk on the
   Desktop: Open, Open in Terminal - Eject - Get Info, Look Inside; empty
   space of a folder window: New Folder, Open in Terminal, Get Info - Paste
   - Clean Up, Clean Up By, Arrange Logically, Sort By - Show View Options;

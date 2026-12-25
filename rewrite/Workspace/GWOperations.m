@@ -4,7 +4,6 @@
  */
 
 #import "GWOperations.h"
-#import "GWArchive.h"
 #import "GWLowDiskWarning.h"
 #import "GWOperationsProgress.h"
 #import "GWOperationsQuestion.h"
@@ -194,7 +193,8 @@ static NSArray *RequestsByFolder(GWOperationKind kind, NSArray *paths, NSString 
   for (NSArray *group in GroupsByParent(paths)) {
     NSString *folder = [group firstObject];
     NSString *to = destination;
-    if (kind == GWOperationKindDuplicate || kind == GWOperationKindDelete) {
+    if (kind == GWOperationKindDuplicate || kind == GWOperationKindDelete ||
+        kind == GWOperationKindCompress) {
       to = folder;
     }
     [requests addObject:[GWOperationRequest requestWithKind:kind
@@ -1073,7 +1073,19 @@ static BOOL ShowsProgress(GWOperationKind kind)
   BOOL said = [[error domain] isEqual:GWOperationErrorDomain] &&
               ([error code] == GWOperationErrorUserCancelled ||
                [error code] == GWOperationErrorAdministratorRefused);
-  if (operation.state == GWOperationStateFailed && error != nil && !said) {
+  BOOL archive = [[error domain] isEqual:GWOperationErrorDomain] &&
+                 ([error code] == GWOperationErrorArchiveToolMissing ||
+                  [error code] == GWOperationErrorArchiveFailed ||
+                  [error code] == GWOperationErrorArchiveUnsafeMember);
+  if (operation.state == GWOperationStateFailed && error != nil && archive) {
+    /* Compress and Extract name the archive in the title (S-OPS-705). */
+    [GWOperationsQuestion
+        tellTitle:[error localizedDescription]
+             text:GWErrorSentence(
+                      [[error userInfo] objectForKey:NSLocalizedRecoverySuggestionErrorKey]
+                          ?: @"")];
+  }
+  else if (operation.state == GWOperationStateFailed && error != nil && !said) {
     [GWOperationsQuestion tellTitle:@"The operation can\u2019t be completed."
                                text:GWErrorSentence([error localizedDescription])];
   }
@@ -1112,127 +1124,27 @@ static BOOL ShowsProgress(GWOperationKind kind)
   if ([paths count] == 0) {
     return NO;
   }
-  NSString *folder = [[paths firstObject] stringByDeletingLastPathComponent];
-  NSString *base = [paths count] == 1 ? [[paths firstObject] lastPathComponent] : @"Archive";
-  NSString *archive =
-      [folder stringByAppendingPathComponent:[base stringByAppendingString:@".zip"]];
-  /* An existing output is never replaced nor renamed around (S-OPS-701). */
-  if (Exists(archive)) {
-    [GWOperationsQuestion
-        tellTitle:[NSString stringWithFormat:@"An item named %@ already exists in this location.",
-                                             Quoted([archive lastPathComponent])]
-             text:nil];
-    return NO;
-  }
-  NSMutableArray *names = [NSMutableArray array];
-  for (NSString *path in paths) {
-    [names addObject:[path lastPathComponent]];
-  }
-  NSDictionary *job = @{ @"folder" : folder, @"names" : names, @"archive" : archive };
-  /* The work runs on a thread of its own so the command returns at once;
-   * never on a libdispatch worker (S-OPS-701). */
-  [NSThread detachNewThreadSelector:@selector(writeArchive:) toTarget:self withObject:job];
+  /* An operation like a copy: a progress row with Stop, the queue's
+   * checks, and the archive named and placed on the operation's thread,
+   * numbered when the name is taken (S-OPS-701). */
+  [[self sharedOperations] startAll:RequestsByFolder(GWOperationKindCompress, paths, nil) then:nil];
   return YES;
 }
 
-/* The archiving tool: bsdtar writes zip everywhere it exists (the BSDs'
- * own tar is bsdtar); zip is the fallback. */
-static NSArray *ArchiveCommand(NSString *output, NSArray *names)
++ (void)extractPaths:(NSArray *)paths
 {
-  NSArray *folders = @[ @"/usr/bin", @"/usr/local/bin", @"/bin" ];
-  NSFileManager *files = [NSFileManager defaultManager];
-  for (NSString *folder in folders) {
-    NSString *tool = [folder stringByAppendingPathComponent:@"bsdtar"];
-    if ([files isExecutableFileAtPath:tool]) {
-      return [@[ tool, @"--format", @"zip", @"-cf", output ] arrayByAddingObjectsFromArray:names];
-    }
+  /* One operation per archive, each with its own row (S-OPS-702). */
+  NSMutableArray *requests = [NSMutableArray array];
+  for (NSString *path in paths) {
+    NSString *folder = [path stringByDeletingLastPathComponent];
+    [requests addObject:[GWOperationRequest requestWithKind:GWOperationKindExtract
+                                                     source:folder
+                                                destination:folder
+                                                      names:@[ [path lastPathComponent] ]]];
   }
-  for (NSString *folder in folders) {
-    NSString *tool = [folder stringByAppendingPathComponent:@"zip"];
-    if ([files isExecutableFileAtPath:tool]) {
-      return [@[ tool, @"-qry", output ] arrayByAddingObjectsFromArray:names];
-    }
+  if ([requests count] > 0) {
+    [[self sharedOperations] startAll:requests then:nil];
   }
-  return nil;
-}
-
-+ (void)writeArchive:(NSDictionary *)job
-{
-  @autoreleasepool {
-    NSString *archive = [job objectForKey:@"archive"];
-    /* Written under a temporary name outside the folder and renamed, so
-     * the archive appears only when it is complete. */
-    NSString *unique = [[NSProcessInfo processInfo] globallyUniqueString];
-    NSString *temporary = [NSTemporaryDirectory()
-        stringByAppendingPathComponent:[NSString stringWithFormat:@"gw-archive-%@.zip", unique]];
-    NSArray *command = ArchiveCommand(temporary, [job objectForKey:@"names"]);
-    BOOL done = NO;
-    if (command != nil) {
-      NSTask *task = [[NSTask alloc] init];
-      [task setLaunchPath:[command firstObject]];
-      [task setArguments:[command subarrayWithRange:NSMakeRange(1, [command count] - 1)]];
-      [task setCurrentDirectoryPath:[job objectForKey:@"folder"]];
-      [task setStandardOutput:[NSFileHandle fileHandleWithNullDevice]];
-      [task setStandardError:[NSFileHandle fileHandleWithNullDevice]];
-      @try {
-        [task launch];
-        [task waitUntilExit];
-        done = [task terminationStatus] == 0;
-      }
-      @catch (NSException *e) {
-        done = NO;
-      }
-    }
-    if (done && !Exists(archive)) {
-      if (rename([temporary fileSystemRepresentation], [archive fileSystemRepresentation]) != 0) {
-        done = [[NSFileManager defaultManager] copyItemAtPath:temporary toPath:archive error:NULL];
-      }
-    }
-    else {
-      done = NO;
-    }
-    /* A stopped or failed compression leaves nothing behind. */
-    unlink([temporary fileSystemRepresentation]);
-    if (!done) {
-      [self performSelectorOnMainThread:@selector(reportArchiveFailure:)
-                             withObject:archive
-                          waitUntilDone:NO
-                                  modes:@[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
-    }
-  }
-}
-
-+ (void)reportArchiveFailure:(NSString *)archive
-{
-  [GWOperationsQuestion
-      tellTitle:[NSString stringWithFormat:@"The archive %@ could not be created.",
-                                           Quoted([archive lastPathComponent])]
-           text:@"An item could not be read, or no archiving tool is installed."];
-}
-
-+ (void)expandArchiveAtPath:(NSString *)path
-{
-  [NSThread detachNewThreadSelector:@selector(expandInBackground:) toTarget:self withObject:path];
-}
-
-+ (void)expandInBackground:(NSString *)path
-{
-  @autoreleasepool {
-    if (GWExpandArchive(path) == nil) {
-      [self performSelectorOnMainThread:@selector(reportExpandFailure:)
-                             withObject:path
-                          waitUntilDone:NO
-                                  modes:@[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
-    }
-  }
-}
-
-+ (void)reportExpandFailure:(NSString *)path
-{
-  [GWOperationsQuestion
-      tellTitle:[NSString
-                    stringWithFormat:@"%@ could not be expanded.", Quoted([path lastPathComponent])]
-           text:@"The archive may be damaged, or in a format that cannot be read."];
 }
 
 @end
