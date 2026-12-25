@@ -425,10 +425,12 @@ jobs:
             install: pacman -S --noconfirm
             # Everything the one long job had installed before its contract
             # steps: the unit suites' and multi-monitor checks' packages too.
+            # poppler: pdftoppm, which the Look Inside first-frame checks use
+            # to draw a PDF page (S-LOOK-103); without it they skip.
             packages: >-
               xorg-server-xvfb xorg-server xf86-video-dummy xorg-xrandr xorg-xwininfo xorg-xdpyinfo
               xdotool xorg-xprop xorg-setxkbmap imagemagick unzip dbus libxfixes libxtst
-              xorg-xclock xorg-xeyes xorg-xmessage xterm
+              xorg-xclock xorg-xeyes xorg-xmessage xterm poppler
             # /bin/sh as on Debian: Arch's /etc/bash.bashrc retitles a terminal
             # with its prompt, and the Dock checks find xterm by its -title.
             useradd: useradd -m -s /bin/sh -d /home/contract contract
@@ -437,11 +439,13 @@ jobs:
             image: debian:bookworm
             prep: echo force-unsafe-io >/etc/dpkg/dpkg.cfg.d/ci-unsafe-io && apt-get update && apt-get -y install git zstd
             install: apt-get -y install
+            # poppler-utils: pdftoppm, which the Look Inside first-frame checks
+            # use to draw a PDF page (S-LOOK-103); without it they skip.
             # archivemount: Mount of an archive (S-OPS-707), tried where FUSE is.
             packages: >-
               xvfb libarchive-tools xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils
               x11-utils xdotool imagemagick unzip dbus libxfixes-dev libxtst-dev x11-apps xterm
-              archivemount
+              archivemount poppler-utils
             useradd: useradd -m -d /home/contract contract
     steps:
       - name: Install git
