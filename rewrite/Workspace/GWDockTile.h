@@ -120,8 +120,13 @@ CGFloat GWDockReflectionAlpha(CGFloat depth);
 /* A miniature's application icon (S-DOCK-069). */
 @property (nonatomic, strong) id badge; /* GWDockBadge */
 
-/* A program tile's window class, windows and published processes. */
+/* A program tile's window class, windows and published processes.  An
+ * application tile kept from a program (its desktop entry or program file)
+ * has the class too: that program's windows belong to it (S-DOCK-068). */
 @property (nonatomic, copy) NSString *programKey;
+/* What a program tile is kept in the Dock as: its desktop entry, else its
+ * program file; nil when neither is known (S-DOCK-068). */
+@property (nonatomic, copy) NSString *keepPath;
 @property (nonatomic, copy) NSArray *windowIDs;
 @property (nonatomic, copy) NSSet *pids;
 

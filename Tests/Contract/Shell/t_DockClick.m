@@ -316,7 +316,7 @@ int main(void)
                      "a click on the tile of a program with only minimized windows restores one");
     }
 
-    /* S-DOCK-032: Hide, Unhide and Quit of the tile's menu reach the
+    /* S-DOCK-032: Hide, Show and Quit of the tile's menu reach the
      * program. */
     {
       int pid = ShPidOf(@"TextEdit");
@@ -329,12 +329,12 @@ int main(void)
                        && WaitHidden(pid, @"UNTITLED", 10.0),
                      "S-DOCK-032", "Hide in the tile's menu hides TextEdit");
       [client waitUntilIdle: 10.0];
-      WTP_PASS_FIXED([TileMenu(client, @"TextEdit") containsObject: @"Unhide"],
-                     "S-DOCK-032", "the menu of the hidden program offers Unhide (%s)",
+      WTP_PASS_FIXED([TileMenu(client, @"TextEdit") containsObject: @"Show"],
+                     "S-DOCK-032", "the menu of the hidden program offers Show (%s)",
                      WTPStr(TileMenu(client, @"TextEdit")));
-      WTP_PASS_FIXED(ChooseInTileMenu(client, @"TextEdit", @"Unhide")
+      WTP_PASS_FIXED(ChooseInTileMenu(client, @"TextEdit", @"Show")
                        && WaitShown(@"TextEdit", @"UNTITLED", 10.0),
-                     "S-DOCK-032", "Unhide shows its window again");
+                     "S-DOCK-032", "Show shows its window again");
       [client waitUntilIdle: 10.0];
       PASS(ChooseInTileMenu(client, @"TextEdit", @"Quit"),
            "S-DOCK-032 Quit is chosen in the tile's menu")

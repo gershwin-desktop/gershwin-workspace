@@ -5,7 +5,7 @@
 
 /* t_DockPrograms.m - plain X11 programs in the Dock (S-DOCK-068): one tile
  * for each window class, its name and picture, dialogs, the menu with the
- * window list, Quit and Force Quit, and the application icon on a window
+ * window list, Quit and Force Quit (with Option), and the application icon on a window
  * miniature (S-DOCK-069).  Real X11 programs are started and ended. */
 
 #import <Foundation/Foundation.h>
@@ -179,6 +179,19 @@ static BOOL Choose(WTPClient *c, NSString *name, NSString *item)
                                                     inWindow: DockNumber(c)]];
 }
 
+/* The same with the Option key down, which turns Quit into Force Quit. */
+static BOOL ChooseWithOption(WTPClient *c, NSString *name, NSString *item)
+{
+  BOOL chosen;
+
+  ShX(@"keydown Alt_R");
+  [NSThread sleepForTimeInterval: 0.3];
+  chosen = Choose(c, name, item);
+  [NSThread sleepForTimeInterval: 0.3];
+  ShX(@"keyup Alt_R");
+  return chosen;
+}
+
 static BOOL WaitDead(int pid, NSTimeInterval timeout)
 {
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
@@ -288,15 +301,20 @@ int main(void)
                    "a click on the tile brings the program's windows to the front");
     PointerAway();
 
-    /* The menu: the window list, the active one marked, and the two ways out. */
+    /* The menu: the window list, the active one marked, then the items of a
+     * running application's menu (S-DOCK-032). */
     window = WindowTitled(@"wtpclockone");
     ShX([NSString stringWithFormat: @"windowactivate %@", window]);
     [NSThread sleepForTimeInterval: 0.3];
     menu = MenuOf(client, @"XClock");
     WTP_PASS_FIXED([[menu valueForKey: WTPMenuTitle] isEqual:
-                       ([NSArray arrayWithObjects: @"wtpclockone", @"wtpclocktwo", @"Quit",
-                                                   @"Force Quit", nil])],
-                   "S-DOCK-032", "the menu lists the windows, then Quit and Force Quit");
+                       ([NSArray arrayWithObjects: @"wtpclockone", @"wtpclocktwo",
+                                                   @"Show In File Viewer", @"Hide",
+                                                   @"Bring to Front", @"Quit", @"Keep in Dock",
+                                                   nil])],
+                   "S-DOCK-032", "the menu lists the windows, then Show In File Viewer, Hide, "
+                   "Bring to Front, Quit and Keep in Dock (%s)",
+                   WTPStr([menu valueForKey: WTPMenuTitle]));
     marked = 0;
     for (i = 0; i < [menu count]; i++)
       {
@@ -359,8 +377,8 @@ int main(void)
     Choose(client, @"XTerm", @"Quit");
     [NSThread sleepForTimeInterval: 1.5];
     PASS(Alive(term), "a stopped program does not answer Quit");
-    WTP_PASS_FIXED(Choose(client, @"XTerm", @"Force Quit") && WaitDead(term, 3), "S-DOCK-068",
-                   "Force Quit kills it");
+    WTP_PASS_FIXED(ChooseWithOption(client, @"XTerm", @"Force Quit") && WaitDead(term, 3),
+                   "S-DOCK-068", "Force Quit, Quit with the Option key down, kills it");
     WTP_PASS_FIXED(WaitCount(client, @"XTerm", 0, 2), "S-DOCK-068", "and its tile goes");
     Signal(term, SIGCONT);
   END_SET("plain X11 programs in the Dock")

@@ -8,6 +8,7 @@
 
 #import "GWDockPrograms.h"
 #import "Testing.h"
+#include <unistd.h>
 
 static GWClientWindow *Window(unsigned long ident, NSString *windowClass, NSString *instance,
                               int pid)
@@ -81,6 +82,22 @@ int main(void)
              [root stringByAppendingPathComponent:@"pixmaps/mini.xterm.xpm"],
              "an icon name is looked up in the icon folders");
   PASS(GWDesktopIconPath(@"nothing", directories) == nil, "a missing icon is none");
+
+  /* What a kept program file starts (S-DOCK-016): a program's windows go to
+   * the kept tile they belong to, also after a restart. */
+  NSString *xterm = [apps stringByAppendingPathComponent:@"debian-xterm.desktop"];
+  NSString *eyes = [apps stringByAppendingPathComponent:@"eyes.desktop"];
+  PASS(GWDockKeptFileStartsProgram(xterm, @"XTerm", @"xterm", nil, nil),
+       "a kept desktop entry starts the class it names");
+  PASS(GWDockKeptFileStartsProgram(eyes, @"XEyes", @"xeyes", nil, nil) &&
+           !GWDockKeptFileStartsProgram(eyes, @"XTerm", @"xterm", nil, nil),
+       "an entry that declares a class starts that class only");
+  PASS(GWDockKeptFileStartsProgram(@"/usr/bin/xterm", @"XTerm", @"xterm", nil, nil) &&
+           !GWDockKeptFileStartsProgram(@"/usr/bin/xclock", @"XTerm", @"xterm", nil, nil),
+       "a kept program file starts the instance it is named as");
+  PASS(GWDockKeptFileStartsProgram(@"/opt/run", @"Big", @"big", nil, @"/opt/run") &&
+           GWDockKeptFileStartsProgram(xterm, @"Other", @"other", xterm, nil),
+       "the program file or desktop entry the program was found to have starts it");
   [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
   END_SET("S-DOCK-068 the desktop entry of a class")
 
@@ -101,6 +118,15 @@ int main(void)
   PASS(GWDockWindowIcon(@[ @4, @4, @0 ]) == nil && GWDockWindowIcon(@[]) == nil,
        "a cut off property is no icon");
   END_SET("S-DOCK-068 the window's own icon")
+
+  START_SET("S-DOCK-068 the program file a process runs")
+#if defined(__linux__) || defined(__FreeBSD__)
+  NSString *own = [GWProcessTree executableOfProcess:getpid()];
+  PASS([[own lastPathComponent] isEqualToString:@"t_DockPrograms"],
+       "the program file of a process is read from the process table (%s)", [own UTF8String]);
+#endif
+  PASS([GWProcessTree executableOfProcess:0] == nil, "no process has none");
+  END_SET("S-DOCK-068 the program file a process runs")
 
   [pool release];
   return 0;

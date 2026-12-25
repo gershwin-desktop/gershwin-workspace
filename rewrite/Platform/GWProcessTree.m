@@ -24,6 +24,7 @@
 #include <windows.h>
 #endif
 #include <stdlib.h>
+#include <string.h>
 
 @implementation GWProcessTree {
   NSDictionary *_parents; /* pid -> parent pid */
@@ -256,6 +257,31 @@ static BOOL isZombie(int pid)
 + (NSDictionary *)processNamesOfUser:(int)uid
 {
   return readNames(uid);
+}
+
++ (NSString *)executableOfProcess:(int)pid
+{
+  if (pid <= 0) {
+    return nil;
+  }
+#if defined(__linux__)
+  NSString *link = [[NSFileManager defaultManager]
+      pathContentOfSymbolicLinkAtPath:[NSString stringWithFormat:@"/proc/%d/exe", pid]];
+  /* A program replaced on disk while it runs is named with a suffix. */
+  return [link hasSuffix:@" (deleted)"] ? nil : link;
+#elif defined(__FreeBSD__) || defined(__DragonFly__)
+  int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PATHNAME, pid };
+  char path[PATH_MAX];
+  size_t size = sizeof(path);
+  if (sysctl(mib, 4, path, &size, NULL, 0) != 0 || size <= 1) {
+    return nil;
+  }
+  return [[NSFileManager defaultManager] stringWithFileSystemRepresentation:path
+                                                                     length:strlen(path)];
+#else
+  /* OpenBSD and Windows keep no program path for a process. */
+  return nil;
+#endif
 }
 
 + (GWProcessTree *)currentTree

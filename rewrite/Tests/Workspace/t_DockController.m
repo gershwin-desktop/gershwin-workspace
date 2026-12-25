@@ -184,6 +184,8 @@ static void UseMemoryDefaults(void)
 - (void)checkLiveness:(NSTimeInterval)now;
 - (void)applyAdoptions:(NSArray *)result;
 - (void)updateProgramTiles:(NSArray *)programs;
+- (void)openTile:(NSMenuItem *)sender;
+- (void)processEnded:(int)pid;
 @end
 
 /* A drag of file names that rests at a point of the Dock's view. */
@@ -953,9 +955,13 @@ int main(void)
       @{@"applications" : @{ @"0" : Entry(@"Alpha", alpha), @"1" : Entry(@"Beta", beta) }});
   alphaTile = TileNamed(dock, @"Alpha");
   GWDockTile *betaTile = TileNamed(dock, @"Beta");
-  NSArray *idle = @[ @"Show In File Viewer", @"Remove from Dock" ];
+  NSArray *idle = @[ @"Show In File Viewer", @"Open", @"Remove from Dock" ];
   PASS_EQUAL(Titles([dock menuAt:CentreOf(dock, betaTile)]), idle,
-             "a pinned application that is not running: show and remove");
+             "a pinned application that is not running: show, open and remove");
+  [dock openTile:ItemTitled([dock menuAt:CentreOf(dock, betaTile)], @"Open")];
+  PASS(betaTile.launchState == GWLaunchStateLaunching, "Open launches it");
+  [NSObject cancelPreviousPerformRequestsWithTarget:dock];
+  [betaTile handleLaunchEvent:GWLaunchEventEnded];
   [alphaTile handleLaunchEvent:GWLaunchEventDidLaunch];
   alphaTile.pid = 77777;
   NSArray *running =
@@ -969,9 +975,9 @@ int main(void)
              "a running application that is not kept offers Keep in Dock");
   [dock setValue:[NSMutableSet setWithObject:@77777] forKey:@"_hiddenPids"];
   menu = [dock menuAt:CentreOf(dock, alphaTile)];
-  PASS(ItemTitled(menu, @"Unhide") != nil && ItemTitled(menu, @"Hide") == nil,
-       "a hidden application offers Unhide");
-  NSMenuItem *hide = ItemTitled(menu, @"Unhide");
+  PASS(ItemTitled(menu, @"Show") != nil && ItemTitled(menu, @"Hide") == nil,
+       "a hidden application offers Show");
+  NSMenuItem *hide = ItemTitled(menu, @"Show");
   NSMenuItem *quit = ItemTitled(menu, @"Quit");
   NSMenuItem *front = ItemTitled(menu, @"Bring to Front");
   [alphaTile handleLaunchEvent:GWLaunchEventEnded];
@@ -996,11 +1002,11 @@ int main(void)
   PASS([ServingApplication.requests isEqual:@[ @"hide" ]],
        "Hide asks a GNUstep application to hide itself");
   menu = [dock menuAt:CentreOf(dock, alphaTile)];
-  PASS(ItemTitled(menu, @"Unhide") != nil && ItemTitled(menu, @"Hide") == nil,
-       "the menu then offers Unhide");
-  [dock hideTile:ItemTitled(menu, @"Unhide")];
+  PASS(ItemTitled(menu, @"Show") != nil && ItemTitled(menu, @"Hide") == nil,
+       "the menu then offers Show");
+  [dock hideTile:ItemTitled(menu, @"Show")];
   PASS([ServingApplication.requests isEqual:(@[ @"hide", @"unhide" ])],
-       "Unhide asks it to unhide itself");
+       "Show asks it to unhide itself");
   PASS(ItemTitled([dock menuAt:CentreOf(dock, alphaTile)], @"Hide") != nil,
        "and the menu offers Hide again");
   [dock quitTile:ItemTitled([dock menuAt:CentreOf(dock, alphaTile)], @"Quit")];
@@ -1028,8 +1034,13 @@ int main(void)
   PASS([Tiles(dock) indexOfObjectIdenticalTo:clock] ==
            [Tiles(dock) indexOfObjectIdenticalTo:TileNamed(dock, @"Alpha")] + 1,
        "after the last application");
-  PASS_EQUAL(Titles([dock menuAt:CentreOf(dock, clock)]), (@[ @"Quit", @"Force Quit" ]),
-             "no windows to list, then Quit and Force Quit");
+  menu = [dock menuAt:CentreOf(dock, clock)];
+  PASS_EQUAL(Titles(menu),
+             (@[ @"Show In File Viewer", @"Hide", @"Bring to Front", @"Quit", @"Keep in Dock" ]),
+             "no windows to list, then the menu of a running application");
+  PASS(![ItemTitled(menu, @"Keep in Dock") isEnabled] &&
+           ![ItemTitled(menu, @"Show In File Viewer") isEnabled],
+       "with no desktop entry or program file known it can be neither kept nor shown");
   [dock updateProgramTiles:@[ program ]];
   PASS(TileNamed(dock, @"XClock") == clock, "the same program keeps its tile");
   NSMutableDictionary *dialog = [[program mutableCopy] autorelease];
@@ -1041,6 +1052,75 @@ int main(void)
   [dock updateProgramTiles:@[ dialog ]];
   PASS(TileNamed(dock, @"XClock") == nil, "a dialog alone makes none");
   END_SET("S-DOCK-068 a plain X11 program's tile")
+
+  START_SET("S-DOCK-016 S-DOCK-068 a plain X11 program is kept in the Dock")
+  NSDictionary *clockProgram = @{
+    @"key" : @"xclock",
+    @"name" : @"XClock",
+    @"windows" : @[ @1, @2 ],
+    @"main" : @YES,
+    @"pids" : [NSSet setWithObject:@77777]
+  };
+  NSString *entry = P(root, @"files/xclock.desktop");
+  [@"[Desktop Entry]\nType=Application\nName=XClock\nExec=sh\n" writeToFile:entry
+                                                                 atomically:YES
+                                                                   encoding:NSUTF8StringEncoding
+                                                                      error:NULL];
+  /* A desktop entry is a program file only with its executable bit. */
+  chmod([entry fileSystemRepresentation], 0755);
+  dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
+  NSMutableDictionary *kept = [[clockProgram mutableCopy] autorelease];
+  [kept setObject:entry forKey:@"keeppath"];
+  [dock updateProgramTiles:@[ kept ]];
+  GWDockTile *clockTile = TileNamed(dock, @"XClock");
+  NSUInteger clockPlace = [Tiles(dock) indexOfObjectIdenticalTo:clockTile];
+  menu = [dock menuAt:CentreOf(dock, clockTile)];
+  PASS([ItemTitled(menu, @"Keep in Dock") isEnabled] &&
+           [ItemTitled(menu, @"Show In File Viewer") isEnabled],
+       "a program with a desktop entry can be kept and shown");
+  [dock keepTile:ItemTitled(menu, @"Keep in Dock")];
+  GWDockTile *keptClock = TileNamed(dock, @"XClock");
+  PASS(keptClock != nil && keptClock.kind == GWDockTileApplication && keptClock.pinned &&
+           keptClock.running && keptClock.pid == 77777 &&
+           [Tiles(dock) indexOfObjectIdenticalTo:keptClock] == clockPlace,
+       "Keep in Dock makes it a kept, running application tile in the same place");
+  NSDictionary *stored = [Memory.store objectForKey:@"applications"];
+  PASS_EQUAL([stored objectForKey:@"1"], (@{ @"name" : @"XClock", @"path" : entry }),
+             "it is saved by name and desktop entry with the kept applications");
+  menu = [dock menuAt:CentreOf(dock, keptClock)];
+  PASS(ItemTitled(menu, @"Remove from Dock") != nil && ItemTitled(menu, @"Keep in Dock") == nil,
+       "its menu then offers Remove from Dock");
+  [dock updateProgramTiles:@[ clockProgram ]];
+  PASS([Names(dock, GWDockTileProgram) count] == 0 && TileNamed(dock, @"XClock") == keptClock,
+       "its windows make no program tile beside it");
+  [dock processEnded:77777];
+  PASS(TileNamed(dock, @"XClock") == keptClock && !keptClock.running,
+       "the tile stays, not running, when the program ends");
+  PASS_EQUAL(Titles([dock menuAt:CentreOf(dock, keptClock)]),
+             (@[ @"Show In File Viewer", @"Open", @"Remove from Dock" ]),
+             "and offers to open it again");
+  /* Started again from the stored defaults, as after a restart. */
+  NSDictionary *saved = [[Memory.store copy] autorelease];
+  dock = MakeDock(saved);
+  keptClock = TileNamed(dock, @"XClock");
+  PASS(keptClock != nil && keptClock.pinned && !keptClock.running &&
+           [keptClock.path isEqualToString:entry],
+       "a new Dock restores the kept program");
+  NSMutableDictionary *found = [[clockProgram mutableCopy] autorelease];
+  [found setObject:entry forKey:@"keptfile"];
+  [dock updateProgramTiles:@[ found ]];
+  PASS(keptClock.running && [keptClock.programKey isEqualToString:@"xclock"] &&
+           [Names(dock, GWDockTileProgram) count] == 0,
+       "and the program's windows, found to be started by its entry, run that tile");
+  [dock updateProgramTiles:@[ clockProgram ]];
+  PASS([Names(dock, GWDockTileProgram) count] == 0, "the window class stays with the tile");
+  [dock removeTile:ItemTitled([dock menuAt:CentreOf(dock, keptClock)], @"Remove from Dock")];
+  PASS([[Memory.store objectForKey:@"applications"] count] == 1 &&
+           TileNamed(dock, @"XClock") == keptClock && !keptClock.pinned,
+       "Remove from Dock forgets it and the running program keeps its tile until it ends");
+  [dock processEnded:77777];
+  PASS(TileNamed(dock, @"XClock") == nil, "which then goes");
+  END_SET("S-DOCK-016 S-DOCK-068 a plain X11 program is kept in the Dock")
 
   START_SET("S-DOCK-033 the menu of a folder tile")
   dock = MakeDock(@{@"folders" : @[ docs ]});
@@ -1382,11 +1462,17 @@ int main(void)
        "a copy of one already kept makes no second tile");
   END_SET("S-DOCK-038 an application dropped on a tile is kept after it")
 
-  START_SET("S-DOCK-011 the Workspace tile has no menu")
+  START_SET("S-DOCK-011 S-DOCK-032 the menu of the Workspace tile and of the Trash")
   dock = MakeDock(@{});
-  PASS([dock menuAt:CentreOf(dock, [Tiles(dock) firstObject])] == nil,
-       "the old Dock shows nothing for the Workspace tile");
-  END_SET("S-DOCK-011 the Workspace tile has no menu")
+  menu = [dock menuAt:CentreOf(dock, [Tiles(dock) firstObject])];
+  PASS(menu != nil && ItemTitled(menu, @"New Workspace Window") != nil,
+       "the Workspace tile offers a new window");
+  PASS(ItemTitled(menu, @"Quit") == nil && ItemTitled(menu, @"Force Quit") == nil &&
+           ItemTitled(menu, @"Remove from Dock") == nil,
+       "but Workspace is neither quit nor taken out of the Dock");
+  menu = [dock menuAt:CentreOf(dock, [Tiles(dock) lastObject])];
+  PASS_EQUAL(Titles(menu), (@[ @"Open", @"Empty Trash" ]), "the Trash opens and empties");
+  END_SET("S-DOCK-011 S-DOCK-032 the menu of the Workspace tile and of the Trash")
 
   START_SET("S-DOCK-044 Q-B-0170 a new tile grows in")
   dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});

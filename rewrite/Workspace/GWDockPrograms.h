@@ -25,6 +25,13 @@ extern NSString *const GWProgramHasMainWindow;
 extern NSString *const GWProgramName;  /* what a new tile is called */
 extern NSString *const GWProgramIcon;  /* path of an icon file, when found */
 extern NSString *const GWProgramImage; /* GWDockWindowIcon of a window */
+/* The file the program is kept in the Dock as: its desktop entry when that
+ * is a launcher (S-SHELL-140), else the program file of its first process;
+ * absent when neither is known. */
+extern NSString *const GWProgramKeepPath;
+/* The kept file (one of keptFiles below) whose tile the program's windows
+ * belong to, when one is. */
+extern NSString *const GWProgramKeptFile;
 
 /* The programs among windows (GWClientWindow objects, taskbar ones) in the
  * order their first window comes: toolkit windows, windows of a process in
@@ -44,13 +51,22 @@ GWDesktopEntry *GWDockEntryForClass(NSString *windowClass, NSString *instance,
  * property holds none that is complete. */
 NSDictionary *GWDockWindowIcon(NSArray *cardinals);
 
+/* Whether the kept file path (a desktop entry or a program file) starts the
+ * program of windowClass and instance, whose desktop entry is entryPath and
+ * whose first process runs executable (either may be nil): the same entry
+ * or program file, an entry that fits the class as GWDockEntryForClass
+ * would choose it, or a program file named as the instance. */
+BOOL GWDockKeptFileStartsProgram(NSString *path, NSString *windowClass, NSString *instance,
+                                 NSString *entryPath, NSString *executable);
+
 /* The programs of windows that no tile covers, for the worker: tilePids
  * maps the path of each application tile to its process (0 when unknown),
  * adoptions is what GWAdoptionsForWindows found, and a program not in known
- * gets its name and picture (GWProgramName, GWProgramIcon,
- * GWProgramImage). */
+ * gets its name, picture and the file it is kept as (GWProgramName,
+ * GWProgramIcon, GWProgramImage, GWProgramKeepPath), and GWProgramKeptFile
+ * when one of keptFiles starts it. */
 NSArray *GWDockReadPrograms(GWWindowServer *server, NSArray *windows, NSDictionary *tilePids,
-                            NSArray *adoptions, NSSet *known);
+                            NSArray *adoptions, NSSet *known, NSArray *keptFiles);
 
 /* The picture of a new program's tile, else the generic one. */
 NSImage *GWDockProgramImage(NSDictionary *program);

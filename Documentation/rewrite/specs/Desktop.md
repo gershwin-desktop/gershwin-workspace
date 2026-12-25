@@ -747,8 +747,11 @@ not a separate process.
   gives the same layout.  Cards: Q-B-0146, Q-B-0144.  Test: Shell/t_Dock.m
   (at rest one row of equal tiles; Workspace and Trash tiles exist).
 - **S-DOCK-011** The Workspace tile is always first and cannot be dragged or
-  removed.  A click opens the root viewer.  It has no context menu, as in
-  the old Dock.  Its count badge is drawn from the
+  removed.  A click opens the root viewer.  Its context menu lists
+  Workspace's windows (the active one marked) and "New Workspace Window";
+  it has no Quit and no Remove from Dock (the old Dock shows no menu for
+  it; the classic convention).  Test: unit `rewrite/Tests/Workspace/t_DockController.m`,
+  Shell/t_DockMenus.m.  Its count badge is drawn from the
   application's standard dock tile (`NSApplication` `dockTile` badge label),
   so any code in Workspace sets it without the custom service.  The tile
   shows the application's own icon, the one the menu and the window manager
@@ -815,9 +818,12 @@ not a separate process.
   a pinned tile whose application is not running removes it at once; for a
   running one the tile stays, unpinned, until it quits.  This holds also for
   an application started through a shell wrapper whose process exit is not
-  reported as a termination.  Cards: Q-B-0160, Q-B-0167.  Test:
+  reported as a termination.  A plain X11 program is kept the same way
+  (S-DOCK-068).  Cards: Q-B-0160, Q-B-0167.  Test:
   `Tests/dock_pin_unpin.uitest` (uitest); Shell/t_Dock.m (killed pinned
-  tile stays).
+  tile stays); Shell/t_DockMenus.m (Remove from Dock and Keep in Dock
+  chosen in the menu opened by a real right press, the tile stays in its
+  place when the program quits and after the application is restarted).
 - **S-DOCK-017** The stored configuration is three defaults: `applications`,
   a dictionary keyed by position (a decimal string) whose value has the
   application's `name` and `path`; `folders`, an array of paths; and
@@ -977,21 +983,26 @@ not a separate process.
 - **S-DOCK-032** The menu of a running application tile starts with its
   windows by title, the active one marked; a choice brings that window to the
   front.  It then has "Show In File Viewer"; for a running application "Hide"
-  or "Unhide", "Bring to Front" and "Quit", which reads "Force Quit" while
+  or "Show", "Bring to Front" and "Quit", which reads "Force Quit" while
   the Option key is down and then kills the process (both the classic
   convention; the old Dock has neither, and a hung application could not be
-  ended from it); "Keep in Dock" for a running unpinned application and "Remove from Dock"
-  for a pinned one.  A choice for an application that ended while the menu
+  ended from it); for an application that does not run "Open" (the classic
+  convention; the old Dock has none); then "Keep in Dock" for a running
+  unpinned application and "Remove from Dock" for a pinned one.  The Trash
+  tile has "Open" (an addition, the classic convention) and "Empty Trash",
+  which asks first as Empty Trash in the menu does.  There is no "Open at
+  Login": the session has no store of login items.  A choice for an application that ended while the menu
   was open does nothing.  Hide, Unhide and Quit reach a GNUstep application
   on the name it serves, as one-way requests the Dock does not wait for: it
   hides, unhides or terminates itself (asking about unsaved work as it
-  likes).  Unhide is the click on the tile (S-DOCK-014).  A program that
+  likes).  Show is the click on the tile (S-DOCK-014).  A program that
   serves no name is handled through the window manager and its process
   (S-PLAT-305).  The Dock records which applications it hid, since that is
-  not reported, and offers Unhide for them.  Cards: Q-B-0160.  Test: unit
+  not reported, and offers Show for them.  Cards: Q-B-0160.  Test: unit
   `rewrite/Tests/Workspace/t_DockController.m`, Shell/t_DockPrograms.m
-  (the window list) and Shell/t_DockClick.m (Hide, Unhide and Quit of a
-  running program).
+  (the window list), Shell/t_DockClick.m (Hide, Show and Quit of a
+  running program) and Shell/t_DockMenus.m (the items of each kind of
+  tile).
 - **S-DOCK-033** The menu of a folder tile has, in this order, the two stack choices of
   S-DOCK-045, a separator, "Open", "Show In File Viewer" and "Remove from
   Dock".  Cards: none.
@@ -1340,12 +1351,29 @@ not a separate process.
   is the one declaring the class in `StartupWMClass`, else the one whose file
   id is the class, else the one whose program is the instance.  Its picture
   is the window's `_NET_WM_ICON`, else the entry's `Icon`, else the generic
-  application icon.  It has the running dot, is never kept in the Dock, and a
-  click raises its windows.  Its menu lists the windows, then "Quit", which
-  asks each window to close, and "Force Quit", which kills the processes and
-  ends their connections.  The client list is read off the main thread when
+  application icon.  It has the running dot and a click raises its windows.
+  Its menu is that of a running application (S-DOCK-032): the windows,
+  "Show In File Viewer", "Hide" or "Show" (the windows are minimized and
+  brought back), "Bring to Front", "Quit", which asks each window to close,
+  or with Option "Force Quit", which kills the processes and ends their
+  connections, and "Keep in Dock".  Keep in Dock turns it, in its place,
+  into a kept application tile of its desktop entry when that is a
+  launcher (S-SHELL-140), else of the program file its first process runs
+  (`/proc/<pid>/exe` on Linux, `KERN_PROC_PATHNAME` on FreeBSD; OpenBSD
+  keeps none, so there only an entry that is a launcher); it is stored
+  with the kept applications by name and path (S-DOCK-017).  With neither
+  known, Show In File Viewer and Keep in Dock are disabled.  The windows of
+  a kept program belong to its tile, which takes their window class: a
+  kept desktop entry claims the class it names (as the entry lookup above
+  chooses), a kept program file the instance it is named as, so after a
+  restart, or when the program is started from elsewhere, the kept tile
+  runs and no second tile appears; it goes idle, not away, when the
+  program ends.  The client list is read off the main thread when
   the window manager changes it; nothing polls.  Cards: none.  Test:
-  Shell/t_DockPrograms.m and unit `rewrite/Tests/Workspace/t_DockPrograms.m`.
+  Shell/t_DockPrograms.m, Shell/t_DockMenus.m (an xterm kept through the
+  real menu stays after it ends and after a restart, and runs the same
+  tile when started again), unit `rewrite/Tests/Workspace/t_DockPrograms.m`
+  and `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-069** A miniature tile carries its application's icon on the lower
   right corner (the classic convention; the old Dock shows none), so windows
   of different applications can be told apart.  A window of Workspace's own

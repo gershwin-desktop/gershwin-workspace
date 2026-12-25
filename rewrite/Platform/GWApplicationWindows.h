@@ -68,6 +68,10 @@ extern const NSUInteger GWScanAttemptLimit;
 /* pid -> process name (the kernel keeps 15 characters) of the processes
  * of user uid; of every process when uid is negative. */
 + (NSDictionary *)processNamesOfUser:(int)uid;
+/* The program file pid runs, nil when the system does not tell (S-DOCK-068:
+ * what a plain X11 program is kept in the Dock as when it has no desktop
+ * entry).  Reads only the process table, never the program. */
++ (NSString *)executableOfProcess:(int)pid;
 @end
 
 /* S-PLAT-506: one watch of one process.  The handler runs once, on the

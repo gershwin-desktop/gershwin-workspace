@@ -17,6 +17,8 @@ NSString *const GWProgramHasMainWindow = @"main";
 NSString *const GWProgramName = @"name";
 NSString *const GWProgramIcon = @"iconfile";
 NSString *const GWProgramImage = @"image";
+NSString *const GWProgramKeepPath = @"keeppath";
+NSString *const GWProgramKeptFile = @"keptfile";
 
 /* The largest side a window icon is taken from. */
 static const long LargestIconSide = 1024;
@@ -107,6 +109,26 @@ GWDesktopEntry *GWDockEntryForClass(NSString *windowClass, NSString *instance, N
   return best;
 }
 
+static BOOL SameFile(NSString *a, NSString *b)
+{
+  return a != nil && b != nil &&
+         [[a stringByResolvingSymlinksInPath] isEqualToString:[b stringByResolvingSymlinksInPath]];
+}
+
+BOOL GWDockKeptFileStartsProgram(NSString *path, NSString *windowClass, NSString *instance,
+                                 NSString *entryPath, NSString *executable)
+{
+  if (SameFile(path, entryPath) || SameFile(path, executable)) {
+    return YES;
+  }
+  if ([[path pathExtension] isEqualToString:@"desktop"]) {
+    GWDesktopEntry *entry = [GWDesktopEntry entryAtPath:path desktopID:[path lastPathComponent]];
+    return entry != nil && FitOf(entry, windowClass, instance) > 0;
+  }
+  NSString *program = GWFoldedWindowClass([path lastPathComponent]);
+  return [program length] > 0 && [program isEqualToString:GWFoldedWindowClass(instance)];
+}
+
 NSDictionary *GWDockWindowIcon(NSArray *cardinals)
 {
   NSUInteger count = [cardinals count];
@@ -195,13 +217,17 @@ static NSSet *OwnedProcesses(NSArray *windows, NSDictionary *tilePids, NSArray *
 }
 
 NSArray *GWDockReadPrograms(GWWindowServer *server, NSArray *windows, NSDictionary *tilePids,
-                            NSArray *adoptions, NSSet *known)
+                            NSArray *adoptions, NSSet *known, NSArray *keptFiles)
 {
   NSMutableSet *classes = [NSMutableSet set];
   NSMutableArray *bundles = [NSMutableArray arrayWithArray:[tilePids allKeys]];
   [bundles addObjectsFromArray:[adoptions valueForKey:@"path"]];
   for (NSString *path in bundles) {
-    [classes addObjectsFromArray:GWWindowClassNamesOfBundle(path)];
+    /* A kept program file names no bundle: its program's windows are
+     * matched to its tile by GWProgramKeptFile instead. */
+    if ([[path pathExtension] isEqualToString:@"app"]) {
+      [classes addObjectsFromArray:GWWindowClassNamesOfBundle(path)];
+    }
   }
   NSArray *groups =
       GWDockProgramGroups(windows, OwnedProcesses(windows, tilePids, adoptions), classes);
@@ -225,6 +251,29 @@ NSArray *GWDockReadPrograms(GWWindowServer *server, NSArray *windows, NSDictiona
     NSString *file = GWDesktopIconPath(entry.icon, directories);
     if (file != nil) {
       [group setObject:file forKey:GWProgramIcon];
+    }
+    /* The lowest process is the one that started the others. */
+    NSArray *pids = [[[group objectForKey:GWProgramPids] allObjects]
+        sortedArrayUsingSelector:@selector(compare:)];
+    NSNumber *first = [pids firstObject];
+    NSString *executable = [GWProcessTree executableOfProcess:[first intValue]];
+    /* Only an entry with its executable bit is a launcher the Dock may run
+     * (S-SHELL-140); the entries of installed programs mostly have none,
+     * and then the program file is kept. */
+    NSString *keep = entry.filePath != nil &&
+                             [[NSFileManager defaultManager] isExecutableFileAtPath:entry.filePath]
+                         ? entry.filePath
+                         : executable;
+    if (keep != nil) {
+      [group setObject:keep forKey:GWProgramKeepPath];
+    }
+    for (NSString *kept in keptFiles) {
+      if (GWDockKeptFileStartsProgram(kept, [group objectForKey:GWProgramClass],
+                                      [group objectForKey:GWProgramInstance], entry.filePath,
+                                      executable)) {
+        [group setObject:kept forKey:GWProgramKeptFile];
+        break;
+      }
     }
   }
   return groups;
