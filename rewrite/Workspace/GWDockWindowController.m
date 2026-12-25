@@ -386,6 +386,8 @@ static BOOL IsPlainFolder(NSString *path)
   NSMutableSet *_hiddenPids; /* applications that do not report hiding */
   GWMonitors *_monitors;
   GWFolderModel *_trashModel;
+  /* The models of the folders shown as a stack, by path (S-DOCK-045). */
+  NSMutableDictionary *_pileModels;
   BOOL _trashShowsEject; /* a drag of disks is over the Dock (S-DOCK-040) */
 
   /* Settings as last applied. */
@@ -522,6 +524,9 @@ static BOOL IsPlainFolder(NSString *path)
 
   [self readSettings];
   [self buildTiles];
+  for (GWDockTile *tile in _tiles) {
+    [self updatePileOf:tile];
+  }
   [self adoptRunningApplications];
 
   NSString *trash = [[GWTrash defaultTrash] path];
@@ -603,6 +608,9 @@ static BOOL IsPlainFolder(NSString *path)
   [_stack close];
   [_timer invalidate];
   [_trashModel removeObserver:self];
+  for (GWFolderModel *model in [_pileModels allValues]) {
+    [model removeObserver:self];
+  }
   [[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver:self];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
@@ -884,7 +892,62 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (void)folderModel:(GWFolderModel *)model didChange:(GWFolderChange *)change
 {
-  [self updateTrashImage];
+  if (model == _trashModel) {
+    [self updateTrashImage];
+    return;
+  }
+  for (GWDockTile *tile in _tiles) {
+    if (tile.kind == GWDockTileFolder && [tile.path isEqualToString:model.path]) {
+      [self updatePileOf:tile];
+    }
+  }
+}
+
+/* S-DOCK-045: a folder shown as a stack shows its first items piled up,
+ * following the folder through its model, which lists it off the main
+ * thread; shown as a folder, or before the listing came, it shows the
+ * folder's own icon. */
+- (void)updatePileOf:(GWDockTile *)tile
+{
+  if (tile.kind != GWDockTileFolder) {
+    return;
+  }
+  BOOL pile = [_tiles indexOfObjectIdenticalTo:tile] != NSNotFound &&
+              [self stackSetting:@"display" ofTile:tile] == GWDockStackAsStack;
+  GWFolderModel *model = [_pileModels objectForKey:tile.path];
+  if (pile && model == nil) {
+    model = [GWFolderModel modelShownForPath:tile.path];
+    if (_pileModels == nil) {
+      _pileModels = [NSMutableDictionary dictionary];
+    }
+    [_pileModels setObject:model forKey:tile.path];
+    [model addObserver:self];
+  }
+  else if (!pile && model != nil) {
+    [model removeObserver:self];
+    [_pileModels removeObjectForKey:tile.path];
+    model = nil;
+  }
+  NSArray *items = GWDockStackSortedItems(model.items ?: @[],
+                                          (GWDockStackSort)[self stackSetting:@"sort" ofTile:tile]);
+  NSMutableArray *icons = [NSMutableArray array];
+  for (GWItem *item in items) {
+    if ([icons count] == GWDockStackPileCount) {
+      break;
+    }
+    NSImage *icon = [[NSWorkspace sharedWorkspace] iconForFile:item.path];
+    if (icon != nil) {
+      [icons addObject:icon];
+    }
+  }
+  NSImage *picture = pile ? GWDockStackPicture(icons) : nil;
+  if (picture != nil) {
+    tile.image = picture;
+  }
+  else {
+    [self loadImageOf:tile];
+  }
+  [_view setNeedsDisplay:YES];
 }
 
 #pragma mark - Running applications
@@ -3094,6 +3157,7 @@ static BOOL IsPlainFolder(NSString *path)
   if (tile.kind == GWDockTileFolder || !tile.running) {
     [self removeTileFromList:tile];
   }
+  [self updatePileOf:tile];
   [self saveConfiguration];
   [self tilesChanged];
 }
@@ -3179,12 +3243,20 @@ static BOOL IsPlainFolder(NSString *path)
   }
 }
 
+/* The folder tile's choices: the old Dock's two, and how the tile looks
+ * (the classic convention). */
+static NSArray *StackChoices(void)
+{
+  return @[
+    @[ @"View Content as", @"view", @[ @"Automatic", @"Fan", @"Grid", @"List" ] ],
+    @[ @"Sort Content by", @"sort", @[ @"Name", @"Date Added", @"Date Modified", @"Kind" ] ],
+    @[ @"Display as", @"display", @[ @"Folder", @"Stack" ] ]
+  ];
+}
+
 - (void)addStackChoicesFor:(GWDockTile *)tile to:(NSMenu *)menu
 {
-  NSArray *groups = @[
-    @[ @"View Content as", @"view", @[ @"Automatic", @"Fan", @"Grid", @"List" ] ],
-    @[ @"Sort Content by", @"sort", @[ @"Name", @"Date Added", @"Date Modified", @"Kind" ] ]
-  ];
+  NSArray *groups = StackChoices();
   for (NSArray *group in groups) {
     NSString *key = [group objectAtIndex:1];
     NSInteger current = [self stackSetting:key ofTile:tile];
@@ -3213,8 +3285,12 @@ static BOOL IsPlainFolder(NSString *path)
   if ([_tiles indexOfObjectIdenticalTo:tile] == NSNotFound) {
     return;
   }
-  NSString *key = [[[sender menu] title] isEqualToString:@"View Content as"] ? @"view" : @"sort";
-  [self setStackSetting:key value:[sender tag] ofTile:tile];
+  for (NSArray *group in StackChoices()) {
+    if ([[[sender menu] title] isEqualToString:[group objectAtIndex:0]]) {
+      [self setStackSetting:[group objectAtIndex:1] value:[sender tag] ofTile:tile];
+    }
+  }
+  [self updatePileOf:tile];
 }
 
 /* A click on a folder shows its stack; a click on the tile of the open

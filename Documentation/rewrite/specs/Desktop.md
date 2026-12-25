@@ -1003,7 +1003,7 @@ not a separate process.
   (the window list), Shell/t_DockClick.m (Hide, Show and Quit of a
   running program) and Shell/t_DockMenus.m (the items of each kind of
   tile).
-- **S-DOCK-033** The menu of a folder tile has, in this order, the two stack choices of
+- **S-DOCK-033** The menu of a folder tile has, in this order, the three stack choices of
   S-DOCK-045, a separator, "Open", "Show In File Viewer" and "Remove from
   Dock".  Cards: none.
   Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
@@ -1122,8 +1122,16 @@ not a separate process.
   a Dock at the bottom and a grid otherwise; a fan needs a Dock at the
   bottom (beside a Dock on a side it would run off the screen) and a fan shows at most 15 items (more would reach far up the screen; the rest are in the folder, one click away).  The sort is Name (0), Date
   Added (1), Date Modified (2), Kind (3), stored as `sort`; both are chosen
-  in the folder tile's menu ("View Content as", "Sort Content by").  Cards:
-  Q-B-0168, Q-B-0189.  Test: unit `rewrite/Tests/Workspace/t_DockStack.m`.
+  in the folder tile's menu ("View Content as", "Sort Content by").  How the
+  tile looks is "Display as" Folder (0, the folder's own icon) or Stack (1,
+  its first three items in the stack's order piled up, the first on top,
+  each a little turned), stored as `display`; the old Dock has only the
+  folder's icon, the choice is the classic convention.  A tile shown as a
+  stack follows its folder through the folder model, which lists it off the
+  main thread, and shows the folder's icon until the listing comes or when
+  the folder is empty.  Cards:
+  Q-B-0168, Q-B-0189.  Test: unit `rewrite/Tests/Workspace/t_DockStack.m`,
+  `rewrite/Tests/Workspace/t_DockController.m` (Display as).
   A fan has rows of 56 points with icons of 48, the row at the tile having its
   icon over the tile and each row above standing further right
   (1.44 n squared points for row n).  Each name is white bold on a dark pill

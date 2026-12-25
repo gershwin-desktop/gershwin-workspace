@@ -39,6 +39,21 @@ NSUInteger GWDockStackLimit(GWDockStackView view);
  * rules as a folder window (S-DOCK-046). */
 NSArray *GWDockStackItems(NSString *folder, GWDockStackSort sort);
 
+/* Items (GWItem) put in the stack's order. */
+NSArray *GWDockStackSortedItems(NSArray *items, GWDockStackSort sort);
+
+/* S-DOCK-045: how a folder tile looks, stored as `display` in
+ * `folderstacks`: the folder's own icon, or a pile of its first items. */
+typedef NS_ENUM(NSInteger, GWDockStackDisplay) { GWDockStackAsFolder = 0, GWDockStackAsStack = 1 };
+
+/* The most items the pile shows. */
+extern const NSUInteger GWDockStackPileCount;
+
+/* The picture of a tile shown as a stack: the icons (the first item's
+ * first) piled on each other, the first on top, each a little turned;
+ * nil for no icons. */
+NSImage *GWDockStackPicture(NSArray *icons);
+
 /* Opens menu with its top left corner at point in view and runs it until
  * it is done.  The toolkit places a context menu where its event was, so
  * the event is made for the point. */

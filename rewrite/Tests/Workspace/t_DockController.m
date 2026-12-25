@@ -185,6 +185,7 @@ static void UseMemoryDefaults(void)
 - (void)applyAdoptions:(NSArray *)result;
 - (void)updateProgramTiles:(NSArray *)programs;
 - (void)openTile:(NSMenuItem *)sender;
+- (void)chooseStackSetting:(NSMenuItem *)sender;
 - (void)processEnded:(int)pid;
 @end
 
@@ -1125,14 +1126,32 @@ int main(void)
   START_SET("S-DOCK-033 the menu of a folder tile")
   dock = MakeDock(@{@"folders" : @[ docs ]});
   menu = [dock menuAt:CentreOf(dock, TileNamed(dock, @"Docs"))];
-  PASS_EQUAL(
-      Titles(menu), (@[
-        @"View Content as", @"Sort Content by", @"Open", @"Show In File Viewer", @"Remove from Dock"
-      ]),
-      "the two stack choices, then open, show and remove, in this order");
+  PASS_EQUAL(Titles(menu), (@[
+               @"View Content as", @"Sort Content by", @"Display as", @"Open",
+               @"Show In File Viewer", @"Remove from Dock"
+             ]),
+             "the three stack choices, then open, show and remove, in this order");
   PASS([[[ItemTitled(menu, @"View Content as") submenu] itemArray] count] == 4 &&
            [[[ItemTitled(menu, @"Sort Content by") submenu] itemArray] count] == 4,
        "each stack choice offers its four ways");
+  NSMenu *display = [ItemTitled(menu, @"Display as") submenu];
+  PASS_EQUAL(Titles(display), (@[ @"Folder", @"Stack" ]), "a folder tile shows as folder or stack");
+  PASS([ItemTitled(display, @"Folder") state] == NSOnState, "as a folder at first");
+  [dock chooseStackSetting:ItemTitled(display, @"Stack")];
+  PASS_EQUAL(
+      [[[Memory.store objectForKey:@"folderstacks"] objectForKey:docs] objectForKey:@"display"], @1,
+      "the choice is stored with the folder's stack settings");
+  PASS([[dock valueForKey:@"_pileModels"] objectForKey:docs] != nil,
+       "a folder shown as a stack follows its folder");
+  display =
+      [ItemTitled([dock menuAt:CentreOf(dock, TileNamed(dock, @"Docs"))], @"Display as") submenu];
+  PASS([ItemTitled(display, @"Stack") state] == NSOnState, "and the menu marks it");
+  [dock chooseStackSetting:ItemTitled(display, @"Folder")];
+  PASS([[dock valueForKey:@"_pileModels"] objectForKey:docs] == nil,
+       "shown as a folder again it no longer does");
+  NSImage *one = [[[NSImage alloc] initWithSize:NSMakeSize(32, 32)] autorelease];
+  PASS(GWDockStackPicture(@[]) == nil && GWDockStackPicture(@[ one, one, one, one ]) != nil,
+       "a pile is drawn of the first icons, none without any");
   END_SET("S-DOCK-033 the menu of a folder tile")
 
   START_SET("S-DOCK-034 the menu of the divider")

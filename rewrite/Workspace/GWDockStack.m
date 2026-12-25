@@ -64,6 +64,48 @@ NSUInteger GWDockStackLimit(GWDockStackView view)
 
 NSArray *GWDockStackItems(NSString *folder, GWDockStackSort sort)
 {
+  /* The model applies the hidden-file rules of folder windows. */
+  return GWDockStackSortedItems([[GWFolderModel modelForPath:folder] items] ?: @[], sort);
+}
+
+const NSUInteger GWDockStackPileCount = 3;
+
+/* The pile is drawn at this size, the icons a little smaller. */
+static const CGFloat PileSide = 128;
+static const CGFloat PileIcon = 100;
+/* How far and how much each icon below the top one is moved and turned. */
+static const CGFloat PileRise = 7;
+static const CGFloat PileTurn = 5;
+
+NSImage *GWDockStackPicture(NSArray *icons)
+{
+  NSUInteger count = MIN([icons count], GWDockStackPileCount);
+  if (count == 0) {
+    return nil;
+  }
+  NSImage *picture = [[NSImage alloc] initWithSize:NSMakeSize(PileSide, PileSide)];
+  [picture lockFocus];
+  /* The last one first, so the first item lies on top. */
+  for (NSUInteger i = count; i-- > 0;) {
+    NSImage *icon = [icons objectAtIndex:i];
+    NSGraphicsContext *context = [NSGraphicsContext currentContext];
+    [context saveGraphicsState];
+    NSAffineTransform *turn = [NSAffineTransform transform];
+    [turn translateXBy:PileSide / 2 yBy:PileIcon / 2 + 2];
+    [turn rotateByDegrees:(i % 2 == 0 ? 1 : -1) * PileTurn * i];
+    [turn concat];
+    [icon drawInRect:NSMakeRect(-PileIcon / 2, -PileIcon / 2 + PileRise * i, PileIcon, PileIcon)
+            fromRect:NSZeroRect
+           operation:NSCompositeSourceOver
+            fraction:1.0];
+    [context restoreGraphicsState];
+  }
+  [picture unlockFocus];
+  return picture;
+}
+
+NSArray *GWDockStackSortedItems(NSArray *items, GWDockStackSort sort)
+{
   GWSortKey key;
   switch (sort) {
     case GWDockStackByDateAdded:
@@ -81,9 +123,7 @@ NSArray *GWDockStackItems(NSString *folder, GWDockStackSort sort)
       key = GWSortByName;
       break;
   }
-  /* The model applies the hidden-file rules of folder windows. */
-  NSArray *items = [[GWFolderModel modelForPath:folder] items];
-  return GWSortedItems(items ?: @[], key, YES);
+  return GWSortedItems(items, key, YES);
 }
 
 void GWDockPopUpMenu(NSMenu *menu, NSPoint point, NSView *view)
