@@ -197,10 +197,34 @@ static void HideByNetState(NSString *window)
   XSync(Dpy, False);
 }
 
-/* The window of the program of class cls titled like title, waiting for it
- * to show.  The class leaves out the frame the window manager puts around
- * it, which carries the same title. */
-static NSString *WindowOf(NSString *cls, NSString *title)
+/* The size of an X window as xdotool reports it. */
+static NSSize SizeOf(NSString *window)
+{
+  NSString *out = ShX([NSString stringWithFormat: @"getwindowgeometry --shell %@", window]);
+  NSArray *lines = [out componentsSeparatedByString: @"\n"];
+  NSSize size = NSZeroSize;
+  NSUInteger i;
+
+  for (i = 0; i < [lines count]; i++)
+    {
+      NSString *line = [lines objectAtIndex: i];
+
+      if ([line hasPrefix: @"WIDTH="])
+        {
+          size.width = [[line substringFromIndex: 6] intValue];
+        }
+      else if ([line hasPrefix: @"HEIGHT="])
+        {
+          size.height = [[line substringFromIndex: 7] intValue];
+        }
+    }
+  return size;
+}
+
+/* The window of the program of class cls, waiting for it to show: the
+ * largest one, which is its document window and not its menu or a panel.
+ * The class leaves out the frame the window manager puts around it. */
+static NSString *WindowOf(NSString *cls)
 {
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 30.0];
 
@@ -209,16 +233,23 @@ static NSString *WindowOf(NSString *cls, NSString *title)
       NSString *out = Trim(ShX([NSString stringWithFormat: @"search --onlyvisible --classname '^%@$'",
                                                            cls]));
       NSArray *ids = [out length] > 0 ? [out componentsSeparatedByString: @"\n"] : [NSArray array];
+      NSString *best = nil;
+      CGFloat bestArea = 100 * 100;
       NSUInteger i;
 
       for (i = 0; i < [ids count]; i++)
         {
-          NSString *name = ShX([NSString stringWithFormat: @"getwindowname %@", [ids objectAtIndex: i]]);
+          NSSize size = SizeOf([ids objectAtIndex: i]);
 
-          if ([title length] == 0 || [name rangeOfString: title].location != NSNotFound)
+          if (size.width * size.height > bestArea)
             {
-              return [ids objectAtIndex: i];
+              best = [ids objectAtIndex: i];
+              bestArea = size.width * size.height;
             }
+        }
+      if (best != nil)
+        {
+          return best;
         }
       [NSThread sleepForTimeInterval: 0.3];
     }
@@ -230,8 +261,7 @@ static NSString *WindowOf(NSString *cls, NSString *title)
  * keys give; where it lay, the desktop must take the pointer, show the arrow
  * and open the folder on a double click. */
 static void CheckMinimized(WTPClient *c, NSNumber *dn, Window desk, unsigned long arrow,
-                           NSString *program, NSString *cls, NSArray *argv, NSString *title,
-                           NSArray *routes,
+                           NSString *program, NSString *cls, NSArray *argv, NSArray *routes,
                            NSRect cover, NSString *fileName, NSString *dirName, NSString *dir)
 {
   int pid;
@@ -241,7 +271,7 @@ static void CheckMinimized(WTPClient *c, NSNumber *dn, Window desk, unsigned lon
 
   ShStopProgram(program, 10.0);
   pid = ShSpawn(argv);
-  window = pid > 0 ? WindowOf(cls, title) : nil;
+  window = pid > 0 ? WindowOf(cls) : nil;
   PASS(window != nil, "%s shows a window", [program UTF8String])
   if (window == nil)
     {
@@ -349,6 +379,16 @@ int main(void)
     Height = [[[geometry componentsSeparatedByString: @" "] lastObject] intValue];
     ShStopProgram(@"TextEdit", 10.0);
     ShStopProgram(@"xterm", 10.0);
+    /* Folder windows an earlier file left open would lie over the icons. */
+    {
+      NSArray *viewers = ShWindowsOfKind(client, WTPKindViewer);
+      NSUInteger i;
+
+      for (i = 0; i < [viewers count]; i++)
+        {
+          [client.app closeWindow: [[viewers objectAtIndex: i] objectForKey: WTPWindowNumber]];
+        }
+    }
     [client waitUntilIdle: 20.0];
     ShWrite(file, @"x");
     [fm createDirectoryAtPath: dir withIntermediateDirectories: YES attributes: nil error: NULL];
@@ -363,10 +403,26 @@ int main(void)
       {
         SKIP("without the icons there is nothing to point at")
       }
+    /* The window that fills the screen: a folder window showing the
+     * Desktop folder carries the same title. */
     deskId = Trim(ShX([NSString stringWithFormat: @"search --onlyvisible --pid %@ --name '^Desktop$'",
                                                   ShAppPid()]));
-    desk = strtoul([[[deskId componentsSeparatedByString: @"\n"] objectAtIndex: 0] UTF8String],
-                   NULL, 10);
+    desk = None;
+    {
+      NSArray *ids = [deskId length] > 0 ? [deskId componentsSeparatedByString: @"\n"]
+                                         : [NSArray array];
+      NSUInteger i;
+
+      for (i = 0; i < [ids count] && desk == None; i++)
+        {
+          NSSize size = SizeOf([ids objectAtIndex: i]);
+
+          if (size.width >= Width && size.height >= Height)
+            {
+              desk = strtoul([[ids objectAtIndex: i] UTF8String], NULL, 10);
+            }
+        }
+    }
     PASS(desk != None, "the desktop window is found on the X side")
 
     /* The arrow, read where nothing but the desktop is. */
@@ -435,13 +491,13 @@ int main(void)
     cover = NSMakeRect(30, 40, Width - 36,
                        MIN(Height - 180, Height - NSMinY(fileFrame) + 30) - 40);
     CheckMinimized(client, dn, desk, arrow, @"xterm", @"xterm",
-                   [NSArray arrayWithObjects: @"xterm", nil], @"",
+                   [NSArray arrayWithObjects: @"xterm", nil],
                    [NSArray arrayWithObjects: @"WM_CHANGE_STATE", @"_NET_WM_STATE", nil],
                    cover, fileName, dirName, dir);
     if ([fm isExecutableFileAtPath: EDITOR])
       {
         CheckMinimized(client, dn, desk, arrow, @"TextEdit", @"TextEdit",
-                       [NSArray arrayWithObjects: EDITOR, nil], @"UNTITLED",
+                       [NSArray arrayWithObjects: EDITOR, nil],
                        [NSArray arrayWithObjects: @"WM_CHANGE_STATE", @"_NET_WM_STATE",
                                 @"Command-M", nil],
                        cover, fileName, dirName, dir);
