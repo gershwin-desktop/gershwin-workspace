@@ -73,8 +73,17 @@ static __weak GWItemCollectionController *Highlighting;
 - (void)setItems:(NSArray *)items
 {
   _items = [items copy];
-  _shownItems = nil;
-  [_selection setOrderedIdentities:[_items valueForKey:@"identity"]];
+  /* The selection's order is the order of the rows on screen: a list sorts
+   * by its own column and shows the rows of expanded folders, and a Shift
+   * range in the folder's order would take in rows that are not between
+   * the clicked ones.  Asked of the layout now rather than at its next
+   * reload, so the selected rows of expanded folders are not lost in
+   * between (S-CORE-053, S-VIEW-124). */
+  NSArray *rows = [_layout respondsToSelector:@selector(rowsShowingItems:)]
+                      ? [_layout rowsShowingItems:_items]
+                      : nil;
+  _shownItems = rows == nil || [rows isEqualToArray:_items] ? nil : [rows copy];
+  [_selection setOrderedIdentities:[[self allShownItems] valueForKey:@"identity"]];
   if (_renamed != nil && ![[_items valueForKey:@"identity"] containsObject:_renamed.identity]) {
     [self endRename:NO];
   }
@@ -99,7 +108,9 @@ static __weak GWItemCollectionController *Highlighting;
   }
   NSMutableArray *arrived = [NSMutableArray array];
   NSUInteger found = 0;
-  for (GWItem *item in [self allShownItems]) {
+  /* They land in the window's folder: a row of the same name in an
+   * expanded folder is another file. */
+  for (GWItem *item in _items) {
     if ([_arriving containsObject:item.name]) {
       [arrived addObject:item];
       found++;

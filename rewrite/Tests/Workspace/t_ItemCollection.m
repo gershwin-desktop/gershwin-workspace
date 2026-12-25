@@ -220,6 +220,67 @@ int main(void)
              "an icon view toggles the clicked item");
   END_SET("S-CORE-058 Shift-click in a list and in an icon view")
 
+  START_SET("S-CORE-053 the selection follows the rows in the order they are shown")
+  /* A list sorted by another column shows the items in an order of its
+   * own; a range covers the rows between, not the items between in the
+   * folder's order. */
+  GWFakeLayout *sortedLayout = nil;
+  GWItemCollectionController *sorted = Collection(items, YES, &sortedLayout, owner);
+  NSArray *shown = @[ items[2], items[0], items[4], items[1], items[3] ];
+  sortedLayout.items = shown;
+  sortedLayout.shownRows = shown;
+  sorted.items = items;
+  [sorted pressAt:[sortedLayout pointInItemAtIndex:1] clickCount:1 modifiers:0];
+  [sorted releaseAt:[sortedLayout pointInItemAtIndex:1]];
+  [sorted pressAt:[sortedLayout pointInItemAtIndex:3] clickCount:1 modifiers:NSShiftKeyMask];
+  [sorted releaseAt:[sortedLayout pointInItemAtIndex:3]];
+  PASS_EQUAL(Names([sorted selectedItems]), (@[ @"a.txt", @"e.txt", @"b.txt" ]),
+             "Shift-click selects the rows shown between, in their order");
+  /* A folder shown in place adds rows; the items reported again keep the
+   * selected rows of the folder and the anchor among them. */
+  GWItem *inner =
+      [[[GWItem alloc] initWithFolder:[root stringByAppendingPathComponent:@"c.txt"]
+                                 name:@"inner.txt"
+                                 kind:GWItemKindFile
+                             identity:[GWItemIdentity identityWithDevice:1 inode:99]] autorelease];
+  shown = @[ items[2], inner, items[0], items[4], items[1], items[3] ];
+  sortedLayout.items = shown;
+  sortedLayout.shownRows = shown;
+  sorted.items = items;
+  [sorted pressAt:[sortedLayout pointInItemAtIndex:1] clickCount:1 modifiers:0];
+  [sorted releaseAt:[sortedLayout pointInItemAtIndex:1]];
+  sorted.items = [[items copy] autorelease];
+  PASS_EQUAL(Names([sorted selectedItems]), (@[ @"inner.txt" ]),
+             "a row of an opened folder stays selected when the folder reports again");
+  [sorted pressAt:[sortedLayout pointInItemAtIndex:3] clickCount:1 modifiers:NSShiftKeyMask];
+  [sorted releaseAt:[sortedLayout pointInItemAtIndex:3]];
+  PASS_EQUAL(Names([sorted selectedItems]), (@[ @"inner.txt", @"a.txt", @"e.txt" ]),
+             "and the range still starts there");
+  /* An item dropped into the folder is selected when it arrives, not a row
+   * of the same name in an opened folder. */
+  GWItem *twin =
+      [[[GWItem alloc] initWithFolder:[root stringByAppendingPathComponent:@"c.txt"]
+                                 name:@"new.txt"
+                                 kind:GWItemKindFile
+                             identity:[GWItemIdentity identityWithDevice:1 inode:98]] autorelease];
+  GWItem *arrived =
+      [[[GWItem alloc] initWithFolder:root
+                                 name:@"new.txt"
+                                 kind:GWItemKindFile
+                             identity:[GWItemIdentity identityWithDevice:1 inode:97]] autorelease];
+  [sorted dropPaths:@[ @"/tmp/elsewhere/new.txt" ]
+      ontoDestination:root
+            operation:NSDragOperationCopy
+              atPoint:[NSValue valueWithPoint:NSMakePoint(10, 10)]
+                error:NULL];
+  shown = @[ items[2], twin, items[0], arrived ];
+  sortedLayout.items = shown;
+  sortedLayout.shownRows = shown;
+  sorted.items = @[ items[0], arrived, items[2] ];
+  PASS_EQUAL([[sorted selectedItems] valueForKey:@"path"], (@[ arrived.path ]),
+             "a drop selects the item that arrived in the folder only");
+  END_SET("S-CORE-053 the selection follows the rows in the order they are shown")
+
   START_SET("S-CORE-059 Control-click leaves the selection alone")
   [collection selectItems:@[ [items objectAtIndex:0], [items objectAtIndex:1] ]];
   [collection pressAt:[layout pointInItemAtIndex:3] clickCount:1 modifiers:NSControlKeyMask];

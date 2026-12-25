@@ -272,6 +272,10 @@ NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
 - (void)reloadItems
 {
 }
+- (NSArray *)rowsShowingItems:(NSArray *)items
+{
+  return _shownRows ?: items;
+}
 - (void)refreshSelection
 {
 }

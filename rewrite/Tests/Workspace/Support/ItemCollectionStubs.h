@@ -26,6 +26,9 @@ extern NSString *GWStubTrashedPrefix;
 @property (nonatomic) BOOL listLike;
 @property (nonatomic, strong) NSView *view;
 @property (nonatomic) NSRect lastBand;
+/* What -rowsShowingItems: answers, as a list sorting its rows and showing
+ * those of expanded folders would; nil shows the items as they come. */
+@property (nonatomic, copy) NSArray *shownRows;
 - (NSPoint)pointInItemAtIndex:(NSUInteger)index;
 - (NSPoint)pointInLabelAtIndex:(NSUInteger)index;
 @end

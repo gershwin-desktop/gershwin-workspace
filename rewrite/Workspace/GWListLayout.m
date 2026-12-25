@@ -725,6 +725,13 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
   }
 }
 
+- (NSArray *)rowsShowingItems:(NSArray *)items
+{
+  NSMutableArray *rows = [NSMutableArray array];
+  [self addRows:items ?: @[] level:0 to:rows levels:[NSMutableArray array]];
+  return rows;
+}
+
 - (void)extensionBadgesDidChange:(NSNotification *)note
 {
   [self setNeedsDisplay:YES];
@@ -768,7 +775,9 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
   _comments = comments;
   [_versions removeAllObjects];
   if (_collection != nil && _collection.layout == self) {
-    _collection.shownItems = [rows count] > [_collection.items count] ? rows : nil;
+    /* The selection runs in the order of the rows, also when the sort
+     * differs from the folder's order (S-CORE-053). */
+    _collection.shownItems = [rows isEqualToArray:_collection.items] ? nil : rows;
   }
   CGFloat height = [_rows count] * [self rowHeight];
   CGFloat width = 0;

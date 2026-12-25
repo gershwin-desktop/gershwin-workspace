@@ -53,6 +53,11 @@ NSColor *GWSelectionTextColor(BOOL active);
 /* Shift extends a range (list and column) or toggles (icons) (S-CORE-058). */
 - (BOOL)extendsRanges;
 @optional
+/* Every row the layout shows for items, in the order on screen, when it
+ * differs from items: a list sorts them by its own column and adds the rows
+ * of expanded folders.  The selection keeps this order, so a Shift range
+ * covers the rows between (S-CORE-053). */
+- (NSArray *)rowsShowingItems:(NSArray *)items;
 /* (S-VIEW-216) Escape leaves the selection of a column view alone; the
  * other views drop it (S-CORE-099). */
 - (BOOL)escapeKeepsSelection;
