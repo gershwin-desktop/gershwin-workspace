@@ -4,15 +4,15 @@
  */
 
 #import "GWNetworkCommands.h"
+#import "GWConnectToServerPanel.h"
 #import "GWImageWriteOperation.h"
 #import "GWItemCollectionController.h"
 #import "GWPanelMetrics.h"
+#import "GWServerStore.h"
 
 #import <GWPlatform/GWPlatform.h>
 
 /* The servers connected last, newest first (S-NET-201). */
-static NSString *const RecentServersKey = @"GWRecentServers";
-static const NSUInteger RecentServersKept = 10;
 /* S-NET-002: discovery waits for the session's windows. */
 static const NSTimeInterval BrowseDelay = 3.0;
 
@@ -91,20 +91,6 @@ static NSTextField *Caption(NSRect frame, NSString *text)
 }
 
 /* Fills the address field from the recent servers menu. */
-@interface GWRecentServerTarget : NSObject
-@property (nonatomic, weak) NSTextField *field;
-@end
-
-@implementation GWRecentServerTarget
-- (void)pickRecent:(NSPopUpButton *)sender
-{
-  NSString *title = [[sender selectedItem] representedObject];
-  if (title != nil) {
-    [_field setStringValue:title];
-  }
-}
-@end
-
 @interface GWNetworkCommands ()
 + (void)connectTo:(GWServerAddress *)address;
 + (void)showRefusedLink:(NSString *)reason;
@@ -115,48 +101,12 @@ static NSTextField *Caption(NSRect frame, NSString *text)
 
 + (NSArray *)recentServers
 {
-  NSArray *recent = [[NSUserDefaults standardUserDefaults] arrayForKey:RecentServersKey];
-  return [recent isKindOfClass:[NSArray class]] ? recent : @[];
+  return [[GWServerStore sharedStore] recentServers];
 }
 
 + (void)rememberServer:(GWServerAddress *)address
 {
-  NSMutableArray *recent = [[self recentServers] mutableCopy];
-  NSString *url = [address URLString];
-
-  [recent removeObject:url];
-  [recent insertObject:url atIndex:0];
-  while ([recent count] > RecentServersKept) {
-    [recent removeLastObject];
-  }
-  [[NSUserDefaults standardUserDefaults] setObject:recent forKey:RecentServersKey];
-}
-
-/* S-NET-201: the address typed, nil when cancelled. */
-+ (NSString *)askForAddressStartingWith:(NSString *)text
-{
-  NSTextField *field = Field(NSMakeRect(20, 86, 380, 24), NO);
-  NSPopUpButton *recent = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(20, 52, 220, 24)
-                                                     pullsDown:YES];
-  GWRecentServerTarget *target = [[GWRecentServerTarget alloc] init];
-  NSArray *servers = [self recentServers];
-
-  /* With nothing to offer yet the field holds the usual scheme, so only
-   * the host is left to type. */
-  [field setStringValue:text ?: [servers firstObject] ?: @"sftp://"];
-  [recent addItemWithTitle:@"Recent Servers"];
-  for (NSString *url in servers) {
-    [recent addItemWithTitle:url];
-    [[recent lastItem] setRepresentedObject:url];
-  }
-  [recent setEnabled:[servers count] > 0];
-  target.field = field;
-  [recent setTarget:target];
-  [recent setAction:@selector(pickRecent:)];
-  if (!RunPanel(@"Connect to Server", @"Server Address:", @[ field, recent ], @"Connect", 160)) {
-    return nil;
-  }
-  return [field stringValue];
+  [[GWServerStore sharedStore] rememberServer:[address URLString]];
 }
 
 /* S-NET-402: name, password and guest; NO when cancelled (S-NET-403). */
@@ -397,19 +347,19 @@ static NSTextField *Caption(NSRect frame, NSString *text)
 
 - (void)connectToServerStartingWith:(NSString *)text
 {
-  NSString *typed = [GWNetworkCommands askForAddressStartingWith:text];
-  NSString *error = nil;
-  GWServerAddress *address;
+  GWConnectToServerPanel *panel = [GWConnectToServerPanel sharedPanel];
 
-  if ([typed length] == 0) {
-    return;
-  }
-  address = [GWServerAddress addressWithString:typed error:&error];
-  if (address == nil) {
-    NSRunAlertPanel(@"Connect to Server", @"%@", @"OK", nil, nil, error);
-    return;
-  }
-  [GWNetworkCommands connectTo:address];
+  panel.connectHandler = ^(NSString *typed) {
+    GWServerAddress *address = [GWServerAddress addressWithString:typed error:NULL];
+    if (address != nil) {
+      [GWNetworkCommands connectTo:address];
+    }
+  };
+  panel.browseHandler = ^{
+    /* Browse is Go > Network (S-NET-207). */
+    [NSApp sendAction:NSSelectorFromString(@"goToNetwork:") to:nil from:nil];
+  };
+  [panel showWithAddress:text];
 }
 
 - (BOOL)application:(NSApplication *)application openURL:(NSURL *)url

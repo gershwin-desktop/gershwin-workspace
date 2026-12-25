@@ -3,11 +3,11 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* Go > Connect to Server (Network.md 1.4, 1.5): the panel with its recent
- * servers and its keys (S-NET-201), the ending of the credentials panel by
- * Cancel (S-NET-403) and that a mount attempt runs on a worker and hands
- * its result to the main thread (S-NET-306).  The panels are driven from a
- * timer of the modal run loop; no server is contacted. */
+/* Go > Connect to Server (Network.md 1.4, 1.5): the window with its recent
+ * and favorite servers and its buttons (S-NET-201, S-NET-207), the ending of the credentials panel
+ * by Cancel (S-NET-403) and that a mount attempt runs on a worker and hands its result to the main
+ * thread (S-NET-306).  The panels are driven from a timer of the modal run loop; no server is
+ * contacted. */
 
 #import "../Platform/ApplicationTestSupport.h"
 #import "Testing.h"
@@ -15,13 +15,15 @@
 #import <GWPlatform/GWPlatform.h>
 #import <objc/runtime.h>
 
+#import "../../Workspace/GWConnectToServerPanel.h"
+#import "../../Workspace/GWServerStore.h"
+
 extern Class ShimCommands(void);
 extern void ShimReplace(SEL selector, IMP replacement);
 extern void ShimRestore(SEL selector);
 
 /* What a modal panel held when the timer looked at it. */
 static NSMutableArray *Seen;
-static NSString *ChosenRecent;
 static BOOL PressCancel;
 
 static void Collect(NSView *view, NSMutableArray *found)
@@ -46,12 +48,8 @@ static void Collect(NSView *view, NSMutableArray *found)
   NSMutableArray *views = [NSMutableArray array];
   Collect([panel contentView], views);
   NSMutableArray *buttons = [NSMutableArray array];
-  NSPopUpButton *recent = nil;
   for (NSView *view in views) {
-    if ([view isKindOfClass:[NSPopUpButton class]]) {
-      recent = (NSPopUpButton *)view;
-    }
-    else if ([view isKindOfClass:[NSButton class]]) {
+    if ([view isKindOfClass:[NSButton class]] && ![view isKindOfClass:[NSPopUpButton class]]) {
       [buttons addObject:view];
     }
   }
@@ -59,10 +57,6 @@ static void Collect(NSView *view, NSMutableArray *found)
   [seen setObject:[panel title] forKey:@"title"];
   [seen setObject:[buttons valueForKey:@"title"] forKey:@"buttons"];
   [seen setObject:[buttons valueForKey:@"keyEquivalent"] forKey:@"keys"];
-  if (recent != nil) {
-    [seen setObject:[recent itemTitles] forKey:@"recent"];
-    [seen setObject:@([recent isEnabled]) forKey:@"recentEnabled"];
-  }
   [Seen addObject:seen];
   [timer invalidate];
   NSButton *connect = nil;
@@ -70,10 +64,6 @@ static void Collect(NSView *view, NSMutableArray *found)
     if ([[button keyEquivalent] isEqual:@"\r"]) {
       connect = button;
     }
-  }
-  if (!PressCancel && recent != nil && ChosenRecent != nil) {
-    [recent selectItemWithTitle:ChosenRecent];
-    [[recent target] performSelector:[recent action] withObject:recent];
   }
   if (PressCancel) {
     /* The Cancel button is not clicked: the answer it stands for is given
@@ -98,10 +88,9 @@ static void Collect(NSView *view, NSMutableArray *found)
 @end
 
 /* Runs block with a panel driver watching the modal loop. */
-static void WithDriver(BOOL cancel, NSString *recent, void (^block)(void))
+static void WithDriver(BOOL cancel, void (^block)(void))
 {
   PressCancel = cancel;
-  ChosenRecent = recent;
   PanelDriver *driver = [[[PanelDriver alloc] init] autorelease];
   NSTimer *timer = [NSTimer timerWithTimeInterval:0.2
                                            target:driver
@@ -173,77 +162,92 @@ int main(void)
   Seen = [[NSMutableArray alloc] init];
   Class commands = ShimCommands();
 
-  START_SET("S-NET-201 recent servers, the panel and its keys")
+  START_SET("S-NET-201 S-NET-207 the Connect to Server window")
   if (!StartApplicationServer()) {
     SKIP("no Xvfb could start")
   }
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
   [defaults removeObjectForKey:@"GWRecentServers"];
+  [defaults removeObjectForKey:@"GWFavoriteServers"];
+  GWServerStore *store = [[[GWServerStore alloc] initWithDefaults:defaults] autorelease];
+  GWConnectToServerPanel *panel =
+      [[[GWConnectToServerPanel alloc] initWithStore:store] autorelease];
+  __block NSString *connected = nil;
+  __block BOOL browsed = NO;
+  panel.connectHandler = ^(NSString *address) {
+    connected = [address copy];
+  };
+  panel.browseHandler = ^{
+    browsed = YES;
+  };
   /* With no server connected yet the field starts with the scheme the old
    * application suggested, so the user only types the host. */
-  __block NSString *first = nil;
-  WithDriver(NO, nil, ^{
-    first = [commands performSelector:NSSelectorFromString(@"askForAddressStartingWith:")
-                           withObject:nil];
-  });
-  PASS_EQUAL(first, @"sftp://", "with no recent server the address starts as sftp://");
-  [Seen removeAllObjects];
-  SEL remember = NSSelectorFromString(@"rememberServer:");
-  for (int i = 0; i < 12; i++) {
-    NSString *text = [NSString stringWithFormat:@"smb://host%d/share", i];
-    [commands performSelector:remember
-                   withObject:[GWServerAddress addressWithString:text error:NULL]];
+  [panel showWithAddress:nil];
+  NSWindow *window = [panel window];
+  PASS([window isVisible] && [NSApp modalWindow] == nil,
+       "the window shows, and it is no modal panel: the application goes on");
+  PASS_EQUAL([window title], @"Connect to Server", "the window is titled Connect to Server");
+  PASS_EQUAL([panel address], @"sftp://", "with no recent server the address starts as sftp://");
+
+  NSMutableArray *views = [NSMutableArray array];
+  Collect([window contentView], views);
+  NSMutableArray *titles = [NSMutableArray array];
+  NSButton *connect = nil;
+  NSPopUpButton *recent = nil;
+  for (NSView *view in views) {
+    if ([view isKindOfClass:[NSPopUpButton class]]) {
+      recent = (NSPopUpButton *)view;
+    }
+    else if ([view isKindOfClass:[NSButton class]]) {
+      [titles addObject:[(NSButton *)view title]];
+      if ([[(NSButton *)view keyEquivalent] isEqual:@"\r"]) {
+        connect = (NSButton *)view;
+      }
+    }
   }
-  NSArray *recent = [commands performSelector:NSSelectorFromString(@"recentServers")];
-  PASS([recent count] == 10, "the last ten connected servers are kept");
-  PASS([[recent firstObject] hasSuffix:@"host11/share"] &&
-           [[recent lastObject] hasSuffix:@"host2/share"],
-       "the newest comes first");
-  [commands performSelector:remember
-                 withObject:[GWServerAddress addressWithString:@"smb://host5/share" error:NULL]];
-  recent = [commands performSelector:NSSelectorFromString(@"recentServers")];
-  PASS([recent count] == 10 && [[recent firstObject] hasSuffix:@"host5/share"],
-       "a server connected again moves to the front, not twice into the list");
+  PASS([titles containsObject:@"+"] && [titles containsObject:@"Remove"] &&
+           [titles containsObject:@"Browse"] && [titles containsObject:@"Connect"],
+       "the window has +, Remove, Browse and Connect");
+  PASS_EQUAL([connect title], @"Connect", "Return is Connect's key");
+  PASS(recent != nil && ![recent isEnabled], "the recent servers wait until one was connected");
 
-  [Seen removeAllObjects];
-  __block NSString *typed = nil;
-  WithDriver(NO, [recent objectAtIndex:3], ^{
-    typed = [commands performSelector:NSSelectorFromString(@"askForAddressStartingWith:")
-                           withObject:nil];
-  });
-  NSDictionary *panel = [Seen firstObject];
-  PASS([[panel objectForKey:@"buttons"] containsObject:@"Cancel"] &&
-           [[panel objectForKey:@"buttons"] containsObject:@"Connect"],
-       "the panel has the buttons Cancel and Connect");
-  NSUInteger cancelAt = [[panel objectForKey:@"buttons"] indexOfObject:@"Cancel"];
-  NSUInteger connectAt = [[panel objectForKey:@"buttons"] indexOfObject:@"Connect"];
-  PASS(cancelAt != NSNotFound && connectAt != NSNotFound &&
-           [[[panel objectForKey:@"keys"] objectAtIndex:cancelAt] isEqual:@"\e"] &&
-           [[[panel objectForKey:@"keys"] objectAtIndex:connectAt] isEqual:@"\r"],
-       "Return is Connect's key and Escape is Cancel's");
-  NSArray *menu = [panel objectForKey:@"recent"];
-  PASS([menu count] == 11 && [[menu objectAtIndex:1] isEqual:[recent objectAtIndex:0]],
-       "the menu lists the recent servers, newest first, under its title");
-  PASS([typed isEqual:[recent objectAtIndex:3]],
-       "a recent server chosen from the menu is the address that Connect returns");
+  for (int i = 0; i < 3; i++) {
+    [store rememberServer:[NSString stringWithFormat:@"smb://host%d/share", i]];
+  }
+  [window orderOut:nil];
+  [panel showWithAddress:nil];
+  PASS_EQUAL([panel address], @"smb://host2/share", "the window starts with the last server");
+  NSArray *menu = [recent itemTitles];
+  PASS([recent isEnabled] && [menu count] == 6 &&
+           [[menu objectAtIndex:1] isEqual:@"smb://host2/share"] &&
+           [[menu lastObject] isEqual:@"Clear Recent Servers"],
+       "the clock lists the recent servers, newest first, and Clear Recent Servers");
+  [recent selectItemAtIndex:3];
+  [panel pickRecent:recent];
+  PASS_EQUAL([panel address], @"smb://host0/share", "a recent server chosen is the address");
 
-  [Seen removeAllObjects];
-  typed = @"unchanged";
-  WithDriver(YES, nil, ^{
-    typed = [commands performSelector:NSSelectorFromString(@"askForAddressStartingWith:")
-                           withObject:nil];
-  });
-  PASS(typed == nil, "Cancel answers no address");
+  [panel setAddress:@"nas.local"];
+  [panel addFavorite:nil];
+  PASS_EQUAL([store favoriteServers], (@[ @"smb://nas.local" ]),
+             "+ adds the address to the favorite servers, written the one way");
+  [panel removeFavorite:nil];
+  PASS([[store favoriteServers] count] == 0, "Remove takes the selected favorite away");
 
-  /* S-NET-206: a link filled in the panel is the address Connect returns,
-   * not the last recent server. */
-  WithDriver(NO, nil, ^{
-    typed = [commands performSelector:NSSelectorFromString(@"askForAddressStartingWith:")
-                           withObject:@"sftp://ada@pi.local:2222"];
-  });
-  PASS([typed isEqual:@"sftp://ada@pi.local:2222"],
-       "the address field starts with the link's host, port and user");
-  END_SET("S-NET-201 recent servers, the panel and its keys")
+  [panel browse:nil];
+  PASS(browsed, "Browse goes to the Network window");
+
+  [panel setAddress:@"office-pc"];
+  [connect performClick:nil];
+  PASS_EQUAL(connected, @"smb://office-pc", "Connect hands on the address, a bare host as SMB");
+  PASS(![window isVisible], "Connect closes the window");
+
+  /* S-NET-206: a link filled in is the address, not the last server. */
+  [panel showWithAddress:@"sftp://ada@pi.local:2222"];
+  PASS_EQUAL([panel address], @"sftp://ada@pi.local:2222",
+             "the address field starts with the link's host, port and user");
+  [window performClose:nil];
+  PASS(![window isVisible], "the close button closes the window");
+  END_SET("S-NET-201 S-NET-207 the Connect to Server window")
 
   START_SET("S-NET-403 Cancel in the credentials panel ends the attempt quietly")
   if (!StartApplicationServer()) {
@@ -256,7 +260,7 @@ int main(void)
     @"address" : [GWServerAddress addressWithString:@"smb://secret.example/share" error:NULL],
     @"result" : @(GWMountNeedsPassword)
   };
-  WithDriver(YES, nil, ^{
+  WithDriver(YES, ^{
     [commands performSelector:NSSelectorFromString(@"attemptEnded:") withObject:answer];
   });
   PASS([Seen count] == 1 && [[[Seen firstObject] objectForKey:@"buttons"] containsObject:@"Cancel"],

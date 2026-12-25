@@ -41,7 +41,8 @@ WorkspaceNext_OBJC_FILES += GWPlaceCounterpart.m
 # Extensions and the Dock's live miniatures (T-031).
 WorkspaceNext_OBJC_FILES += GWExtensionRules.m GWExtensionsManager.m
 # Network browsing, Connect to Server and Write Image to Disk (T-030).
-WorkspaceNext_OBJC_FILES += GWNetworkCommands.m GWImageWriteOperation.m
+WorkspaceNext_OBJC_FILES += GWNetworkCommands.m GWImageWriteOperation.m GWServerStore.m \
+  GWConnectToServerPanel.m
 # Disk rename, custom icons, saved searches, request services (T-032).
 WorkspaceNext_OBJC_FILES += GWDiskRename.m GWRequestServices.m GWCustomIcons.m \
 	GWSavedSearchCommands.m GWNativeImage.m

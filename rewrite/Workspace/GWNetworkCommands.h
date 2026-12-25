@@ -14,7 +14,7 @@
  * NO for anything that is not such an entry, which then opens as usual. */
 + (BOOL)openNetworkEntry:(NSString *)path;
 /* S-NET-206: an sftp link from another program opens the Connect to Server
- * dialog filled in, on a later turn; a link that cannot be used shows why.
+ * window filled in, on a later turn; a link that cannot be used shows why.
  * NO for any other link, which the caller handles. */
 + (BOOL)openLink:(NSString *)link;
 @end

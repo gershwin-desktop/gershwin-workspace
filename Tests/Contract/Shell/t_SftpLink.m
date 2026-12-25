@@ -18,8 +18,9 @@
 - (BOOL)application:(id)sender openURL:(NSURL *)url;
 @end
 
-/* The window a modal session runs for (the dialog and the alert both are
- * one), waited for; nil when none comes. */
+/* The window of the dialog, waited for: one a modal session runs for (the
+ * old dialog and an alert both are one), else the Connect to Server window,
+ * which the classic convention keeps modeless; nil when none comes. */
 static NSNumber *ModalWindow(WTPClient *client, NSTimeInterval timeout)
 {
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
@@ -27,6 +28,7 @@ static NSNumber *ModalWindow(WTPClient *client, NSTimeInterval timeout)
   do
     {
       NSArray *all = ShWindows(client);
+      NSNumber *titled = nil;
       NSUInteger i;
 
       for (i = 0; i < [all count]; i++)
@@ -37,6 +39,15 @@ static NSNumber *ModalWindow(WTPClient *client, NSTimeInterval timeout)
             {
               return [w objectForKey: WTPWindowNumber];
             }
+          if ([[w objectForKey: WTPWindowVisible] boolValue]
+              && [[w objectForKey: WTPWindowTitle] isEqual: @"Connect to Server"])
+            {
+              titled = [w objectForKey: WTPWindowNumber];
+            }
+        }
+      if (titled != nil)
+        {
+          return titled;
         }
       [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.3]];
     }
@@ -44,7 +55,7 @@ static NSNumber *ModalWindow(WTPClient *client, NSTimeInterval timeout)
   return nil;
 }
 
-/* Whether the modal session has ended within timeout. */
+/* Whether the dialog has gone within timeout. */
 static BOOL ModalEnded(WTPClient *client, NSTimeInterval timeout)
 {
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
@@ -58,6 +69,14 @@ static BOOL ModalEnded(WTPClient *client, NSTimeInterval timeout)
       [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.2]];
     }
   return NO;
+}
+
+/* Closes the dialog without connecting: its Cancel button, or the close
+ * button of a window that has none. */
+static BOOL Dismiss(WTPClient *client, NSNumber *window)
+{
+  return [WTPClient succeeded: [client.app pressButton: @"Cancel" inWindow: window]]
+         || [WTPClient succeeded: [client.app closeWindow: window]];
 }
 
 /* What the focused field of the modal window holds, read as a user would:
@@ -162,12 +181,11 @@ int main(void)
             {
               text = FieldText(client, window);
             }
-          /* Only the dialog has a Cancel button; the alert has OK. */
-          PASS(window != nil && [WTPClient succeeded: [client.app pressButton: @"Cancel"
-                                                                    inWindow: window]],
+          /* The alert has an OK button and neither Cancel nor a field. */
+          PASS(window != nil && [text length] > 0 && Dismiss(client, window),
                "S-NET-206 %s opens the Connect to Server dialog", [cases[i][0] UTF8String])
           PASS_EQUAL(text, cases[i][1], "S-NET-206 with the address filled in")
-          PASS(ModalEnded(client, 5.0), "S-NET-206 Cancel closes it, nothing is mounted")
+          PASS(ModalEnded(client, 5.0), "S-NET-206 closing it without Connect mounts nothing")
         }
     }
 

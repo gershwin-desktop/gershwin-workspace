@@ -51,3 +51,31 @@ static inline void GWPlacePanelBelowMenuBar(NSWindow *panel)
   [panel setFrameOrigin:NSMakePoint(floor(NSMidX(screen) - NSWidth(frame) / 2),
                                     round(NSMaxY(screen) - below - NSHeight(frame)))];
 }
+
+/* The metrics of the classic dialogs (Workspace/AppearanceMetrics.h), for
+ * the panels laid out by them (Go > Connect to Server, S-NET-201). */
+static const CGFloat GWMetricsWindowMinWidth = 500;
+static const CGFloat GWMetricsContentTopMargin = 15;
+static const CGFloat GWMetricsContentSideMargin = 24;
+static const CGFloat GWMetricsContentBottomMargin = 20;
+static const CGFloat GWMetricsButtonHeight = 20;
+static const CGFloat GWMetricsButtonMinWidth = 100;
+/* Between push buttons, and between a field and the buttons beside it. */
+static const CGFloat GWMetricsButtonSpacing = 12;
+static const CGFloat GWMetricsTextFieldHeight = 22;
+/* Between a control and its label, and between bevel buttons. */
+static const CGFloat GWMetricsLabelGap = 8;
+/* Between the controls of a group, and between groups. */
+static const CGFloat GWMetricsControlGap = 16;
+static const CGFloat GWMetricsGroupGap = 20;
+/* A label line of the System Font (13 pt). */
+static const CGFloat GWMetricsLabelHeight = 17;
+static const CGFloat GWMetricsSystemFontSize = 13;
+/* The picture of a dialog and the text beside it. */
+static const CGFloat GWMetricsIconSide = 64;
+static const CGFloat GWMetricsIconLeft = 24;
+static const CGFloat GWMetricsIconTop = 24;
+static const CGFloat GWMetricsTextLeft = 104;
+/* Radio buttons and checkboxes, and their lines. */
+static const CGFloat GWMetricsRadioButtonSize = 18;
+static const CGFloat GWMetricsRadioLineSpacing = 20;

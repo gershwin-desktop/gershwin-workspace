@@ -145,12 +145,15 @@ for discovery: the window opens at once and fills as servers are found.
 
 ## 1.3 Connect to Server (2xx)
 
-- **S-NET-201** Go > Connect to Server... (Command-K) opens a panel with the
-  server address (the newest recent server, or `sftp://` when there is none,
-  as the old application suggests it), a menu of recent servers (the last ten connected, newest
-  first) and the buttons Cancel and Connect.  Return connects, Escape
-  cancels.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_NetworkConnect.m`
-  (recent list, buttons and their keys; pressing the keys is not simulated).
+- **S-NET-201** Go > Connect to Server... (Command-K) opens the Connect to
+  Server window (S-NET-207), not a modal panel, so the application goes on
+  while it is open, with the server address (the newest recent server, or
+  `sftp://` when there is none, as the old application suggests it) and,
+  behind the clock button beside it, the recent servers (the last ten
+  connected, newest first) and Clear Recent Servers.  Return connects,
+  Escape and the close button close the window.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_NetworkConnect.m`, `t_ServerStore.m`,
+  Shell/t_ConnectToServer.m, Shell/t_PanelPlace.m.
 - **S-NET-202** Addresses: `smb://` (and `cifs://`), `sftp://` (and
   `ssh://`), `dav://` or `http://` for WebDAV, `davs://` or `https://` for
   WebDAV over TLS.  An address without a scheme is SMB.  A user name may be
@@ -175,6 +178,21 @@ for discovery: the window opens at once and fills as servers are found.
   port names none), a bare slash is no path.  A password, no host, an empty
   host or a bad port are refused.  Cards: none.  Test: unit
   `rewrite/Tests/Platform/t_Network.m`.
+- **S-NET-207** The Connect to Server window follows the classic convention
+  and is laid out by the metrics of the classic dialogs (500 points wide;
+  margins 15 at the top, 24 at the sides, 20 at the bottom; labels 17 high,
+  8 above their control; fields 22 high; 16 between controls, 20 between
+  groups; push buttons 20 high, at least 100 wide, 12 apart): "Server
+  Address:" over the address field, with "+" (adds the address to the
+  favorites) and the recent servers' clock button beside it; "Favorite
+  Servers:" over the list of favorites (kept in the order added, written
+  the one way S-NET-202 reads them, each once; a double-click connects);
+  Remove at the bottom left (on while a favorite is chosen), Browse (Go >
+  Network) and Connect, the default, at the bottom right.  An address that
+  cannot be used is refused with its reason before anything is kept.  The
+  same layout holds at any scale factor, the metrics being points.  Cards:
+  none.  Test: Shell/t_ConnectToServer.m, Scale/t_ScaledConnectToServer.m,
+  unit `rewrite/Tests/Workspace/t_NetworkConnect.m`, `t_ServerStore.m`.
 - **S-NET-206** The application declares the `sftp` URL scheme in its bundle
   (`CFBundleURLTypes`).  An sftp link handed to it (the toolkit's
   `application:openURL:`, also at launch with `-GSOpenURL`, and

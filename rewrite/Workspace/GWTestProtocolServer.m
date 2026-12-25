@@ -370,6 +370,91 @@ static NSArray *PlainDescriptions(NSArray *descriptions)
   return PlainDescriptions(items);
 }
 
+/* What a control is, as -controlsInWindow: names it; nil for a view that
+ * only holds others. */
+static NSString *ControlKind(NSView *view)
+{
+  if ([view isKindOfClass:[NSPopUpButton class]]) {
+    return @"popUpButton";
+  }
+  if ([view isKindOfClass:[NSButton class]]) {
+    NSButtonCell *cell = [(NSButton *)view cell];
+    NSImage *image = [cell image];
+    /* A radio button and a checkbox are told apart by the picture they
+     * wear, the toolkit keeps no type. */
+    if ([[image name] hasPrefix:@"common_Radio"] || [[image name] hasPrefix:@"NSRadio"]) {
+      return @"radioButton";
+    }
+    if ([[image name] hasPrefix:@"common_Switch"] || [[image name] hasPrefix:@"NSSwitch"]) {
+      return @"checkbox";
+    }
+    return @"button";
+  }
+  if ([view isKindOfClass:[NSTextField class]]) {
+    return [(NSTextField *)view isEditable] ? @"textField" : @"label";
+  }
+  if ([view isKindOfClass:[NSTableView class]]) {
+    return @"table";
+  }
+  if ([view isKindOfClass:[NSImageView class]]) {
+    return @"image";
+  }
+  return nil;
+}
+
+static void CollectControls(NSView *view, NSView *content, NSMutableArray *found)
+{
+  for (NSView *sub in [view subviews]) {
+    NSString *kind = ControlKind(sub);
+    if ([sub isHidden]) {
+      continue;
+    }
+    if (kind != nil) {
+      /* A table is where its scroll view is, border included. */
+      NSView *placed = [kind isEqual:@"table"] && [sub enclosingScrollView] != nil
+                           ? [sub enclosingScrollView]
+                           : sub;
+      NSRect frame = [placed convertRect:[placed bounds] toView:content];
+      if (![content isFlipped]) {
+        frame.origin.y = NSHeight([content bounds]) - NSMaxY(frame);
+      }
+      NSMutableDictionary *d = [NSMutableDictionary dictionary];
+      [d setObject:kind forKey:WTPControlKind];
+      [d setObject:NSStringFromRect(frame) forKey:WTPControlFrame];
+      if ([sub isKindOfClass:[NSControl class]]) {
+        NSControl *control = (NSControl *)sub;
+        BOOL button = [control isKindOfClass:[NSButton class]];
+        [d setObject:@([control isEnabled]) forKey:WTPControlEnabled];
+        [d setObject:(button ? [(NSButton *)control title] : [control stringValue]) ?: @""
+              forKey:WTPControlTitle];
+        [d setObject:@(button && [[(NSButton *)control keyEquivalent] isEqual:@"\r"])
+              forKey:WTPControlDefault];
+      }
+      [found addObject:d];
+    }
+    if (![kind isEqual:@"table"]) {
+      CollectControls(sub, content, found);
+    }
+  }
+}
+
+- (NSArray *)controlsInWindow:(NSNumber *)window
+{
+  NSWindow *shown = [self windowNumbered:Plain(window)];
+  NSView *content = [shown contentView];
+  NSMutableArray *controls = [NSMutableArray array];
+  if (content == nil) {
+    return controls;
+  }
+  [controls addObject:@{
+    WTPControlKind : @"content",
+    WTPControlFrame :
+        NSStringFromRect(NSMakeRect(0, 0, NSWidth([content bounds]), NSHeight([content bounds])))
+  }];
+  CollectControls(content, content, controls);
+  return controls;
+}
+
 #pragma mark - Menus
 
 /* Who performs a menu command: the active viewer, else the application's

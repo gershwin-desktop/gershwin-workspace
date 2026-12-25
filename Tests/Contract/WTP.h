@@ -101,6 +101,17 @@
 #define WTPItemCells @"cells"         /* NSDictionary: list column name (as -setViewOption:
                                          names it, plus "name") -> the text shown */
 
+/* Control description keys (-controlsInWindow:, an addition). */
+#define WTPControlKind @"kind"        /* "content" (one entry, the content view itself),
+                                         "button", "popUpButton", "radioButton",
+                                         "checkbox", "textField", "label", "table",
+                                         "image" */
+#define WTPControlTitle @"title"      /* a button's title, a field's or a label's text */
+#define WTPControlFrame @"frame"      /* NSStringFromRect in points, in the content
+                                         view, origin at its top left, y down */
+#define WTPControlDefault @"default"  /* BOOL: Return presses it */
+#define WTPControlEnabled @"enabled"  /* BOOL */
+
 /* Column description keys (-columnsInWindow:). */
 #define WTPColumnPath @"path"         /* folder listed, or the item previewed */
 #define WTPColumnPreview @"preview"   /* BOOL: a preview of one item, not a listing */
@@ -268,5 +279,10 @@
  * header would choose it the first time, in its own default direction).  Answers an error when the window shows another kind of
  * view. */
 - (NSDictionary *)setViewOption:(NSString *)option toValue:(bycopy id)value ofWindow:(NSNumber *)window;
+
+/* An addition: the controls of any window (a panel, a dialog, a sheet), as
+ * WTPControl* dictionaries, first the content view, then its controls in
+ * view order; the controls of a table's rows and of a toolbar are left out. */
+- (NSArray *)controlsInWindow:(NSNumber *)window;
 
 @end
