@@ -251,6 +251,38 @@ static GWNetworkRunner FakeSSH(void)
   } copy] autorelease];
 }
 
+/* A fake sshfs for S-NET-503: it fails as sshfs does, saying only "read:
+ * Connection reset by peer", and writes sshLogSays to the log its ssh
+ * command was given with -E, as ssh would. */
+static NSString *sshLogSays;
+static NSString *sshLogUsed;
+
+static GWNetworkRunner FakeSSHFS(void)
+{
+  return [[^int(NSString *tool, NSArray *arguments, NSString *input, NSTimeInterval deadline,
+                NSString **output) {
+    if (output != NULL) {
+      *output = @"";
+    }
+    if (![[tool lastPathComponent] isEqual:@"sshfs"]) {
+      return 255;
+    }
+    for (NSString *argument in arguments) {
+      NSArray *words = [argument componentsSeparatedByString:@" "];
+      NSUInteger at = [words indexOfObject:@"-E"];
+      if ([argument hasPrefix:@"ssh_command="] && at != NSNotFound && at + 1 < [words count]) {
+        [sshLogUsed release];
+        sshLogUsed = [[words objectAtIndex:at + 1] retain];
+        [sshLogSays writeToFile:sshLogUsed atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+      }
+    }
+    if (output != NULL) {
+      *output = @"read: Connection reset by peer\n";
+    }
+    return 1;
+  } copy] autorelease];
+}
+
 /* The ssh_command option sshfs is given, nil when none. */
 static NSString *SSHCommand(NSArray *arguments)
 {
@@ -759,6 +791,68 @@ int main(void)
          "without an ssh client nothing is asked or added");
     [answers removeObjectForKey:@"ssh"];
     END_SET("S-NET-404 legacy algorithms are appended to the defaults")
+
+    START_SET("S-NET-503 the reason ssh gave is shown")
+    Answer(@"ssh", @[]);
+    GWNetworkMounter *told = Mounter(GWSystemLinux, root, @[]);
+    told.runner = FakeSSHFS();
+    GWServerAddress *box = [GWServerAddress addressWithString:@"sftp://ada@192.168.178.24/srv"
+                                                        error:NULL];
+    NSString *reason = nil, *point = nil;
+    NSString *offer = @"Unable to negotiate with 192.168.178.24 port 22: no matching key "
+                      @"exchange method found. Their offer: "
+                      @"diffie-hellman-group1-sha1,kexguess2@matt.ucc.asn.au";
+    sshLogSays = [NSString stringWithFormat:@"Warning: Permanently added '192.168.178.24' (RSA) "
+                                            @"to the list of known hosts.\n%@\n",
+                                            offer];
+    GWMountResult said = [told mount:box
+                                user:nil
+                            password:nil
+                               guest:NO
+                          mountPoint:&point
+                               error:&reason];
+    PASS(said == GWMountFailed &&
+             [reason rangeOfString:@"no key exchange method in common"].location != NSNotFound &&
+             [reason rangeOfString:offer].location != NSNotFound &&
+             [reason rangeOfString:@"Connection reset"].location == NSNotFound,
+         "a failed negotiation says so in plain words, ssh's own line kept (%s)",
+         [reason UTF8String]);
+    PASS(sshLogUsed != nil &&
+             [[sshLogUsed stringByDeletingLastPathComponent]
+                 isEqual:[told.knownHostsFile stringByDeletingLastPathComponent]] &&
+             ![files fileExistsAtPath:sshLogUsed],
+         "ssh logs to a private file beside the known hosts, removed after the attempt");
+
+    sshLogSays = @"ada@192.168.178.24: Permission denied (publickey,password).\n";
+    said = [told mount:box user:nil password:nil guest:NO mountPoint:&point error:&reason];
+    PASS(said == GWMountNeedsPassword, "a refused key login asks for a password");
+    reason = nil;
+    said = [told mount:box user:@"ada" password:@"pw" guest:NO mountPoint:&point error:&reason];
+    PASS(said == GWMountFailed &&
+             [reason rangeOfString:@"user name or password"].location != NSNotFound &&
+             [reason rangeOfString:@"Permission denied (publickey,password)"].location !=
+                 NSNotFound,
+         "a refused password says so (%s)", [reason UTF8String]);
+
+    sshLogSays = @"@@@@@@@@@@@\n@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\n"
+                 @"Host key verification failed.\n";
+    said = [told mount:box user:nil password:nil guest:NO mountPoint:&point error:&reason];
+    PASS(said == GWMountFailed && [reason rangeOfString:@"identity"].location != NSNotFound,
+         "a changed host key says the identity changed (%s)", [reason UTF8String]);
+
+    sshLogSays = @"ssh: connect to host 192.168.178.24 port 22: Connection refused\n";
+    said = [told mount:box user:nil password:nil guest:NO mountPoint:&point error:&reason];
+    PASS(said == GWMountFailed &&
+             [reason rangeOfString:@"refused the connection"].location != NSNotFound &&
+             [reason rangeOfString:@"port 22: Connection refused"].location != NSNotFound,
+         "a refused connection says so (%s)", [reason UTF8String]);
+
+    sshLogSays = @"";
+    said = [told mount:box user:nil password:nil guest:NO mountPoint:&point error:&reason];
+    PASS(said == GWMountFailed && [reason isEqual:@"read: Connection reset by peer"],
+         "when ssh said nothing, sshfs's own line is shown (%s)", [reason UTF8String]);
+    [answers removeObjectForKey:@"ssh"];
+    END_SET("S-NET-503 the reason ssh gave is shown")
 
     START_SET("S-NET-305 unmounting")
     NSString *made = [root stringByAppendingPathComponent:@"Volumes/share on h"];

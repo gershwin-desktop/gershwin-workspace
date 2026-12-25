@@ -293,6 +293,11 @@ typedef id<GWNetworkProcess> (^GWNetworkStarter)(NSString *tool, NSArray *argume
 - (NSArray *)sshfsArgumentsFor:(GWServerAddress *)address
                     mountPoint:(NSString *)mountPoint
                   withPassword:(BOOL)password;
+/* The same with ssh's messages written to sshLog (S-NET-503). */
+- (NSArray *)sshfsArgumentsFor:(GWServerAddress *)address
+                    mountPoint:(NSString *)mountPoint
+                  withPassword:(BOOL)password
+                        sshLog:(NSString *)sshLog;
 /* S-NET-308: the smbnetfs configuration for user (nil or empty: the
  * guest), nil with the reason in message when a value cannot be passed. */
 - (NSString *)smbnetfsConfigurationFor:(GWServerAddress *)address

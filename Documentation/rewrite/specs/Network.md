@@ -373,6 +373,22 @@ for discovery: the window opens at once and fills as servers are found.
   is missing.  Cards: Q-B-0064, Q-B-0226.  Test: unit `rewrite/Tests/Platform/t_Network.m` (the reason shown; the alert itself needs a display).
 - **S-NET-502** A failed mount leaves nothing behind: the folder made for it
   is removed with rmdir.  Cards: Q-C-0226.  Test: unit `rewrite/Tests/Platform/t_Network.m`.
+- **S-NET-503** A failed SFTP connection shows the reason ssh gave, not
+  sshfs's "read: Connection reset by peer": sshfs does not pass ssh's
+  messages on, so its ssh writes them (`-E`, in its `ssh_command`) to a
+  private file in the application's folder, removed after the attempt.
+  The line with a known reason is said in plain words with ssh's own line
+  after them in parentheses: no key exchange method, host key type, cipher
+  or message authentication method in common (the server's offer is in
+  ssh's line), the user name or password not accepted, the connection
+  refused, the name not found, the server not reached.  A changed host key
+  gives S-NET-401's message, and a refused key login without a password
+  asks for one (S-NET-401).  Another line is shown as ssh wrote it, notes
+  such as a newly recorded host key skipped; when ssh wrote nothing, the
+  first error line of sshfs is shown (S-NET-501).  Cards: none.  Test: unit
+  `rewrite/Tests/Platform/t_Network.m`; contract
+  `Tests/Contract/Shell/t_SftpLegacyServer.m` (a server offering only a key
+  exchange no client has).
 
 ---
 

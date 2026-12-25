@@ -16,16 +16,26 @@
  * again).  It types the address into Go > Connect to Server..., presses
  * Connect and waits for a viewer showing the server's folder.  It dashes
  * where sshd, ssh-keygen or sshfs is not installed or FUSE cannot be used by
- * this user (CI containers without /dev/fuse). */
+ * this user (CI containers without /dev/fuse).
+ *
+ * A second server, played by the test, offers only a key exchange no client
+ * has (Dropbear's kexguess2): the alert must say in plain words that no key
+ * exchange method matched, with ssh's line and the server's offer, not
+ * sshfs's "read: Connection reset by peer" (S-NET-503). */
 
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 #import "WTPExpect.h"
 #import "ShellHelpers.h"
 
+#include <arpa/inet.h>
 #include <fcntl.h>
+#include <netinet/in.h>
 #include <pwd.h>
+#include <string.h>
+#include <sys/socket.h>
 #include <signal.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 /* The first executable of name in the system's directories, nil if none. */
@@ -203,6 +213,167 @@ static void Unmount(NSString *path)
   rmdir([path fileSystemRepresentation]);
 }
 
+/* Types address into Go > Connect to Server..., presses Connect and waits
+ * for a viewer showing an item named marker (in viewer) or an alert (its
+ * text in alert). */
+static void Connect(WTPClient *client, NSString *address, NSString *marker,
+                    NSDictionary **viewer, NSString **alert)
+{
+  NSDictionary *volatile shown = nil;
+  NSString *volatile said = nil;
+
+  ShSetReplyTimeout(client, 5.0);
+  NS_DURING
+    {
+      NSDictionary *window = nil;
+      NSDate *deadline;
+      int tries;
+
+      [client.app performMenuItem: @"Go > Connect to Server..."];
+      for (tries = 0; tries < 30 && window == nil; tries++)
+        {
+          [NSThread sleepForTimeInterval: 0.2];
+          window = WindowTitled(client, @"Connect to Server");
+        }
+      if (window != nil)
+        {
+          NSNumber *number = [window objectForKey: WTPWindowNumber];
+
+          [client.app typeKeys: [@"{cmd+a}" stringByAppendingString: address]
+                      inWindow: number];
+          [client waitUntilIdle: 10.0];
+          [client.app pressButton: @"Connect" inWindow: number];
+        }
+      /* sshfs is given up to 60 s by the application. */
+      deadline = [NSDate dateWithTimeIntervalSinceNow: 70.0];
+      while (shown == nil && said == nil && [deadline timeIntervalSinceNow] > 0)
+        {
+          [NSThread sleepForTimeInterval: 0.5];
+          shown = marker != nil ? ViewerWith(client, marker) : nil;
+          if (shown == nil)
+            {
+              said = AlertText(client);
+            }
+        }
+    }
+  NS_HANDLER
+    {
+    }
+  NS_ENDHANDLER
+  ShSetReplyTimeout(client, 30.0);
+  *viewer = shown;
+  *alert = said;
+}
+
+/* Closes what Connect left: the alert, the window, the mount. */
+static void CloseUp(WTPClient *client, NSDictionary *viewer, NSString *alert)
+{
+  if (alert != nil)
+    {
+      ShX(@"key Return");
+      [NSThread sleepForTimeInterval: 1.0];
+    }
+  if (WindowTitled(client, @"Connect to Server") != nil)
+    {
+      ShX(@"key Escape");
+      [NSThread sleepForTimeInterval: 1.0];
+    }
+  if (viewer != nil)
+    {
+      NSString *mounted = [viewer objectForKey: WTPWindowPath];
+
+      [client.app closeWindow: [viewer objectForKey: WTPWindowNumber]];
+      [client waitUntilIdle: 10.0];
+      Unmount(mounted);
+    }
+}
+
+/* Appends an SSH string (its length, then its bytes) to data. */
+static void PutString(NSMutableData *data, const char *text)
+{
+  uint32_t length = htonl((uint32_t)strlen(text));
+
+  [data appendBytes: &length length: 4];
+  [data appendBytes: text length: strlen(text)];
+}
+
+/* Starts a server that answers as an old embedded server whose only key
+ * exchange no client has (Dropbear's kexguess2): its version line, then its
+ * key exchange offer, then it hangs up.  Answers its pid, the port in port;
+ * 0 when it could not listen. */
+static pid_t StartUnknownKexServer(int *port)
+{
+  struct sockaddr_in address;
+  socklen_t size = sizeof(address);
+  int listener = socket(AF_INET, SOCK_STREAM, 0);
+  NSMutableData *payload = [NSMutableData data], *packet = [NSMutableData data];
+  const char *lists[] = { "kexguess2@matt.ucc.asn.au", "ssh-rsa", "aes128-cbc", "aes128-cbc",
+                          "hmac-sha1", "hmac-sha1", "none", "none", "", "" };
+  unsigned char byte = 20, cookie[16] = { 0 }, padding[8] = { 0 };
+  uint32_t length, zero = 0;
+  unsigned i, pad;
+  pid_t pid;
+
+  memset(&address, 0, sizeof(address));
+  address.sin_family = AF_INET;
+  address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if (listener < 0 || bind(listener, (struct sockaddr *)&address, sizeof(address)) != 0
+      || listen(listener, 4) != 0
+      || getsockname(listener, (struct sockaddr *)&address, &size) != 0)
+    {
+      return 0;
+    }
+  *port = ntohs(address.sin_port);
+  /* SSH_MSG_KEXINIT: the cookie, ten name lists, no guess, reserved. */
+  [payload appendBytes: &byte length: 1];
+  [payload appendBytes: cookie length: 16];
+  for (i = 0; i < 10; i++)
+    {
+      PutString(payload, lists[i]);
+    }
+  byte = 0;
+  [payload appendBytes: &byte length: 1];
+  [payload appendBytes: &zero length: 4];
+  pad = 8 - (unsigned)((5 + [payload length]) % 8);
+  pad = pad < 4 ? pad + 8 : pad;
+  length = htonl((uint32_t)(1 + [payload length] + pad));
+  [packet appendBytes: &length length: 4];
+  byte = (unsigned char)pad;
+  [packet appendBytes: &byte length: 1];
+  [packet appendData: payload];
+  [packet appendBytes: padding length: pad];
+
+  pid = fork();
+  if (pid == 0)
+    {
+      const char *banner = "SSH-2.0-dropbear_2012.55\r\n";
+      int n;
+
+      /* Answers the attempts of the next minute, each the same way. */
+      alarm(60);
+      for (n = 0; n < 4; n++)
+        {
+          int fd = accept(listener, NULL, NULL);
+          char buffer[4096];
+
+          if (fd < 0)
+            {
+              continue;
+            }
+          (void)write(fd, banner, strlen(banner));
+          (void)write(fd, [packet bytes], [packet length]);
+          /* The client's offer is read so the hang-up comes after its
+           * verdict. */
+          sleep(1);
+          (void)read(fd, buffer, sizeof(buffer));
+          close(fd);
+        }
+      _exit(0);
+    }
+  close(listener);
+  return pid > 0 ? pid : 0;
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -219,10 +390,9 @@ int main(void)
   volatile int port = 0;
 
   START_SET("S-NET-404 Connect to Server reaches a server with only legacy algorithms")
-    NSDictionary *volatile viewer = nil;
-    NSString *volatile alert = nil;
+    NSDictionary *viewer = nil;
+    NSString *alert = nil;
     NSString *share;
-    NSDate *deadline;
     struct passwd *pw = getpwuid(getuid());
 
     client = [WTPClient connectWithTimeout: 3.0];
@@ -293,70 +463,50 @@ int main(void)
         SKIP("sshd does not start with only the legacy algorithms")
       }
 
-    ShSetReplyTimeout(client, 5.0);
-    NS_DURING
-      {
-        NSDictionary *window = nil;
-        int tries;
-
-        [client.app performMenuItem: @"Go > Connect to Server..."];
-        for (tries = 0; tries < 30 && window == nil; tries++)
-          {
-            [NSThread sleepForTimeInterval: 0.2];
-            window = WindowTitled(client, @"Connect to Server");
-          }
-        if (window != nil)
-          {
-            NSNumber *number = [window objectForKey: WTPWindowNumber];
-
-            [client.app typeKeys: [NSString stringWithFormat: @"{cmd+a}sftp://127.0.0.1:%d%@",
-                                            port, share]
-                        inWindow: number];
-            [client waitUntilIdle: 10.0];
-            [client.app pressButton: @"Connect" inWindow: number];
-          }
-        /* sshfs is given up to 60 s by the application. */
-        deadline = [NSDate dateWithTimeIntervalSinceNow: 70.0];
-        while (viewer == nil && alert == nil && [deadline timeIntervalSinceNow] > 0)
-          {
-            [NSThread sleepForTimeInterval: 0.5];
-            viewer = ViewerWith(client, marker);
-            if (viewer == nil)
-              {
-                alert = AlertText(client);
-              }
-          }
-      }
-    NS_HANDLER
-      {
-      }
-    NS_ENDHANDLER
-    ShSetReplyTimeout(client, 30.0);
+    Connect(client, [NSString stringWithFormat: @"sftp://127.0.0.1:%d%@", port, share], marker,
+            &viewer, &alert);
 
     WTP_PASS_FIXED(viewer != nil, "S-NET-404",
                    "a server offering only legacy algorithms is mounted and its folder opens "
                    "(%s)", alert != nil ? [alert UTF8String] : "no alert");
 
-    /* What the test made goes again: the alert, the window, the mount. */
-    if (alert != nil)
-      {
-        ShX(@"key Return");
-        [NSThread sleepForTimeInterval: 1.0];
-      }
-    if (WindowTitled(client, @"Connect to Server") != nil)
-      {
-        ShX(@"key Escape");
-        [NSThread sleepForTimeInterval: 1.0];
-      }
-    if (viewer != nil)
-      {
-        NSString *mounted = [viewer objectForKey: WTPWindowPath];
-
-        [client.app closeWindow: [viewer objectForKey: WTPWindowNumber]];
-        [client waitUntilIdle: 10.0];
-        Unmount(mounted);
-      }
+    CloseUp(client, viewer, alert);
   END_SET("S-NET-404 Connect to Server reaches a server with only legacy algorithms")
+
+  START_SET("S-NET-503 a failed negotiation says why")
+    NSDictionary *viewer = nil;
+    NSString *alert = nil;
+    int fakePort = 0;
+    pid_t fake;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    if (sshfs == nil || !FUSEUsable())
+      {
+        SKIP("sshfs is not installed or FUSE cannot be used by this user")
+      }
+    fake = StartUnknownKexServer(&fakePort);
+    if (fake == 0)
+      {
+        SKIP("no port to listen on")
+      }
+    Connect(client, [NSString stringWithFormat: @"sftp://127.0.0.1:%d/srv", fakePort], nil,
+            &viewer, &alert);
+    kill(fake, SIGTERM);
+    waitpid(fake, NULL, 0);
+    WTP_PASS_FIXED(alert != nil
+                   && [alert rangeOfString: @"no key exchange method in common"].location
+                      != NSNotFound
+                   && [alert rangeOfString: @"kexguess2@matt.ucc.asn.au"].location
+                      != NSNotFound,
+                   "S-NET-503", "the alert says in plain words that no key exchange matched, "
+                   "with ssh's line and the server's offer (%s)",
+                   alert != nil ? [alert UTF8String] : "no alert");
+    CloseUp(client, viewer, alert);
+  END_SET("S-NET-503 a failed negotiation says why")
 
   if (port != 0)
     {

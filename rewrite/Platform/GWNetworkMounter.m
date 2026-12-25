@@ -348,18 +348,30 @@ static NSArray *LegacyAlgorithmOptions(NSDictionary *lists, NSString *pubkeyName
 
 /* sshfs passes only the ssh options it knows itself (not
  * PubkeyAcceptedAlgorithms), so they go into the ssh command it runs, which
- * also makes it the client that was asked.  sshfs splits that command at
- * spaces and its option parser at commas, so commas are escaped. */
-- (NSArray *)sshCommandArguments
+ * also makes it the client that was asked.  log, when given, is where ssh
+ * writes what it says (-E): sshfs does not pass ssh's messages on, and
+ * says only "read: Connection reset by peer" (S-NET-503).  sshfs splits
+ * the command at spaces and its option parser at commas, so commas are
+ * escaped; the log goes to the application's own folder, whose path has
+ * no spaces. */
+- (NSArray *)sshCommandArgumentsWithLog:(NSString *)log
 {
   NSString *ssh = _toolLocator(@"ssh");
-  NSArray *options = ssh != nil ? [self sshAlgorithmOptionsOf:ssh] : @[];
+  NSMutableArray *words;
   NSString *command;
 
-  if ([options count] == 0) {
+  if (ssh == nil) {
     return @[];
   }
-  command = [[@[ ssh ] arrayByAddingObjectsFromArray:options] componentsJoinedByString:@" "];
+  words = [NSMutableArray arrayWithObject:ssh];
+  if (log != nil) {
+    [words addObjectsFromArray:@[ @"-E", log ]];
+  }
+  [words addObjectsFromArray:[self sshAlgorithmOptionsOf:ssh]];
+  if ([words count] == 1) {
+    return @[];
+  }
+  command = [words componentsJoinedByString:@" "];
   return @[
     @"-o", [@"ssh_command="
                stringByAppendingString:[command stringByReplacingOccurrencesOfString:@","
@@ -370,6 +382,14 @@ static NSArray *LegacyAlgorithmOptions(NSDictionary *lists, NSString *pubkeyName
 - (NSArray *)sshfsArgumentsFor:(GWServerAddress *)address
                     mountPoint:(NSString *)mountPoint
                   withPassword:(BOOL)password
+{
+  return [self sshfsArgumentsFor:address mountPoint:mountPoint withPassword:password sshLog:nil];
+}
+
+- (NSArray *)sshfsArgumentsFor:(GWServerAddress *)address
+                    mountPoint:(NSString *)mountPoint
+                  withPassword:(BOOL)password
+                        sshLog:(NSString *)sshLog
 {
   BOOL byAddress = [self usesAddressFor:address];
   NSMutableArray *arguments = [NSMutableArray
@@ -398,7 +418,7 @@ static NSArray *LegacyAlgorithmOptions(NSDictionary *lists, NSString *pubkeyName
       @"-o", @"BatchMode=yes", @"-o", @"StrictHostKeyChecking=accept-new"
     ]];
   }
-  [arguments addObjectsFromArray:[self sshCommandArguments]];
+  [arguments addObjectsFromArray:[self sshCommandArgumentsWithLog:sshLog]];
   return arguments;
 }
 
@@ -477,6 +497,54 @@ static BOOL Passable(NSString *value)
 
 #pragma mark Mounting
 
+/* S-NET-503: what ssh said, in plain words with ssh's own line after
+ * them; the line alone when it is none of the known reasons; nil when ssh
+ * said nothing but notes. */
+static NSString *SSHReason(NSString *log)
+{
+  NSArray *known = @[
+    @[
+      @"no matching key exchange method",
+      @"The server and this computer have no key exchange method in common."
+    ],
+    @[
+      @"no matching host key type", @"The server and this computer have no host key type in common."
+    ],
+    @[ @"no matching cipher", @"The server and this computer have no cipher in common." ],
+    @[
+      @"no matching MAC",
+      @"The server and this computer have no message authentication method in common."
+    ],
+    @[ @"Permission denied", @"The server did not accept the user name or password." ],
+    @[
+      @"Connection refused",
+      @"The server refused the connection: no SFTP service answers on that port."
+    ],
+    @[ @"Could not resolve hostname", @"The server's name could not be found." ],
+    @[ @"Connection timed out", @"The server could not be reached." ],
+    @[ @"No route to host", @"The server could not be reached." ]
+  ];
+  NSString *first = nil;
+
+  for (NSString *line in [log componentsSeparatedByString:@"\n"]) {
+    NSString *trimmed =
+        [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    /* Notes such as a newly recorded host key are no reason. */
+    if ([trimmed length] == 0 || [trimmed hasPrefix:@"Warning:"]) {
+      continue;
+    }
+    for (NSArray *entry in known) {
+      if (Says(trimmed, [entry objectAtIndex:0])) {
+        return [NSString stringWithFormat:@"%@ (%@)", [entry objectAtIndex:1], trimmed];
+      }
+    }
+    if (first == nil) {
+      first = trimmed;
+    }
+  }
+  return first;
+}
+
 static GWMountResult Failed(NSString **message, NSString *text)
 {
   if (message != NULL) {
@@ -519,7 +587,7 @@ static GWMountResult Failed(NSString **message, NSString *text)
 {
   NSString *sshfs = _toolLocator(@"sshfs");
   GWMountEntry *existing = [self existingMountOf:address];
-  NSString *point, *output = nil;
+  NSString *point, *output = nil, *sshLog, *sshSaid, *said;
   int status;
 
   if (existing != nil) {
@@ -546,9 +614,19 @@ static GWMountResult Failed(NSString **message, NSString *text)
       withIntermediateDirectories:YES
                        attributes:nil
                             error:NULL];
-  status = _runner(
-      sshfs, [self sshfsArgumentsFor:address mountPoint:point withPassword:password != nil],
-      password != nil ? [password stringByAppendingString:@"\n"] : nil, MountDeadline, &output);
+  sshLog = [[_knownHostsFile stringByDeletingLastPathComponent]
+      stringByAppendingPathComponent:[NSString stringWithFormat:@"ssh-%@.log",
+                                                                [[NSUUID UUID] UUIDString]]];
+  status = _runner(sshfs,
+                   [self sshfsArgumentsFor:address
+                                mountPoint:point
+                              withPassword:password != nil
+                                    sshLog:sshLog],
+                   password != nil ? [password stringByAppendingString:@"\n"] : nil, MountDeadline,
+                   &output);
+  sshSaid = [NSString stringWithContentsOfFile:sshLog encoding:NSUTF8StringEncoding error:NULL];
+  /* A mounted ssh keeps the file open; it only loses its name. */
+  [[NSFileManager defaultManager] removeItemAtPath:sshLog error:NULL];
   if (status == 0) {
     if (mountPoint != NULL) {
       *mountPoint = point;
@@ -560,17 +638,17 @@ static GWMountResult Failed(NSString **message, NSString *text)
   if (status == -2) {
     return Failed(message, @"The server did not answer.");
   }
-  if (Says(output, @"IDENTIFICATION HAS CHANGED") ||
-      Says(output, @"Host key verification failed")) {
+  said = [NSString stringWithFormat:@"%@\n%@", sshSaid ?: @"", output ?: @""];
+  if (Says(said, @"IDENTIFICATION HAS CHANGED") || Says(said, @"Host key verification failed")) {
     return Failed(message, [NSString stringWithFormat:@"The identity of the server \"%@\" changed "
                                                       @"since the last connection, so no password "
                                                       @"was sent.",
                                                       address.host]);
   }
-  if (password == nil && Says(output, @"Permission denied")) {
+  if (password == nil && Says(said, @"Permission denied")) {
     return GWMountNeedsPassword;
   }
-  return Failed(message, FirstErrorLine(output));
+  return Failed(message, SSHReason(sshSaid) ?: FirstErrorLine(output));
 }
 
 /* Removes what an smbnetfs mount was given; rmdir only for the mount
