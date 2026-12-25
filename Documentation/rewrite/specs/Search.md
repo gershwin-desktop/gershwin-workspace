@@ -505,7 +505,7 @@ thumbnails and their store.
   the old application does, so a dark picture or the transparent parts of
   one stay visible.  Cards: Q-C-0205 (isolate-external, WindowManager draft
   W4).  Test: unit `rewrite/Tests/Workspace/t_LookInsidePanel.m` (the
-  background; the animations are missing).
+  background); the animations are S-LOOK-012.
 - **S-LOOK-005** An open panel follows the selection of the window it was
   opened from, and also a selection made in another folder window or on the
   Desktop: a click on another item, an arrow key or a rubber-band changes
@@ -566,6 +566,36 @@ thumbnails and their store.
   `rewrite/Tests/Core/t_LookInsideModel.m` (the rule),
   `rewrite/Tests/Workspace/t_LookInsideSelection.m` (the panel);
   Viewers/t_LookInsideMenu.m, Shell/t_DesktopMenus.m.
+- **S-LOOK-012** Opening and closing animations.  Opening the panel (Space,
+  the menu, the toolbar, Option-Space) grows the window out of the icon of
+  the item it opens on, in the window it was opened from: an icon in a
+  folder window, on the Desktop, or the small icon of a list or column row.
+  Closing it (Space, Escape, Command-Y, Command-W, the close button, Open)
+  shrinks it back into the icon of the item it shows at that moment, in the
+  window it follows, which after a selection in another window is that
+  window.  A selection that moves while the panel is open only swaps its
+  content; nothing animates.  The icon counts only while its window is
+  shown and not minimized and the icon is in sight in it: an item scrolled
+  away, deleted, or whose window has closed gives no icon, and the panel
+  then opens without a birth animation and closes with the plain fade.  The
+  folder itself shown by the menu command with nothing selected is not in
+  its own window, so it opens and closes the same plain way.  The requests
+  are the folder windows' own (S-VIEW-338, S-VIEW-339, S-PLAT-309,
+  S-PLAT-310), made by the same code: the birth request is written before
+  the window maps (the panel's window is therefore created at once, not
+  deferred), the window is drawn at once once mapped, and the close request
+  is sent while it is still mapped and unchanged in size.  The window
+  manager draws both in its compositor, so no frame or shadow of its own
+  shows around the zoom.  Rectangles are root pixels: icon frames and the
+  window's frame are device pixels already at any scale factor (S-PLAT-206).
+  As measured on the old application: it zooms the same way from and to
+  icon views, list and column rows and the Desktop, fades when the source
+  window has gone, and does not animate a selection change.  Cards: none.
+  Test: unit `rewrite/Tests/Workspace/t_LookInsideZoom.m` (which icon, and
+  the cases without one); contract Viewers/t_LookInsideZoom.m and
+  Scale/t_ScaledLookInsideZoom.m (the requests seen with the RECORD
+  extension against the icon frames reported; the old application reports
+  no icon frames for list and column rows, so those dash there).
 
 ### 2.2 Preview content per type
 

@@ -206,7 +206,7 @@ jobs:
         # gershwin-workspace/Tests/run-contract.sh.  The suites change files
         # in the home directory, so they run as a scratch account.
         run: |
-          pacman -S --noconfirm xdotool xorg-xwininfo xorg-xprop xorg-setxkbmap imagemagick unzip dbus libxfixes xorg-xclock xorg-xeyes xorg-xmessage xterm
+          pacman -S --noconfirm xdotool xorg-xwininfo xorg-xprop xorg-setxkbmap imagemagick unzip dbus libxfixes libxtst xorg-xclock xorg-xeyes xorg-xmessage xterm
           # /bin/sh as on Debian: Arch's /etc/bash.bashrc retitles a terminal
           # with its prompt, and the Dock checks find xterm by its -title.
           useradd -m -s /bin/sh -d /home/contract contract
@@ -359,7 +359,7 @@ jobs:
         # gershwin-workspace/Tests/run-contract.sh.  The suites change files
         # in the home directory, so they run as a scratch account.
         run: |
-          apt-get -y install xdotool x11-utils imagemagick unzip dbus libxfixes-dev x11-apps xterm
+          apt-get -y install xdotool x11-utils imagemagick unzip dbus libxfixes-dev libxtst-dev x11-apps xterm
           useradd -m -d /home/contract contract
           touch /home/contract/.contract-scratch
           mkdir -p "$GITHUB_WORKSPACE/contract-logs"

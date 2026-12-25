@@ -49,3 +49,24 @@ NSRect GWViewerCloseTarget(NSString *path, NSArray<id<GWCloseTargetSource>> *sou
   }
   return NSZeroRect;
 }
+
+NSRect GWLookInsideIconRect(NSString *path, id source)
+{
+  /* The owner of a collection is a folder window or the desktop, which are
+   * close targets too; any other owner gives nothing to zoom from. */
+  SEL needed[] = {
+    @selector(closeTargetWindowIsShown),
+    @selector(protocolItems),
+    @selector(itemIsVisible:),
+    @selector(iconScreenRectOfItem:)
+  };
+  if (path == nil || source == nil) {
+    return NSZeroRect;
+  }
+  for (size_t i = 0; i < sizeof(needed) / sizeof(needed[0]); i++) {
+    if (![source respondsToSelector:needed[i]]) {
+      return NSZeroRect;
+    }
+  }
+  return GWViewerCloseTarget(path, [NSArray arrayWithObject:source]);
+}

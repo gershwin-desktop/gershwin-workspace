@@ -108,11 +108,16 @@ static NSRect RootRect(NSRect screen)
 {
   NSValue *source = ArmedBirth;
   ArmedBirth = nil;
-  if (source == nil || [window isVisible]) {
+  return source != nil && [self prepareBirthOfWindow:window fromScreenRect:[source rectValue]];
+}
+
++ (BOOL)prepareBirthOfWindow:(NSWindow *)window fromScreenRect:(NSRect)source
+{
+  if (NSIsEmptyRect(source) || [window isVisible]) {
     return NO;
   }
   GWWindowServer *server = [GWWindowServer sharedServer];
-  return [server requestBirthAnimationFrom:RootRect([source rectValue])
+  return [server requestBirthAnimationFrom:RootRect(source)
                                         to:RootRect([window frame])
                                       type:0
                                  forWindow:[server windowIDForWindow:window]];

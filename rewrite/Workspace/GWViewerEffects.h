@@ -7,7 +7,8 @@
  * path for the title bar's path popup and the navigation the window
  * manager asks for in return (S-VIEW-340), the birth animation from the
  * icon the user opened (S-VIEW-339) and the close animation into the
- * folder's icon (S-VIEW-338).  Everything goes through GWWindowServer and
+ * folder's icon (S-VIEW-338).  The Look Inside window grows and shrinks
+ * the same way (S-LOOK-012).  Everything goes through GWWindowServer and
  * does nothing where the window manager does not offer it. */
 
 #import <AppKit/AppKit.h>
@@ -22,6 +23,9 @@
  * it maps: asks for the birth animation if one is armed.  YES when it did,
  * and the window should be drawn at once once mapped. */
 + (BOOL)prepareBirthOfWindow:(NSWindow *)window;
+/* The same for a window that knows where it grows from, as the Look
+ * Inside window does (S-LOOK-012): an empty source asks for nothing. */
++ (BOOL)prepareBirthOfWindow:(NSWindow *)window fromScreenRect:(NSRect)source;
 
 /* Asks the window manager to shrink window into target (screen
  * coordinates) or, with an empty target, to fade it; the window is kept

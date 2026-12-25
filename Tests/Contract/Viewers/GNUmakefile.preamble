@@ -36,3 +36,7 @@ t_ToolbarPaletteClose_OBJC_FILES += ../WTPClient.m
 t_SearchField_OBJC_FILES += ../WTPClient.m
 t_ColumnScroll_OBJC_FILES += ../WTPClient.m
 t_ColumnDrop_OBJC_FILES += ../WTPClient.m
+# (S-LOOK-012) The animations asked of the window manager are watched with
+# the RECORD extension.
+t_LookInsideZoom_OBJC_FILES += ../WTPClient.m
+t_LookInsideZoom_TOOL_LIBS += -lX11 -lXtst

@@ -7,6 +7,8 @@
 #import "GWLauncher.h"
 #import "GWLayoutHost.h"
 #import "GWLookInsidePreview.h"
+#import "GWViewerEffects.h"
+#import "GWViewerWindowRules.h"
 #import "GWWindowPlace.h"
 #import <GWPlatform/GWPlatform.h>
 
@@ -153,11 +155,13 @@ static GWLookInsidePanel *SharedPanel;
 
 - (instancetype)init
 {
+  /* Not deferred: the birth animation is asked of the window manager on
+   * the window before it first maps (S-LOOK-012). */
   NSWindow *window = [[NSWindow alloc]
       initWithContentRect:NSMakeRect(0, 0, 640, 480)
                 styleMask:NSTitledWindowMask | NSClosableWindowMask | NSResizableWindowMask
                   backing:NSBackingStoreBuffered
-                    defer:YES];
+                    defer:NO];
   self = [super initWithWindow:window];
   if (self == nil) {
     return nil;
@@ -362,8 +366,23 @@ static GWLookInsidePanel *SharedPanel;
   _open = YES;
   _fullScreen = NO;
   [self reloadData];
+  /* Grown out of the icon of the item it opens on (S-LOOK-012), asked
+   * before the window maps; drawn at once once mapped, as the window
+   * manager zooms the live window. */
+  BOOL animated = [GWViewerEffects prepareBirthOfWindow:window fromScreenRect:[self zoomRect]];
   [window makeKeyAndOrderFront:nil];
+  if (animated) {
+    [window display];
+  }
   [window makeFirstResponder:_content];
+}
+
+/* The icon of the shown item in the window the panel follows; empty when
+ * it is out of sight or gone, or that window is (S-LOOK-012). */
+- (NSRect)zoomRect
+{
+  GWItemCollectionController *collection = _source.collection;
+  return GWLookInsideIconRect(_dataSource == _source ? _shownPath : nil, collection.owner);
 }
 
 #pragma mark - Showing
@@ -612,6 +631,12 @@ static GWLookInsidePanel *SharedPanel;
 
 - (void)windowWillClose:(NSNotification *)note
 {
+  /* Shrinks back into the icon of the item it shows, or fades when that
+   * is gone, while the window is still mapped (S-LOOK-012).  The window
+   * keeps its size until it is ordered out. */
+  if (_open) {
+    [GWViewerEffects closeWindow:[self window] intoScreenRect:[self zoomRect]];
+  }
   if (!_fullScreen) {
     NSRect content = [[self window] contentRectForFrameRect:[[self window] frame]];
     [[NSUserDefaults standardUserDefaults] setObject:NSStringFromSize(content.size)

@@ -49,3 +49,10 @@ id GWDesktopCloseWindowTarget(id keyWindow, id desktopWindow, id frontViewerWind
  * desktop first, then the folder windows front to back); the first shown
  * one with the folder's icon in sight wins. */
 NSRect GWViewerCloseTarget(NSString *path, NSArray<id<GWCloseTargetSource>> *sources);
+
+/* S-LOOK-012: where the Look Inside window grows from and shrinks into, in
+ * screen coordinates: the icon of path in source, the window the panel was
+ * opened from.  Empty (no birth, a plain fade) when there is no item, the
+ * window has closed (nil) or is no window, is hidden or minimized, or no
+ * longer shows the item in sight. */
+NSRect GWLookInsideIconRect(NSString *path, id source);

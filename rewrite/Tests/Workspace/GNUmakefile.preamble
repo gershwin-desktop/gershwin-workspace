@@ -367,6 +367,10 @@ t_LookInsidePanel_OBJC_FILES += GWLookInsidePanel.m \
   GWItemCollectionController.m GWInteractionRules.m GWDragEscape.m \
   Support/ItemCollectionStubs.m
 ../../Workspace/GWLookInsidePanel.m_FILE_FLAGS += -fobjc-arc
+# (S-LOOK-012) The panel grows and shrinks through the viewers' effects.
+$(foreach tool,t_LookInsidePanel t_LookInsideSelection t_LookInsideZoom,$(eval \
+  $(tool)_OBJC_FILES += GWViewerEffects.m GWViewerWindowRules.m))
+../../Workspace/GWViewerEffects.m_FILE_FLAGS += -fobjc-arc
 
 # (S-LOOK-302) The outside previewers are asked by the previews,
 # built in as they are, with ARC like the application.
@@ -451,6 +455,12 @@ t_LookInsideSelection_OBJC_FILES += GWLookInsidePanel.m \
   GWLookInsidePreview.m GWExternalTool.m \
   GWItemCollectionController.m GWInteractionRules.m GWDragEscape.m \
   Support/ItemCollectionStubs.m
+# (S-LOOK-012) The icon the panel grows from and shrinks into, built in as
+# for t_LookInsideSelection.
+t_LookInsideZoom_OBJC_FILES += GWLookInsidePanel.m \
+  GWLookInsidePreview.m GWExternalTool.m \
+  GWItemCollectionController.m GWInteractionRules.m GWDragEscape.m \
+  Support/ItemCollectionStubs.m
 
 # (Q-A-0303) The thumbnail reducer is built in as it is, as for t_ThumbnailOpenQuirks.
 t_ThumbnailQuirksA4_OBJC_FILES += GWThumbnails.m
@@ -518,6 +528,8 @@ t_LookInsidePanel_OBJC_FILES += GWLauncher.m
 t_LookInsidePanel_OBJC_FILES += GWStationery.m
 t_LookInsideSelection_OBJC_FILES += GWLauncher.m
 t_LookInsideSelection_OBJC_FILES += GWStationery.m
+t_LookInsideZoom_OBJC_FILES += GWLauncher.m
+t_LookInsideZoom_OBJC_FILES += GWStationery.m
 
 # (S-SHELL-280 to S-SHELL-289) The font watcher is built in as it is, with
 # ARC like the application, with the tool lookup it calls; it watches
@@ -567,7 +579,7 @@ t_KeyHandover_OBJC_FILES += GWKeyHandover.m
 t_ThumbnailPlugIn_OBJC_FILES += GWThumbnails.m
 $(foreach tool,t_ThumbnailOpenQuirks t_ThumbnailSetting t_ThumbnailAudio t_ThumbnailQuirksA4 \
   t_ThumbnailPieces t_ThumbnailPlugIn t_LookInsideFacts t_LookInsidePreviews t_LookInsidePanel \
-  t_LookInsidePlugIn t_LookInsideSelection,$(eval $(tool)_OBJC_FILES += GWPreviewPlugIns.m))
+  t_LookInsidePlugIn t_LookInsideSelection t_LookInsideZoom,$(eval $(tool)_OBJC_FILES += GWPreviewPlugIns.m))
 ../../Workspace/GWPreviewPlugIns.m_FILE_FLAGS += -fobjc-arc
 
 # (S-DESK-050) The own pictures of discs, shares and the eject symbol are
@@ -632,6 +644,8 @@ t_LookInsidePanel_OBJC_FILES += GWTerminalChoice.m
 t_LookInsidePanel_OBJC_FILES := $(sort $(t_LookInsidePanel_OBJC_FILES) GWExternalTool.m)
 t_LookInsideSelection_OBJC_FILES += GWTerminalChoice.m
 t_LookInsideSelection_OBJC_FILES := $(sort $(t_LookInsideSelection_OBJC_FILES) GWExternalTool.m)
+t_LookInsideZoom_OBJC_FILES += GWTerminalChoice.m
+t_LookInsideZoom_OBJC_FILES := $(sort $(t_LookInsideZoom_OBJC_FILES) GWExternalTool.m)
 t_GlobalShortcutsManager_OBJC_FILES += GWTerminalChoice.m
 t_GlobalShortcutsManager_OBJC_FILES := $(sort $(t_GlobalShortcutsManager_OBJC_FILES) GWExternalTool.m)
 t_ExtensionsManager_OBJC_FILES += GWTerminalChoice.m
@@ -663,6 +677,7 @@ t_InfoWindowOpen_OBJC_FILES += GWOpenQueue.m
 t_InfoWindowSections_OBJC_FILES += GWOpenQueue.m
 t_LookInsidePanel_OBJC_FILES += GWOpenQueue.m
 t_LookInsideSelection_OBJC_FILES += GWOpenQueue.m
+t_LookInsideZoom_OBJC_FILES += GWOpenQueue.m
 
 # (S-CORE-035) Thousands of rows in the list and column views.
 t_BulkRows_OBJC_FILES += GWListLayout.m GWColumnLayout.m \

@@ -1314,8 +1314,10 @@ is persisted; everything else is shared.
   navigates in place has none), the icon image rectangle in root
   coordinates, and the animation plays only after
   the open is committed (after questions), not when it fails or is
-  cancelled.  Cards: Q-C-0133, Q-C-0134, Q-C-0142, Q-C-0148, Q-C-0149,
-  Q-C-0150, Q-C-0157, Q-C-0158, Q-C-0103, Q-B-0043.  Test:
+  cancelled.  The Look Inside window asks for this animation and the close
+  animation of S-VIEW-338 through the same calls (S-LOOK-012).  Cards:
+  Q-C-0133, Q-C-0134, Q-C-0142, Q-C-0148, Q-C-0149, Q-C-0150, Q-C-0157,
+  Q-C-0158, Q-C-0103, Q-B-0043.  Test:
   unit `rewrite/Tests/Workspace/t_OpenAnimationGate.m`;
   missing in Contract (white-box `Tests/FileViewer/t_GWWindowBirthRequest.m`).
 - **S-VIEW-340** The folder path is published as a window property so the
