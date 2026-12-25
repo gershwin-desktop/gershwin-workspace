@@ -507,7 +507,8 @@ jobs:
   linux-summary:
     name: Linux summary
     needs: [linux-build, linux-unit, linux-contract]
-    if: always()
+    # Also when a job failed, but not for a run a newer push cancelled.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
