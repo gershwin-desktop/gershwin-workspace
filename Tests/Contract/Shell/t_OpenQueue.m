@@ -259,6 +259,21 @@ static BOOL FocusViewer(NSString *root)
   return !ActiveIs(@"wtpxclock");
 }
 
+/* Where the window manager did not move the focus on request (the old
+ * application on Debian at e40a1b7d), a click on an item of the viewer
+ * does, as for a user. */
+static BOOL ClickFocus(WTPClient *client, NSNumber *n, NSString *name)
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 3.0];
+
+  ClickItem(client, n, name);
+  while (ActiveIs(@"wtpxclock") && [deadline timeIntervalSinceNow] > 0)
+    {
+      [NSThread sleepForTimeInterval: 0.2];
+    }
+  return !ActiveIs(@"wtpxclock");
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -406,7 +421,8 @@ int main(void)
     }
     PASS(WindowsOfInstance(@"wtpxclock") == 1, "opening a document starts the X11 program")
 
-    PASS(FocusViewer(root), "the viewer takes the focus from the X11 program");
+    PASS(FocusViewer(root) || ClickFocus(client, n, @"two.wtpx11"),
+         "the viewer takes the focus from the X11 program");
     [client.app selectItems: [NSArray arrayWithObject: @"two.wtpx11"] inWindow: n];
     [client waitUntilIdle: 10.0];
     key = WaitKey(client, root, 3.0);
@@ -426,7 +442,8 @@ int main(void)
       {
         [NSThread sleepForTimeInterval: 0.5];
       }
-    PASS(FocusViewer(root), "the viewer takes the focus from the X11 program again");
+    PASS(FocusViewer(root) || ClickFocus(client, n, @"three.wtpx11"),
+         "the viewer takes the focus from the X11 program again");
     [client.app selectItems: [NSArray arrayWithObject: @"three.wtpx11"] inWindow: n];
     [client waitUntilIdle: 10.0];
     if (!WaitKey(client, root, 3.0))
