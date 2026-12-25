@@ -893,7 +893,10 @@ is persisted; everything else is shared.
   the requested kind.  Cards: Q-C-0147.  Test: Viewers/t_FrontWindow.m.
 - **S-VIEW-304** A replacement window (kind change) inherits the old frame
   and identity before it is shown, and the old window closes last, so
-  nothing flashes at another position.  It also keeps the items
+  nothing flashes at another position.  The old window leaves the screen
+  just before the replacement shows, so the focus it held has moved on when
+  the replacement maps and the replacement is key, whatever lies under the
+  pointer.  It also keeps the items
   selected in the window it replaces (Viewers/t_ViewSwitchParity.m).  Cards: Q-C-0140.  Test:
   Viewers/t_FrontWindow.m.  View > Hide Toolbar is a kind change of another
   sort, measured on the old application: the window turns into a spatial

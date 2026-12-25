@@ -401,12 +401,25 @@ static void CarrySelection(GWViewerWindowController *from, GWViewerWindowControl
   [to selectItemsNamed:names];
 }
 
+/* The window a replacement stands in for leaves the screen just before the
+ * replacement shows, and closes after it.  Unmapped while it still held the
+ * focus once the replacement had asked for it, it let the window manager
+ * give the focus to the window under the pointer, the Desktop as often as
+ * not, and the replacement was left main but not key, its menu items
+ * dimmed; unmapped first, the focus moves on before the replacement maps and
+ * takes it. */
+static void GWTakeOffForReplacement(GWViewerWindowController *viewer)
+{
+  [[viewer window] orderOut:nil];
+}
+
 - (void)viewer:(GWViewerWindowController *)viewer switchToSpatial:(BOOL)spatial
 {
   /* The replacement takes the frame before it shows, and the old window
    * closes last (S-VIEW-304).  The default kind stays: only Set Spatial or
    * Browsing as Default changes it (S-VIEW-302). */
   [viewer saveState];
+  GWTakeOffForReplacement(viewer);
   GWViewerWindowController *replacement =
       [self addViewerFor:viewer.path
                  spatial:spatial
@@ -428,6 +441,7 @@ static void CarrySelection(GWViewerWindowController *from, GWViewerWindowControl
                                                               defaults:nil];
   NSValue *place = [viewer placeForReplacementState:state spatial:!shown];
   [viewer saveState];
+  GWTakeOffForReplacement(viewer);
   GWViewerWindowController *replacement = [self addViewerFor:viewer.path
                                                      spatial:!shown
                                                        state:state
