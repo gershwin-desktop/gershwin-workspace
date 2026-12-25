@@ -12,6 +12,7 @@
 #import "Testing.h"
 #import "WTPExpect.h"
 #import "ShellHelpers.h"
+#import "WTPRestart.h"
 
 /* The one-way call another application makes to ask for trashing. */
 @protocol WtpTrashRequests
@@ -177,8 +178,42 @@ int main(void)
             trashExternalPaths: [NSArray arrayWithObjects: [NSNumber numberWithInt: 42],
                                     @"relative/path", @"/nonexistent-wtp-path", nil]
               alreadyConfirmed: YES];
-        PASS([client waitUntilIdle: 20.0],
-             "Q-B-0104 invalid entries (not strings, relative, missing) do not stop the application")
+        {
+          volatile BOOL idle = NO;
+
+          NS_DURING
+            {
+              idle = [client waitUntilIdle: 20.0];
+            }
+          NS_HANDLER
+            {
+              /* The application ended while the call waited. */
+              idle = NO;
+            }
+          NS_ENDHANDLER
+
+          /* The old application sometimes ended here (Arch at 266e2970,
+           * once in eight runs, without a word in its log); the files after
+           * this one then found no application at all. */
+          WTP_PASS_FIXED(idle, "Q-B-0104",
+                         "invalid entries (not strings, relative, missing) do not stop the"
+                         " application");
+          if (!idle && WTPTargetIsOldApp() && WTPAppPid() <= 0)
+            {
+              client = WTPRestartApp();
+              PASS(client != nil, "the application starts again after it ended")
+              if (client == nil)
+                {
+                  SKIP("the application does not start again")
+                }
+              remote = [NSConnection rootProxyForConnectionWithRegisteredName: @"Workspace"
+                                                                         host: @""];
+              if (remote == nil)
+                {
+                  SKIP("the open request interface is not reachable after the restart")
+                }
+            }
+        }
         {
           NSArray *inTrash = [fm contentsOfDirectoryAtPath: trash error: NULL];
 

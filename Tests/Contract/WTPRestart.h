@@ -82,19 +82,23 @@ static inline WTPClient *WTPRestartApp(void)
   WTPClient *client;
   int pid = WTPAppPid(), i;
 
-  if ([path length] == 0 || [pidfile length] == 0 || pid <= 0)
+  if ([path length] == 0 || [pidfile length] == 0)
     {
       return nil;
     }
-  kill(pid, SIGTERM);
-  for (i = 0; i < 50 && WTPAppPid() == pid; i++)
+  /* An application that already ended is only started again. */
+  if (pid > 0)
     {
-      usleep(200000);
-    }
-  if (WTPAppPid() == pid)
-    {
-      kill(pid, SIGKILL);
-      sleep(1);
+      kill(pid, SIGTERM);
+      for (i = 0; i < 50 && WTPAppPid() == pid; i++)
+        {
+          usleep(200000);
+        }
+      if (WTPAppPid() == pid)
+        {
+          kill(pid, SIGKILL);
+          sleep(1);
+        }
     }
   for (i = 0; i < (int)[args count]; i++)
     {
