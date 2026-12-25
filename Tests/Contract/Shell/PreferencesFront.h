@@ -144,18 +144,44 @@ static BOOL PFPrefsInFront(WTPClient *c, NSString *prefs, NSString *other, NSTim
 }
 
 /* Puts the folder window titled folder over the Preferences window and
- * makes it key; answers whether it now is in front. */
+ * makes it key; answers whether it now is in front.  The folder window
+ * covers the screen, so it is clicked in the middle of the largest strip
+ * the Preferences window leaves free: left, right or above it, under the
+ * menu bar. */
 static BOOL PFCoverWithFolder(WTPClient *c, NSNumber *viewer, NSString *folder, NSString *prefs)
 {
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 10.0];
-
   NSString *wid = PFXWindowTitled(folder);
+  NSDictionary *shown = PFWindowTitled(c, prefs);
+  NSRect frame = shown != nil ? NSRectFromString([shown objectForKey: WTPWindowFrame]) : NSZeroRect;
+  NSArray *size = [[ShX(@"getdisplaygeometry") stringByTrimmingCharactersInSet:
+                      [NSCharacterSet whitespaceAndNewlineCharacterSet]]
+                    componentsSeparatedByString: @" "];
+  double width = [[size objectAtIndex: 0] doubleValue];
+  double height = [[size lastObject] doubleValue];
+  /* X counts from the top. */
+  double top = height - NSMaxY(frame);
+  double left = NSMinX(frame) * height;
+  double right = (width - NSMaxX(frame)) * height;
+  double above = (top - 40) * width;
+  double x = NSMinX(frame) / 2;
+  double y = height / 2;
+
+  if (right > left && right > above)
+    {
+      x = (NSMaxX(frame) + width) / 2;
+    }
+  else if (above > left)
+    {
+      x = width / 2;
+      y = (top + 40) / 2;
+    }
 
   /* A real click, as the user would, so the window manager raises the
    * window and gives it the focus on its own. */
   if (wid != nil)
     {
-      ShX([NSString stringWithFormat: @"mousemove --window %@ 700 400 click 1", wid]);
+      ShX([NSString stringWithFormat: @"mousemove %d %d click 1", (int)x, (int)y]);
     }
   do
     {

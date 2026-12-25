@@ -966,16 +966,24 @@ Options panel, 4xx history and default applications.
   `Tests/Contract/Shell/t_PreferencesFront.m` and
   `Tests/Contract/Scale/t_ScaledPreferencesFront.m` (in front and key,
   judged from the X stacking order).
-- **S-PREF-002** The window chooses its pane by a pop-up at its top, in this
-  order: Editor, Terminal, Sorting Order, Icons, Spring-loading,
-  Hidden Files, Desktop, File Operations, History.  The pop-up and the
-  shown pane stay in step whether the user picks one or another part of the
+- **S-PREF-002** The window chooses its pane by a toolbar of pictured items
+  with their labels, one per pane, in this order: Editor, Terminal, Sorting
+  Order, Icons, Spring-loading, Hidden Files, Desktop, File Operations,
+  History.  The item of the pane shown is drawn selected, and the toolbar
+  cannot be customized.  The window is as wide as every item needs, so none
+  is moved to the toolbar's overflow menu, as far as the screen allows: on
+  a screen narrower than that (800 pixels at a scale of 1.5) the window is
+  as wide as the screen and the last items are in the overflow menu.  The selection and the shown pane
+  stay in step whether the user clicks an item or another part of the
   application asks for a pane (the Dock menu's "Dock Preferences..." shows
-  the Desktop pane on its Dock tab).  The last pane shown is not remembered;
-  the window opens on the first.  Decided: a tab row is not used (nine panes
-  do not fit).  Cards: Q-C-0238.  Test: unit
-  `rewrite/Tests/Core/t_PreferencesDescriptions.m` (pane order; the pop-up
-  needs a window).
+  the Desktop pane).  The last pane shown is not remembered; the window
+  opens on the first.  The window keeps the title "Workspace Preferences"
+  whatever pane it shows: a folder window may be titled "Desktop" or
+  "History" too.  Decided: the preferences window of Mail is the model; its
+  pictures are line icons in the same style.  Cards: Q-C-0238.  Test: unit
+  `rewrite/Tests/Core/t_PreferencesDescriptions.m` (pane order) and
+  `rewrite/Tests/Workspace/t_PreferencesWindow.m` (the items, their
+  labels, the selection and a click on an item).
 - **S-PREF-003** Items inside a pane are found by what they are, not by their
   position; reordering or translating a pane's items cannot send a setting to
   another.  Controls that depend on a switch sit indented under it, are
@@ -1181,7 +1189,7 @@ and types are those in Core 3.3 unless stated.
   Finnish label widens the pane and the window follows.  Cards: Q-C-0239.
   Test: unit `rewrite/Tests/Workspace/t_PreferencesWindow.m` (labels, group titles and
   button titles are looked up in the table "Preferences" of the strings bundle by their English
-  text; the entries of pop-ups and of the pane chooser are looked up the same way).
+  text; the entries of pop-ups and the labels of the toolbar items are looked up the same way).
 - **S-PREF-202** The generator reads and writes only through the Settings
   object; the object clamps and defaults (S-CORE-101, 107).  A control shows a
   value corrected on read; it never writes the correction back.  Cards:
@@ -1351,7 +1359,7 @@ behaviour as a window is S-VIEW-308; its content is here.
 
 - One Settings object and one description table; the window, the View Options
   panel, the Dock menu and the status bar toggle read the same descriptions.
-- The window is a pop-up and one pane, not tabs.
+- The window is a toolbar of panes and one pane, as in Mail, not tabs.
 - No setting is written at quit.  The old function that wrote 12 settings at
   quit is gone: each setting writes when changed (Core 3.1).
 - Budget (PLAN 7.1): Preferences, View Options and Dialogs 3.5k lines

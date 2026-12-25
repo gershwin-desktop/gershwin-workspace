@@ -105,6 +105,7 @@
 #define WTPToolbarLabel @"label"      /* as shown, localized */
 #define WTPToolbarEnabled @"enabled"  /* BOOL, after validation */
 #define WTPToolbarFrame @"frame"      /* screen coordinates, zero when not shown */
+#define WTPToolbarSelected @"selected" /* BOOL: the item drawn selected, as the pane shown */
 
 /* Keys of a drop payload (-dropPayload:inWindow:atPoint:). */
 #define WTPDropText @"text"           /* NSString: plain text, as dragged from another program */
@@ -207,7 +208,8 @@
  * items of the last listing column, with frames, as the other views do. */
 - (NSArray *)columnsInWindow:(NSNumber *)window;
 
-/* The toolbar of a viewer window, left to right, as dictionaries with the
+/* The toolbar of a viewer window, or of another window that has one (the
+ * Preferences window's panes), left to right, as dictionaries with the
  * WTPToolbar* keys; empty when the window has none.  Items are validated
  * first, as the window would before showing them. */
 - (NSArray *)toolbarItemsInWindow:(NSNumber *)window;

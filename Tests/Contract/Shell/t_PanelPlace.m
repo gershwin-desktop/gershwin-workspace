@@ -136,9 +136,8 @@ int main(void)
       [client.app closeWindow:[panel objectForKey:WTPWindowNumber]];
     }
   }
-  /* S-PREF-001: the Preferences window, on the Editor pane it opens with, is
-   * as tall as the old application's and its bottom clears the Dock's tiles,
-   * wherever its place was remembered. */
+  /* S-PREF-001: the Preferences window shows whole, between the menu bar and
+   * the Dock's tiles, wherever its place was remembered. */
   {
     NSDictionary *prefs = nil;
     CGFloat dockTop = 0;
@@ -159,9 +158,12 @@ int main(void)
       dockTop = MAX(dockTop, NSMaxY(NSRectFromString([tile objectForKey:WTPTileFrame])));
     }
     NSRect frame = prefs != nil ? NSRectFromString([prefs objectForKey:WTPWindowFrame]) : NSZeroRect;
-    PASS(prefs != nil && fabs(NSHeight(frame) - 325) <= 1,
-         "S-PREF-001 the Preferences window is 325 tall with its title bar, as the old one (%s)",
-         WTPStr(NSStringFromRect(frame)))
+    double screenHeight = [[[[ShX(@"getdisplaygeometry")
+        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
+        componentsSeparatedByString:@" "] lastObject] doubleValue];
+    PASS(prefs != nil && screenHeight > 0 && NSMaxY(frame) <= screenHeight - 22 + 1,
+         "S-PREF-001 the Preferences window's top is under the menu bar (%s, screen %g tall)",
+         WTPStr(NSStringFromRect(frame)), screenHeight)
     PASS(prefs != nil && NSMinY(frame) >= dockTop - 1,
          "S-PREF-001 its bottom clears the Dock's tiles (%s, tiles up to %g)",
          WTPStr(NSStringFromRect(frame)), dockTop)

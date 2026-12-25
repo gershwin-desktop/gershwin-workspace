@@ -40,12 +40,13 @@ int main(void)
   GWPreferencesWindow *prefs = [GWPreferencesWindow sharedWindow];
   NSWindow *window = [prefs window];
 
+  CGFloat baseWidth = 0;
   START_SET("S-PREF-001 one window with its own place")
   PASS([GWPreferencesWindow sharedWindow] == prefs, "a second request finds the same window");
   PASS_EQUAL([window title], @"Workspace Preferences", "the title");
   PASS_EQUAL([window frameAutosaveName], @"preferencesWin",
              "its place is kept under the window system's frame name");
-  PASS(NSWidth([window contentRectForFrameRect:[window frame]]) == 396, "about 396 wide");
+  baseWidth = NSWidth([[window contentView] frame]);
   [prefs showPane:@"Editor"];
   CGFloat editor = NSHeight([window frame]);
   PASS(NSHeight([window contentRectForFrameRect:[window frame]]) == 303,
@@ -68,6 +69,39 @@ int main(void)
   PASS(NSMinY([window frame]) >= NSMinY(usable) || NSMaxY([window frame]) >= NSMaxY(usable) - 1,
        "and stays clear of the bottom of the screen's usable area");
   END_SET("S-PREF-001 one window with its own place")
+
+  START_SET("S-PREF-002 a toolbar of panes picks the pane")
+  NSToolbar *toolbar = [window toolbar];
+  NSArray *names = [GWPreferencesDescriptions paneNames];
+  NSMutableArray *identifiers = [NSMutableArray array];
+  BOOL pictured = YES;
+  for (NSToolbarItem *item in [toolbar items]) {
+    [identifiers addObject:[item itemIdentifier]];
+    pictured = pictured && [[item label] isEqual:[item itemIdentifier]];
+  }
+  PASS_EQUAL(identifiers, names, "one item per pane, in the panes' order");
+  PASS(pictured, "each item is labelled with its pane");
+  PASS([toolbar displayMode] == NSToolbarDisplayModeIconAndLabel &&
+           ![toolbar allowsUserCustomization],
+       "the items show a picture and a label, and the toolbar is fixed");
+  PASS([toolbar isVisible], "the toolbar shows");
+  PASS([[toolbar visibleItems] count] == [names count],
+       "the window is as wide as every item needs, so none is in the overflow menu (%lu shown)",
+       (unsigned long)[[toolbar visibleItems] count]);
+  [prefs showPane:@"History"];
+  PASS_EQUAL([toolbar selectedItemIdentifier], @"History", "the pane shown is the item selected");
+  NSToolbarItem *icons = nil;
+  for (NSToolbarItem *item in [toolbar items]) {
+    if ([[item itemIdentifier] isEqual:@"Icons"]) {
+      icons = item;
+    }
+  }
+  [NSApp sendAction:[icons action] to:[icons target] from:icons];
+  PASS_EQUAL([prefs shownPane], @"Icons", "a click on an item shows its pane");
+  PASS_EQUAL([toolbar selectedItemIdentifier], @"Icons", "and selects it");
+  PASS_EQUAL([window title], @"Workspace Preferences",
+             "the title stays the window's own, as a folder window may be named like a pane");
+  END_SET("S-PREF-002 a toolbar of panes picks the pane")
 
   START_SET("S-PREF-003 controls are found by the setting they stand for")
   BOOL allKeyed = YES;
@@ -149,7 +183,7 @@ int main(void)
     }
   }
   PASS(wording != nil, "the Icons pane has a plain switch");
-  NSString *longLabel = [@"" stringByPaddingToLength:90
+  NSString *longLabel = [@"" stringByPaddingToLength:160
                                           withString:@"Wortlaenge "
                                      startingAtIndex:0];
   NSString *bundlePath = [home stringByAppendingPathComponent:@"Strings.bundle"];
@@ -172,11 +206,11 @@ int main(void)
   [prefs showPane:@"Icons"];
   NSButton *switchControl = [FieldOf(prefs, "_controlsByKey") objectForKey:wording.key];
   PASS_EQUAL([switchControl title], longLabel, "the label is looked up by its key in the strings");
-  CGFloat contentWidth = NSWidth([window contentRectForFrameRect:[window frame]]);
-  PASS(contentWidth > 396 && NSMaxX([switchControl frame]) <= contentWidth,
+  CGFloat contentWidth = NSWidth([[window contentView] frame]);
+  PASS(contentWidth > baseWidth && NSMaxX([switchControl frame]) <= contentWidth,
        "a long label widens the pane and the window follows");
-  PASS_EQUAL([[FieldOf(prefs, "_panes") itemAtIndex:0] title], @"Paneeli",
-             "the pane chooser's entries are looked up");
+  PASS_EQUAL([[[[window toolbar] items] firstObject] label], @"Paneeli",
+             "the labels of the pane chooser's items are looked up");
   [prefs showPane:@"Desktop"];
   NSPopUpButton *styles = [FieldOf(prefs, "_controlsByKey") objectForKey:@"dockstyle"];
   PASS_EQUAL([[styles itemAtIndex:1] title], @"Kuvakkeet", "so are the entries of a pop-up");
@@ -185,8 +219,8 @@ int main(void)
   [prefs showPane:@"Icons"];
   prefs.stringsBundle = [NSBundle mainBundle];
   [prefs showPane:@"Icons"];
-  PASS(NSWidth([window contentRectForFrameRect:[window frame]]) == 396,
-       "and a short one leaves it at 396");
+  PASS(NSWidth([[window contentView] frame]) == baseWidth,
+       "and a short one leaves it at its usual width");
   END_SET("S-PREF-201 labels come from the strings of the pane and a long one widens it")
 
   [[NSFileManager defaultManager] removeItemAtPath:home error:NULL];

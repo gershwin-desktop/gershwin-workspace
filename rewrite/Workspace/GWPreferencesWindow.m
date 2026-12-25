@@ -16,6 +16,26 @@ static const CGFloat PaneWidth = 396;
  * that opens first; a shorter pane keeps this height (S-PREF-001). */
 static const CGFloat MinPaneHeight = 303;
 
+/* The toolkit lays out a pictured toolbar item this wide at least, and
+ * wider by its label's width and this inset on each side. */
+static const CGFloat ToolbarItemWidth = 60;
+static const CGFloat ToolbarLabelInset = 3;
+
+/* The width that shows every item of the toolbar, so none is moved to its
+ * overflow menu (S-PREF-002).  One point more per item covers the item's
+ * own border. */
+static CGFloat ToolbarWidth(NSToolbar *toolbar)
+{
+  NSDictionary *attributes =
+      @{ NSFontAttributeName : [NSFont systemFontOfSize:[NSFont systemFontSize]] };
+  CGFloat width = 0;
+  for (NSToolbarItem *item in [toolbar items]) {
+    CGFloat label = ceil([[item label] sizeWithAttributes:attributes].width);
+    width += MAX(ToolbarItemWidth, label + 2 * ToolbarLabelInset) + 1;
+  }
+  return width;
+}
+
 static NSFont *PaneFont(void)
 {
   return [NSFont systemFontOfSize:12];
@@ -109,11 +129,10 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
 
 @end
 
-@interface GWPreferencesWindow () <NSTableViewDataSource, NSTextFieldDelegate>
+@interface GWPreferencesWindow () <NSTableViewDataSource, NSTextFieldDelegate, NSToolbarDelegate>
 @end
 
 @implementation GWPreferencesWindow {
-  NSPopUpButton *_panes;
   GWPreferencesPaneView *_pane;
   /* The control of each setting shown, and the setting of each control. */
   NSMutableDictionary *_controlsByKey;
@@ -168,11 +187,13 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   [window setFrameAutosaveName:@"preferencesWin"];
   _controlsByKey = [NSMutableDictionary dictionary];
   _settingsByControl = [NSMapTable strongToStrongObjectsMapTable];
-  _panes = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 200, 24)];
-  [_panes setFont:PaneFont()];
-  [_panes setTarget:self];
-  [_panes setAction:@selector(paneChosen:)];
-  [[window contentView] addSubview:_panes];
+  /* The panes are a row of pictured items, the one shown selected
+   * (S-PREF-002). */
+  NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"GWPreferencesToolbar"];
+  [toolbar setDelegate:self];
+  [toolbar setAllowsUserCustomization:NO];
+  [toolbar setDisplayMode:NSToolbarDisplayModeIconAndLabel];
+  [window setToolbar:toolbar];
   [[NSNotificationCenter defaultCenter] addObserver:self
                                            selector:@selector(settingsChanged:)
                                                name:GWSettingsDidChangeNotification
@@ -196,14 +217,46 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   return [NSUserDefaults standardUserDefaults];
 }
 
-#pragma mark - Panes
+#pragma mark - Toolbar
 
-- (void)paneChosen:(id)sender
+- (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar
 {
-  /* The entries are localized, so the pane is chosen by place, not by title. */
-  [self
-      showPane:[[GWPreferencesDescriptions paneNames] objectAtIndex:[_panes indexOfSelectedItem]]];
+  return [GWPreferencesDescriptions paneNames];
 }
+
+- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar
+{
+  return [GWPreferencesDescriptions paneNames];
+}
+
+- (NSArray *)toolbarSelectableItemIdentifiers:(NSToolbar *)toolbar
+{
+  return [GWPreferencesDescriptions paneNames];
+}
+
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar
+        itemForItemIdentifier:(NSString *)identifier
+    willBeInsertedIntoToolbar:(BOOL)flag
+{
+  NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:identifier];
+  [item setLabel:[self localized:identifier]];
+  /* The picture is named after the pane without its spaces and hyphen:
+   * GWPrefsSortingOrder for "Sorting Order". */
+  NSCharacterSet *other = [[NSCharacterSet alphanumericCharacterSet] invertedSet];
+  NSString *name =
+      [[identifier componentsSeparatedByCharactersInSet:other] componentsJoinedByString:@""];
+  [item setImage:[NSImage imageNamed:[@"GWPrefs" stringByAppendingString:name]]];
+  [item setTarget:self];
+  [item setAction:@selector(paneClicked:)];
+  return item;
+}
+
+- (void)paneClicked:(NSToolbarItem *)sender
+{
+  [self showPane:[sender itemIdentifier]];
+}
+
+#pragma mark - Panes
 
 - (void)showPane:(NSString *)pane
 {
@@ -213,12 +266,11 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   _shownPane = [pane copy];
   /* Looked up again each time, as the strings bundle can change after the
    * window is made (S-PREF-201). */
-  NSArray *names = [GWPreferencesDescriptions paneNames];
-  [_panes removeAllItems];
-  for (NSString *name in names) {
-    [_panes addItemWithTitle:[self localized:name]];
+  NSToolbar *toolbar = [[self window] toolbar];
+  for (NSToolbarItem *item in [toolbar items]) {
+    [item setLabel:[self localized:[item itemIdentifier]]];
   }
-  [_panes selectItemAtIndex:[names indexOfObject:pane]];
+  [toolbar setSelectedItemIdentifier:pane];
   [_pane removeFromSuperview];
   [_controlsByKey removeAllObjects];
   [_settingsByControl removeAllObjects];
@@ -241,29 +293,43 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
     y = [self addControlFor:setting at:y] + LineGap;
   }
   [self refreshValues];
-  /* The pane is as wide as its widest control needs, never under 396, and
-   * the window follows (S-PREF-201, S-PREF-001); controls anchored to the
-   * right edge move with it. */
-  CGFloat width = PaneWidth;
+  /* The pane is as wide as the toolbar's items need, as far as the screen
+   * allows, and as its widest control needs, never under 396; the window
+   * follows (S-PREF-002, S-PREF-201, S-PREF-001).  Controls anchored to the
+   * right edge move with it.  The screen is device pixels (S-PLAT-206). */
+  NSWindow *window = [self window];
+  CGFloat screenWidth =
+      NSWidth([[NSScreen mainScreen] visibleFrame]) / [window userSpaceScaleFactor];
+  CGFloat width = MAX(PaneWidth, MIN(ToolbarWidth(toolbar), screenWidth));
   for (NSView *control in [_pane subviews]) {
     width = MAX(width, NSMaxX([control frame]) + Margin);
   }
   [_pane setFrameSize:NSMakeSize(width, 100)];
   /* The window is resized to the pane that shows (S-PREF-001). */
-  NSWindow *window = [self window];
-  CGFloat top = 44;
-  NSRect frame = [window frame];
-  NSRect content = [window contentRectForFrameRect:frame];
-  CGFloat height = MAX(top + y + Margin, MinPaneHeight);
-  content.origin.y += NSHeight(content) - height;
-  content.size = NSMakeSize(width, height);
+  CGFloat height = MAX(y + Margin, MinPaneHeight);
   /* Grown from its top, it must not reach under the Dock (S-PREF-001). */
-  [window setFrame:GWFrameClearOfBottom([window frameRectForContentRect:content],
+  [window setFrame:GWFrameClearOfBottom([self frameForContentSize:NSMakeSize(width, height)],
                                         [[NSScreen mainScreen] visibleFrame])
            display:YES];
-  [_pane setFrame:NSMakeRect(0, 0, width, height - top)];
+  [_pane setFrame:NSMakeRect(0, 0, width, height)];
   [[window contentView] addSubview:_pane];
-  [_panes setFrame:NSMakeRect(Margin, height - 34, width - 2 * Margin, 24)];
+}
+
+/* The window's frame for content of this size, keeping its top edge.  The
+ * toolbar is in the frame but not in the content, so the frame changes by
+ * the difference; the frame is device pixels and the content points
+ * (S-PLAT-206). */
+- (NSRect)frameForContentSize:(NSSize)size
+{
+  NSWindow *window = [self window];
+  CGFloat scale = [window userSpaceScaleFactor];
+  NSSize now = [[window contentView] frame].size;
+  NSRect frame = [window frame];
+  CGFloat taller = (size.height - now.height) * scale;
+  frame.origin.y -= taller;
+  frame.size.height += taller;
+  frame.size.width += (size.width - now.width) * scale;
+  return frame;
 }
 
 - (CGFloat)addTitle:(NSString *)title at:(CGFloat)y
@@ -436,6 +502,9 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
       NSButton *choose = [self buttonTitled:@"Choose" action:@selector(chooseApplication:)];
       [choose setFrameOrigin:NSMakePoint((PaneWidth - NSWidth([choose frame])) / 2,
                                          NSMaxY([box frame]) + 10)];
+      /* Centered in the pane however wide the toolbar makes it. */
+      [box setAutoresizingMask:NSViewMinXMargin | NSViewMaxXMargin];
+      [choose setAutoresizingMask:NSViewMinXMargin | NSViewMaxXMargin];
       [self remember:name for:setting];
       [_settingsByControl setObject:setting forKey:choose];
       return NSMaxY([choose frame]);

@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* The preferences window (Search.md section 3): one window, a pop-up of
+/* The preferences window (Search.md section 3): one window, a toolbar of
  * panes and the pane it shows, built from the setting descriptions of
  * GWPreferencesDescriptions with the control chosen by the setting's type
  * (S-PREF-200).  Every control writes its setting when it changes, never
@@ -14,7 +14,7 @@
 
 @interface GWPreferencesWindow : NSWindowController
 + (instancetype)sharedWindow;
-/* The pane shown, by name; the pop-up follows (S-PREF-002). */
+/* The pane shown, by name; the toolbar's selection follows (S-PREF-002). */
 - (void)showPane:(NSString *)pane;
 @property (nonatomic, readonly, copy) NSString *shownPane;
 /* Makes a picture file the desktop picture and switches it on (S-PREF-107);

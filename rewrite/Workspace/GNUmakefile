@@ -92,6 +92,8 @@ WorkspaceNext_RESOURCE_FILES += Resources/Workspace.png
 WorkspaceNext_RESOURCE_FILES += Resources/CD.icns Resources/Network.icns Resources/Eject.icns
 # What launched programs of other toolkits get (S-SHELL-103).
 WorkspaceNext_RESOURCE_FILES += Resources/ToolkitEnvironment.plist
+# The preferences toolbar pictures are Lucide icons (ISC), shipped with their license.
+WorkspaceNext_RESOURCE_FILES += Resources/LICENSE-lucide
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1

@@ -336,7 +336,29 @@ static NSArray *PlainDescriptions(NSArray *descriptions)
 - (NSArray *)toolbarItemsInWindow:(NSNumber *)window
 {
   GWViewerWindowController *viewer = [self viewerNumbered:Plain(window)];
-  return PlainDescriptions([viewer toolbarItemDescriptions]);
+  if (viewer != nil) {
+    return PlainDescriptions([viewer toolbarItemDescriptions]);
+  }
+  /* Another window's own toolbar, as the Preferences window's panes
+   * (S-PREF-002).  An item moved to the overflow menu has no frame. */
+  NSWindow *target = [self windowNumbered:Plain(window)];
+  NSToolbar *toolbar = [target toolbar];
+  [toolbar validateVisibleItems];
+  NSArray *visible = [toolbar visibleItems];
+  NSMutableArray *items = [NSMutableArray array];
+  for (NSToolbarItem *item in [toolbar items]) {
+    NSView *back = [visible containsObject:item] ? [item valueForKey:@"backView"] : nil;
+    NSRect frame = back != nil
+                       ? [target convertRectToScreen:[back convertRect:[back bounds] toView:nil]]
+                       : NSZeroRect;
+    [items addObject:@{
+      WTPToolbarLabel : [item label] ?: @"",
+      WTPToolbarEnabled : @([item isEnabled]),
+      WTPToolbarFrame : [NSValue valueWithRect:frame],
+      WTPToolbarSelected : @([[item itemIdentifier] isEqual:[toolbar selectedItemIdentifier]])
+    }];
+  }
+  return PlainDescriptions(items);
 }
 
 #pragma mark - Menus
