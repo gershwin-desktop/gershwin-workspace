@@ -593,7 +593,8 @@ thumbnails and their store.
   are the folder windows' own (S-VIEW-338, S-VIEW-339, S-PLAT-309,
   S-PLAT-310), made by the same code: the birth request is written before
   the window maps (the panel's window is therefore created at once, not
-  deferred), the window is drawn at once once mapped, and the close request
+  deferred; it maps once its first preview is read, S-LOOK-013), the window
+  is drawn at once once mapped, and the close request
   is sent while it is still mapped and unchanged in size.  The window
   manager draws both in its compositor, so no frame or shadow of its own
   shows around the zoom.  Rectangles are root pixels: icon frames and the
@@ -607,6 +608,35 @@ thumbnails and their store.
   extension against the icon frames reported; the old application reports
   no icon frames for list and column rows, so those dash there).
 
+- **S-LOOK-013** The panel shows the preview of an item whose type has one
+  (a picture, a text, a rich text, a PDF, an outside previewer's type) at
+  once: the first frame the window draws shows the picture, the text or
+  the first page, never the item's icon and facts first, and asks for no
+  further step.  What a preview needs from the file (the picture decoded,
+  the text read, the first page rendered, the outside previewer's picture)
+  is read by a worker thread, so the main thread never waits for the file
+  system; the view is then built at once from what was read, and built
+  again from it on a size change without reading again.  Opening, the
+  window is shown when the item's preview is read, or after half a second,
+  whichever comes first; a preview not read by then shows a progress state
+  (a spinner) under the item's name until it is.  A window already shown
+  keeps the item it shows, name and content together, until the next item
+  is read or the half second is over, so it never shows one item's
+  content under another item's name; a result for an item no longer asked
+  for is dropped.  A PDF shows its first page as soon as that is rendered
+  and its further pages (S-LOOK-103) when they are, where it was scrolled
+  to.  Folders, audio, video and the other types keep the icon and facts
+  view, which fills in a folder size, cover art or a poster frame when
+  ready (S-LOOK-105, S-LOOK-104, S-LOOK-106).  The preview pane and the
+  preview column (2.3) build their previews as before.  As measured on the
+  old application: a picture and a text show in its first frame; a PDF
+  shows as icon and facts first, its page some time later
+  (`WTP_PASS_FIXED`).  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_LookInsideOpening.m` (what a worker reads per
+  type, the first view shown, the progress state, name and content
+  agreeing); contract Viewers/t_LookInsideFirstFrame.m and
+  Scale/t_ScaledLookInsideFirstFrame.m (the first drawn frame read back
+  from the X server).
 ### 2.2 Preview content per type
 
 The type of an item is decided in this order: nothing at that path; rich text
@@ -628,8 +658,10 @@ off at the end; everything else generic.
   Cards: none.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.
 - **S-LOOK-103** PDF: the first 20 pages shown one below the other, centered,
   scaled down only when wider than the view, rendered by poppler's `pdftoppm`
-  when it is installed, in the background; the icon and facts layout shows
-  until the pages are there and remains when the tool is absent or fails.
+  when it is installed, in the background; in the panel the first page is
+  rendered first and shows at once (S-LOOK-013), in the preview pane and
+  column the icon and facts layout shows until the pages are there; it
+  remains when the tool is absent or fails.
   The toolkit's image class reads no PDF, so the tool is an optional external
   helper, never required.  Cards: Q-C-0210 (isolate-external, libs-gui draft
   G6).  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m` (pages and the swap from facts; skipped where poppler is absent).
@@ -708,9 +740,10 @@ off at the end; everything else generic.
   start of the text only (what fits on one page).  Cards: none.  Test:
   missing (drawing detail).
 - **S-LOOK-204** Whatever takes long in a preview (page rendering, a poster
-  frame, a folder size) runs in the background; the icon and facts show until
-  the picture arrives, and a result for an item that is no longer shown is
-  dropped.  The
+  frame, a folder size) runs in the background; in the preview pane and
+  column the icon and facts show until the picture arrives (the panel shows
+  the preview or a progress state instead, S-LOOK-013), and a result for an
+  item that is no longer shown is dropped.  The
   info contents of the Info window preview is rebuilt only when the item or
   its contents changed.  Cards: Q-A-0084.  Test: unit `rewrite/Tests/Workspace/t_LookInsideFacts.m` (a late folder size is dropped; the rest is not covered).
 

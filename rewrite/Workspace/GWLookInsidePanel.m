@@ -14,6 +14,13 @@
 
 static NSString *const FrameSizeKey = @"GWLookInsideFrameSize";
 static const CGFloat StripHeight = 34;
+/* How long the panel waits for an item's preview before it shows a progress
+ * state instead (S-LOOK-013).  Most items are read sooner, so the first
+ * frame shows their preview; the wait is short enough not to be felt. */
+static const NSTimeInterval FirstFrameWait = 0.5;
+/* The spinner of the progress state, as the other spinners of the
+ * application. */
+static const CGFloat ProgressSide = 32;
 
 static NSFont *StripFont(void)
 {
@@ -41,8 +48,26 @@ static NSFont *StripFont(void)
 @end
 
 @interface GWLookInsidePanel ()
+- (BOOL)closeBeforeShown;
 - (BOOL)handleKey:(NSEvent *)event;
 - (void)pickOverviewCellAt:(NSPoint)point;
+@end
+
+/* The panel's window.  One opened but still waiting for its first preview
+ * has not been ordered in, and the toolkit closes only a window that was:
+ * the panel is told all the same, or it would stay open unseen. */
+@interface GWLookInsideWindow : NSWindow
+@end
+
+@implementation GWLookInsideWindow
+- (void)close
+{
+  GWLookInsidePanel *panel = (GWLookInsidePanel *)[self delegate];
+  if ([panel isKindOfClass:[GWLookInsidePanel class]] && [panel closeBeforeShown]) {
+    return;
+  }
+  [super close];
+}
 @end
 
 /* Takes the keys typed in the panel and draws the overview. */
@@ -129,7 +154,17 @@ static NSFont *StripFont(void)
   GWCollectionPreviewSource *_source;
   GWLookInsideContentView *_content;
   NSView *_preview;
+  NSProgressIndicator *_spinner;
+  /* The item whose name the title shows, and its preview once read. */
   NSString *_shownPath;
+  GWPreparedPreview *_prepared;
+  /* The item being read, while it is (S-LOOK-013). */
+  NSString *_wantedPath;
+  NSTimer *_waitTimer;
+  BOOL _progress;
+  /* Opened, and waiting for the first item's preview before it shows. */
+  BOOL _mapPending;
+  BOOL _fullScreenOnMap;
   BOOL _open;
   BOOL _fullScreen;
   NSRect _frameBeforeFullScreen;
@@ -157,7 +192,7 @@ static GWLookInsidePanel *SharedPanel;
 {
   /* Not deferred: the birth animation is asked of the window manager on
    * the window before it first maps (S-LOOK-012). */
-  NSWindow *window = [[NSWindow alloc]
+  NSWindow *window = [[GWLookInsideWindow alloc]
       initWithContentRect:NSMakeRect(0, 0, 640, 480)
                 styleMask:NSTitledWindowMask | NSClosableWindowMask | NSResizableWindowMask
                   backing:NSBackingStoreBuffered
@@ -225,7 +260,9 @@ static GWLookInsidePanel *SharedPanel;
 
 - (BOOL)isOpen
 {
-  return _open && [[self window] isVisible];
+  /* Opened but still waiting for its first preview counts as open, so the
+   * same key closes it again. */
+  return _open && ([[self window] isVisible] || _mapPending);
 }
 
 - (NSInteger)itemCount
@@ -340,6 +377,10 @@ static GWLookInsidePanel *SharedPanel;
   }
   [self takeSelectionOf:collection];
   [self open];
+  if (_mapPending) {
+    _fullScreenOnMap = YES;
+    return;
+  }
   /* On the next pass, once the window manager has the window: a frame set
    * before it is mapped is replaced by the manager's placement. */
   [self performSelector:@selector(enterFullScreen) withObject:nil afterDelay:0.1];
@@ -368,7 +409,29 @@ static GWLookInsidePanel *SharedPanel;
   [window setFrame:[window frameRectForContentRect:content] display:NO];
   _open = YES;
   _fullScreen = NO;
+  _prepared = nil;
+  /* The window shows once its first item's preview is read, or the wait
+   * for it is over (S-LOOK-013). */
+  _mapPending = YES;
   [self reloadData];
+  if (_mapPending && _wantedPath == nil) {
+    [self mapWindow];
+  }
+}
+
+- (BOOL)closeBeforeShown
+{
+  if (!_mapPending) {
+    return NO;
+  }
+  [self windowWillClose:nil];
+  return YES;
+}
+
+- (void)mapWindow
+{
+  NSWindow *window = [self window];
+  _mapPending = NO;
   /* Grown out of the icon of the item it opens on (S-LOOK-012), asked
    * before the window maps; drawn at once once mapped, as the window
    * manager zooms the live window. */
@@ -378,6 +441,11 @@ static GWLookInsidePanel *SharedPanel;
     [window display];
   }
   [window makeFirstResponder:_content];
+  if (_fullScreenOnMap) {
+    _fullScreenOnMap = NO;
+    /* On the next pass, once the window manager has placed the window. */
+    [self performSelector:@selector(enterFullScreen) withObject:nil afterDelay:0.1];
+  }
 }
 
 /* The icon of the shown item in the window the panel follows; empty when
@@ -390,27 +458,156 @@ static GWLookInsidePanel *SharedPanel;
 
 #pragma mark - Showing
 
+/* S-LOOK-013: the preview of an item is read by a worker.  A shown window
+ * keeps the item it shows, name and content together, until the next one
+ * is read or the wait for it is over; then the next one's name shows with
+ * its preview or with a progress state, never with another item's
+ * content. */
 - (void)showCurrent
 {
   NSInteger count = [self itemCount];
   NSString *path = count > 0 ? [self itemAtIndex:_currentPreviewItemIndex] : nil;
-  if (path != nil) {
-    _shownPath = [path copy];
-    [[self window] setTitle:[path lastPathComponent]];
+  if (path == nil) {
+    [self layOut];
+    return;
+  }
+  if ([path isEqual:_prepared.path]) {
+    [self stopWaiting];
+    [self showPath:path];
+    return;
+  }
+  if ([path isEqual:_wantedPath]) {
+    return;
+  }
+  [self stopWaiting];
+  _wantedPath = [path copy];
+  if (![[self window] isVisible]) {
+    /* Nothing shows yet, so the name can change at once. */
+    _prepared = nil;
+    [self showPath:path];
+  }
+  [GWLookInsidePreview preparePreviewOfPath:path
+                                       rest:NO
+                                  forTarget:self
+                                   selector:@selector(previewPrepared:)];
+  _waitTimer = [NSTimer scheduledTimerWithTimeInterval:FirstFrameWait
+                                                target:self
+                                              selector:@selector(firstFrameWaitPassed:)
+                                              userInfo:nil
+                                               repeats:NO];
+}
+
+- (void)stopWaiting
+{
+  [_waitTimer invalidate];
+  _waitTimer = nil;
+  _wantedPath = nil;
+}
+
+- (void)showPath:(NSString *)path
+{
+  _shownPath = [path copy];
+  _progress = NO;
+  [[self window] setTitle:[path lastPathComponent]];
+  [self layOut];
+}
+
+- (void)previewPrepared:(GWPreparedPreview *)prepared
+{
+  /* A result for an item no longer asked for is dropped. */
+  if (!_open || ![prepared.path isEqual:_wantedPath]) {
+    return;
+  }
+  [self stopWaiting];
+  _prepared = prepared;
+  [self showPath:prepared.path];
+  if (prepared.partial) {
+    [GWLookInsidePreview preparePreviewOfPath:prepared.path
+                                         rest:YES
+                                    forTarget:self
+                                     selector:@selector(restPrepared:)];
+  }
+  if (_mapPending) {
+    [self mapWindow];
+  }
+}
+
+/* The PDF's further pages (S-LOOK-103): the pages shown so far stay where
+ * they were scrolled to. */
+- (void)restPrepared:(GWPreparedPreview *)rest
+{
+  if (!_open || !_prepared.partial || ![rest.path isEqual:_prepared.path] ||
+      [rest.content count] == 0) {
+    return;
+  }
+  BOOL more = [rest.content count] > [_prepared.content count];
+  _prepared = rest;
+  if (!more || ![_shownPath isEqual:rest.path] || _content.overviewPaths != nil) {
+    return;
+  }
+  NSPoint offset = NSZeroPoint;
+  if ([_preview isKindOfClass:[NSScrollView class]]) {
+    offset = [[(NSScrollView *)_preview contentView] bounds].origin;
   }
   [self layOut];
+  if ([_preview isKindOfClass:[NSScrollView class]]) {
+    NSScrollView *scroll = (NSScrollView *)_preview;
+    [[scroll contentView] scrollToPoint:offset];
+    [scroll reflectScrolledClipView:[scroll contentView]];
+  }
+}
+
+- (void)firstFrameWaitPassed:(NSTimer *)timer
+{
+  _waitTimer = nil;
+  if (!_open || _wantedPath == nil) {
+    return;
+  }
+  _prepared = nil;
+  _shownPath = [_wantedPath copy];
+  _progress = YES;
+  [[self window] setTitle:[_shownPath lastPathComponent]];
+  [self layOut];
+  if (_mapPending) {
+    [self mapWindow];
+  }
+}
+
+- (NSView *)progressViewInFrame:(NSRect)frame
+{
+  NSView *view = [[NSView alloc] initWithFrame:frame];
+  _spinner = [[NSProgressIndicator alloc]
+      initWithFrame:NSMakeRect(floor((NSWidth(frame) - ProgressSide) / 2),
+                               floor((NSHeight(frame) - ProgressSide) / 2), ProgressSide,
+                               ProgressSide)];
+  [_spinner setStyle:NSProgressIndicatorSpinningStyle];
+  [_spinner setIndeterminate:YES];
+  [_spinner setDisplayedWhenStopped:NO];
+  [view addSubview:_spinner];
+  [_spinner startAnimation:nil];
+  return view;
 }
 
 - (void)layOut
 {
   NSRect bounds = [_content bounds];
   NSRect area = NSMakeRect(0, 0, NSWidth(bounds), NSHeight(bounds) - StripHeight);
+  [_spinner stopAnimation:nil];
+  _spinner = nil;
   [_preview removeFromSuperview];
   _preview = nil;
   if (_content.overviewPaths == nil && _shownPath != nil) {
-    _preview = [GWLookInsidePreview viewForPath:_shownPath
-                                          frame:NSInsetRect(area, 12, 12)
-                                          style:GWPreviewStyleFull];
+    NSRect frame = NSInsetRect(area, 12, 12);
+    if (_progress) {
+      _preview = [self progressViewInFrame:frame];
+    }
+    else if ([_prepared.path isEqual:_shownPath]) {
+      /* Built again for a new size from what was read, without reading
+       * again (S-LOOK-110). */
+      _preview = [GWLookInsidePreview viewForPreparedPreview:_prepared
+                                                       frame:frame
+                                                       style:GWPreviewStyleFull];
+    }
     if (_preview != nil) {
       [_content addSubview:_preview];
     }
@@ -637,7 +834,7 @@ static GWLookInsidePanel *SharedPanel;
   /* Shrinks back into the icon of the item it shows, or fades when that
    * is gone, while the window is still mapped (S-LOOK-012).  The window
    * keeps its size until it is ordered out. */
-  if (_open) {
+  if (_open && !_mapPending) {
     [GWViewerEffects closeWindow:[self window] intoScreenRect:[self zoomRect]];
   }
   if (!_fullScreen) {
@@ -645,9 +842,17 @@ static GWLookInsidePanel *SharedPanel;
     [[NSUserDefaults standardUserDefaults] setObject:NSStringFromSize(content.size)
                                               forKey:FrameSizeKey];
   }
-  /* Closing stops the background work and releases the views (S-LOOK-010). */
+  /* Closing stops the background work and releases the views (S-LOOK-010);
+   * a preview still being read is dropped when it arrives. */
+  [self stopWaiting];
+  [_spinner stopAnimation:nil];
+  _spinner = nil;
   [_preview removeFromSuperview];
   _preview = nil;
+  _prepared = nil;
+  _progress = NO;
+  _mapPending = NO;
+  _fullScreenOnMap = NO;
   _content.overviewPaths = nil;
   _open = NO;
   _fullScreen = NO;

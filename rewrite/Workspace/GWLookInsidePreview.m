@@ -229,21 +229,23 @@ CGFloat GWIconDrawSide(NSImage *icon, CGFloat limit)
 @interface GWImageGenerator : NSObject <GWPreviewGenerator>
 @end
 
-@implementation GWImageGenerator
-- (NSView *)viewForPath:(NSString *)path frame:(NSRect)frame style:(GWPreviewStyle)style
+/* At its own size, scaled down only to fit, so a small picture stays sharp
+ * (S-LOOK-100). */
+static NSImageView *ImageView(NSImage *image, NSRect frame)
 {
-  NSImage *image = [[NSImage alloc] initWithContentsOfFile:path];
-  if (image == nil) {
-    return nil;
-  }
-  /* At its own size, scaled down only to fit, so a small picture stays
-   * sharp (S-LOOK-100). */
   NSImageView *view = [[NSImageView alloc] initWithFrame:frame];
   [view setImageScaling:NSImageScaleProportionallyDown];
   [view setImageFrameStyle:NSImageFrameNone];
   [view setEditable:NO];
   [view setImage:image];
   return view;
+}
+
+@implementation GWImageGenerator
+- (NSView *)viewForPath:(NSString *)path frame:(NSRect)frame style:(GWPreviewStyle)style
+{
+  NSImage *image = [[NSImage alloc] initWithContentsOfFile:path];
+  return image != nil ? ImageView(image, frame) : nil;
 }
 @end
 
@@ -370,6 +372,18 @@ static NSArray *HelperPictures(NSString *program, NSArray * (^arguments)(NSStrin
   return [pictures count] > 0 ? pictures : nil;
 }
 
+/* The first pages of a PDF, from first to last (S-LOOK-103). */
+static NSArray *PDFPages(NSString *path, NSUInteger first, NSUInteger last)
+{
+  return HelperPictures(@"pdftoppm", ^NSArray *(NSString *folder) {
+    return @[
+      @"-f", [NSString stringWithFormat:@"%lu", (unsigned long)first], @"-l",
+      [NSString stringWithFormat:@"%lu", (unsigned long)last], @"-r", @"96", @"-png", path,
+      [folder stringByAppendingPathComponent:@"page"]
+    ];
+  });
+}
+
 /* The pages one below the other, centered, each scaled down only when wider
  * than the view; built for one width and never resized. */
 @interface GWPageStackView : NSView
@@ -423,6 +437,17 @@ static NSArray *HelperPictures(NSString *program, NSArray * (^arguments)(NSStrin
 
 @end
 
+/* The pages in a scroller of frame. */
+static NSScrollView *PagesView(NSArray *pages, NSRect frame)
+{
+  NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:frame];
+  [scroll setHasVerticalScroller:YES];
+  [scroll setBorderType:NSNoBorder];
+  [scroll setDocumentView:[[GWPageStackView alloc] initWithWidth:[scroll contentSize].width
+                                                           pages:pages]];
+  return scroll;
+}
+
 /* The icon and facts, with the pages or poster set in when a worker has
  * made them (S-LOOK-204); a result for a view that is gone is dropped. */
 @interface GWHelperPreview : NSObject
@@ -456,12 +481,8 @@ static NSArray *HelperPictures(NSString *program, NSArray * (^arguments)(NSStrin
     facts.picture = result;
     return;
   }
-  NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:[container bounds]];
+  NSScrollView *scroll = PagesView(result, [container bounds]);
   [scroll setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
-  [scroll setHasVerticalScroller:YES];
-  [scroll setBorderType:NSNoBorder];
-  [scroll setDocumentView:[[GWPageStackView alloc] initWithWidth:[scroll contentSize].width
-                                                           pages:result]];
   [container addSubview:scroll];
 }
 
@@ -670,8 +691,8 @@ static NSScrollView *TextScroller(NSRect frame, NSTextView **textView)
 
 @end
 
-@implementation GWTextGenerator
-- (NSView *)viewForPath:(NSString *)path frame:(NSRect)frame style:(GWPreviewStyle)style
+/* The start of a text file (S-LOOK-101). */
+static NSString *ReadText(NSString *path)
 {
   NSFileHandle *file = [NSFileHandle fileHandleForReadingAtPath:path];
   NSData *data = [file readDataOfLength:TextLimit];
@@ -686,6 +707,11 @@ static NSScrollView *TextScroller(NSRect frame, NSTextView **textView)
   if (string == nil) {
     string = [[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding];
   }
+  return string;
+}
+
+static NSView *TextView(NSString *string, NSRect frame, GWPreviewStyle style)
+{
   if (style == GWPreviewStyleCompact) {
     /* A page holds far less than the read; the rest is not laid out. */
     NSString *page = [string length] > 6000 ? [string substringToIndex:6000] : string;
@@ -697,10 +723,46 @@ static NSScrollView *TextScroller(NSRect frame, NSTextView **textView)
   [text setString:string ?: @""];
   return scroll;
 }
+
+@implementation GWTextGenerator
+- (NSView *)viewForPath:(NSString *)path frame:(NSRect)frame style:(GWPreviewStyle)style
+{
+  return TextView(ReadText(path), frame, style);
+}
 @end
 
 @interface GWRichTextGenerator : NSObject <GWPreviewGenerator>
 @end
+
+/* What a worker reads of a rich text: an rtfd is a folder, an rtf one file. */
+static id ReadRichText(NSString *path)
+{
+  BOOL folder = NO;
+  [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder];
+  return folder ? (id)[[NSFileWrapper alloc] initWithPath:path]
+                : (id)[NSData dataWithContentsOfFile:path];
+}
+
+/* The rich text read, parsed here, on the main thread, as the text system
+ * wants; nil when it does not parse. */
+static NSView *RichTextView(id content, NSRect frame)
+{
+  NSAttributedString *string = nil;
+  if ([content isKindOfClass:[NSFileWrapper class]]) {
+    string = [[NSAttributedString alloc] initWithRTFDFileWrapper:content documentAttributes:NULL];
+  }
+  else if ([content isKindOfClass:[NSData class]]) {
+    string = [[NSAttributedString alloc] initWithRTF:content documentAttributes:NULL];
+  }
+  if (string == nil) {
+    return nil;
+  }
+  NSTextView *text;
+  NSScrollView *scroll = TextScroller(frame, &text);
+  [[text textStorage] setAttributedString:string];
+  [text setEditable:NO];
+  return scroll;
+}
 
 @implementation GWRichTextGenerator
 - (NSView *)viewForPath:(NSString *)path frame:(NSRect)frame style:(GWPreviewStyle)style
@@ -713,6 +775,62 @@ static NSScrollView *TextScroller(NSRect frame, NSTextView **textView)
   [text setEditable:NO];
   return scroll;
 }
+@end
+
+#pragma mark - Prepared previews (S-LOOK-013)
+
+@implementation GWPreparedPreview
+
+- (instancetype)initWithPath:(NSString *)path
+                        kind:(GWPreviewKind)kind
+                     content:(id)content
+                     partial:(BOOL)partial
+{
+  self = [super init];
+  if (self != nil) {
+    _path = [path copy];
+    _kind = kind;
+    _content = content;
+    _partial = partial;
+  }
+  return self;
+}
+
+@end
+
+/* Prepares one path on a worker and hands the result to its target on the
+ * main thread.  It holds no object of the main thread, so nothing of the
+ * main thread is ever released on the worker. */
+@interface GWPreviewJob : NSObject
+@property (nonatomic, copy) NSString *path;
+@property (nonatomic) BOOL rest;
+@property (nonatomic, weak) id target;
+@property (nonatomic) SEL selector;
+@end
+
+@implementation GWPreviewJob
+
+- (void)run:(id)unused
+{
+  @autoreleasepool {
+    GWPreparedPreview *result = _rest ? [GWLookInsidePreview preparedRestOfPreviewAtPath:_path]
+                                      : [GWLookInsidePreview preparePreviewOfPath:_path];
+    if (result != nil) {
+      [self performSelectorOnMainThread:@selector(deliver:) withObject:result waitUntilDone:NO];
+    }
+  }
+}
+
+- (void)deliver:(GWPreparedPreview *)result
+{
+  id target = _target;
+  if (target != nil) {
+    /* The selector takes one object and answers nothing. */
+    void (*deliver)(id, SEL, id) = (void (*)(id, SEL, id))[target methodForSelector:_selector];
+    deliver(target, _selector, result);
+  }
+}
+
 @end
 
 #pragma mark - Registry
@@ -764,12 +882,7 @@ static NSMutableDictionary *Generators;
 
 + (NSArray *)pageImagesOfPDFAtPath:(NSString *)path
 {
-  return HelperPictures(@"pdftoppm", ^NSArray *(NSString *folder) {
-    return @[
-      @"-f", @"1", @"-l", [NSString stringWithFormat:@"%lu", (unsigned long)PDFPageLimit], @"-r",
-      @"96", @"-png", path, [folder stringByAppendingPathComponent:@"page"]
-    ];
-  });
+  return PDFPages(path, 1, PDFPageLimit);
 }
 
 + (NSImage *)posterFrameOfVideoAtPath:(NSString *)path
@@ -782,6 +895,128 @@ static NSMutableDictionary *Generators;
       [folder stringByAppendingPathComponent:@"poster.png"]
     ];
   }) firstObject];
+}
+
++ (GWPreparedPreview *)preparePreviewOfPath:(NSString *)path
+{
+  GWPreviewKind kind = GWPreviewKindOfPath(path, [self imageExtensions]);
+  id content = nil;
+  BOOL partial = NO;
+  @try {
+    switch (kind) {
+      case GWPreviewKindImage:
+        content = [[NSImage alloc] initWithContentsOfFile:path];
+        break;
+      case GWPreviewKindText:
+        content = ReadText(path);
+        break;
+      case GWPreviewKindRichText:
+        content = ReadRichText(path);
+        break;
+      case GWPreviewKindPDF:
+        /* One page shows soon; the rest follows (S-LOOK-103). */
+        content = PDFPages(path, 1, 1);
+        partial = content != nil;
+        break;
+      case GWPreviewKindGeneric: {
+        /* Outside previewers may add types the built-in ones leave generic;
+         * an answer past their limit is not used (S-LOOK-302). */
+        id<GWPreviewPlugIn> plugIn =
+            [self plugInForExtension:[[path pathExtension] lowercaseString]];
+        NSDate *started = [NSDate date];
+        NSImage *image = [plugIn previewImageForPath:path
+                                         maximumSize:NSMakeSize(LargestIcon, LargestIcon)];
+        if ([image isKindOfClass:[NSImage class]] &&
+            -[started timeIntervalSinceNow] <= GWPreviewPlugInLimit) {
+          content = image;
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  @catch (NSException *e) {
+    /* A preview never breaks selection or opening (S-LOOK-111). */
+    NSLog(@"preview of %@ failed: %@", path, [e reason]);
+    content = nil;
+  }
+  return [[GWPreparedPreview alloc] initWithPath:path kind:kind content:content partial:partial];
+}
+
++ (GWPreparedPreview *)preparedRestOfPreviewAtPath:(NSString *)path
+{
+  NSArray *pages = PDFPages(path, 1, PDFPageLimit);
+  return [[GWPreparedPreview alloc] initWithPath:path
+                                            kind:GWPreviewKindPDF
+                                         content:pages
+                                         partial:NO];
+}
+
++ (void)preparePreviewOfPath:(NSString *)path
+                        rest:(BOOL)rest
+                   forTarget:(id)target
+                    selector:(SEL)selector
+{
+  /* Asked once here, on the main thread, so the worker finds it made. */
+  [self imageExtensions];
+  GWPreviewJob *job = [[GWPreviewJob alloc] init];
+  job.path = path;
+  job.rest = rest;
+  job.target = target;
+  job.selector = selector;
+  [NSThread detachNewThreadSelector:@selector(run:) toTarget:job withObject:nil];
+}
+
++ (NSView *)viewForPreparedPreview:(GWPreparedPreview *)prepared
+                             frame:(NSRect)frame
+                             style:(GWPreviewStyle)style
+{
+  GWPreviewKind kind = prepared.kind;
+  if (kind == GWPreviewKindNone) {
+    return nil;
+  }
+  id content = prepared.content;
+  NSView *view = nil;
+  @try {
+    switch (kind) {
+      case GWPreviewKindImage:
+        view = content != nil ? ImageView(content, frame) : nil;
+        break;
+      case GWPreviewKindText:
+        view = content != nil ? TextView(content, frame, style) : nil;
+        break;
+      case GWPreviewKindRichText:
+        view = RichTextView(content, frame);
+        break;
+      case GWPreviewKindPDF:
+        view = content != nil ? PagesView(content, frame) : nil;
+        break;
+      case GWPreviewKindGeneric:
+        if (content != nil) {
+          GWFactsView *facts = [[GWFactsView alloc] initWithFrame:frame
+                                                             path:prepared.path
+                                                            style:style];
+          facts.picture = content;
+          view = facts;
+        }
+        break;
+      default:
+        /* Folders, audio and video are icon and facts, which fill in what
+         * they find later themselves. */
+        view = [[self generatorForKind:kind] viewForPath:prepared.path frame:frame style:style];
+        break;
+    }
+  }
+  @catch (NSException *e) {
+    NSLog(@"preview of %@ failed: %@", prepared.path, [e reason]);
+    view = nil;
+  }
+  if (view == nil) {
+    /* What could not be read shows icon and facts, without reading again. */
+    view = [[GWFactsView alloc] initWithFrame:frame path:prepared.path style:style];
+  }
+  return view;
 }
 
 + (void)registerGenerator:(id<GWPreviewGenerator>)generator forKind:(GWPreviewKind)kind

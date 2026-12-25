@@ -706,3 +706,7 @@ t_ServerStore_OBJC_FILES += GWServerStore.m GWNetworkPictures.m GWVolumePictures
 # test plays the window manager on a private X server.
 t_KeyFocus_OBJC_FILES += GWKeyFocus.m
 ../../Workspace/GWKeyFocus.m_FILE_FLAGS += -fobjc-arc
+
+# (S-LOOK-013) What the Look Inside panel shows first, built in as for
+# t_LookInsideSelection.
+t_LookInsideOpening_OBJC_FILES += $(filter-out t_LookInsideSelection.m,$(t_LookInsideSelection_OBJC_FILES))

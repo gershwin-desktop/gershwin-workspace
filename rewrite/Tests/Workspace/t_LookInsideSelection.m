@@ -106,6 +106,11 @@ int main(void)
   [collection releaseAt:[layout pointInItemAtIndex:0]];
   [panel toggleForCollection:collection];
   NSWindow *window = [panel window];
+  /* The preview is read by a worker (S-LOOK-013). */
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:5];
+  while ([panel valueForKey:@"_preview"] == nil && [limit timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+  }
   /* Held, so the new preview cannot be allocated where the released one
    * was and compare equal to it. */
   NSView *before = [[panel valueForKey:@"_preview"] retain];
