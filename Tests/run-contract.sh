@@ -20,6 +20,11 @@
 #                   the tests report a pinned bug of the old one as a dashed
 #                   hope, see Contract/WTPExpect.h
 #   CONTRACT_KEEP   directory for the logs (default: a fresh temp dir)
+#   CONTRACT_FILES  only these test files of the suites, as
+#                   "Contract/<Suite>/t_X.m ..."
+#   CONTRACT_SHARD  only shard i of n ("i/n") of the suites' test files,
+#                   cut by measured time (contract-shard.sh), so CI can run
+#                   the n shards as jobs side by side
 #   CONTRACT_GDB    when set, the application runs under gdb, which writes
 #                   the stack of every thread to the suite's app log if the
 #                   application crashes (needs gdb)
@@ -198,6 +203,43 @@ if [ -z "$suites" ]; then
   done
 fi
 [ -n "$suites" ] || { echo "FATAL: no suites found" >&2; exit 1; }
+
+# Only some files of those suites: the ones CONTRACT_FILES names, or the
+# shard CONTRACT_SHARD (i/n) of contract-shard.sh.  The others are taken out
+# of the private copy, and a suite left without a file is not started.
+selection=""
+if [ -n "${CONTRACT_FILES:-}" ]; then
+  selection=$CONTRACT_FILES
+  for f in $selection; do
+    case " $suites " in
+      *" ${f%/*} "*) [ -f "$work/Tests/$f" ] && continue ;;
+    esac
+    echo "FATAL: CONTRACT_FILES names $f, which is no test file of the suites run" >&2
+    exit 2
+  done
+elif [ -n "${CONTRACT_SHARD:-}" ]; then
+  selection=$(sh "$here/contract-shard.sh" "$work/Tests" "$app" "$CONTRACT_SHARD" $suites) || exit 2
+  [ -n "$selection" ] || {
+    echo "contract summary: shard $CONTRACT_SHARD of the $app app has no test files"
+    exit 0
+  }
+fi
+if [ -n "$selection" ]; then
+  kept=""
+  for suite in $suites; do
+    n=0
+    for f in "$work/Tests/$suite"/*.m "$work/Tests/$suite"/*.c; do
+      [ -f "$f" ] || continue
+      case " $(echo $selection) " in
+        *" $suite/${f##*/} "*) n=$((n + 1)) ;;
+        *) rm -f "$f" ;;
+      esac
+    done
+    [ $n -gt 0 ] && kept="$kept $suite"
+  done
+  suites=$kept
+  echo "test files run${CONTRACT_SHARD:+ (shard $CONTRACT_SHARD)}:" $selection
+fi
 
 # A login session always has a private runtime directory.  Without one, some
 # call below the application waits for the 25 s D-Bus timeout each time a
