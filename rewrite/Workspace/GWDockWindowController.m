@@ -9,6 +9,7 @@
 #import "GWDockAdoption.h"
 #import "GWDockAppControl.h"
 #import "GWDockBadge.h"
+#import "GWDockBounce.h"
 #import "GWDockLabel.h"
 #import "GWDockLiveness.h"
 #import "GWDockPrograms.h"
@@ -49,9 +50,6 @@ static const NSTimeInterval EaseTime = 0.2;
 static const NSTimeInterval FrameInterval = 1.0 / 30;
 static const NSTimeInterval SlowReadInterval = 0.25;
 static const CGFloat NearDistance = 120;
-/* A launch that never reports stops bouncing (S-DOCK-023). */
-static const NSTimeInterval BouncePeriod = 0.9;
-static const CGFloat BounceHeight = 14;
 /* The bar of the Classic style, and the 3D shelf's measures: its height,
  * where its front face ends, how far its back edge is drawn in, and how
  * far icons stand above the screen edge on it (S-DOCK-053). */
@@ -2155,12 +2153,8 @@ static BOOL IsPlainFolder(NSString *path)
     }
     if (tile.launchState == GWLaunchStateLaunching) {
       /* A hop, then a pause, until the state changes (S-DOCK-022). */
-      NSTimeInterval phase =
-          fmod(now - [tile.launchStarted timeIntervalSinceReferenceDate], BouncePeriod);
-      CGFloat hop = phase < 0.4 ? sin(M_PI * phase / 0.4) * BounceHeight : 0;
-      icon = _edge == GWScreenEdgeBottom
-                 ? NSOffsetRect(icon, 0, hop)
-                 : NSOffsetRect(icon, _edge == GWScreenEdgeLeft ? hop : -hop, 0);
+      CGFloat lift = GWDockBounceLift(now - [tile.launchStarted timeIntervalSinceReferenceDate]);
+      icon = GWDockBouncedRect(icon, lift, _edge);
     }
     if (tile.indicators.urgent || tile == _flashTile || tile == _stackTile) {
       [self drawGlowBehind:icon urgent:tile.indicators.urgent];

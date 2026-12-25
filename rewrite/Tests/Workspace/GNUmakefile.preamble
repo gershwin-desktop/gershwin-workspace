@@ -226,7 +226,7 @@ t_DockController_OBJC_FILES += Support/DockControllerShim.m Support/DockControll
   GWDockStack.m GWDragEscape.m GWDockTile.m GWDockLabel.m \
   GWDockAppControl.m GWDockAdoption.m \
   GWDockWindowMatch.m GWDockLiveness.m GWInteractionRules.m \
-  GWLinkArrow.m
+  GWLinkArrow.m GWDockBounce.m
 Support/DockControllerShim.m_FILE_FLAGS += -fobjc-arc
 Support/DockControllerStubs.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWDockTile.m_FILE_FLAGS += -fobjc-arc
@@ -234,6 +234,7 @@ Support/DockControllerStubs.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWDockAppControl.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWDockAdoption.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWDockWindowMatch.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWDockBounce.m_FILE_FLAGS += -fobjc-arc
 
 # (S-SRCH-004, S-SRCH-010, S-SRCH-011, S-SRCH-013, S-SRCH-015) The search bar
 # is built in as it is, with ARC like the application; the test stands in for
@@ -471,7 +472,7 @@ t_DockLabel_OBJC_FILES += Support/DockControllerShim.m Support/DockControllerStu
   GWDockStack.m GWDragEscape.m GWDockTile.m GWDockLabel.m \
   GWDockAppControl.m GWDockAdoption.m \
   GWDockWindowMatch.m GWDockLiveness.m GWInteractionRules.m \
-  GWLinkArrow.m
+  GWLinkArrow.m GWDockBounce.m
 
 # (Q-A-0182, Q-A-0211, Q-A-0244, Q-A-0245) The icon, list and column views
 # are built in as they are, with the stand-ins of Support/IconLayoutStubs.m.

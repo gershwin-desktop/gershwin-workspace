@@ -859,13 +859,20 @@ not a separate process.
   stops bouncing when its window appears.  Cards: Q-B-0174, Q-B-0165,
   Q-B-0166.  Test: unit `rewrite/Tests/Workspace/t_DockMagnification.m`.
 - **S-DOCK-022** A launching tile bounces: it hops, pauses about half a second
-  and hops again, until the state changes.  The bounce stops at the first
+  and hops again, until the state changes.  The figures are the earlier
+  Workspace's, measured frame by frame on the screen: a hop starts every
+  0.9 s and is 0.4 s in the air, the icon rises 17 points at its top (26
+  pixels at scale 1.5) on a thrown body's arc (fast off the tile, slow at
+  the top), and rests for the other 0.5 s.  A Dock on the left or right
+  bounces sideways, away from the screen edge.  Where the window has no
+  room above the bar (magnification off), the hop is cut at the window's
+  edge, as in the earlier Workspace.  The bounce stops at the first
   on-screen window of the application, including utility windows and
   panels, and not only at a launch notice.  The launch process id is
   recorded only when none is known; a later notice naming another process
   does not replace it.  The applications running when the Dock starts are
   taken from NSWorkspace's list; an entry that is no application description
-  is passed over and never ends the start-up.  Cards: Q-B-0165, Q-B-0166.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (the process rule, the list rule; the window rule is not pinned).
+  is passed over and never ends the start-up.  Cards: Q-B-0165, Q-B-0166.  Test: unit `rewrite/Tests/Workspace/t_DockBounce.m` (height, rhythm, curve, side), `rewrite/Tests/Workspace/t_DockController.m` (the process rule, the list rule; the window rule is not pinned).
 - **S-DOCK-023** A failed launch must not bounce for ever.  A launch can be a
   launcher or wrapper that exits after starting the program, so liveness is
   decided by walking the process table: the launched process or any process
