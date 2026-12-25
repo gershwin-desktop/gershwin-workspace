@@ -61,6 +61,9 @@ int main(void)
   PASS_EQUAL(GWAccessTitle(GWAccessReadOnly), @"Nur Lesen", "GWCore: read only access");
   PASS_EQUAL(GWCoreLocalizedString(@"Kind:"), @"Art:", "GWCore: a caption of the Info window");
   PASS_EQUAL(GWCoreLocalizedString(@"starts with"), @"beginnt mit", "GWCore: a search operator");
+  PASS_EQUAL(GWCoreLocalizedString(GWMarkExecutableButton),
+             @"Als ausf\u00fchrbar markieren und \u00f6ffnen",
+             "GWCore: the button that marks a program executable");
   PASS_EQUAL(GWCoreLocalizedString(@"Sorting Order"), @"Sortierung",
              "GWCore: a pane of the Preferences");
 
@@ -96,6 +99,8 @@ int main(void)
              "the application: a Dock menu item");
   PASS_EQUAL([app localizedStringForKey:@"Open with %@" value:@"" table:nil], @"Mit %@ \u00f6ffnen",
              "the application: Look Inside's open button");
+  PASS_EQUAL([app localizedStringForKey:@"Write Image to Disk" value:@"" table:nil],
+             @"Image auf Medium schreiben", "the application: writing an image");
   END_SET("the strings resolve to German")
 
   [pool release];

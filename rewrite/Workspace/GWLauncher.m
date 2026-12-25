@@ -5,6 +5,7 @@
 
 #import "GWLauncher.h"
 #import "GWAppIdentity.h"
+#import "GWLocalization.h"
 #import "GWOpenQueue.h"
 #import "GWStationery.h"
 #import "GWTerminalChoice.h"
@@ -97,7 +98,7 @@ static NSDictionary *URLEnvironment = nil;
 
   NSButton *ok = [[NSButton alloc]
       initWithFrame:NSMakeRect(width - margin - buttonWidth, margin, buttonWidth, buttonHeight)];
-  [ok setTitle:@"OK"];
+  [ok setTitle:GWLocalized(@"OK", @"button")];
   [ok setBezelStyle:NSRoundedBezelStyle];
   [ok setKeyEquivalent:@"\r"];
   [ok setTarget:self];
@@ -269,7 +270,7 @@ static NSDictionary *URLEnvironment = nil;
       GWExecutableOpeningMessage(GWExecutableOpeningAskToMark, name, GWExecutableRoleProgram);
   BOOL agreed;
   if (QuestionHandler != nil) {
-    agreed = QuestionHandler(title, message, GWMarkExecutableButton);
+    agreed = QuestionHandler(title, message, GWCoreLocalizedString(GWMarkExecutableButton));
   }
   else {
     NSAlert *alert = [[NSAlert alloc] init];
@@ -278,8 +279,8 @@ static NSDictionary *URLEnvironment = nil;
     [alert setInformativeText:message];
     /* Cancel comes first, so it is the default: the safe answer is the
      * one Return gives. */
-    [alert addButtonWithTitle:@"Cancel"];
-    [alert addButtonWithTitle:GWMarkExecutableButton];
+    [alert addButtonWithTitle:GWLocalized(@"Cancel", @"button")];
+    [alert addButtonWithTitle:GWCoreLocalizedString(GWMarkExecutableButton)];
     agreed = [alert runModal] == NSAlertSecondButtonReturn;
   }
   if (!agreed) {
@@ -478,7 +479,7 @@ static NSDictionary *URLEnvironment = nil;
   if (GWLaunchFailureWanted(elapsed, status, signalled)) {
     NSData *captured = [self logDataOfWatch:watch];
     NSString *tail = GWStderrTail(captured, TailLines, TailBytes);
-    [self scheduleAlertWithTitle:GWLaunchCrashTitle
+    [self scheduleAlertWithTitle:GWLocalized(@"Application Error", @"alert title")
                          message:GWLaunchFailureMessage(watch.name, status, signalled, tail)];
     [self endWatch:watch keepLog:YES];
     return;
@@ -606,9 +607,11 @@ static NSDictionary *URLEnvironment = nil;
       if (program == nil) {
         [self scheduleAlertWithTitle:GWLaunchFailureTitle(name)
                              message:[NSString
-                                         stringWithFormat:@"The terminal program \"%@\" cannot be "
-                                                          @"found.",
-                                                          GWTerminalProgramName(preference)]];
+                                         stringWithFormat:
+                                             GWLocalized(@"The terminal program \"%@\" cannot be "
+                                                         @"found.",
+                                                         @"alert: program"),
+                                             GWTerminalProgramName(preference)]];
         return 0;
       }
       NSArray *terminal = GWTerminalArguments([defaults stringForKey:@"defaultxtermargs"]);

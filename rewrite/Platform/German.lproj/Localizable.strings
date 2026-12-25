@@ -1,8 +1,94 @@
 ﻿/***
 German.lproj/Localizable.strings
-updated by make_strings 2026-12-25 21:17:53 +0000
+updated by make_strings 2026-12-25 21:22:47 +0000
 add comments above this one
 ***/
+
+
+/*** Strings from GWDiskImages.m ***/
+/* File: GWDiskImages.m:198 */
+/* Comment: disk image failure */
+"No free folder could be found to mount it on." = "Es wurde kein freier Ordner zum Einhängen gefunden.";
+
+
+/*** Strings from GWImageWrite.m ***/
+/* File: GWImageWrite.m:331 */
+/* Comment: why a disk cannot take an image */
+"It holds the startup volume." = "Es enthält das Startvolume.";
+/* File: GWImageWrite.m:333 */
+/* Comment: why a disk cannot take an image */
+"It holds the system folder %@." = "Es enthält den Systemordner %@.";
+/* File: GWImageWrite.m:84 */
+/* Comment: why a disk cannot take an image */
+"It is not a removable disk." = "Es ist kein Wechselmedium.";
+/* File: GWImageWrite.m:81 */
+/* Comment: why a disk cannot take an image */
+"It is read-only." = "Es ist schreibgeschützt.";
+/* File: GWImageWrite.m:88 */
+/* Comment: why a disk cannot take an image: sizes */
+"It is too small (%@) for the image (%@)." = "Es ist zu klein (%@) für das Image (%@).";
+/* File: GWImageWrite.m:452 */
+/* Comment: image write failure */
+"The helper ended with status %d." = "Das Hilfsprogramm wurde mit Status %d beendet.";
+/* File: GWImageWrite.m:78 */
+/* Comment: why a disk cannot take an image */
+"The system uses it for a volume group or a RAID." = "Das System verwendet es für eine Volume-Gruppe oder ein RAID.";
+/* File: GWImageWrite.m:341 */
+/* Comment: why a disk cannot take an image */
+"The system uses it for swap." = "Das System verwendet es als Auslagerungsspeicher.";
+/* File: GWImageWrite.m:391 */
+/* Comment: image write failure: volume */
+"The volume \"%@\" could not be unmounted." = "Das Volume „%@“ konnte nicht ausgehängt werden.";
+/* File: GWImageWrite.m:389 */
+/* Comment: image write failure: volume, reason */
+"The volume \"%@\" could not be unmounted: %@" = "Das Volume „%@“ konnte nicht ausgehängt werden: %@";
+
+
+/*** Strings from GWLaunchEnvironment.m ***/
+/* File: GWLaunchEnvironment.m:476 */
+/* Comment: alert title: name */
+"%@ could not be opened" = "%@ konnte nicht geöffnet werden";
+/* File: GWLaunchEnvironment.m:497 */
+/* Comment: alert: name, what kind of program */
+"%@ is %@ and cannot run on this system." = "%@ ist %@ und kann auf diesem System nicht ausgeführt werden.";
+/* File: GWLaunchEnvironment.m:489 */
+/* Comment: alert */
+"It printed no error message." = "Es hat keine Fehlermeldung ausgegeben.";
+/* File: GWLaunchEnvironment.m:485 */
+/* Comment: alert: name, status */
+"The application \"%@\" exited with status %d." = "Das Programm „%@“ wurde mit Status %d beendet.";
+/* File: GWLaunchEnvironment.m:483 */
+/* Comment: alert: name, signal */
+"The application \"%@\" was ended by signal %d." = "Das Programm „%@“ wurde durch Signal %d beendet.";
+/* File: GWLaunchEnvironment.m:300 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a 32-bit program" = "ein 32-Bit-Programm";
+/* File: GWLaunchEnvironment.m:299 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a 64-bit program" = "ein 64-Bit-Programm";
+/* File: GWLaunchEnvironment.m:327 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a FreeBSD program" = "ein FreeBSD-Programm";
+/* File: GWLaunchEnvironment.m:318 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+/* File: GWLaunchEnvironment.m:324 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a Linux program" = "ein Linux-Programm";
+/* File: GWLaunchEnvironment.m:306 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a big-endian program" = "ein Big-Endian-Programm";
+/* File: GWLaunchEnvironment.m:304 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a little-endian program" = "ein Little-Endian-Programm";
+/* File: GWLaunchEnvironment.m:336 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a program for another operating system (ABI %u)" = "ein Programm für ein anderes Betriebssystem (ABI %u)";
+/* File: GWLaunchEnvironment.m:311 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a program for the %@ processor" = "ein Programm für den Prozessor %@";
+/* File: GWLaunchEnvironment.m:331 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"an OpenBSD program" = "ein OpenBSD-Programm";
 
 
 /*** Strings from GWNetwork.m ***/
@@ -140,3 +226,24 @@ add comments above this one
 /* File: GWNetworkMounter.m:411 */
 /* Comment: part of the SFTP consent question */
 "the message authentication methods %@" = "die Verfahren zur Nachrichtenauthentifizierung %@";
+
+
+/*** Strings from GWURLOpener.m ***/
+/* File: GWURLOpener.m:781 */
+/* Comment: alert: URL scheme */
+"No application opens %@ links." = "Kein Programm öffnet %@-Links.";
+
+
+/*** Strings from GWVolumes.m ***/
+/* File: GWVolumes.m:185 */
+/* Comment: why a volume cannot be ejected */
+"It is in use. Close the files and programs that use it, then try again." = "Es wird verwendet. Schließen Sie die Dateien und Programme, die es verwenden, und versuchen Sie es erneut.";
+/* File: GWVolumes.m:195 */
+/* Comment: why a volume cannot be ejected */
+"The administrator password was not accepted." = "Das Administratorkennwort wurde nicht akzeptiert.";
+/* File: GWVolumes.m:663 */
+/* Comment: disk rename refusal */
+"The name must have 1 to %lu characters." = "Der Name muss 1 bis %lu Zeichen haben.";
+/* File: GWVolumes.m:197 */
+/* Comment: why a volume cannot be ejected */
+"The system could not unmount it." = "Das System konnte es nicht aushängen.";

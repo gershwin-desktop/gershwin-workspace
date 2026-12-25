@@ -1,8 +1,94 @@
 /***
 English.lproj/Localizable.strings
-updated by make_strings 2026-12-25 21:17:53 +0000
+updated by make_strings 2026-12-25 21:22:47 +0000
 add comments above this one
 ***/
+
+
+/*** Strings from GWDiskImages.m ***/
+/* File: GWDiskImages.m:198 */
+/* Comment: disk image failure */
+"No free folder could be found to mount it on." = "No free folder could be found to mount it on.";
+
+
+/*** Strings from GWImageWrite.m ***/
+/* File: GWImageWrite.m:331 */
+/* Comment: why a disk cannot take an image */
+"It holds the startup volume." = "It holds the startup volume.";
+/* File: GWImageWrite.m:333 */
+/* Comment: why a disk cannot take an image */
+"It holds the system folder %@." = "It holds the system folder %@.";
+/* File: GWImageWrite.m:84 */
+/* Comment: why a disk cannot take an image */
+"It is not a removable disk." = "It is not a removable disk.";
+/* File: GWImageWrite.m:81 */
+/* Comment: why a disk cannot take an image */
+"It is read-only." = "It is read-only.";
+/* File: GWImageWrite.m:88 */
+/* Comment: why a disk cannot take an image: sizes */
+"It is too small (%@) for the image (%@)." = "It is too small (%@) for the image (%@).";
+/* File: GWImageWrite.m:452 */
+/* Comment: image write failure */
+"The helper ended with status %d." = "The helper ended with status %d.";
+/* File: GWImageWrite.m:78 */
+/* Comment: why a disk cannot take an image */
+"The system uses it for a volume group or a RAID." = "The system uses it for a volume group or a RAID.";
+/* File: GWImageWrite.m:341 */
+/* Comment: why a disk cannot take an image */
+"The system uses it for swap." = "The system uses it for swap.";
+/* File: GWImageWrite.m:391 */
+/* Comment: image write failure: volume */
+"The volume \"%@\" could not be unmounted." = "The volume \"%@\" could not be unmounted.";
+/* File: GWImageWrite.m:389 */
+/* Comment: image write failure: volume, reason */
+"The volume \"%@\" could not be unmounted: %@" = "The volume \"%@\" could not be unmounted: %@";
+
+
+/*** Strings from GWLaunchEnvironment.m ***/
+/* File: GWLaunchEnvironment.m:476 */
+/* Comment: alert title: name */
+"%@ could not be opened" = "%@ could not be opened";
+/* File: GWLaunchEnvironment.m:497 */
+/* Comment: alert: name, what kind of program */
+"%@ is %@ and cannot run on this system." = "%@ is %@ and cannot run on this system.";
+/* File: GWLaunchEnvironment.m:489 */
+/* Comment: alert */
+"It printed no error message." = "It printed no error message.";
+/* File: GWLaunchEnvironment.m:485 */
+/* Comment: alert: name, status */
+"The application \"%@\" exited with status %d." = "The application \"%@\" exited with status %d.";
+/* File: GWLaunchEnvironment.m:483 */
+/* Comment: alert: name, signal */
+"The application \"%@\" was ended by signal %d." = "The application \"%@\" was ended by signal %d.";
+/* File: GWLaunchEnvironment.m:300 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a 32-bit program" = "a 32-bit program";
+/* File: GWLaunchEnvironment.m:299 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a 64-bit program" = "a 64-bit program";
+/* File: GWLaunchEnvironment.m:327 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a FreeBSD program" = "a FreeBSD program";
+/* File: GWLaunchEnvironment.m:318 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+/* File: GWLaunchEnvironment.m:324 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a Linux program" = "a Linux program";
+/* File: GWLaunchEnvironment.m:306 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a big-endian program" = "a big-endian program";
+/* File: GWLaunchEnvironment.m:304 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a little-endian program" = "a little-endian program";
+/* File: GWLaunchEnvironment.m:336 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a program for another operating system (ABI %u)" = "a program for another operating system (ABI %u)";
+/* File: GWLaunchEnvironment.m:311 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"a program for the %@ processor" = "a program for the %@ processor";
+/* File: GWLaunchEnvironment.m:331 */
+/* Comment: kind of program, in: %@ is %@ and cannot run */
+"an OpenBSD program" = "an OpenBSD program";
 
 
 /*** Strings from GWNetwork.m ***/
@@ -140,3 +226,24 @@ add comments above this one
 /* File: GWNetworkMounter.m:411 */
 /* Comment: part of the SFTP consent question */
 "the message authentication methods %@" = "the message authentication methods %@";
+
+
+/*** Strings from GWURLOpener.m ***/
+/* File: GWURLOpener.m:781 */
+/* Comment: alert: URL scheme */
+"No application opens %@ links." = "No application opens %@ links.";
+
+
+/*** Strings from GWVolumes.m ***/
+/* File: GWVolumes.m:185 */
+/* Comment: why a volume cannot be ejected */
+"It is in use. Close the files and programs that use it, then try again." = "It is in use. Close the files and programs that use it, then try again.";
+/* File: GWVolumes.m:195 */
+/* Comment: why a volume cannot be ejected */
+"The administrator password was not accepted." = "The administrator password was not accepted.";
+/* File: GWVolumes.m:663 */
+/* Comment: disk rename refusal */
+"The name must have 1 to %lu characters." = "The name must have 1 to %lu characters.";
+/* File: GWVolumes.m:197 */
+/* Comment: why a volume cannot be ejected */
+"The system could not unmount it." = "The system could not unmount it.";

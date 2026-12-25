@@ -4,6 +4,7 @@
  */
 
 #import "GWLaunchEnvironment.h"
+#import "GWLocalization.h"
 
 #include <errno.h>
 #include <signal.h>
@@ -294,35 +295,46 @@ GWBinaryKind GWClassifyExecutableHeader(NSData *header, GWBinaryHost host, NSStr
   NSString *reason = nil;
 
   if (b[4] != host.elfClass) {
-    reason = wide ? @"a 64-bit program" : @"a 32-bit program";
+    reason =
+        wide ? GWLocalized(@"a 64-bit program", @"kind of program, in: %@ is %@ and cannot run")
+             : GWLocalized(@"a 32-bit program", @"kind of program, in: %@ is %@ and cannot run");
   }
   else if (b[5] != host.dataOrder) {
-    reason = little ? @"a little-endian program" : @"a big-endian program";
+    reason = little ? GWLocalized(@"a little-endian program",
+                                  @"kind of program, in: %@ is %@ and cannot run")
+                    : GWLocalized(@"a big-endian program",
+                                  @"kind of program, in: %@ is %@ and cannot run");
   }
   else if (host.machine != 0 && machine != host.machine) {
-    reason = [NSString stringWithFormat:@"a program for the %@ processor", ProcessorName(machine)];
+    reason =
+        [NSString stringWithFormat:GWLocalized(@"a program for the %@ processor",
+                                               @"kind of program, in: %@ is %@ and cannot run"),
+                                   ProcessorName(machine)];
   }
   else if (abi == 0) {
     /* The generic ABI is also what Linux programs carry; their note says
      * so, and it matters only where Linux is not the host. */
     if (!host.isLinux && HasLinuxABITag(b, length, wide, little)) {
-      reason = @"a Linux program";
+      reason = GWLocalized(@"a Linux program", @"kind of program, in: %@ is %@ and cannot run");
     }
   }
   else if (abi != host.osABI && !(abi == 3 && host.isLinux)) {
     switch (abi) {
       case 3:
-        reason = @"a Linux program";
+        reason = GWLocalized(@"a Linux program", @"kind of program, in: %@ is %@ and cannot run");
         break;
       case 9:
-        reason = @"a FreeBSD program";
+        reason = GWLocalized(@"a FreeBSD program", @"kind of program, in: %@ is %@ and cannot run");
         break;
       case 12:
-        reason = @"an OpenBSD program";
+        reason =
+            GWLocalized(@"an OpenBSD program", @"kind of program, in: %@ is %@ and cannot run");
         break;
       default:
         reason = [NSString
-            stringWithFormat:@"a program for another operating system (ABI %u)", (unsigned)abi];
+            stringWithFormat:GWLocalized(@"a program for another operating system (ABI %u)",
+                                         @"kind of program, in: %@ is %@ and cannot run"),
+                             (unsigned)abi];
         break;
     }
   }
@@ -460,22 +472,28 @@ NSString *const GWLaunchCrashTitle = @"Application Error";
 
 NSString *GWLaunchFailureTitle(NSString *name)
 {
-  return [NSString stringWithFormat:@"%@ could not be opened", name];
+  return [NSString
+      stringWithFormat:GWLocalized(@"%@ could not be opened", @"alert title: name"), name];
 }
 
 NSString *GWLaunchFailureMessage(NSString *name, int status, BOOL signalled, NSString *tail)
 {
-  NSString *how =
-      [NSString stringWithFormat:signalled ? @"The application \"%@\" was ended by signal %d."
-                                           : @"The application \"%@\" exited with status %d.",
-                                 name, status];
+  NSString *how = [NSString
+      stringWithFormat:signalled ? GWLocalized(@"The application \"%@\" was ended by signal %d.",
+                                               @"alert: name, signal")
+                                 : GWLocalized(@"The application \"%@\" exited with status %d.",
+                                               @"alert: name, status"),
+                       name, status];
   if ([tail length] == 0) {
-    return [how stringByAppendingString:@"\n\nIt printed no error message."];
+    return [NSString
+        stringWithFormat:@"%@\n\n%@", how, GWLocalized(@"It printed no error message.", @"alert")];
   }
   return [NSString stringWithFormat:@"%@\n\n%@", how, tail];
 }
 
 NSString *GWForeignBinaryMessage(NSString *name, NSString *what)
 {
-  return [NSString stringWithFormat:@"%@ is %@ and cannot run on this system.", name, what];
+  return [NSString stringWithFormat:GWLocalized(@"%@ is %@ and cannot run on this system.",
+                                                @"alert: name, what kind of program"),
+                                    name, what];
 }

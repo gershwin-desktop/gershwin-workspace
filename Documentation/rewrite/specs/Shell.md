@@ -1004,3 +1004,11 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   help texts are localized.  Look Inside names its facts by English keys
   (GWFactTitles) and shows them translated.  Test: unit
   `rewrite/Tests/Workspace/t_GermanStrings.m`.
+- **S-SHELL-411** The remaining panels and messages are localized:
+  writing an image to a disk, Rewind and its schedule, Go to Folder,
+  Run, History, opening disk images and aliases, renaming disks, Open in
+  Terminal, and the launcher's questions and crash reports.  GWPlatform
+  words why a disk cannot take an image or be ejected, launch failures
+  and the kind of a foreign program; a message never ends in a fragment
+  added to it ("erased%@"), each case is a whole sentence.  Test: unit
+  `rewrite/Tests/Workspace/t_GermanStrings.m`.

@@ -4,6 +4,7 @@
  */
 
 #import "GWDiskImages.h"
+#import "GWLocalization.h"
 #import <AppKit/NSApplication.h> /* the modal run loop modes */
 
 #include <unistd.h>
@@ -193,7 +194,8 @@ static NSString *FindTool(NSString *name)
     if (message != NULL) {
       *message = mountPoint != nil ? @"The program archivemount is needed for this, but it is "
                                      @"not installed."
-                                   : @"No free folder could be found to mount it on.";
+                                   : GWLocalized(@"No free folder could be found to mount it on.",
+                                                 @"disk image failure");
     }
     return nil;
   }

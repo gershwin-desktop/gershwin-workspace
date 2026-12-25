@@ -4,6 +4,7 @@
  */
 
 #import "GWRewind.h"
+#import "GWLocalization.h"
 #import "GWOperation.h"
 #import "GWStallGuard.h"
 
@@ -446,7 +447,7 @@ static BOOL IsTime(NSString *time)
 {
   _listing = YES;
   if (!_restoring) {
-    _status = @"Looking for snapshots...";
+    _status = GWLocalized(@"Looking for snapshots...", @"Rewind status");
   }
 }
 
@@ -454,21 +455,23 @@ static BOOL IsTime(NSString *time)
 {
   _listing = NO;
   if (!_restoring) {
-    _status = snapshots > 0 ? @"" : @"No snapshot has this folder in it yet.";
+    _status = snapshots > 0
+                  ? @""
+                  : GWLocalized(@"No snapshot has this folder in it yet.", @"Rewind status");
   }
 }
 
 - (void)restoreStarted
 {
   _restoring = YES;
-  _status = @"Restoring...";
+  _status = GWLocalized(@"Restoring...", @"Rewind status");
 }
 
 - (void)restoreEndedWithCount:(NSUInteger)restored
 {
   _restoring = NO;
   if (_listing) {
-    _status = @"Looking for snapshots...";
+    _status = GWLocalized(@"Looking for snapshots...", @"Rewind status");
   }
   else {
     _status = restored == 1

@@ -6,6 +6,7 @@
 #import "GWAliasCommands.h"
 #import "GWImageDrawing.h"
 #import "GWLinkArrow.h"
+#import "GWLocalization.h"
 #import "GWOperationsQuestion.h"
 
 /* Private to the classes; declared here so the categories reach them. */
@@ -58,7 +59,8 @@ static NSString *Quoted(NSString *name)
   NSString *original = [GWAlias originalOfItemAtPath:path];
   if (original == nil) {
     [GWOperationsQuestion
-        tellTitle:[NSString stringWithFormat:@"The original of %@ could not be found.",
+        tellTitle:[NSString stringWithFormat:GWLocalized(@"The original of %@ could not be found.",
+                                                         @"alert title"),
                                              Quoted([path lastPathComponent])]
              text:nil];
     return;
@@ -81,8 +83,10 @@ NSArray *GWItemsOpeningAliases(NSArray *items)
     GWItem *target = original != nil ? [GWItem itemAtPath:original] : nil;
     if (target == nil) {
       [GWOperationsQuestion
-          tellTitle:[NSString stringWithFormat:@"The alias %@ could not be opened, because the "
-                                               @"original item cannot be found.",
+          tellTitle:[NSString stringWithFormat:GWLocalized(
+                                                   @"The alias %@ could not be opened, because the "
+                                                   @"original item cannot be found.",
+                                                   @"alert title"),
                                                Quoted(item.name)]
                text:nil];
       continue;

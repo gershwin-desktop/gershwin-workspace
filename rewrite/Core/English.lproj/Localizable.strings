@@ -1,6 +1,6 @@
 /***
 English.lproj/Localizable.strings
-updated by make_strings 2026-12-25 21:17:52 +0000
+updated by make_strings 2026-12-25 21:22:47 +0000
 add comments above this one
 ***/
 
@@ -167,6 +167,9 @@ add comments above this one
 /* File: GWExecutableRole.m:168 */
 /* Comment: kind of a file */
 "Core Dump" = "Core Dump";
+/* File: GWExecutableRole.m:246 */
+/* Comment: button */
+"Mark as Executable and Open" = "Mark as Executable and Open";
 /* File: GWExecutableRole.m:166 */
 /* Comment: kind of a file */
 "Object File" = "Object File";
@@ -621,6 +624,20 @@ add comments above this one
 /* File: GWPreferencesDescriptions.m:158 */
 /* Comment: setting */
 "Use thumbnails" = "Use thumbnails";
+
+
+/*** Strings from GWRewind.m ***/
+/* File: GWRewind.m:450 */
+/* Comment: Rewind status */
+/* File: GWRewind.m:474 */
+/* Comment: Rewind status */
+"Looking for snapshots..." = "Looking for snapshots...";
+/* File: GWRewind.m:460 */
+/* Comment: Rewind status */
+"No snapshot has this folder in it yet." = "No snapshot has this folder in it yet.";
+/* File: GWRewind.m:467 */
+/* Comment: Rewind status */
+"Restoring..." = "Restoring...";
 
 
 /*** Strings from GWSavedSearch.m ***/

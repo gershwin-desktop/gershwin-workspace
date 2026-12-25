@@ -8,6 +8,7 @@
  * OpenBSD sysctl(2) manuals.  Nothing here opens a device. */
 
 #import "GWImageWrite.h"
+#import "GWLocalization.h"
 
 #include <sys/types.h>
 #if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
@@ -73,16 +74,18 @@ NSString *GWDiskSizeText(unsigned long long size)
     return _systemReason;
   }
   if (_held) {
-    return @"The system uses it for a volume group or a RAID.";
+    return GWLocalized(@"The system uses it for a volume group or a RAID.",
+                       @"why a disk cannot take an image");
   }
   if (_readOnly) {
-    return @"It is read-only.";
+    return GWLocalized(@"It is read-only.", @"why a disk cannot take an image");
   }
   if (!_removable) {
-    return @"It is not a removable disk.";
+    return GWLocalized(@"It is not a removable disk.", @"why a disk cannot take an image");
   }
   if (_size > 0 && size > _size) {
-    return [NSString stringWithFormat:@"It is too small (%@) for the image (%@).",
+    return [NSString stringWithFormat:GWLocalized(@"It is too small (%@) for the image (%@).",
+                                                  @"why a disk cannot take an image: sizes"),
                                       GWDiskSizeText(_size), GWDiskSizeText(size)];
   }
   return nil;
@@ -325,14 +328,17 @@ static BOOL HasEntries(NSString *directory)
       if ([systemPoints containsObject:[entry mountPoint]] && disk.systemReason == nil) {
         disk.systemReason =
             [entry.mountPoint isEqual:@"/"]
-                ? @"It holds the startup volume."
-                : [NSString stringWithFormat:@"It holds the system folder %@.", [entry mountPoint]];
+                ? GWLocalized(@"It holds the startup volume.", @"why a disk cannot take an image")
+                : [NSString stringWithFormat:GWLocalized(@"It holds the system folder %@.",
+                                                         @"why a disk cannot take an image"),
+                                             [entry mountPoint]];
       }
       [volumes addObject:[classifier volumeFromEntry:entry]];
     }
     for (NSString *swap in swaps) {
       if ([GWWholeDiskOfDevice(swap, _system) isEqual:disk.wholeDisk] && disk.systemReason == nil) {
-        disk.systemReason = @"The system uses it for swap.";
+        disk.systemReason =
+            GWLocalized(@"The system uses it for swap.", @"why a disk cannot take an image");
       }
     }
     disk.volumes = volumes;
@@ -378,8 +384,12 @@ BOOL GWUnmountDiskForWriting(GWVolumes *volumes, GWDisk *disk, NSString **messag
     if (!gone) {
       if (message != NULL) {
         *message = [NSString
-            stringWithFormat:@"The volume \"%@\" could not be unmounted%@", [volume name],
-                             [reason length] > 0 ? [@": " stringByAppendingString:reason] : @"."];
+            stringWithFormat:[reason length] > 0
+                                 ? GWLocalized(@"The volume \"%@\" could not be unmounted: %@",
+                                               @"image write failure: volume, reason")
+                                 : GWLocalized(@"The volume \"%@\" could not be unmounted.",
+                                               @"image write failure: volume"),
+                             [volume name], reason];
       }
       return NO;
     }
@@ -437,8 +447,9 @@ NSArray *GWImageWriteArguments(NSString *helper, NSString *image, NSString *devi
   }
   return _firstError
              ?: (_lastOther
-                     ?: [NSString stringWithFormat:@"The helper ended with "
-                                                   @"status %d.",
+                     ?: [NSString stringWithFormat:GWLocalized(@"The helper ended with "
+                                                               @"status %d.",
+                                                               @"image write failure"),
                                                    status]);
 }
 

@@ -4,6 +4,7 @@
  */
 
 #import "GWGoToFolderPanel.h"
+#import "GWLocalization.h"
 #import "GWPanelMetrics.h"
 
 #import "GWCompletionEditor.h"
@@ -61,7 +62,7 @@ static const CGFloat FieldTop = 45;
   CGFloat y = height - TopMargin - LabelHeight;
   NSTextField *label = [[NSTextField alloc]
       initWithFrame:NSMakeRect(GWPanelMargin, y, PanelWidth - 2 * GWPanelMargin, LabelHeight)];
-  [label setStringValue:@"Go to Folder:"];
+  [label setStringValue:GWLocalized(@"Go to Folder:", @"label")];
   [label setEditable:NO];
   [label setSelectable:NO];
   [label setBezeled:NO];
@@ -80,7 +81,7 @@ static const CGFloat FieldTop = 45;
   NSButton *go =
       [[NSButton alloc] initWithFrame:NSMakeRect(PanelWidth - GWPanelMargin - ButtonWidth,
                                                  GWPanelMargin, ButtonWidth, GWPanelButtonHeight)];
-  [go setTitle:@"OK"];
+  [go setTitle:GWLocalized(@"OK", @"button")];
   [go setTarget:self];
   [go setAction:@selector(confirm:)];
   [go setKeyEquivalent:@"\r"];
@@ -89,7 +90,7 @@ static const CGFloat FieldTop = 45;
   NSButton *cancel = [[NSButton alloc]
       initWithFrame:NSMakeRect(PanelWidth - GWPanelMargin - 2 * ButtonWidth - GWPanelGap,
                                GWPanelMargin, ButtonWidth, GWPanelButtonHeight)];
-  [cancel setTitle:@"Cancel"];
+  [cancel setTitle:GWLocalized(@"Cancel", @"button")];
   [cancel setTarget:self];
   [cancel setAction:@selector(cancel:)];
   [cancel setKeyEquivalent:@"\e"];

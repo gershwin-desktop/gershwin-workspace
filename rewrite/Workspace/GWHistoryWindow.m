@@ -4,6 +4,7 @@
  */
 
 #import "GWHistoryWindow.h"
+#import "GWLocalization.h"
 #import "GWRecentFolders.h"
 #import "GWVolumePictures.h"
 
@@ -14,7 +15,7 @@ NSString *GWHistoryEntryTitle(NSString *path)
   /* The Network window shows one place, not the folder that keeps it
    * (S-NET-110), so it reads as the old /Network did. */
   if (GWPathIsNetworkPlace(path)) {
-    return @"Network - /";
+    return GWLocalized(@"Network - /", @"History entry of the Network window");
   }
   /* The root is its own enclosing folder, so it reads "System Disk - /". */
   return [NSString stringWithFormat:@"%@ - %@", GWRecentFolderTitle(path),
@@ -46,7 +47,7 @@ NSString *GWHistoryEntryTitle(NSString *path)
                                             NSMiniaturizableWindowMask | NSResizableWindowMask
                                     backing:NSBackingStoreBuffered
                                       defer:YES];
-  [window setTitle:@"History"];
+  [window setTitle:GWLocalized(@"History", @"window title")];
   [window setReleasedWhenClosed:NO];
   self = [super initWithWindow:window];
   if (self != nil) {

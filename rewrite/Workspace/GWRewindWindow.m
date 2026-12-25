@@ -5,6 +5,7 @@
 
 #import "GWRewindWindow.h"
 #import "GWAppDelegate.h"
+#import "GWLocalization.h"
 #import "GWPanelMetrics.h"
 #import "GWRecentFolders.h"
 #import "GWRewindRules.h"
@@ -48,7 +49,7 @@ static NSTableView *MakeList(NSRect frame, NSString *heading, id owner, NSScroll
   [scroll setBorderType:NSBezelBorder];
   NSTableView *table = [[NSTableView alloc] initWithFrame:[[scroll contentView] bounds]];
   NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier:heading];
-  [[column headerCell] setStringValue:heading];
+  [[column headerCell] setStringValue:GWLocalizedKey(heading)];
   [column setEditable:NO];
   [column setWidth:NSWidth(frame) - 24];
   [table addTableColumn:column];
@@ -62,7 +63,8 @@ static NSTableView *MakeList(NSRect frame, NSString *heading, id owner, NSScroll
 
 static void RunRewindAlert(NSString *text)
 {
-  NSRunAlertPanel(@"Rewind", @"%@", @"OK", nil, nil, text);
+  NSRunAlertPanel(GWLocalized(@"Rewind", @"window and alert title"), @"%@",
+                  GWLocalized(@"OK", @"button"), nil, nil, text);
 }
 
 /* The Go menu's delegate: Recent Folders first, then the Rewind items. */
@@ -95,14 +97,15 @@ static BOOL FolderAvailable, ScheduleAsked, ScheduleAvailable;
     [added addObject:[NSMenuItem separatorItem]];
   }
   if (rewind) {
-    [added addObject:[[NSMenuItem alloc] initWithTitle:@"Rewind..."
+    [added addObject:[[NSMenuItem alloc] initWithTitle:GWLocalized(@"Rewind...", @"Go menu item")
                                                 action:@selector(rewind:)
                                          keyEquivalent:@""]];
   }
   if (schedule) {
-    [added addObject:[[NSMenuItem alloc] initWithTitle:@"Rewind Schedule..."
-                                                action:@selector(showRewindSchedule:)
-                                         keyEquivalent:@""]];
+    [added addObject:[[NSMenuItem alloc]
+                         initWithTitle:GWLocalized(@"Rewind Schedule...", @"Go menu item")
+                                action:@selector(showRewindSchedule:)
+                         keyEquivalent:@""]];
   }
   for (NSMenuItem *item in added) {
     [goMenu addItem:item];
@@ -232,7 +235,7 @@ static GWRewindGoMenu *GoMenuDelegate;
                 styleMask:NSTitledWindowMask | NSClosableWindowMask | NSResizableWindowMask
                   backing:NSBackingStoreBuffered
                     defer:YES];
-  [_panel setTitle:@"Rewind"];
+  [_panel setTitle:GWLocalized(@"Rewind", @"window and alert title")];
   [_panel setReleasedWhenClosed:NO];
   [_panel setHidesOnDeactivate:NO];
   [_panel setFloatingPanel:NO];
@@ -244,24 +247,28 @@ static GWRewindGoMenu *GoMenuDelegate;
   [content addSubview:_title];
 
   NSScrollView *scroll = nil;
-  _snapshotList = MakeList(frames.snapshots, @"Snapshot", self, &scroll);
+  _snapshotList = MakeList(frames.snapshots, GWLocalizedNoop(@"Snapshot", @"Rewind column title"),
+                           self, &scroll);
   [scroll setAutoresizingMask:NSViewHeightSizable];
   [content addSubview:scroll];
-  _itemList = MakeList(frames.items, @"Name", self, &scroll);
+  _itemList =
+      MakeList(frames.items, GWLocalizedNoop(@"Name", @"Rewind column title"), self, &scroll);
   [_itemList setAllowsMultipleSelection:YES];
   [scroll setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
   [content addSubview:scroll];
 
-  _scheduleButton =
-      MakeButton(@"Schedule...", NSWidth(frames.schedule), self, @selector(showScheduleSheet:));
+  _scheduleButton = MakeButton(GWLocalized(@"Schedule...", @"button"), NSWidth(frames.schedule),
+                               self, @selector(showScheduleSheet:));
   [_scheduleButton setFrameOrigin:frames.schedule.origin];
   [content addSubview:_scheduleButton];
-  _restoreButton = MakeButton(@"Restore", NSWidth(frames.restore), self, @selector(restore:));
+  _restoreButton = MakeButton(GWLocalized(@"Restore", @"button"), NSWidth(frames.restore), self,
+                              @selector(restore:));
   [_restoreButton setKeyEquivalent:@"\r"];
   [_restoreButton setFrameOrigin:frames.restore.origin];
   [_restoreButton setAutoresizingMask:NSViewMinXMargin];
   [content addSubview:_restoreButton];
-  _showButton = MakeButton(@"Show Snapshot", NSWidth(frames.show), self, @selector(showSnapshot:));
+  _showButton = MakeButton(GWLocalized(@"Show Snapshot", @"button"), NSWidth(frames.show), self,
+                           @selector(showSnapshot:));
   [_showButton setFrameOrigin:frames.show.origin];
   [_showButton setAutoresizingMask:NSViewMinXMargin];
   [content addSubview:_showButton];
@@ -287,7 +294,8 @@ static GWRewindGoMenu *GoMenuDelegate;
   _snapshots = @[];
   _itemNames = @[];
   [_itemsRequests begin];
-  [_title setStringValue:[NSString stringWithFormat:@"Past versions of %@",
+  [_title setStringValue:[NSString stringWithFormat:GWLocalized(@"Past versions of %@",
+                                                                @"Rewind: folder"),
                                                     [[NSFileManager defaultManager]
                                                         displayNameAtPath:folder]]];
   [_scheduleButton setHidden:![GWRewindWindow isScheduleAvailable]];
@@ -526,52 +534,74 @@ static GWRewindGoMenu *GoMenuDelegate;
                                              styleMask:NSTitledWindowMask
                                                backing:NSBackingStoreBuffered
                                                  defer:YES];
-  [sheet->_panel setTitle:@"Rewind Schedule"];
+  [sheet->_panel setTitle:GWLocalized(@"Rewind Schedule", @"window title")];
   [sheet->_panel setReleasedWhenClosed:NO];
   NSView *view = [sheet->_panel contentView];
   CGFloat y = height - GWPanelMargin - RowHeight;
-  sheet->_enabled = [self addCheckBox:@"Take snapshots of my home folder" to:view y:y];
+  sheet->_enabled = [self addCheckBox:GWLocalized(@"Take snapshots of my home folder", @"checkbox")
+                                   to:view
+                                    y:y];
   [sheet->_enabled setTarget:self];
   [sheet->_enabled setAction:@selector(scheduleControlChanged:)];
   y -= RowHeight + RowGap;
-  [self addLabel:@"Take one:" to:view y:y];
-  sheet->_frequency =
-      [self addPopUp:@[ @"Every 15 Minutes", @"Every Hour", @"Every Day", @"Every Week" ]
-                  to:view
-                   y:y];
+  [self addLabel:GWLocalized(@"Take one:", @"label") to:view y:y];
+  sheet->_frequency = [self addPopUp:@[
+    GWLocalized(@"Every 15 Minutes", @"Rewind schedule"),
+    GWLocalized(@"Every Hour", @"Rewind schedule"), GWLocalized(@"Every Day", @"Rewind schedule"),
+    GWLocalized(@"Every Week", @"Rewind schedule")
+  ]
+                                  to:view
+                                   y:y];
   y -= RowHeight + RowGap;
-  [self addLabel:@"At:" to:view y:y];
+  [self addLabel:GWLocalized(@"At:", @"label") to:view y:y];
   sheet->_time =
       [[NSTextField alloc] initWithFrame:NSMakeRect(GWPanelMargin + LabelWidth + 8, y + 1,
                                                     TimeFieldWidth, RowHeight - 2)];
-  [sheet->_time setToolTip:@"The time of day, as HH:MM"];
+  [sheet->_time setToolTip:GWLocalized(@"The time of day, as HH:MM", @"tooltip")];
   [view addSubview:sheet->_time];
   y -= RowHeight + RowGap;
-  [self addLabel:@"Keep them for:" to:view y:y];
-  sheet->_keep = [self addPopUp:@[ @"1 Week", @"2 Weeks", @"30 Days", @"90 Days" ] to:view y:y];
+  [self addLabel:GWLocalized(@"Keep them for:", @"label") to:view y:y];
+  sheet->_keep = [self addPopUp:@[
+    GWLocalized(@"1 Week", @"Rewind: keep snapshots for"),
+    GWLocalized(@"2 Weeks", @"Rewind: keep snapshots for"),
+    GWLocalized(@"30 Days", @"Rewind: keep snapshots for"),
+    GWLocalized(@"90 Days", @"Rewind: keep snapshots for")
+  ]
+                             to:view
+                              y:y];
   y -= RowHeight + RowGap;
-  sheet->_thin = [self addCheckBox:@"After two days, keep one snapshot a day" to:view y:y];
+  sheet->_thin =
+      [self addCheckBox:GWLocalized(@"After two days, keep one snapshot a day", @"checkbox")
+                     to:view
+                      y:y];
   y -= RowHeight + RowGap;
-  sheet->_before = [self addCheckBox:@"Take a snapshot before each system update" to:view y:y];
+  sheet->_before =
+      [self addCheckBox:GWLocalized(@"Take a snapshot before each system update", @"checkbox")
+                     to:view
+                      y:y];
   y -= RowHeight + RowGap;
-  sheet->_low = [self addCheckBox:@"Remove the oldest when the disk is almost full" to:view y:y];
+  sheet->_low =
+      [self addCheckBox:GWLocalized(@"Remove the oldest when the disk is almost full", @"checkbox")
+                     to:view
+                      y:y];
   y -= statusHeight + RowGap;
   sheet->_status =
       MakeLabel(NSMakeRect(GWPanelMargin, y, SheetWidth - 2 * GWPanelMargin, statusHeight), @"");
   [sheet->_status setFont:[NSFont systemFontOfSize:[NSFont smallSystemFontSize]]];
   [view addSubview:sheet->_status];
 
-  sheet->_snapshotNow =
-      MakeButton(@"Snapshot Now", GWPanelMinimumButtonWidth + 20, self, @selector(snapshotNow:));
+  sheet->_snapshotNow = MakeButton(GWLocalized(@"Snapshot Now", @"button"),
+                                   GWPanelMinimumButtonWidth + 20, self, @selector(snapshotNow:));
   [sheet->_snapshotNow setFrameOrigin:NSMakePoint(GWPanelMargin, GWPanelMargin)];
   [view addSubview:sheet->_snapshotNow];
-  NSButton *save = MakeButton(@"Save", GWPanelMinimumButtonWidth, self, @selector(saveSchedule:));
+  NSButton *save = MakeButton(GWLocalized(@"Save", @"button"), GWPanelMinimumButtonWidth, self,
+                              @selector(saveSchedule:));
   [save setKeyEquivalent:@"\r"];
   [save setFrameOrigin:NSMakePoint(SheetWidth - GWPanelMargin - GWPanelMinimumButtonWidth,
                                    GWPanelMargin)];
   [view addSubview:save];
-  NSButton *cancel =
-      MakeButton(@"Cancel", GWPanelMinimumButtonWidth, self, @selector(cancelSchedule:));
+  NSButton *cancel = MakeButton(GWLocalized(@"Cancel", @"button"), GWPanelMinimumButtonWidth, self,
+                                @selector(cancelSchedule:));
   [cancel setKeyEquivalent:@"\e"];
   [cancel setFrameOrigin:NSMakePoint(NSMinX([save frame]) - GWPanelGap - GWPanelMinimumButtonWidth,
                                      GWPanelMargin)];
@@ -663,7 +693,8 @@ static GWRewindGoMenu *GoMenuDelegate;
     RunRewindAlert(error);
     return;
   }
-  [_sheet->_status setStringValue:@"A snapshot will be taken within a minute."];
+  [_sheet->_status
+      setStringValue:GWLocalized(@"A snapshot will be taken within a minute.", @"status")];
 }
 
 @end

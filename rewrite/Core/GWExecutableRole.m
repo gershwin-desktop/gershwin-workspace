@@ -243,7 +243,7 @@ BOOL GWMarkOwnerExecutable(NSString *path, NSString **error)
   return YES;
 }
 
-NSString *const GWMarkExecutableButton = @"Mark as Executable and Open";
+NSString *const GWMarkExecutableButton = GWLocalizedNoop(@"Mark as Executable and Open", @"button");
 
 static NSString *RolePhrase(GWExecutableRole role)
 {

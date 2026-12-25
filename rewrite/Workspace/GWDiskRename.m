@@ -4,6 +4,7 @@
  */
 
 #import "GWDiskRename.h"
+#import "GWLocalization.h"
 #import <AppKit/AppKit.h>
 #import <GWPlatform/GWPlatform.h>
 
@@ -59,7 +60,10 @@ BOOL GWCanRenameDiskAtPath(NSString *path)
       renamed = [volumes renameVolume:self.volume to:self.name error:&error];
     }
     self.renamed = renamed;
-    self.error = renamed ? nil : ([error length] > 0 ? error : @"The disk could not be renamed.");
+    self.error =
+        renamed ? nil
+                : ([error length] > 0 ? error
+                                      : GWLocalized(@"The disk could not be renamed.", @"alert"));
     [self performSelectorOnMainThread:@selector(finish)
                            withObject:nil
                         waitUntilDone:NO
@@ -87,7 +91,7 @@ void GWRenameDiskAtPath(NSString *path, NSString *name, void (^done)(NSString *e
   GWVolume *volume = DiskAtPath(path);
   if (volume == nil) {
     if (done != nil) {
-      done(@"The disk could not be found.");
+      done(GWLocalized(@"The disk could not be found.", @"alert"));
     }
     return;
   }

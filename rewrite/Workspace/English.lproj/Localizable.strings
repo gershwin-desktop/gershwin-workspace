@@ -1,6 +1,6 @@
 /***
 English.lproj/Localizable.strings
-updated by make_strings 2026-12-25 21:17:53 +0000
+updated by make_strings 2026-12-25 21:22:48 +0000
 add comments above this one
 ***/
 
@@ -79,9 +79,19 @@ add comments above this one
 /* Comment: button */
 /* File: GWDesktopWindowController.m:1215 */
 /* Comment: button */
+/* File: GWGoToFolderPanel.m:84 */
+/* Comment: button */
+/* File: GWImageWriteOperation.m:431 */
+/* Comment: button */
+/* File: GWImageWriteOperation.m:439 */
+/* Comment: button */
+/* File: GWImageWriteOperation.m:477 */
+/* Comment: button */
 /* File: GWItemCollectionController.m:840 */
 /* Comment: button */
 /* File: GWItemCollectionController.m:843 */
+/* Comment: button */
+/* File: GWLauncher.m:101 */
 /* Comment: button */
 /* File: GWNetworkCommands.m:546 */
 /* Comment: button */
@@ -103,11 +113,27 @@ add comments above this one
 /* Comment: button */
 /* File: GWPreferencesWindow.m:963 */
 /* Comment: button */
+/* File: GWRewindWindow.m:67 */
+/* Comment: button */
+/* File: GWShellServices.m:132 */
+/* Comment: button */
+/* File: GWShellServices.m:144 */
+/* Comment: button */
 "OK" = "OK";
 
+/* File: GWGoToFolderPanel.m:93 */
+/* Comment: button */
+/* File: GWImageWriteOperation.m:379 */
+/* Comment: button */
+/* File: GWImageWriteOperation.m:469 */
+/* Comment: button */
+/* File: GWImageWriteOperation.m:550 */
+/* Comment: button */
 /* File: GWItemCollectionController.m:884 */
 /* Comment: button */
 /* File: GWItemCollectionController.m:921 */
+/* Comment: button */
+/* File: GWLauncher.m:282 */
 /* Comment: button */
 /* File: GWNetworkCommands.m:117 */
 /* Comment: button */
@@ -134,6 +160,10 @@ add comments above this one
 /* File: GWOperations.m:921 */
 /* Comment: button */
 /* File: GWOperations.m:1068 */
+/* Comment: button */
+/* File: GWRewindWindow.m:603 */
+/* Comment: button */
+/* File: GWRunPanel.m:83 */
 /* Comment: button */
 "Cancel" = "Cancel";
 
@@ -305,6 +335,8 @@ add comments above this one
 /* Comment: Dock menu item */
 /* File: GWListLayout.m:44 */
 /* Comment: list column title */
+/* File: GWRewindWindow.m:255 */
+/* Comment: Rewind column title */
 /* File: GWViewOptionsPanel.m:54 */
 /* Comment: view options */
 "Name" = "Name";
@@ -593,6 +625,47 @@ add comments above this one
 /* Comment: menu item */
 "Exit Full Screen" = "Exit Full Screen";
 
+/* File: GWCommandTable.m:142 */
+/* Comment: menu item */
+/* File: GWShellServices.m:130 */
+/* Comment: alert title */
+/* File: GWShellServices.m:142 */
+/* Comment: alert title */
+"Open in Terminal" = "Open in Terminal";
+
+/* File: GWDockWindowController.m:3050 */
+/* Comment: Dock menu item */
+/* File: GWRewindWindow.m:264 */
+/* Comment: button */
+"Restore" = "Restore";
+
+/* File: GWImageWriteOperation.m:384 */
+/* Comment: button */
+/* File: GWOpenWith.m:590 */
+/* Comment: button */
+"Continue" = "Continue";
+
+/* File: GWRewindWindow.m:597 */
+/* Comment: button */
+/* File: GWSearchController.m:366 */
+/* Comment: search bar button */
+"Save" = "Save";
+
+/* File: GWLauncher.m:613 */
+/* Comment: alert: program */
+/* File: GWShellServices.m:131 */
+/* Comment: alert: program */
+"The terminal program \"%@\" cannot be found." = "The terminal program \"%@\" cannot be found.";
+
+
+/*** Strings from GWAliasCommands.m ***/
+/* File: GWAliasCommands.m:89 */
+/* Comment: alert title */
+"The alias %@ could not be opened, because the original item cannot be found." = "The alias %@ could not be opened, because the original item cannot be found.";
+/* File: GWAliasCommands.m:63 */
+/* Comment: alert title */
+"The original of %@ could not be found." = "The original of %@ could not be found.";
+
 
 /*** Strings from GWAppDelegate.m ***/
 /* File: GWAppDelegate.m:850 */
@@ -747,9 +820,6 @@ add comments above this one
 /* File: GWCommandTable.m:140 */
 /* Comment: menu item */
 "Open as Folder" = "Open as Folder";
-/* File: GWCommandTable.m:142 */
-/* Comment: menu item */
-"Open in Terminal" = "Open in Terminal";
 /* File: GWCommandTable.m:190 */
 /* Comment: menu item */
 "Paste" = "Paste";
@@ -890,6 +960,24 @@ add comments above this one
 "Volume Removed Unexpectedly" = "Volume Removed Unexpectedly";
 
 
+/*** Strings from GWDiskImageOpen.m ***/
+/* File: GWDiskImageOpen.m:71 */
+/* Comment: alert title */
+"The archive \u201c%@\u201d could not be mounted." = "The archive \u201c%@\u201d could not be mounted.";
+/* File: GWDiskImageOpen.m:101 */
+/* Comment: alert title */
+"The disk image \u201c%@\u201d could not be opened." = "The disk image \u201c%@\u201d could not be opened.";
+
+
+/*** Strings from GWDiskRename.m ***/
+/* File: GWDiskRename.m:94 */
+/* Comment: alert */
+"The disk could not be found." = "The disk could not be found.";
+/* File: GWDiskRename.m:66 */
+/* Comment: alert */
+"The disk could not be renamed." = "The disk could not be renamed.";
+
+
 /*** Strings from GWDockStack.m ***/
 /* File: GWDockStack.m:527 */
 /* Comment: Dock stack item */
@@ -960,9 +1048,6 @@ add comments above this one
 /* File: GWDockWindowController.m:3120 */
 /* Comment: Dock menu item */
 "Remove from Dock" = "Remove from Dock";
-/* File: GWDockWindowController.m:3050 */
-/* Comment: Dock menu item */
-"Restore" = "Restore";
 /* File: GWDockWindowController.m:3040 */
 /* Comment: Dock menu item */
 /* File: GWDockWindowController.m:3080 */
@@ -986,6 +1071,107 @@ add comments above this one
 /* File: GWDockWindowController.m:3733 */
 /* Comment: Dock menu item */
 "View Content as" = "View Content as";
+
+
+/*** Strings from GWGoToFolderPanel.m ***/
+/* File: GWGoToFolderPanel.m:65 */
+/* Comment: label */
+"Go to Folder:" = "Go to Folder:";
+
+
+/*** Strings from GWHistoryWindow.m ***/
+/* File: GWHistoryWindow.m:50 */
+/* Comment: window title */
+"History" = "History";
+/* File: GWHistoryWindow.m:18 */
+/* Comment: History entry of the Network window */
+"Network - /" = "Network - /";
+
+
+/*** Strings from GWImageWriteOperation.m ***/
+/* File: GWImageWriteOperation.m:476 */
+/* Comment: alert: reason */
+/* File: GWImageWriteOperation.m:564 */
+/* Comment: alert: reason */
+"%@ Nothing was written." = "%@ Nothing was written.";
+/* File: GWImageWriteOperation.m:479 */
+/* Comment: alert */
+/* File: GWImageWriteOperation.m:568 */
+/* Comment: alert */
+"A volume of the disk could not be unmounted." = "A volume of the disk could not be unmounted.";
+/* File: GWImageWriteOperation.m:365 */
+/* Comment: write image panel */
+"Choose the disk to write \"%@\" to." = "Choose the disk to write \"%@\" to.";
+/* File: GWImageWriteOperation.m:452 */
+/* Comment: question: disk, image */
+/* File: GWImageWriteOperation.m:547 */
+/* Comment: question: disk, image */
+"Erase \"%@\" and write \"%@\" to it?" = "Erase \"%@\" and write \"%@\" to it?";
+/* File: GWImageWriteOperation.m:470 */
+/* Comment: button */
+/* File: GWImageWriteOperation.m:550 */
+/* Comment: button */
+"Erase and Write" = "Erase and Write";
+/* File: GWImageWriteOperation.m:461 */
+/* Comment: question: disk, volumes */
+/* File: GWImageWriteOperation.m:542 */
+/* Comment: question: disk, volumes */
+"Everything on the disk %@ will be erased, including the volumes \"%@\".  This cannot be undone." = "Everything on the disk %@ will be erased, including the volumes \"%@\".  This cannot be undone.";
+/* File: GWImageWriteOperation.m:466 */
+/* Comment: question: disk */
+"Everything on the disk %@ will be erased.  This cannot be undone." = "Everything on the disk %@ will be erased.  This cannot be undone.";
+/* File: GWImageWriteOperation.m:429 */
+/* Comment: alert title */
+"No Disk Can Take the Image" = "No Disk Can Take the Image";
+/* File: GWImageWriteOperation.m:430 */
+/* Comment: alert: image, reasons */
+"No connected disk can take \"%@\".\n\n%@" = "No connected disk can take \"%@\".\n\n%@";
+/* File: GWImageWriteOperation.m:432 */
+/* Comment: alert */
+"No disks were found." = "No disks were found.";
+/* File: GWImageWriteOperation.m:376 */
+/* Comment: checkbox */
+/* File: GWImageWriteOperation.m:552 */
+/* Comment: checkbox */
+"Verify after writing" = "Verify after writing";
+/* File: GWImageWriteOperation.m:309 */
+/* Comment: alert title */
+"Write Complete" = "Write Complete";
+/* File: GWImageWriteOperation.m:327 */
+/* Comment: alert title */
+"Write Failed" = "Write Failed";
+/* File: GWImageWriteOperation.m:362 */
+/* Comment: window and alert title */
+/* File: GWImageWriteOperation.m:437 */
+/* Comment: window and alert title */
+/* File: GWImageWriteOperation.m:475 */
+/* Comment: window and alert title */
+/* File: GWImageWriteOperation.m:505 */
+/* Comment: window and alert title */
+/* File: GWImageWriteOperation.m:521 */
+/* Comment: window and alert title */
+/* File: GWImageWriteOperation.m:528 */
+/* Comment: window and alert title */
+/* File: GWImageWriteOperation.m:561 */
+/* Comment: window and alert title */
+"Write Image to Disk" = "Write Image to Disk";
+/* File: GWImageWriteOperation.m:318 */
+/* Comment: alert title */
+"Write Stopped" = "Write Stopped";
+/* File: GWImageWriteOperation.m:322 */
+/* Comment: alert */
+"Writing \"%@\" was stopped.  The disk may be unusable until it is erased." = "Writing \"%@\" was stopped.  The disk may be unusable until it is erased.";
+/* File: GWImageWriteOperation.m:438 */
+/* Comment: alert: program */
+/* File: GWImageWriteOperation.m:532 */
+/* Comment: alert: program */
+"Writing images needs %@, which is not installed." = "Writing images needs %@, which is not installed.";
+/* File: GWImageWriteOperation.m:329 */
+/* Comment: alert: image, disk, reason */
+"\"%@\" could not be written to %@: %@" = "\"%@\" could not be written to %@: %@";
+/* File: GWImageWriteOperation.m:313 */
+/* Comment: alert: image, disk */
+"\"%@\" was written to %@.  Its volumes appear when the system has read the disk again." = "\"%@\" was written to %@.  Its volumes appear when the system has read the disk again.";
 
 
 /*** Strings from GWInspector.m ***/
@@ -1151,6 +1337,12 @@ add comments above this one
 "Use Name" = "Use Name";
 
 
+/*** Strings from GWLauncher.m ***/
+/* File: GWLauncher.m:482 */
+/* Comment: alert title */
+"Application Error" = "Application Error";
+
+
 /*** Strings from GWListLayout.m ***/
 /* File: GWListLayout.m:50 */
 /* Comment: list column title */
@@ -1249,9 +1441,6 @@ add comments above this one
 /* File: GWOpenWith.m:290 */
 /* Comment: window title */
 "Choose Application" = "Choose Application";
-/* File: GWOpenWith.m:590 */
-/* Comment: button */
-"Continue" = "Continue";
 /* File: GWOpenWith.m:506 */
 /* Comment: Open With note in the Info window */
 "Files without an extension open as the system decides." = "Files without an extension open as the system decides.";
@@ -1661,6 +1850,98 @@ add comments above this one
 "Use image" = "Use image";
 
 
+/*** Strings from GWRewindWindow.m ***/
+/* File: GWRewindWindow.m:565 */
+/* Comment: Rewind: keep snapshots for */
+"1 Week" = "1 Week";
+/* File: GWRewindWindow.m:566 */
+/* Comment: Rewind: keep snapshots for */
+"2 Weeks" = "2 Weeks";
+/* File: GWRewindWindow.m:567 */
+/* Comment: Rewind: keep snapshots for */
+"30 Days" = "30 Days";
+/* File: GWRewindWindow.m:568 */
+/* Comment: Rewind: keep snapshots for */
+"90 Days" = "90 Days";
+/* File: GWRewindWindow.m:697 */
+/* Comment: status */
+"A snapshot will be taken within a minute." = "A snapshot will be taken within a minute.";
+/* File: GWRewindWindow.m:574 */
+/* Comment: checkbox */
+"After two days, keep one snapshot a day" = "After two days, keep one snapshot a day";
+/* File: GWRewindWindow.m:556 */
+/* Comment: label */
+"At:" = "At:";
+/* File: GWRewindWindow.m:549 */
+/* Comment: Rewind schedule */
+"Every 15 Minutes" = "Every 15 Minutes";
+/* File: GWRewindWindow.m:550 */
+/* Comment: Rewind schedule */
+"Every Day" = "Every Day";
+/* File: GWRewindWindow.m:550 */
+/* Comment: Rewind schedule */
+"Every Hour" = "Every Hour";
+/* File: GWRewindWindow.m:551 */
+/* Comment: Rewind schedule */
+"Every Week" = "Every Week";
+/* File: GWRewindWindow.m:563 */
+/* Comment: label */
+"Keep them for:" = "Keep them for:";
+/* File: GWRewindWindow.m:298 */
+/* Comment: Rewind: folder */
+"Past versions of %@" = "Past versions of %@";
+/* File: GWRewindWindow.m:584 */
+/* Comment: checkbox */
+"Remove the oldest when the disk is almost full" = "Remove the oldest when the disk is almost full";
+/* File: GWRewindWindow.m:66 */
+/* Comment: window and alert title */
+/* File: GWRewindWindow.m:238 */
+/* Comment: window and alert title */
+"Rewind" = "Rewind";
+/* File: GWRewindWindow.m:537 */
+/* Comment: window title */
+"Rewind Schedule" = "Rewind Schedule";
+/* File: GWRewindWindow.m:106 */
+/* Comment: Go menu item */
+"Rewind Schedule..." = "Rewind Schedule...";
+/* File: GWRewindWindow.m:100 */
+/* Comment: Go menu item */
+"Rewind..." = "Rewind...";
+/* File: GWRewindWindow.m:260 */
+/* Comment: button */
+"Schedule..." = "Schedule...";
+/* File: GWRewindWindow.m:270 */
+/* Comment: button */
+"Show Snapshot" = "Show Snapshot";
+/* File: GWRewindWindow.m:250 */
+/* Comment: Rewind column title */
+"Snapshot" = "Snapshot";
+/* File: GWRewindWindow.m:593 */
+/* Comment: button */
+"Snapshot Now" = "Snapshot Now";
+/* File: GWRewindWindow.m:579 */
+/* Comment: checkbox */
+"Take a snapshot before each system update" = "Take a snapshot before each system update";
+/* File: GWRewindWindow.m:547 */
+/* Comment: label */
+"Take one:" = "Take one:";
+/* File: GWRewindWindow.m:541 */
+/* Comment: checkbox */
+"Take snapshots of my home folder" = "Take snapshots of my home folder";
+/* File: GWRewindWindow.m:560 */
+/* Comment: tooltip */
+"The time of day, as HH:MM" = "The time of day, as HH:MM";
+
+
+/*** Strings from GWRunPanel.m ***/
+/* File: GWRunPanel.m:79 */
+/* Comment: button */
+"Run" = "Run";
+/* File: GWRunPanel.m:63 */
+/* Comment: label */
+"Type the command to execute:" = "Type the command to execute:";
+
+
 /*** Strings from GWSavedSearchCommands.m ***/
 /* File: GWSavedSearchCommands.m:47 */
 /* Comment: checkbox */
@@ -1685,9 +1966,6 @@ add comments above this one
 /* File: GWSearchController.m:507 */
 /* Comment: unit of a size */
 "KB" = "KB";
-/* File: GWSearchController.m:366 */
-/* Comment: search bar button */
-"Save" = "Save";
 /* File: GWSearchController.m:343 */
 /* Comment: search bar */
 "Search:" = "Search:";
@@ -1700,6 +1978,12 @@ add comments above this one
 /* File: GWSearchController.m:347 */
 /* Comment: search scope */
 "This Computer" = "This Computer";
+
+
+/*** Strings from GWShellServices.m ***/
+/* File: GWShellServices.m:143 */
+/* Comment: alert: program */
+"The terminal program \"%@\" cannot be started." = "The terminal program \"%@\" cannot be started.";
 
 
 /*** Strings from GWSidebar.m ***/

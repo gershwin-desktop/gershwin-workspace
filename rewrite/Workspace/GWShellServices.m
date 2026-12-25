@@ -9,6 +9,7 @@
 #import "GWGoToFolderPanel.h"
 #import "GWInspector.h"
 #import "GWLauncher.h"
+#import "GWLocalization.h"
 #import "GWTerminalChoice.h"
 
 #import <GWPlatform/GWPlatform.h>
@@ -126,8 +127,9 @@ static GWShellServices *Shared;
   NSString *program = GWTerminalProgramName(preference);
   NSString *launchPath = GWTerminalProgram(preference);
   if (launchPath == nil) {
-    NSRunAlertPanel(@"Open in Terminal", @"The terminal program \"%@\" cannot be found.", @"OK",
-                    nil, nil, program);
+    NSRunAlertPanel(GWLocalized(@"Open in Terminal", @"alert title"),
+                    GWLocalized(@"The terminal program \"%@\" cannot be found.", @"alert: program"),
+                    GWLocalized(@"OK", @"button"), nil, nil, program);
     return;
   }
   GWLaunchOutcome outcome = [GWLauncher
@@ -136,8 +138,10 @@ static GWShellServices *Shared;
                 directory:folder];
   /* A refused binary has told the user why already. */
   if (outcome == GWLaunchFailed) {
-    NSRunAlertPanel(@"Open in Terminal", @"The terminal program \"%@\" cannot be started.", @"OK",
-                    nil, nil, program);
+    NSRunAlertPanel(
+        GWLocalized(@"Open in Terminal", @"alert title"),
+        GWLocalized(@"The terminal program \"%@\" cannot be started.", @"alert: program"),
+        GWLocalized(@"OK", @"button"), nil, nil, program);
   }
 }
 

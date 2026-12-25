@@ -6,6 +6,7 @@
 #import "GWDiskImageOpen.h"
 #import "GWAppDelegate.h"
 #import "GWCommandTable.h"
+#import "GWLocalization.h"
 #import "GWOperations.h"
 #import "GWOperationsQuestion.h"
 #import <GWPlatform/GWPlatform.h>
@@ -64,8 +65,10 @@ void GWMountArchiveAtPath(NSString *path)
                  [attaching removeObject:path];
                  if (mountPoint == nil) {
                    [GWOperationsQuestion
-                       tellTitle:[NSString stringWithFormat:@"The archive \u201c%@\u201d could "
-                                                            @"not be mounted.",
+                       tellTitle:[NSString stringWithFormat:GWLocalized(
+                                                                @"The archive \u201c%@\u201d could "
+                                                                @"not be mounted.",
+                                                                @"alert title"),
                                                             [path lastPathComponent]]
                             text:message ?: @""];
                    return;
@@ -91,9 +94,12 @@ BOOL GWOpenDiskImageItem(GWItem *item)
                if (mountPoint == nil) {
                  /* Alerts are queued, never run from this performer. */
                  [GWOperationsQuestion
-                     tellTitle:[NSString stringWithFormat:@"The disk image “%@” could "
-                                                          @"not be opened.",
-                                                          [image lastPathComponent]]
+                     tellTitle:[NSString
+                                   stringWithFormat:GWLocalized(
+                                                        @"The disk image \u201c%@\u201d could "
+                                                        @"not be opened.",
+                                                        @"alert title"),
+                                                    [image lastPathComponent]]
                           text:message ?: @""];
                  return;
                }

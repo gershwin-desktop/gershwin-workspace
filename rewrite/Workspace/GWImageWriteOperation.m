@@ -4,6 +4,7 @@
  */
 
 #import "GWImageWriteOperation.h"
+#import "GWLocalization.h"
 #import "GWOperationsProgress.h"
 #import "GWOperationsQuestion.h"
 
@@ -305,23 +306,28 @@ static const double VerifyShare = 0.05;
   switch (_writeState) {
     case ISOWriteStateCompleted:
       [GWOperationsQuestion
-          tellTitle:@"Write Complete"
-               text:[NSString stringWithFormat:@"\"%@\" was written to %@.  Its volumes appear "
-                                               @"when the system has read the disk again.",
+          tellTitle:GWLocalized(@"Write Complete", @"alert title")
+               text:[NSString stringWithFormat:GWLocalized(
+                                                   @"\"%@\" was written to %@.  Its volumes appear "
+                                                   @"when the system has read the disk again.",
+                                                   @"alert: image, disk"),
                                                name, [_disk title]]];
       break;
     case ISOWriteStateCancelled:
       [GWOperationsQuestion
-          tellTitle:@"Write Stopped"
-               text:[NSString stringWithFormat:@"Writing \"%@\" was stopped.  The disk may be "
-                                               @"unusable until it is erased.",
+          tellTitle:GWLocalized(@"Write Stopped", @"alert title")
+               text:[NSString stringWithFormat:GWLocalized(
+                                                   @"Writing \"%@\" was stopped.  The disk may be "
+                                                   @"unusable until it is erased.",
+                                                   @"alert"),
                                                name]];
       break;
     default:
       [GWOperationsQuestion
-          tellTitle:@"Write Failed"
-               text:[NSString stringWithFormat:@"\"%@\" could not be written to %@: %@", name,
-                                               [_disk title], _failure ?: @""]];
+          tellTitle:GWLocalized(@"Write Failed", @"alert title")
+               text:[NSString stringWithFormat:GWLocalized(@"\"%@\" could not be written to %@: %@",
+                                                           @"alert: image, disk, reason"),
+                                               name, [_disk title], _failure ?: @""]];
       break;
   }
 }
@@ -353,8 +359,11 @@ static const double VerifyShare = 0.05;
   NSButton *go = [[NSButton alloc] initWithFrame:NSMakeRect(330, 12, 90, 26)];
   NSInteger answer;
 
-  [panel setTitle:@"Write Image to Disk"];
-  [label setStringValue:[NSString stringWithFormat:@"Choose the disk to write \"%@\" to.", name]];
+  [panel setTitle:GWLocalized(@"Write Image to Disk", @"window and alert title")];
+  [label
+      setStringValue:[NSString stringWithFormat:GWLocalized(@"Choose the disk to write \"%@\" to.",
+                                                            @"write image panel"),
+                                                name]];
   [label setEditable:NO];
   [label setBezeled:NO];
   [label setDrawsBackground:NO];
@@ -364,15 +373,15 @@ static const double VerifyShare = 0.05;
   }
   [content addSubview:popup];
   [check setButtonType:NSSwitchButton];
-  [check setTitle:@"Verify after writing"];
+  [check setTitle:GWLocalized(@"Verify after writing", @"checkbox")];
   [check setState:NSOnState];
   [content addSubview:check];
-  [cancel setTitle:@"Cancel"];
+  [cancel setTitle:GWLocalized(@"Cancel", @"button")];
   [cancel setKeyEquivalent:@"\e"];
   [cancel setTarget:NSApp];
   [cancel setAction:@selector(abortModal)];
   [content addSubview:cancel];
-  [go setTitle:@"Continue"];
+  [go setTitle:GWLocalized(@"Continue", @"button")];
   [go setKeyEquivalent:@"\r"];
   [go setTarget:NSApp];
   [go setAction:@selector(stopModal)];
@@ -416,15 +425,19 @@ static const double VerifyShare = 0.05;
   }
   if ([usable count] == 0) {
     /* S-ISO-004: one alert, every disk and why. */
-    NSRunAlertPanel(@"No Disk Can Take the Image", @"No connected disk can take \"%@\".\n\n%@",
-                    @"OK", nil, nil, name,
-                    [refused length] > 0 ? refused : @"No disks were found.");
+    NSRunAlertPanel(
+        GWLocalized(@"No Disk Can Take the Image", @"alert title"),
+        GWLocalized(@"No connected disk can take \"%@\".\n\n%@", @"alert: image, reasons"),
+        GWLocalized(@"OK", @"button"), nil, nil, name,
+        [refused length] > 0 ? refused : GWLocalized(@"No disks were found.", @"alert"));
     return;
   }
   if (helper == nil || elevator == nil) {
-    NSRunAlertPanel(@"Write Image to Disk", @"Writing images needs %@, which is not installed.",
-                    @"OK", nil, nil,
-                    helper == nil ? @"the helper gwimagewrite of Workspace" : @"sudo");
+    NSRunAlertPanel(
+        GWLocalized(@"Write Image to Disk", @"window and alert title"),
+        GWLocalized(@"Writing images needs %@, which is not installed.", @"alert: program"),
+        GWLocalized(@"OK", @"button"), nil, nil,
+        helper == nil ? @"the helper gwimagewrite of Workspace" : @"sudo");
     return;
   }
   disk = [self chooseDiskFrom:usable forImage:name verify:&verify];
@@ -434,26 +447,36 @@ static const double VerifyShare = 0.05;
   volumeNames = [[disk.volumes valueForKey:@"name"] componentsJoinedByString:@"\", \""];
   alert = [[NSAlert alloc] init];
   [alert setAlertStyle:NSCriticalAlertStyle];
-  [alert setMessageText:[NSString stringWithFormat:@"Erase \"%@\" and write \"%@\" to it?",
-                                                   disk.model ?: disk.name, name]];
-  [alert setInformativeText:
-             [NSString stringWithFormat:@"Everything on the disk %@ will be erased%@.  This cannot "
-                                        @"be undone.",
-                                        [disk title],
-                                        [disk.volumes count] > 0
-                                            ? [NSString stringWithFormat:@", including the "
-                                                                         @"volumes \"%@\"",
-                                                                         volumeNames]
-                                            : @""]];
+  [alert
+      setMessageText:[NSString stringWithFormat:GWLocalized(@"Erase \"%@\" and write \"%@\" to it?",
+                                                            @"question: disk, image"),
+                                                disk.model ?: disk.name, name]];
+  [alert
+      setInformativeText:
+          [disk.volumes count] > 0
+              ? [NSString
+                    stringWithFormat:GWLocalized(
+                                         @"Everything on the disk %@ will be erased, including "
+                                         @"the volumes \"%@\".  This cannot be undone.",
+                                         @"question: disk, volumes"),
+                                     [disk title], volumeNames]
+              : [NSString
+                    stringWithFormat:GWLocalized(@"Everything on the disk %@ will be erased.  This "
+                                                 @"cannot be undone.",
+                                                 @"question: disk"),
+                                     [disk title]]];
   /* S-ISO-101: Return cancels. */
-  [alert addButtonWithTitle:@"Cancel"];
-  [alert addButtonWithTitle:@"Erase and Write"];
+  [alert addButtonWithTitle:GWLocalized(@"Cancel", @"button")];
+  [alert addButtonWithTitle:GWLocalized(@"Erase and Write", @"button")];
   if ([alert runModal] != NSAlertSecondButtonReturn) {
     return;
   }
   if (!GWUnmountDiskForWriting([GWVolumes systemVolumes], disk, &message)) {
-    NSRunAlertPanel(@"Write Image to Disk", @"%@ Nothing was written.", @"OK", nil, nil,
-                    message ?: @"A volume of the disk could not be unmounted.");
+    NSRunAlertPanel(GWLocalized(@"Write Image to Disk", @"window and alert title"),
+                    GWLocalized(@"%@ Nothing was written.", @"alert: reason"),
+                    GWLocalized(@"OK", @"button"), nil, nil,
+                    message
+                        ?: GWLocalized(@"A volume of the disk could not be unmounted.", @"alert"));
     return;
   }
   [[[GWImageWriteOperation alloc] initWithImage:path
@@ -479,7 +502,7 @@ static const double VerifyShare = 0.05;
       return NO;
     }
     [GWOperationsQuestion
-        tellTitle:@"Write Image to Disk"
+        tellTitle:GWLocalized(@"Write Image to Disk", @"window and alert title")
              text:[NSString stringWithFormat:@"\"%@\" cannot be written to \"%@\": the volume "
                                              @"is not on a disk that an image can be written to, "
                                              @"and it cannot take files.",
@@ -495,32 +518,38 @@ static const double VerifyShare = 0.05;
   NSString *refusal = [disk refusalForImageSize:size];
   if (refusal != nil) {
     [GWOperationsQuestion
-        tellTitle:@"Write Image to Disk"
+        tellTitle:GWLocalized(@"Write Image to Disk", @"window and alert title")
              text:[NSString stringWithFormat:@"\"%@\" cannot be written to %@: %@", name,
                                              [disk title], refusal]];
     return YES;
   }
   if (helper == nil || elevator == nil) {
     [GWOperationsQuestion
-        tellTitle:@"Write Image to Disk"
-             text:[NSString stringWithFormat:@"Writing images needs %@, which is not installed.",
-                                             helper == nil ? @"the helper gwimagewrite of Workspace"
-                                                           : @"sudo"]];
+        tellTitle:GWLocalized(@"Write Image to Disk", @"window and alert title")
+             text:[NSString
+                      stringWithFormat:GWLocalized(
+                                           @"Writing images needs %@, which is not installed.",
+                                           @"alert: program"),
+                                       helper == nil ? @"the helper gwimagewrite of Workspace"
+                                                     : @"sudo"]];
     return YES;
   }
   NSString *volumeNames = [[disk.volumes valueForKey:@"name"] componentsJoinedByString:@"\", \""];
   NSString *text = [NSString
-      stringWithFormat:@"Everything on the disk %@ will be erased, including the volumes \"%@\".  "
-                       @"This cannot be undone.",
-                       [disk title], volumeNames];
+      stringWithFormat:
+          GWLocalized(@"Everything on the disk %@ will be erased, including the volumes \"%@\".  "
+                      @"This cannot be undone.",
+                      @"question: disk, volumes"),
+          [disk title], volumeNames];
   /* S-ISO-101: Return cancels. */
   [GWOperationsQuestion
-         askTitle:[NSString stringWithFormat:@"Erase \"%@\" and write \"%@\" to it?",
+         askTitle:[NSString stringWithFormat:GWLocalized(@"Erase \"%@\" and write \"%@\" to it?",
+                                                         @"question: disk, image"),
                                              disk.model ?: disk.name, name]
              text:text
-          buttons:@[ @"Cancel", @"Erase and Write" ]
+          buttons:@[ GWLocalized(@"Cancel", @"button"), GWLocalized(@"Erase and Write", @"button") ]
       cancelIndex:0
-       checkboxes:@[ @"Verify after writing" ]
+       checkboxes:@[ GWLocalized(@"Verify after writing", @"checkbox") ]
            states:@[ @YES ]
             reply:^(NSUInteger index, NSArray *checked) {
               if (index != 1) {
@@ -529,11 +558,14 @@ static const double VerifyShare = 0.05;
               NSString *message = nil;
               if (!GWUnmountDiskForWriting([GWVolumes systemVolumes], disk, &message)) {
                 [GWOperationsQuestion
-                    tellTitle:@"Write Image to Disk"
-                         text:[NSString stringWithFormat:@"%@ Nothing was written.",
-                                                         message
-                                                             ?: @"A volume of the disk could "
-                                                                @"not be unmounted."]];
+                    tellTitle:GWLocalized(@"Write Image to Disk", @"window and alert title")
+                         text:[NSString
+                                  stringWithFormat:GWLocalized(@"%@ Nothing was written.",
+                                                               @"alert: reason"),
+                                                   message
+                                                       ?: GWLocalized(@"A volume of the disk could "
+                                                                      @"not be unmounted.",
+                                                                      @"alert")]];
                 return;
               }
               [[[GWImageWriteOperation alloc] initWithImage:path

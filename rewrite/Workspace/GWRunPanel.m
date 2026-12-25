@@ -5,6 +5,7 @@
 
 #import "GWRunPanel.h"
 #import "GWLauncher.h"
+#import "GWLocalization.h"
 #import "GWPanelMetrics.h"
 
 #import "GWCompletionEditor.h"
@@ -59,7 +60,7 @@ static const CGFloat ButtonWidth = 100;
   CGFloat y = height - GWPanelMargin - LabelHeight;
   NSTextField *label = [[NSTextField alloc]
       initWithFrame:NSMakeRect(GWPanelMargin, y, PanelWidth - 2 * GWPanelMargin, LabelHeight)];
-  [label setStringValue:@"Type the command to execute:"];
+  [label setStringValue:GWLocalized(@"Type the command to execute:", @"label")];
   [label setEditable:NO];
   [label setSelectable:NO];
   [label setBezeled:NO];
@@ -75,11 +76,11 @@ static const CGFloat ButtonWidth = 100;
   [[_field cell] setScrollable:YES];
   [[_panel contentView] addSubview:_field];
 
-  NSButton *run = [self buttonTitled:@"Run"
+  NSButton *run = [self buttonTitled:GWLocalized(@"Run", @"button")
                               action:@selector(start:)
                                    x:PanelWidth - GWPanelMargin - ButtonWidth];
   [run setKeyEquivalent:@"\r"];
-  NSButton *cancel = [self buttonTitled:@"Cancel"
+  NSButton *cancel = [self buttonTitled:GWLocalized(@"Cancel", @"button")
                                  action:@selector(cancel:)
                                       x:PanelWidth - GWPanelMargin - 2 * ButtonWidth - GWPanelGap];
   [cancel setKeyEquivalent:@"\e"];

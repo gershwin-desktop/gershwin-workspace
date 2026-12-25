@@ -4,6 +4,7 @@
  */
 
 #import "GWURLOpener.h"
+#import "GWLocalization.h"
 #import "GWShortcuts.h"
 
 #pragma mark - Folders (S-SHELL-301)
@@ -776,7 +777,9 @@ NSString *GWDesktopIconPath(NSString *icon, NSArray *directories)
 
 NSString *GWNoURLHandlerTitle(NSString *scheme)
 {
-  return [NSString stringWithFormat:@"No application opens %@ links.", scheme];
+  return [NSString
+      stringWithFormat:GWLocalized(@"No application opens %@ links.", @"alert: URL scheme"),
+                       scheme];
 }
 
 NSString *GWNoURLHandlerMessage(NSString *url)

@@ -8,6 +8,7 @@
  * eject(1), camcontrol(8), sudo(8) and poll(2) and kqueue(2) manuals. */
 
 #import "GWVolumes.h"
+#import "GWLocalization.h"
 
 #import <AppKit/NSApplication.h> /* the modal run loop modes */
 
@@ -180,7 +181,8 @@ NSString *GWEjectFailureText(GWUnmountStatus status, NSString *message)
 {
   NSString *output = [message lowercaseString] ?: @"";
   if (status == GWUnmountBusy) {
-    return @"It is in use. Close the files and programs that use it, then try again.";
+    return GWLocalized(@"It is in use. Close the files and programs that use it, then try again.",
+                       @"why a volume cannot be ejected");
   }
   if (status == GWUnmountRefused) {
     return message;
@@ -189,9 +191,10 @@ NSString *GWEjectFailureText(GWUnmountStatus status, NSString *message)
     return nil;
   }
   if ([output rangeOfString:@"password"].location != NSNotFound) {
-    return @"The administrator password was not accepted.";
+    return GWLocalized(@"The administrator password was not accepted.",
+                       @"why a volume cannot be ejected");
   }
-  return @"The system could not unmount it.";
+  return GWLocalized(@"The system could not unmount it.", @"why a volume cannot be ejected");
 }
 
 @implementation GWVolumes {
@@ -656,8 +659,9 @@ static BOOL outputSaysBusy(NSString *output)
   /* NSString lengths are UTF-16 units, as the limits are counted. */
   if ([name length] == 0 || [name length] > limit) {
     if (message != NULL) {
-      *message = [NSString
-          stringWithFormat:@"The name must have 1 to %lu characters.", (unsigned long)limit];
+      *message = [NSString stringWithFormat:GWLocalized(@"The name must have 1 to %lu characters.",
+                                                        @"disk rename refusal"),
+                                            (unsigned long)limit];
     }
     return NO;
   }
