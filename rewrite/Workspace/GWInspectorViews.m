@@ -6,6 +6,7 @@
 #import "GWInspectorViews.h"
 #import "GWCustomIcons.h"
 #import "GWLayoutHost.h"
+#import "GWLocalization.h"
 #import "GWNativeImage.h"
 #import "GWVolumePictures.h"
 
@@ -315,11 +316,29 @@ NSTextField *GWInspectorLabel(NSFont *font, NSTextAlignment alignment)
   return field;
 }
 
+/* A caption names a key of this application or of GWCore (the rows of
+ * GWItemInfo), shown in the user's language. */
+static NSString *CaptionText(NSString *key)
+{
+  NSString *text = GWLocalizedKey(key);
+  return [text isEqualToString:key] ? GWCoreLocalizedString(key) : text;
+}
+
+static NSString *FolderSizeFormat(void)
+{
+  return GWLocalized(@"%@ for %@ items", @"size of a folder in the Info window: size, count");
+}
+
+NSString *GWInspectorFolderSizeText(NSString *size, NSString *items)
+{
+  return [NSString stringWithFormat:FolderSizeFormat(), size, items];
+}
+
 static NSTextField *Caption(NSString *text, CGFloat y, CGFloat height)
 {
   NSTextField *caption = GWInspectorLabel([NSFont boldSystemFontOfSize:11], NSRightTextAlignment);
   [caption setSelectable:NO];
-  [caption setStringValue:text];
+  [caption setStringValue:CaptionText(text)];
   [caption setFrame:NSMakeRect(Margin, y, CaptionWidth, height)];
   return caption;
 }
@@ -340,8 +359,12 @@ CGFloat GWInspectorAddRows(NSView *body, NSArray *rows, CGFloat y)
      * it was shown. */
     CGFloat height = RowHeight;
     NSUInteger lines = [[text componentsSeparatedByString:@"\n"] count];
+    NSString *format = FolderSizeFormat();
+    NSRange last = [format rangeOfString:@"%@" options:NSBackwardsSearch];
+    NSString *tail = [format substringFromIndex:NSMaxRange(last)];
     BOOL roomy = [[row objectAtIndex:0] isEqualToString:@"Size:"] &&
-                 ([text hasSuffix:@" items"] || [text isEqualToString:GWInfoSizePendingText]);
+                 (([tail length] > 0 && [text hasSuffix:tail]) ||
+                  [text isEqualToString:GWCoreLocalizedString(GWInfoSizePendingText)]);
     if (roomy || (![text hasPrefix:@"/"] &&
                   [text sizeWithAttributes:@{ NSFontAttributeName : font }].width > width - 4)) {
       [[value cell] setLineBreakMode:NSLineBreakByWordWrapping];
@@ -378,7 +401,7 @@ NSButton *GWInspectorCheckbox(NSString *title, BOOL on)
   NSButton *box = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 100, 18)];
   [box setButtonType:NSSwitchButton];
   [box setFont:[NSFont systemFontOfSize:11]];
-  [box setTitle:title];
+  [box setTitle:GWLocalizedKey(title)];
   [box setState:on ? NSOnState : NSOffState];
   [box sizeToFit];
   [box setFrameSize:NSMakeSize(NSWidth([box frame]), CheckboxHeight)];
@@ -412,12 +435,16 @@ NSPopUpButton *GWInspectorLabelPopUp(NSInteger label)
 {
   NSPopUpButton *popUp = StylePopUp(NSMakeRect(0, 0, ControlWidth, ControlHeight));
   if (label < 0) {
-    [popUp addItemWithTitle:@"Mixed"];
+    [popUp addItemWithTitle:GWLocalized(@"Mixed", @"label of several items that differ")];
     [[popUp lastItem] setTag:-1];
   }
   /* The order and names of the Label menu (S-CORE-028). */
-  NSArray *names =
-      @[ @"None", @"Gray", @"Green", @"Purple", @"Blue", @"Yellow", @"Red", @"Orange" ];
+  NSArray *names = @[
+    GWLocalizedNoop(@"None", @"label color"), GWLocalizedNoop(@"Gray", @"label color"),
+    GWLocalizedNoop(@"Green", @"label color"), GWLocalizedNoop(@"Purple", @"label color"),
+    GWLocalizedNoop(@"Blue", @"label color"), GWLocalizedNoop(@"Yellow", @"label color"),
+    GWLocalizedNoop(@"Red", @"label color"), GWLocalizedNoop(@"Orange", @"label color")
+  ];
   NSArray *colors = @[
     [NSNull null], [NSColor colorWithCalibratedRed:0.66 green:0.66 blue:0.66 alpha:1],
     [NSColor colorWithCalibratedRed:0.70 green:0.86 blue:0.30 alpha:1],
@@ -428,7 +455,7 @@ NSPopUpButton *GWInspectorLabelPopUp(NSInteger label)
     [NSColor colorWithCalibratedRed:0.99 green:0.69 blue:0.27 alpha:1]
   ];
   for (NSUInteger i = 0; i < [names count]; i++) {
-    [popUp addItemWithTitle:[names objectAtIndex:i]];
+    [popUp addItemWithTitle:GWLocalizedKey([names objectAtIndex:i])];
     id color = [colors objectAtIndex:i];
     [[popUp lastItem] setTag:(NSInteger)i];
     /* None has no swatch: an image would also take the arrows off the pop-up. */

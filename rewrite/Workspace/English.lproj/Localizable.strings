@@ -1,6 +1,6 @@
 /***
 English.lproj/Localizable.strings
-updated by make_strings 2026-12-25 20:57:29 +0000
+updated by make_strings 2026-12-25 21:02:53 +0000
 add comments above this one
 ***/
 
@@ -161,6 +161,8 @@ add comments above this one
 
 /* File: GWCommandTable.m:176 */
 /* Comment: menu item */
+/* File: GWInspectorViews.m:445 */
+/* Comment: label color */
 /* File: GWListLayout.m:106 */
 /* Comment: label color */
 "Blue" = "Blue";
@@ -209,12 +211,16 @@ add comments above this one
 
 /* File: GWCommandTable.m:179 */
 /* Comment: menu item */
+/* File: GWInspectorViews.m:443 */
+/* Comment: label color */
 /* File: GWListLayout.m:105 */
 /* Comment: label color */
 "Gray" = "Gray";
 
 /* File: GWCommandTable.m:175 */
 /* Comment: menu item */
+/* File: GWInspectorViews.m:444 */
+/* Comment: label color */
 /* File: GWListLayout.m:105 */
 /* Comment: label color */
 "Green" = "Green";
@@ -275,24 +281,32 @@ add comments above this one
 /* Comment: menu item */
 /* File: GWCommandTable.m:212 */
 /* Comment: menu item */
+/* File: GWInspectorViews.m:443 */
+/* Comment: label color */
 /* File: GWViewOptionsPanel.m:49 */
 /* Comment: view options */
 "None" = "None";
 
 /* File: GWCommandTable.m:171 */
 /* Comment: menu item */
+/* File: GWInspectorViews.m:446 */
+/* Comment: label color */
 /* File: GWListLayout.m:108 */
 /* Comment: label color */
 "Orange" = "Orange";
 
 /* File: GWCommandTable.m:177 */
 /* Comment: menu item */
+/* File: GWInspectorViews.m:444 */
+/* Comment: label color */
 /* File: GWListLayout.m:106 */
 /* Comment: label color */
 "Purple" = "Purple";
 
 /* File: GWCommandTable.m:170 */
 /* Comment: menu item */
+/* File: GWInspectorViews.m:446 */
+/* Comment: label color */
 /* File: GWListLayout.m:107 */
 /* Comment: label color */
 "Red" = "Red";
@@ -321,6 +335,8 @@ add comments above this one
 
 /* File: GWCommandTable.m:173 */
 /* Comment: menu item */
+/* File: GWInspectorViews.m:445 */
+/* Comment: label color */
 /* File: GWListLayout.m:107 */
 /* Comment: label color */
 "Yellow" = "Yellow";
@@ -349,6 +365,8 @@ add comments above this one
 /* Comment: view options */
 "Version" = "Version";
 
+/* File: GWInspectorWindowController.m:60 */
+/* Comment: section of the Info window */
 /* File: GWListLayout.m:53 */
 /* Comment: list column title */
 /* File: GWViewOptionsPanel.m:41 */
@@ -374,6 +392,26 @@ add comments above this one
 /* File: GWViewerChrome.m:161 */
 /* Comment: toolbar segment */
 "Forward" = "Forward";
+
+/* File: GWInspectorSummary.m:180 */
+/* Comment: item count */
+/* File: GWInspectorSummary.m:189 */
+/* Comment: item count */
+/* File: GWViewerChrome.m:841 */
+/* Comment: preview pane */
+"%lu items" = "%lu items";
+
+/* File: GWInspectorSummary.m:166 */
+/* Comment: label of several items that differ */
+/* File: GWInspectorViews.m:438 */
+/* Comment: label of several items that differ */
+"Mixed" = "Mixed";
+
+/* File: GWInspectorSummary.m:218 */
+/* Comment: caption in Summary Info */
+/* File: GWInspectorWindowController.m:406 */
+/* Comment: caption in the Info window */
+"Label:" = "Label:";
 
 
 /*** Strings from GWColumnLayout.m ***/
@@ -664,6 +702,127 @@ add comments above this one
 /* File: GWConnectToServerPanel.m:276 */
 /* Comment: alert */
 "The address names no server." = "The address names no server.";
+
+
+/*** Strings from GWInspector.m ***/
+/* File: GWInspector.m:138 */
+/* Comment: Info window */
+"Locking this item needs administrator rights." = "Locking this item needs administrator rights.";
+
+
+/*** Strings from GWInspectorSummary.m ***/
+/* File: GWInspectorSummary.m:146 */
+/* Comment: a kind and its count */
+"%@: %lu" = "%@: %lu";
+/* File: GWInspectorSummary.m:192 */
+/* Comment: caption in Summary Info */
+"Items:" = "Items:";
+/* File: GWInspectorSummary.m:201 */
+/* Comment: caption in Summary Info */
+"Kinds:" = "Kinds:";
+/* File: GWInspectorSummary.m:224 */
+/* Comment: caption in Summary Info */
+"Locked:" = "Locked:";
+/* File: GWInspectorSummary.m:163 */
+/* Comment: locked: none of the items */
+"No" = "No";
+/* File: GWInspectorSummary.m:197 */
+/* Comment: caption in Summary Info */
+"Size:" = "Size:";
+/* File: GWInspectorSummary.m:55 */
+/* Comment: window title */
+/* File: GWInspectorSummary.m:267 */
+/* Comment: window title */
+"Summary Info" = "Summary Info";
+/* File: GWInspectorSummary.m:270 */
+/* Comment: Summary Info */
+"The label could not be set on %lu items." = "The label could not be set on %lu items.";
+/* File: GWInspectorSummary.m:165 */
+/* Comment: locked: all of the items */
+"Yes" = "Yes";
+/* File: GWInspectorSummary.m:141 */
+/* Comment: kind in Summary Info */
+"symbolic link" = "symbolic link";
+
+
+/*** Strings from GWInspectorViews.m ***/
+/* File: GWInspectorViews.m:329 */
+/* Comment: size of a folder in the Info window: size, count */
+"%@ for %@ items" = "%@ for %@ items";
+
+
+/*** Strings from GWInspectorWindowController.m ***/
+/* File: GWInspectorWindowController.m:243 */
+/* Comment: title of the Info window */
+"%@ Info" = "%@ Info";
+/* File: GWInspectorWindowController.m:499 */
+/* Comment: caption in the Info window */
+/* File: GWInspectorWindowController.m:500 */
+/* Comment: caption in the Info window */
+"Access:" = "Access:";
+/* File: GWInspectorWindowController.m:567 */
+/* Comment: caption in the Info window */
+"Execute:" = "Execute:";
+/* File: GWInspectorWindowController.m:61 */
+/* Comment: section of the Info window */
+"General" = "General";
+/* File: GWInspectorWindowController.m:563 */
+/* Comment: checkbox: execute bit */
+"Group" = "Group";
+/* File: GWInspectorWindowController.m:495 */
+/* Comment: caption in the Info window */
+"Group:" = "Group:";
+/* File: GWInspectorWindowController.m:452 */
+/* Comment: checkbox in the Info window */
+"Hide extension" = "Hide extension";
+/* File: GWInspectorWindowController.m:420 */
+/* Comment: checkbox in the Info window */
+"Locked" = "Locked";
+/* File: GWInspectorWindowController.m:558 */
+/* Comment: caption in the Info window */
+"Mode:" = "Mode:";
+/* File: GWInspectorWindowController.m:258 */
+/* Comment: header of the Info window */
+"Modified: %@" = "Modified: %@";
+/* File: GWInspectorWindowController.m:62 */
+/* Comment: section of the Info window */
+"Name & Extension" = "Name & Extension";
+/* File: GWInspectorWindowController.m:564 */
+/* Comment: checkbox: execute bit */
+"Others" = "Others";
+/* File: GWInspectorWindowController.m:501 */
+/* Comment: caption in the Info window */
+"Others:" = "Others:";
+/* File: GWInspectorWindowController.m:562 */
+/* Comment: checkbox: execute bit */
+"Owner" = "Owner";
+/* File: GWInspectorWindowController.m:494 */
+/* Comment: caption in the Info window */
+"Owner:" = "Owner:";
+/* File: GWInspectorWindowController.m:64 */
+/* Comment: section of the Info window */
+"Ownership & Permissions" = "Ownership & Permissions";
+/* File: GWInspectorWindowController.m:63 */
+/* Comment: section of the Info window */
+"Preview" = "Preview";
+/* File: GWInspectorWindowController.m:573 */
+/* Comment: caption in the Info window */
+"Special:" = "Special:";
+/* File: GWInspectorWindowController.m:411 */
+/* Comment: checkbox in the Info window */
+"Stationery Pad" = "Stationery Pad";
+/* File: GWInspectorWindowController.m:586 */
+/* Comment: Info window */
+"The change could not be made." = "The change could not be made.";
+/* File: GWInspectorWindowController.m:733 */
+/* Comment: Info window */
+"The mode must be three or four octal digits, such as 755 or 4755." = "The mode must be three or four octal digits, such as 755 or 4755.";
+/* File: GWInspectorWindowController.m:65 */
+/* Comment: section of the Info window */
+"Unix" = "Unix";
+/* File: GWInspectorWindowController.m:488 */
+/* Comment: caption in the Info window */
+"You can:" = "You can:";
 
 
 /*** Strings from GWItemCollectionController.m ***/
@@ -1245,9 +1404,6 @@ add comments above this one
 
 
 /*** Strings from GWViewerChrome.m ***/
-/* File: GWViewerChrome.m:841 */
-/* Comment: preview pane */
-"%lu items" = "%lu items";
 /* File: GWViewerChrome.m:566 */
 /* Comment: status bar */
 /* File: GWViewerChrome.m:588 */

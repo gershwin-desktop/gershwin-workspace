@@ -149,6 +149,37 @@ int main(void)
                    "a new folder is named Neuer Ordner (%s)",
                    WTPStr([fm contentsOfDirectoryAtPath: root error: NULL]));
 
+    [C.app selectItems: [NSArray arrayWithObject: @"a.txt"] inWindow: win];
+    [C waitUntilIdle: 20.0];
+    Menu(@"File > Get Info");
+    [C waitUntilIdle: 20.0];
+    [NSThread sleepForTimeInterval: 1.0];
+    {
+      NSArray *all = WTPPlain([C.app windows]);
+      NSNumber *info = nil;
+      NSUInteger i;
+
+      for (i = 0; i < [all count]; i++)
+        {
+          NSString *title = [[all objectAtIndex: i] objectForKey: WTPWindowTitle];
+
+          if ([title rangeOfString: @"a.txt"].location != NSNotFound)
+            {
+              info = [[all objectAtIndex: i] objectForKey: WTPWindowNumber];
+              WTP_PASS_FIXED([title isEqualToString: @"Informationen zu a.txt"], "S-SHELL-406",
+                             "the Info window is titled Informationen zu a.txt (%s)",
+                             [title UTF8String]);
+            }
+        }
+      PASS(info != nil, "S-SHELL-406 Get Info opens a window about a.txt (%s)",
+           WTPStr([all valueForKey: WTPWindowTitle]))
+      if (info != nil)
+        {
+          [C.app closeWindow: info];
+          [C waitUntilIdle: 20.0];
+        }
+    }
+
     [C.app closeWindow: win];
     [C waitUntilIdle: 20.0];
     [fm removeItemAtPath: root error: NULL];

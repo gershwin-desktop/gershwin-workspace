@@ -1,6 +1,6 @@
 ﻿/***
 German.lproj/Localizable.strings
-updated by make_strings 2026-12-25 20:57:29 +0000
+updated by make_strings 2026-12-25 21:02:53 +0000
 add comments above this one
 ***/
 
@@ -12,6 +12,24 @@ add comments above this one
 /* File: GWItem.m:299 */
 /* Comment: kind of a file */
 "Executable" = "Ausführbare Datei";
+
+/* File: GWCollectionRules.m:248 */
+/* Comment: size */
+/* File: GWItemInfo.m:322 */
+/* Comment: size */
+"%llu bytes" = "%llu Byte";
+
+/* File: GWCollectionRules.m:247 */
+/* Comment: size */
+/* File: GWItemInfo.m:321 */
+/* Comment: size */
+"1 byte" = "1 Byte";
+
+/* File: GWCollectionRules.m:245 */
+/* Comment: size of an empty file */
+/* File: GWItemInfo.m:292 */
+/* Comment: size of an empty file */
+"Zero bytes" = "Null Byte";
 
 
 /*** Strings from GWAdministrator.m ***/
@@ -36,32 +54,23 @@ add comments above this one
 
 
 /*** Strings from GWCollectionRules.m ***/
-/* File: GWCollectionRules.m:243 */
-/* Comment: size */
-"%llu bytes" = "%llu Byte";
-/* File: GWCollectionRules.m:283 */
+/* File: GWCollectionRules.m:288 */
 /* Comment: item count */
-/* File: GWCollectionRules.m:290 */
+/* File: GWCollectionRules.m:295 */
 /* Comment: item count */
 "%lu items" = "%lu Objekte";
-/* File: GWCollectionRules.m:242 */
-/* Comment: size */
-"1 byte" = "1 Byte";
-/* File: GWCollectionRules.m:282 */
+/* File: GWCollectionRules.m:287 */
 /* Comment: item count */
-/* File: GWCollectionRules.m:289 */
+/* File: GWCollectionRules.m:294 */
 /* Comment: item count */
 "1 item" = "1 Objekt";
-/* File: GWCollectionRules.m:336 */
+/* File: GWCollectionRules.m:341 */
 /* Comment: relative date */
 "Today" = "Heute";
-/* File: GWCollectionRules.m:339 */
+/* File: GWCollectionRules.m:344 */
 /* Comment: relative date */
 "Yesterday" = "Gestern";
-/* File: GWCollectionRules.m:240 */
-/* Comment: size of an empty file */
-"Zero bytes" = "Null Byte";
-/* File: GWCollectionRules.m:280 */
+/* File: GWCollectionRules.m:285 */
 /* Comment: item count */
 "Zero items" = "Keine Objekte";
 
@@ -172,6 +181,105 @@ add comments above this one
 /* File: GWItem.m:283 */
 /* Comment: kind of a file */
 "symbolic link" = "symbolischer Link";
+
+
+/*** Strings from GWItemInfo.m ***/
+/* File: GWItemInfo.m:758 */
+/* Comment: Unix section of the Info window */
+"%@ in %llu blocks" = "%@ in %llu Blöcken";
+/* File: GWItemInfo.m:334 */
+/* Comment: size of a file in the Info window */
+"%@ on disk (%@)" = "%@ auf dem Volume (%@)";
+/* File: GWItemInfo.m:767 */
+/* Comment: caption in the Info window */
+"Accessed:" = "Zugriff:";
+/* File: GWItemInfo.m:678 */
+/* Comment: kind of a file */
+"Alias" = "Alias";
+/* File: GWItemInfo.m:713 */
+/* Comment: caption in the Info window */
+"Available:" = "Verfügbar:";
+/* File: GWItemInfo.m:760 */
+/* Comment: caption in the Info window */
+"Block size:" = "Blockgröße:";
+/* File: GWItemInfo.m:774 */
+/* Comment: caption in the Info window */
+"Born:" = "Entstanden:";
+/* File: GWItemInfo.m:285 */
+/* Comment: size of a folder being counted */
+"Calculating..." = "Berechnen ...";
+/* File: GWItemInfo.m:711 */
+/* Comment: caption in the Info window */
+"Capacity:" = "Kapazität:";
+/* File: GWItemInfo.m:771 */
+/* Comment: caption in the Info window */
+"Changed:" = "Status geändert:";
+/* File: GWItemInfo.m:728 */
+/* Comment: caption in the Info window */
+"Created:" = "Erstellt:";
+/* File: GWItemInfo.m:763 */
+/* Comment: caption in the Info window */
+"Device numbers:" = "Gerätenummern:";
+/* File: GWItemInfo.m:750 */
+/* Comment: caption in the Info window */
+"Device:" = "Gerät:";
+/* File: GWItemInfo.m:709 */
+/* Comment: caption in the Info window */
+"Format:" = "Format:";
+/* File: GWItemInfo.m:748 */
+/* Comment: caption in the Info window */
+"Inode:" = "Inode:";
+/* File: GWItemInfo.m:706 */
+/* Comment: caption in the Info window */
+"Kind:" = "Art:";
+/* File: GWItemInfo.m:778 */
+/* Comment: caption in the Info window */
+"Link target:" = "Verweisziel:";
+/* File: GWItemInfo.m:753 */
+/* Comment: caption in the Info window */
+"Links:" = "Verweise:";
+/* File: GWItemInfo.m:731 */
+/* Comment: caption in the Info window */
+/* File: GWItemInfo.m:769 */
+/* Comment: caption in the Info window */
+"Modified:" = "Geändert:";
+/* File: GWItemInfo.m:135 */
+/* Comment: access */
+"No Access" = "Keine Rechte";
+/* File: GWItemInfo.m:756 */
+/* Comment: caption in the Info window */
+"On disk:" = "Auf dem Volume:";
+/* File: GWItemInfo.m:737 */
+/* Comment: caption in the Info window */
+"Original:" = "Original:";
+/* File: GWItemInfo.m:127 */
+/* Comment: access */
+"Read & Write" = "Lesen & Schreiben";
+/* File: GWItemInfo.m:129 */
+/* Comment: access */
+"Read only" = "Nur Lesen";
+/* File: GWItemInfo.m:718 */
+/* Comment: caption in the Info window */
+/* File: GWItemInfo.m:722 */
+/* Comment: caption in the Info window */
+/* File: GWItemInfo.m:755 */
+/* Comment: caption in the Info window */
+"Size:" = "Größe:";
+/* File: GWItemInfo.m:715 */
+/* Comment: caption in the Info window */
+"Used:" = "Belegt:";
+/* File: GWItemInfo.m:734 */
+/* Comment: caption in the Info window */
+"Version:" = "Version:";
+/* File: GWItemInfo.m:675 */
+/* Comment: kind of a disk */
+"Volume" = "Volume";
+/* File: GWItemInfo.m:725 */
+/* Comment: caption in the Info window */
+"Where:" = "Ort:";
+/* File: GWItemInfo.m:131 */
+/* Comment: access */
+"Write only (Drop Box)" = "Nur Schreiben (Briefkasten)";
 
 
 /*** Strings from GWOperation.m ***/

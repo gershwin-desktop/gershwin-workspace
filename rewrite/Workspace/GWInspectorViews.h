@@ -50,6 +50,10 @@
 
 NSTextField *GWInspectorLabel(NSFont *font, NSTextAlignment alignment);
 /* Rows of @[caption, value] from y down; answers the y below them. */
+/* The size of a counted folder, "12 KB on disk (12,034 bytes) for 3
+ * items", in the user's language. */
+NSString *GWInspectorFolderSizeText(NSString *size, NSString *items);
+
 CGFloat GWInspectorAddRows(NSView *body, NSArray *rows, CGFloat y);
 /* A caption and a control on one row; answers the y of its bottom edge. */
 CGFloat GWInspectorAddControlRow(NSView *body, NSString *caption, NSView *control, CGFloat y);

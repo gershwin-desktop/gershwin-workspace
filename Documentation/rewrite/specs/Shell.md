@@ -968,3 +968,12 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   locale, as the dates use its formats.  Test: unit
   `rewrite/Tests/Workspace/t_GermanStrings.m`; contract
   `Tests/Contract/German/t_GermanMenus.m` (toolbar labels).
+- **S-SHELL-406** The Info window and Summary Info are localized: the
+  window title ("Informationen zu %@"), the section titles (stored in
+  English in InfoWindowOpenSections), captions, checkboxes, access
+  names, label names and messages.  GWItemInfo keeps its row captions as
+  English keys, so rules that compare them hold in every language;
+  GWCoreLocalizedString shows them from GWCore's table.  Byte counts
+  group digits with the separator of the current locale.  Test: unit
+  `rewrite/Tests/Workspace/t_GermanStrings.m`; contract
+  `Tests/Contract/German/t_GermanAlerts.m`.

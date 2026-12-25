@@ -5,6 +5,7 @@
 
 #import "GWInspectorSummary.h"
 #import "GWInspectorViews.h"
+#import "GWLocalization.h"
 #import "GWOperations.h"
 #import "GWOperationsQuestion.h"
 #import <GWCore/GWCore.h>
@@ -51,7 +52,7 @@ NSImage *GWSummaryPicture(NSArray *paths)
     [panel setHidesOnDeactivate:NO];
     [panel setFloatingPanel:NO];
     [panel setReleasedWhenClosed:NO];
-    [panel setTitle:@"Summary Info"];
+    [panel setTitle:GWLocalized(@"Summary Info", @"window title")];
     [panel setDelegate:self];
     [panel
         setContentView:[[GWInspectorFlippedView alloc] initWithFrame:[[panel contentView] frame]]];
@@ -137,12 +138,13 @@ NSImage *GWSummaryPicture(NSArray *paths)
   NSCountedSet *kinds = [[NSCountedSet alloc] init];
   for (GWItemInfo *info in _infos) {
     /* A link is counted as what it is, not as what it leads to. */
-    [kinds addObject:info.isSymbolicLink ? @"symbolic link" : (info.kindDescription ?: @"")];
+    [kinds addObject:info.isSymbolicLink ? GWLocalized(@"symbolic link", @"kind in Summary Info")
+                                         : (info.kindDescription ?: @"")];
   }
   NSMutableArray *lines = [NSMutableArray array];
   for (NSString *kind in [[kinds allObjects] sortedArrayUsingSelector:@selector(compare:)]) {
-    [lines addObject:[NSString stringWithFormat:@"%@: %lu", kind,
-                                                (unsigned long)[kinds countForObject:kind]]];
+    [lines addObject:[NSString stringWithFormat:GWLocalized(@"%@: %lu", @"a kind and its count"),
+                                                kind, (unsigned long)[kinds countForObject:kind]]];
   }
   return lines;
 }
@@ -158,7 +160,10 @@ NSImage *GWSummaryPicture(NSArray *paths)
   if (supported == 0) {
     return nil;
   }
-  return locked == 0 ? @"No" : (locked == [_infos count] ? @"Yes" : @"Mixed");
+  return locked == 0 ? GWLocalized(@"No", @"locked: none of the items")
+                     : (locked == [_infos count]
+                            ? GWLocalized(@"Yes", @"locked: all of the items")
+                            : GWLocalized(@"Mixed", @"label of several items that differ"));
 }
 
 - (void)render
@@ -172,20 +177,31 @@ NSImage *GWSummaryPicture(NSArray *paths)
   [icon setImage:GWSummaryPicture(_paths)];
   [content addSubview:icon];
   NSTextField *count = GWInspectorLabel([NSFont boldSystemFontOfSize:13], NSLeftTextAlignment);
-  [count setStringValue:[NSString stringWithFormat:@"%lu items", (unsigned long)[_paths count]]];
+  [count setStringValue:[NSString stringWithFormat:GWLocalized(@"%lu items", @"item count"),
+                                                   (unsigned long)[_paths count]]];
   [count setFrame:NSMakeRect(84, 28, WindowWidth - 84 - Margin, 17)];
   [content addSubview:count];
 
   /* One row to a line of the window, a little apart (the items counted are
    * the ones selected, not what a folder holds). */
-  NSString *calculating = @"Calculating...";
-  NSString *itemsText = [NSString stringWithFormat:@"%lu items", (unsigned long)[_paths count]];
-  CGFloat y = GWInspectorAddRows(content, @[ @[ @"Items:", itemsText ] ], 79) + RowGap;
+  NSString *calculating = GWCoreLocalizedString(GWInfoSizePendingText);
+  NSString *itemsText = [NSString
+      stringWithFormat:GWLocalized(@"%lu items", @"item count"), (unsigned long)[_paths count]];
+  CGFloat y = GWInspectorAddRows(
+                  content,
+                  @[ @[ GWLocalizedNoop(@"Items:", @"caption in Summary Info"), itemsText ] ], 79) +
+              RowGap;
   NSString *sizeText =
       totals ? GWSizeOnDiskText(_counter.bytesOnDisk, _counter.bytes) : calculating;
-  y = GWInspectorAddRows(content, @[ @[ @"Size:", sizeText ] ], y) + RowGap;
+  y = GWInspectorAddRows(
+          content, @[ @[ GWLocalizedNoop(@"Size:", @"caption in Summary Info"), sizeText ] ], y) +
+      RowGap;
   NSArray *kinds = read ? [self kindLines] : @[ calculating ];
-  y = GWInspectorAddRows(content, @[ @[ @"Kinds:", [kinds componentsJoinedByString:@"\n"] ] ], y) +
+  y = GWInspectorAddRows(content, @[ @[
+                           GWLocalizedNoop(@"Kinds:", @"caption in Summary Info"),
+                           [kinds componentsJoinedByString:@"\n"]
+                         ] ],
+                         y) +
       RowGap;
   NSPopUpButton *label;
   if (counted) {
@@ -199,10 +215,13 @@ NSImage *GWSummaryPicture(NSArray *paths)
   [label setEnabled:counted];
   [label setTarget:self];
   [label setAction:@selector(chooseLabel:)];
-  y = GWInspectorAddControlRow(content, @"Label:", label, y) + 8;
+  y = GWInspectorAddControlRow(content, GWLocalizedNoop(@"Label:", @"caption in Summary Info"),
+                               label, y) +
+      8;
   NSString *locked = read ? [self lockText] : nil;
   if (locked != nil) {
-    y = GWInspectorAddRows(content, @[ @[ @"Locked:", locked ] ], y);
+    y = GWInspectorAddRows(
+        content, @[ @[ GWLocalizedNoop(@"Locked:", @"caption in Summary Info"), locked ] ], y);
   }
   y += 19;
   NSWindow *window = [self window];
@@ -245,9 +264,11 @@ NSImage *GWSummaryPicture(NSArray *paths)
   }
   if (failed > 0) {
     [GWOperationsQuestion
-        tellTitle:@"Summary Info"
-             text:[NSString stringWithFormat:@"The label could not be set on %lu items.",
-                                             (unsigned long)failed]];
+        tellTitle:GWLocalized(@"Summary Info", @"window title")
+             text:[NSString
+                      stringWithFormat:GWLocalized(@"The label could not be set on %lu items.",
+                                                   @"Summary Info"),
+                                       (unsigned long)failed]];
   }
 }
 

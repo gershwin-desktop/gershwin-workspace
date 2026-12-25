@@ -10,6 +10,7 @@
 #import "GWDesktopWindowController.h"
 #import "GWInspectorSummary.h"
 #import "GWInteractionRules.h"
+#import "GWLocalization.h"
 #import "GWViewerWindowController.h"
 #import "GWWindowPlace.h"
 #import <GWCore/GWCore.h>
@@ -133,7 +134,8 @@ static const CGFloat CascadeStep = 22;
 {
   NSArray *command = [self lockCommandForLocked:locked path:path];
   if (command == nil) {
-    [controller reportFailure:@"Locking this item needs administrator rights."];
+    [controller reportFailure:GWLocalized(@"Locking this item needs administrator rights.",
+                                          @"Info window")];
     [controller refresh];
     return;
   }

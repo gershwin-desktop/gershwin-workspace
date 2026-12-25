@@ -8,6 +8,7 @@
 #import "GWDiskRename.h"
 #import "GWInspectorViews.h"
 #import "GWLayoutHost.h"
+#import "GWLocalization.h"
 #import "GWNativeImage.h"
 #import "GWOperations.h"
 #import "GWOperationsQuestion.h"
@@ -52,6 +53,16 @@ static const GWInspectorSection Sections[] = {
 #endif
 };
 static const NSUInteger SectionCount = sizeof(Sections) / sizeof(Sections[0]);
+
+/* The titles of the sections for the strings table; the window shows
+ * them translated and stores them in English. */
+static NSString *const SectionNames[] __attribute__((
+    unused)) = { GWLocalizedNoop(@"Comments", @"section of the Info window"),
+                 GWLocalizedNoop(@"General", @"section of the Info window"),
+                 GWLocalizedNoop(@"Name & Extension", @"section of the Info window"),
+                 GWLocalizedNoop(@"Preview", @"section of the Info window"),
+                 GWLocalizedNoop(@"Ownership & Permissions", @"section of the Info window"),
+                 GWLocalizedNoop(@"Unix", @"section of the Info window") };
 
 static NSString *SectionTitle(NSUInteger index)
 {
@@ -172,7 +183,7 @@ static NSString *SectionTitle(NSUInteger index)
   for (NSUInteger i = 0; i < SectionCount; i++) {
     GWInspectorDisclosure *disclosure = [[GWInspectorDisclosure alloc]
         initWithFrame:NSMakeRect(Margin, 0, WindowWidth - 2 * Margin, DisclosureHeight)];
-    [disclosure setTitle:SectionTitle(i)];
+    [disclosure setTitle:GWLocalizedKey(SectionTitle(i))];
     [disclosure setTag:(NSInteger)i];
     [disclosure setOpen:[self isOpen:i]];
     [disclosure setTarget:self];
@@ -228,7 +239,9 @@ static NSString *SectionTitle(NSUInteger index)
 
 - (void)render
 {
-  [[self window] setTitle:[NSString stringWithFormat:@"%@ Info", [self shownName]]];
+  [[self window]
+      setTitle:[NSString stringWithFormat:GWLocalized(@"%@ Info", @"title of the Info window"),
+                                          [self shownName]]];
   GWItem *item = [GWItem itemAtPath:_path];
   [_well setImage:GWCustomIconForItem(item, 32)
                       ?: (_info.isVolumeRoot ? GWVolumePictureForPath(_path) ?: GWThemeHardDiskPicture()
@@ -241,7 +254,8 @@ static NSString *SectionTitle(NSUInteger index)
   [_sizeLabel setStringValue:(_info.isFolder && !_info.isVolumeRoot && _counted != nil)
                                  ? GWInfoSizeText(_counted.bytesOnDisk, YES)
                                  : [_info headerSizeText]];
-  [_dateLabel setStringValue:[NSString stringWithFormat:@"Modified: %@",
+  [_dateLabel setStringValue:[NSString stringWithFormat:GWLocalized(@"Modified: %@",
+                                                                    @"header of the Info window"),
                                                         GWInspectorDate(_info.modificationDate)]];
   for (NSUInteger i = 0; i < SectionCount; i++) {
     GWInspectorDisclosure *disclosure = [_disclosures objectAtIndex:i];
@@ -389,9 +403,12 @@ static NSString *SectionTitle(NSUInteger index)
   [label setEnabled:_info.canWriteFinderInfo];
   [label setTarget:self];
   [label setAction:@selector(chooseLabel:)];
-  y = GWInspectorAddControlRow(body, @"Label:", label, y) + BelowControl;
+  y = GWInspectorAddControlRow(body, GWLocalizedNoop(@"Label:", @"caption in the Info window"),
+                               label, y) +
+      BelowControl;
   if (!_info.isFolder) {
-    NSButton *stationery = GWInspectorCheckbox(@"Stationery Pad", _info.stationery);
+    NSButton *stationery = GWInspectorCheckbox(
+        GWLocalizedNoop(@"Stationery Pad", @"checkbox in the Info window"), _info.stationery);
     [stationery setEnabled:_info.canWriteFinderInfo];
     [stationery setTarget:self];
     [stationery setAction:@selector(toggleStationery:)];
@@ -399,7 +416,8 @@ static NSString *SectionTitle(NSUInteger index)
   }
   /* The row stays for a link, dimmed, so the section keeps its shape. */
   if (_info.lockingSupported || _info.isSymbolicLink) {
-    NSButton *locked = GWInspectorCheckbox(@"Locked", _info.locked);
+    NSButton *locked = GWInspectorCheckbox(
+        GWLocalizedNoop(@"Locked", @"checkbox in the Info window"), _info.locked);
     [locked setEnabled:_info.lockingSupported];
     [locked setTarget:self];
     [locked setAction:@selector(toggleLocked:)];
@@ -430,7 +448,8 @@ static NSString *SectionTitle(NSUInteger index)
   CGFloat y = NSMaxY([_nameField frame]);
   if (!_info.isFolder) {
     y += 4;
-    NSButton *hide = GWInspectorCheckbox(@"Hide extension", _info.extensionHidden);
+    NSButton *hide = GWInspectorCheckbox(
+        GWLocalizedNoop(@"Hide extension", @"checkbox in the Info window"), _info.extensionHidden);
     [hide setEnabled:_info.hasHideableExtension && _info.canWriteFinderInfo];
     [hide setTarget:self];
     [hide setAction:@selector(toggleHideExtension:)];
@@ -465,13 +484,22 @@ static NSString *SectionTitle(NSUInteger index)
 {
   [body setSubviews:@[]];
   BOOL editable = _info.canChangePermissions;
-  CGFloat y =
-      GWInspectorAddRows(body, @[ @[ @"You can:", GWAccessTitle(_info.currentUserAccess) ] ],
-                         BodyTop - 1) +
-      BelowRows;
-  NSArray *captions = @[ @"Owner:", @"Group:", @"" ];
+  CGFloat y = GWInspectorAddRows(body, @[ @[
+                                   GWLocalizedNoop(@"You can:", @"caption in the Info window"),
+                                   GWAccessTitle(_info.currentUserAccess)
+                                 ] ],
+                                 BodyTop - 1) +
+              BelowRows;
+  NSArray *captions = @[
+    GWLocalizedNoop(@"Owner:", @"caption in the Info window"),
+    GWLocalizedNoop(@"Group:", @"caption in the Info window"), @""
+  ];
   NSArray *names = @[ _info.ownerName, _info.groupName, @"" ];
-  NSArray *access = @[ @"Access:", @"Access:", @"Others:" ];
+  NSArray *access = @[
+    GWLocalizedNoop(@"Access:", @"caption in the Info window"),
+    GWLocalizedNoop(@"Access:", @"caption in the Info window"),
+    GWLocalizedNoop(@"Others:", @"caption in the Info window")
+  ];
   for (NSUInteger c = 0; c < 3; c++) {
     if ([[captions objectAtIndex:c] length] > 0) {
       y = GWInspectorAddRows(body, @[ @[ [captions objectAtIndex:c], [names objectAtIndex:c] ] ],
@@ -526,16 +554,23 @@ static NSString *SectionTitle(NSUInteger index)
   /* Not disabled outright: a disabled field loses its box, and a mode that
    * may not be changed is still shown in one, only dimmed. */
   [_modeField setReadOnly:!editable];
-  CGFloat y = GWInspectorAddControlRow(body, @"Mode:", _modeField, BodyTop - 1) + 2;
-  y = [self addBitBoxes:@[ @"Owner", @"Group", @"Others" ]
+  CGFloat y =
+      GWInspectorAddControlRow(body, GWLocalizedNoop(@"Mode:", @"caption in the Info window"),
+                               _modeField, BodyTop - 1) +
+      2;
+  y = [self addBitBoxes:@[
+    GWLocalizedNoop(@"Owner", @"checkbox: execute bit"),
+    GWLocalizedNoop(@"Group", @"checkbox: execute bit"),
+    GWLocalizedNoop(@"Others", @"checkbox: execute bit")
+  ]
                    bits:@[ @0100, @010, @01 ]
-                caption:@"Execute:"
+                caption:GWLocalizedNoop(@"Execute:", @"caption in the Info window")
                      to:body
                       y:y
                 enabled:editable];
   y = [self addBitBoxes:@[ @"setuid", @"setgid", @"sticky" ]
                    bits:@[ @04000, @02000, @01000 ]
-                caption:@"Special:"
+                caption:GWLocalizedNoop(@"Special:", @"caption in the Info window")
                      to:body
                       y:y
                 enabled:editable];
@@ -546,8 +581,9 @@ static NSString *SectionTitle(NSUInteger index)
 
 - (void)reportFailure:(NSString *)reason
 {
-  [GWOperationsQuestion tellTitle:[[self window] title]
-                             text:reason ?: @"The change could not be made."];
+  [GWOperationsQuestion
+      tellTitle:[[self window] title]
+           text:reason ?: GWLocalized(@"The change could not be made.", @"Info window")];
 }
 
 /* After every write the window shows what is really on disk. */
@@ -692,7 +728,9 @@ static NSString *SectionTitle(NSUInteger index)
   unsigned mode = 0;
   [[self window] makeFirstResponder:[[self window] contentView]];
   if (!GWParseOctalMode([_modeField stringValue], &mode)) {
-    [self reportFailure:@"The mode must be three or four octal digits, such as 755 or 4755."];
+    [self reportFailure:GWLocalized(
+                            @"The mode must be three or four octal digits, such as 755 or 4755.",
+                            @"Info window")];
     [self reread];
     return;
   }
@@ -724,9 +762,8 @@ static NSString *SectionTitle(NSUInteger index)
   }
   _counter = nil;
   _counted = counter;
-  _folderSize = [NSString stringWithFormat:@"%@ for %@ items",
-                                           GWSizeOnDiskText(counter.bytesOnDisk, counter.bytes),
-                                           GWGroupedNumber(counter.items)];
+  _folderSize = GWInspectorFolderSizeText(GWSizeOnDiskText(counter.bytesOnDisk, counter.bytes),
+                                          GWGroupedNumber(counter.items));
   [self render];
 }
 

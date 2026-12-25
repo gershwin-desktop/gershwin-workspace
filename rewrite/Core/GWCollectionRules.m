@@ -220,6 +220,11 @@ NSUInteger GWNearestRectInDirection(NSArray *rects, NSUInteger from, NSInteger d
 
 @end
 
+NSString *GWCoreLocalizedString(NSString *key)
+{
+  return GWLocalizedKey(key);
+}
+
 /* A number with one decimal or none, with the decimal separator of the
  * user's locale, as the dates use its formats. */
 static NSString *DecimalText(NSString *format, double value)

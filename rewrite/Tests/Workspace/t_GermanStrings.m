@@ -58,6 +58,8 @@ int main(void)
              @"a Kopie.txt", "GWCore: the copy of a.txt is a Kopie.txt");
   PASS_EQUAL(GWSizeText(0), @"Null Byte", "GWCore: an empty file has Null Byte");
   PASS_EQUAL(GWItemCountText(3), @"3 Objekte", "GWCore: three items are 3 Objekte");
+  PASS_EQUAL(GWAccessTitle(GWAccessReadOnly), @"Nur Lesen", "GWCore: read only access");
+  PASS_EQUAL(GWCoreLocalizedString(@"Kind:"), @"Art:", "GWCore: a caption of the Info window");
 
   PASS_EQUAL([GWNetworkMounter questionForServer:@"box"
                                       algorithms:@{
@@ -83,6 +85,8 @@ int main(void)
              @"Mit Server verbinden", "the application: the Connect to Server window");
   PASS_EQUAL([app localizedStringForKey:@"%lu of %lu selected" value:@"" table:nil],
              @"%lu von %lu ausgew\u00e4hlt", "the application: the status bar");
+  PASS_EQUAL([app localizedStringForKey:@"%@ Info" value:@"" table:nil], @"Informationen zu %@",
+             "the application: the title of the Info window");
   END_SET("the strings resolve to German")
 
   [pool release];

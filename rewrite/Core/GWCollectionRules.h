@@ -67,6 +67,11 @@ NSUInteger GWNearestRectInDirection(NSArray *rects, NSUInteger from, NSInteger d
 
 /* Text for decoration (S-VIEW-121, S-VIEW-118, S-VIEW-008). */
 NSString *GWSizeText(unsigned long long bytes);
+
+/* A string GWCore names but leaves for its caller to show, such as the
+ * captions of GWItemInfo's rows, in the user's language from GWCore's own
+ * table; the key itself when the table has none (S-SHELL-400). */
+NSString *GWCoreLocalizedString(NSString *key);
 NSString *GWItemCountText(NSUInteger count);
 
 /* The count of search results: digits also for none ("0 items"), as the

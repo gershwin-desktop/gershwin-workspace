@@ -18,6 +18,7 @@
 #import "GWDSStore.h"
 #import "GWExtendedAttributes.h"
 #import "GWFileCopier.h"
+#import "GWLocalization.h"
 #import "GWStallGuard.h"
 
 #include <errno.h>
@@ -123,15 +124,15 @@ NSString *GWAccessTitle(GWAccess access)
 {
   switch (access) {
     case GWAccessReadWrite:
-      return @"Read & Write";
+      return GWLocalized(@"Read & Write", @"access");
     case GWAccessReadOnly:
-      return @"Read only";
+      return GWLocalized(@"Read only", @"access");
     case GWAccessWriteOnly:
-      return @"Write only (Drop Box)";
+      return GWLocalized(@"Write only (Drop Box)", @"access");
     case GWAccessNone:
       break;
   }
-  return @"No Access";
+  return GWLocalized(@"No Access", @"access");
 }
 
 static unsigned ClassShift(GWAccessClass accessClass)
@@ -239,11 +240,12 @@ NSString *GWVolumeFormatName(NSString *fileSystemType)
 NSString *GWGroupedNumber(unsigned long long value)
 {
   NSString *digits = [NSString stringWithFormat:@"%llu", value];
+  NSString *separator = [[NSLocale currentLocale] objectForKey:NSLocaleGroupingSeparator];
   NSMutableString *grouped = [NSMutableString string];
   NSUInteger length = [digits length];
   for (NSUInteger i = 0; i < length; i++) {
     if (i > 0 && (length - i) % 3 == 0) {
-      [grouped appendString:@","];
+      [grouped appendString:[separator length] > 0 ? separator : @","];
     }
     [grouped appendFormat:@"%C", [digits characterAtIndex:i]];
   }
@@ -279,17 +281,18 @@ NSString *GWBundleVersionAtPath(NSString *path)
   return nil;
 }
 
-NSString *const GWInfoSizePendingText = @"Calculating...";
+NSString *const GWInfoSizePendingText =
+    GWLocalizedNoop(@"Calculating...", @"size of a folder being counted");
 
 /* Kilobytes and up count in thousands and are rounded, not rounded up: a 12
  * byte file that takes one 4096 byte block is "4 KB". */
 NSString *GWInfoSizeText(unsigned long long bytes, BOOL brief)
 {
   if (bytes == 0) {
-    return @"Zero bytes";
+    return GWLocalized(@"Zero bytes", @"size of an empty file");
   }
   if (bytes < 1000) {
-    return [NSString stringWithFormat:@"%llu %@", bytes, bytes == 1 ? @"byte" : @"bytes"];
+    return GWInfoBytesText(bytes);
   }
   NSArray *units = @[ @"KB", @"MB", @"GB", @"TB", @"PB" ];
   double value = bytes / 1e3;
@@ -306,12 +309,17 @@ NSString *GWInfoSizeText(unsigned long long bytes, BOOL brief)
   if ([text hasSuffix:@".0"]) {
     text = [text substringToIndex:[text length] - 2];
   }
+  NSString *separator = [[NSLocale currentLocale] objectForKey:NSLocaleDecimalSeparator];
+  if ([separator length] > 0) {
+    text = [text stringByReplacingOccurrencesOfString:@"." withString:separator];
+  }
   return [NSString stringWithFormat:@"%@ %@", text, [units objectAtIndex:unit]];
 }
 
 NSString *GWInfoBytesText(unsigned long long bytes)
 {
-  return [NSString stringWithFormat:@"%llu %@", bytes, bytes == 1 ? @"byte" : @"bytes"];
+  return bytes == 1 ? GWLocalized(@"1 byte", @"size")
+                    : [NSString stringWithFormat:GWLocalized(@"%llu bytes", @"size"), bytes];
 }
 
 /* A disk's figure with its exact byte count, "1.1 GB (1061441536 bytes)". */
@@ -323,7 +331,8 @@ static NSString *GWVolumeSizeText(unsigned long long bytes)
 NSString *GWSizeOnDiskText(unsigned long long onDisk, unsigned long long bytes)
 {
   return [NSString
-      stringWithFormat:@"%@ on disk (%@)", GWInfoSizeText(onDisk, NO), GWInfoBytesText(bytes)];
+      stringWithFormat:GWLocalized(@"%@ on disk (%@)", @"size of a file in the Info window"),
+                       GWInfoSizeText(onDisk, NO), GWInfoBytesText(bytes)];
 }
 
 static NSString *DateText(NSDate *date, NSDateFormatterStyle style)
@@ -663,10 +672,10 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
   NSString *extension = [[_name pathExtension] lowercaseString];
   _isApplication = _isFolder && [extension isEqualToString:@"app"];
   if (_isVolumeRoot) {
-    _kindDescription = @"Volume";
+    _kindDescription = GWLocalized(@"Volume", @"kind of a disk");
   }
   else if (_isAlias) {
-    _kindDescription = @"Alias";
+    _kindDescription = GWLocalized(@"Alias", @"kind of a file");
   }
   else {
     _kindDescription = [[GWItem itemAtPath:_path] kindDescription];
@@ -694,31 +703,38 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
   void (^add)(NSString *, NSString *) = ^(NSString *caption, NSString *text) {
     [rows addObject:@[ caption, text ?: @"" ]];
   };
-  add(@"Kind:", _kindDescription);
+  add(GWLocalizedNoop(@"Kind:", @"caption in the Info window"), _kindDescription);
   if (_isVolumeRoot) {
     if (_volumeFormat != nil) {
-      add(@"Format:", _volumeFormat);
+      add(GWLocalizedNoop(@"Format:", @"caption in the Info window"), _volumeFormat);
     }
-    add(@"Capacity:", GWVolumeSizeText(_volumeCapacity));
-    add(@"Available:", GWVolumeSizeText(_volumeAvailable));
-    add(@"Used:", GWVolumeSizeText(_volumeUsed));
+    add(GWLocalizedNoop(@"Capacity:", @"caption in the Info window"),
+        GWVolumeSizeText(_volumeCapacity));
+    add(GWLocalizedNoop(@"Available:", @"caption in the Info window"),
+        GWVolumeSizeText(_volumeAvailable));
+    add(GWLocalizedNoop(@"Used:", @"caption in the Info window"), GWVolumeSizeText(_volumeUsed));
   }
   else if (_isFolder) {
-    add(@"Size:", sizeText ?: GWInfoSizePendingText);
+    add(GWLocalizedNoop(@"Size:", @"caption in the Info window"),
+        sizeText ?: GWLocalizedKey(GWInfoSizePendingText));
   }
   else {
-    add(@"Size:", GWSizeOnDiskText(_sizeOnDisk, _size));
+    add(GWLocalizedNoop(@"Size:", @"caption in the Info window"),
+        GWSizeOnDiskText(_sizeOnDisk, _size));
   }
-  add(@"Where:", [_path stringByDeletingLastPathComponent]);
+  add(GWLocalizedNoop(@"Where:", @"caption in the Info window"),
+      [_path stringByDeletingLastPathComponent]);
   if (_creationDate != nil) {
-    add(@"Created:", DateText(_creationDate, NSDateFormatterLongStyle));
+    add(GWLocalizedNoop(@"Created:", @"caption in the Info window"),
+        DateText(_creationDate, NSDateFormatterLongStyle));
   }
-  add(@"Modified:", DateText(_modificationDate, NSDateFormatterLongStyle));
+  add(GWLocalizedNoop(@"Modified:", @"caption in the Info window"),
+      DateText(_modificationDate, NSDateFormatterLongStyle));
   if (_isApplication && _version != nil) {
-    add(@"Version:", _version);
+    add(GWLocalizedNoop(@"Version:", @"caption in the Info window"), _version);
   }
   if (_isAlias) {
-    add(@"Original:", _originalPath);
+    add(GWLocalizedNoop(@"Original:", @"caption in the Info window"), _originalPath);
   }
   return rows;
 }
@@ -729,26 +745,37 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
   void (^add)(NSString *, NSString *) = ^(NSString *caption, NSString *text) {
     [rows addObject:@[ caption, text ]];
   };
-  add(@"Inode:", [NSString stringWithFormat:@"%llu", (unsigned long long)_stat.st_ino]);
-  add(@"Device:", [NSString stringWithFormat:@"%u, %u", (unsigned)major(_stat.st_dev),
-                                             (unsigned)minor(_stat.st_dev)]);
-  add(@"Links:", [NSString stringWithFormat:@"%llu", (unsigned long long)_stat.st_nlink]);
-  add(@"Size:", GWInfoBytesText(_size));
-  add(@"On disk:", [NSString stringWithFormat:@"%@ in %llu blocks", GWInfoBytesText(_sizeOnDisk),
-                                              (unsigned long long)_stat.st_blocks]);
-  add(@"Block size:", GWInfoBytesText((unsigned long long)_stat.st_blksize));
+  add(GWLocalizedNoop(@"Inode:", @"caption in the Info window"),
+      [NSString stringWithFormat:@"%llu", (unsigned long long)_stat.st_ino]);
+  add(GWLocalizedNoop(@"Device:", @"caption in the Info window"),
+      [NSString stringWithFormat:@"%u, %u", (unsigned)major(_stat.st_dev),
+                                 (unsigned)minor(_stat.st_dev)]);
+  add(GWLocalizedNoop(@"Links:", @"caption in the Info window"),
+      [NSString stringWithFormat:@"%llu", (unsigned long long)_stat.st_nlink]);
+  add(GWLocalizedNoop(@"Size:", @"caption in the Info window"), GWInfoBytesText(_size));
+  add(GWLocalizedNoop(@"On disk:", @"caption in the Info window"),
+      [NSString
+          stringWithFormat:GWLocalized(@"%@ in %llu blocks", @"Unix section of the Info window"),
+                           GWInfoBytesText(_sizeOnDisk), (unsigned long long)_stat.st_blocks]);
+  add(GWLocalizedNoop(@"Block size:", @"caption in the Info window"),
+      GWInfoBytesText((unsigned long long)_stat.st_blksize));
   if (S_ISCHR(_stat.st_mode) || S_ISBLK(_stat.st_mode)) {
-    add(@"Device numbers:", [NSString stringWithFormat:@"%u, %u", (unsigned)major(_stat.st_rdev),
-                                                       (unsigned)minor(_stat.st_rdev)]);
+    add(GWLocalizedNoop(@"Device numbers:", @"caption in the Info window"),
+        [NSString stringWithFormat:@"%u, %u", (unsigned)major(_stat.st_rdev),
+                                   (unsigned)minor(_stat.st_rdev)]);
   }
-  add(@"Accessed:", DateText(_accessDate, NSDateFormatterMediumStyle));
-  add(@"Modified:", DateText(_modificationDate, NSDateFormatterMediumStyle));
-  add(@"Changed:", DateText(_changeDate, NSDateFormatterMediumStyle));
+  add(GWLocalizedNoop(@"Accessed:", @"caption in the Info window"),
+      DateText(_accessDate, NSDateFormatterMediumStyle));
+  add(GWLocalizedNoop(@"Modified:", @"caption in the Info window"),
+      DateText(_modificationDate, NSDateFormatterMediumStyle));
+  add(GWLocalizedNoop(@"Changed:", @"caption in the Info window"),
+      DateText(_changeDate, NSDateFormatterMediumStyle));
   if (_creationDate != nil) {
-    add(@"Born:", DateText(_creationDate, NSDateFormatterMediumStyle));
+    add(GWLocalizedNoop(@"Born:", @"caption in the Info window"),
+        DateText(_creationDate, NSDateFormatterMediumStyle));
   }
   if (_linkTarget != nil) {
-    add(@"Link target:", _linkTarget);
+    add(GWLocalizedNoop(@"Link target:", @"caption in the Info window"), _linkTarget);
   }
   return rows;
 }
