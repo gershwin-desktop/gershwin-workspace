@@ -4,6 +4,7 @@
  */
 
 #import "GWConnectToServerPanel.h"
+#import "GWLocalization.h"
 #import "GWPanelMetrics.h"
 #import "GWServerStore.h"
 
@@ -124,7 +125,7 @@ static NSImage *ClockPicture(void)
   self = [super initWithWindow:window];
   if (self != nil) {
     _store = store;
-    [window setTitle:@"Connect to Server"];
+    [window setTitle:GWLocalized(@"Connect to Server", @"window title")];
     [window setFloatingPanel:NO];
     [window setHidesOnDeactivate:NO];
     [window setReleasedWhenClosed:NO];
@@ -145,7 +146,7 @@ static NSImage *ClockPicture(void)
   NSScrollView *scroll;
   NSTableColumn *column;
 
-  [content addSubview:Label(@"Server Address:",
+  [content addSubview:Label(GWLocalized(@"Server Address:", @"label"),
                             NSMakeRect(left, y, right - left, GWMetricsLabelHeight))];
   y -= GWMetricsLabelGap + GWMetricsTextFieldHeight;
   _recent = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(right - side, y, side, side)
@@ -165,16 +166,16 @@ static NSImage *ClockPicture(void)
   [_plus setBezelStyle:NSRegularSquareBezelStyle];
   [_plus setTarget:self];
   [_plus setAction:@selector(addFavorite:)];
-  [_plus setToolTip:@"Add to Favorite Servers"];
+  [_plus setToolTip:GWLocalized(@"Add to Favorite Servers", @"tooltip")];
   [content addSubview:_plus];
   [_recent setBezelStyle:NSRegularSquareBezelStyle];
   [_recent setTarget:self];
   [_recent setAction:@selector(pickRecent:)];
-  [_recent setToolTip:@"Recent Servers"];
+  [_recent setToolTip:GWLocalized(@"Recent Servers", @"tooltip")];
   [content addSubview:_recent];
 
   y -= GWMetricsControlGap + GWMetricsLabelHeight;
-  [content addSubview:Label(@"Favorite Servers:",
+  [content addSubview:Label(GWLocalized(@"Favorite Servers:", @"label"),
                             NSMakeRect(left, y, right - left, GWMetricsLabelHeight))];
   y -= GWMetricsLabelGap + FavoritesListHeight;
   scroll =
@@ -197,14 +198,14 @@ static NSImage *ClockPicture(void)
   [content addSubview:scroll];
 
   y = GWMetricsContentBottomMargin;
-  _remove = PushButton(@"Remove", self, @selector(removeFavorite:));
+  _remove = PushButton(GWLocalized(@"Remove", @"button"), self, @selector(removeFavorite:));
   [_remove setFrameOrigin:NSMakePoint(left, y)];
   [content addSubview:_remove];
-  _connect = PushButton(@"Connect", self, @selector(connect:));
+  _connect = PushButton(GWLocalized(@"Connect", @"button"), self, @selector(connect:));
   [_connect setKeyEquivalent:@"\r"];
   [_connect setFrameOrigin:NSMakePoint(right - NSWidth([_connect frame]), y)];
   [content addSubview:_connect];
-  _browse = PushButton(@"Browse", self, @selector(browse:));
+  _browse = PushButton(GWLocalized(@"Browse", @"button"), self, @selector(browse:));
   [_browse setFrameOrigin:NSMakePoint(NSMinX([_connect frame]) - GWMetricsButtonSpacing -
                                           NSWidth([_browse frame]),
                                       y)];
@@ -226,7 +227,7 @@ static NSImage *ClockPicture(void)
   }
   if ([recent count] > 0) {
     [[_recent menu] addItem:[NSMenuItem separatorItem]];
-    [_recent addItemWithTitle:@"Clear Recent Servers"];
+    [_recent addItemWithTitle:GWLocalized(@"Clear Recent Servers", @"menu item")];
     [[_recent lastItem] setTag:1];
   }
   [_recent setEnabled:[recent count] > 0];
@@ -270,8 +271,9 @@ static NSImage *ClockPicture(void)
   NSString *error = nil;
   NSString *address = GWNormalizedServerAddress([_field stringValue], &error);
   if (address == nil) {
-    NSRunAlertPanel(@"Connect to Server", @"%@", @"OK", nil, nil,
-                    error ?: @"The address names no server.");
+    NSRunAlertPanel(GWLocalized(@"Connect to Server", @"window title"), @"%@",
+                    GWLocalized(@"OK", @"button"), nil, nil,
+                    error ?: GWLocalized(@"The address names no server.", @"alert"));
   }
   return address;
 }

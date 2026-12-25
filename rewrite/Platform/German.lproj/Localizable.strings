@@ -1,1 +1,142 @@
-/* Platform names no strings yet. */
+﻿/***
+German.lproj/Localizable.strings
+updated by make_strings 2026-12-25 20:49:22 +0000
+add comments above this one
+***/
+
+
+/*** Strings from GWNetwork.m ***/
+/* File: GWNetwork.m:876 */
+/* Comment: the home folder of an SFTP server */
+"Home" = "Benutzerordner";
+/* File: GWNetwork.m:466 */
+/* Comment: address refusal */
+"Servers of the kind \"%@\" are not supported." = "Server der Art „%@“ werden nicht unterstützt.";
+/* File: GWNetwork.m:497 */
+/* Comment: address refusal */
+/* File: GWNetwork.m:528 */
+/* Comment: address refusal */
+"The address contains characters that cannot be used." = "Die Adresse enthält Zeichen, die nicht verwendet werden können.";
+/* File: GWNetwork.m:522 */
+/* Comment: address refusal */
+"The address names no server." = "Die Adresse nennt keinen Server.";
+/* File: GWNetwork.m:515 */
+/* Comment: address refusal */
+"The port of the address is not valid." = "Der Port der Adresse ist ungültig.";
+/* File: GWNetwork.m:483 */
+/* Comment: address refusal */
+"Type the password when asked for it, not in the address." = "Geben Sie das Kennwort ein, wenn danach gefragt wird, nicht in der Adresse.";
+
+
+/*** Strings from GWNetworkMounter.m ***/
+/* File: GWNetworkMounter.m:650 */
+/* Comment: name of the folder of a share: share on server */
+"%@ on %@" = "%@ auf %@";
+/* File: GWNetworkMounter.m:801 */
+/* Comment: connection failure */
+"Connecting to SFTP servers needs the program sshfs, which is not installed." = "Für Verbindungen zu SFTP-Servern wird das Programm sshfs benötigt, es ist aber nicht installiert.";
+/* File: GWNetworkMounter.m:1079 */
+/* Comment: connection failure */
+"Could not connect to %@.  Check the user name and password." = "Es konnte keine Verbindung zu %@ hergestellt werden.  Überprüfen Sie Benutzername und Kennwort.";
+/* File: GWNetworkMounter.m:1036 */
+/* Comment: connection failure */
+"The configuration for smbnetfs could not be written." = "Die Konfiguration für smbnetfs konnte nicht geschrieben werden.";
+/* File: GWNetworkMounter.m:169 */
+/* Comment: connection failure */
+"The connection failed." = "Die Verbindung ist fehlgeschlagen.";
+/* File: GWNetworkMounter.m:884 */
+/* Comment: connection failure */
+"The identity of the server \"%@\" changed since the last connection, so no password was sent." = "Die Identität des Servers „%@“ hat sich seit der letzten Verbindung geändert, daher wurde kein Kennwort gesendet.";
+/* File: GWNetworkMounter.m:438 */
+/* Comment: SFTP consent question */
+"The server \"%@\" only supports older methods, which are less secure: %@.  Do you want to connect using them?" = "Der Server „%@“ unterstützt nur ältere, weniger sichere Verfahren: %@.  Möchten Sie die Verbindung damit herstellen?";
+/* File: GWNetworkMounter.m:383 */
+/* Comment: SFTP consent question */
+"The server \"%@\" only supports the older cipher %@, which is less secure.  Do you want to connect using it?" = "Der Server „%@“ unterstützt nur die ältere, weniger sichere Verschlüsselung %@.  Möchten Sie die Verbindung damit herstellen?";
+/* File: GWNetworkMounter.m:380 */
+/* Comment: SFTP consent question */
+"The server \"%@\" only supports the older ciphers %@, which are less secure.  Do you want to connect using them?" = "Der Server „%@“ unterstützt nur die älteren, weniger sicheren Verschlüsselungen %@.  Möchten Sie die Verbindung damit herstellen?";
+/* File: GWNetworkMounter.m:375 */
+/* Comment: SFTP consent question */
+"The server \"%@\" only supports the older host key type %@, which is less secure.  Do you want to connect using it?" = "Der Server „%@“ unterstützt nur den älteren, weniger sicheren Hostschlüsseltyp %@.  Möchten Sie die Verbindung damit herstellen?";
+/* File: GWNetworkMounter.m:372 */
+/* Comment: SFTP consent question */
+"The server \"%@\" only supports the older host key types %@, which are less secure.  Do you want to connect using them?" = "Der Server „%@“ unterstützt nur die älteren, weniger sicheren Hostschlüsseltypen %@.  Möchten Sie die Verbindung damit herstellen?";
+/* File: GWNetworkMounter.m:367 */
+/* Comment: SFTP consent question */
+"The server \"%@\" only supports the older key exchange method %@, which is less secure.  Do you want to connect using it?" = "Der Server „%@“ unterstützt nur das ältere, weniger sichere Schlüsselaustauschverfahren %@.  Möchten Sie die Verbindung damit herstellen?";
+/* File: GWNetworkMounter.m:364 */
+/* Comment: SFTP consent question */
+"The server \"%@\" only supports the older key exchange methods %@, which are less secure.  Do you want to connect using them?" = "Der Server „%@“ unterstützt nur die älteren, weniger sicheren Schlüsselaustauschverfahren %@.  Möchten Sie die Verbindung damit herstellen?";
+/* File: GWNetworkMounter.m:392 */
+/* Comment: SFTP consent question */
+"The server \"%@\" only supports the older message authentication method %@, which is less secure.  Do you want to connect using it?" = "Der Server „%@“ unterstützt nur das ältere, weniger sichere Verfahren zur Nachrichtenauthentifizierung %@.  Möchten Sie die Verbindung damit herstellen?";
+/* File: GWNetworkMounter.m:389 */
+/* Comment: SFTP consent question */
+"The server \"%@\" only supports the older message authentication methods %@, which are less secure.  Do you want to connect using them?" = "Der Server „%@“ unterstützt nur die älteren, weniger sicheren Verfahren zur Nachrichtenauthentifizierung %@.  Möchten Sie die Verbindung damit herstellen?";
+/* File: GWNetworkMounter.m:686 */
+/* Comment: SFTP failure reason */
+"The server and this computer have no cipher in common." = "Der Server und dieser Computer haben keine gemeinsame Verschlüsselung.";
+/* File: GWNetworkMounter.m:682 */
+/* Comment: SFTP failure reason */
+"The server and this computer have no host key type in common." = "Der Server und dieser Computer haben keinen gemeinsamen Hostschlüsseltyp.";
+/* File: GWNetworkMounter.m:677 */
+/* Comment: SFTP failure reason */
+"The server and this computer have no key exchange method in common." = "Der Server und dieser Computer haben kein gemeinsames Schlüsselaustauschverfahren.";
+/* File: GWNetworkMounter.m:691 */
+/* Comment: SFTP failure reason */
+"The server and this computer have no message authentication method in common." = "Der Server und dieser Computer haben kein gemeinsames Verfahren zur Nachrichtenauthentifizierung.";
+/* File: GWNetworkMounter.m:708 */
+/* Comment: SFTP failure reason */
+/* File: GWNetworkMounter.m:712 */
+/* Comment: SFTP failure reason */
+"The server could not be reached." = "Der Server ist nicht erreichbar.";
+/* File: GWNetworkMounter.m:695 */
+/* Comment: SFTP failure reason */
+"The server did not accept the user name or password." = "Der Server hat den Benutzernamen oder das Kennwort nicht akzeptiert.";
+/* File: GWNetworkMounter.m:844 */
+/* Comment: connection failure */
+/* File: GWNetworkMounter.m:1062 */
+/* Comment: connection failure */
+/* File: GWNetworkMounter.m:1071 */
+/* Comment: connection failure */
+"The server did not answer." = "Der Server hat nicht geantwortet.";
+/* File: GWNetworkMounter.m:700 */
+/* Comment: SFTP failure reason */
+"The server refused the connection: no SFTP service answers on that port." = "Der Server hat die Verbindung abgelehnt: An diesem Port antwortet kein SFTP-Dienst.";
+/* File: GWNetworkMounter.m:704 */
+/* Comment: SFTP failure reason */
+"The server's name could not be found." = "Der Name des Servers wurde nicht gefunden.";
+/* File: GWNetworkMounter.m:1138 */
+/* Comment: connection failure */
+"WebDAV servers are listed, but connecting to them is not supported." = "WebDAV-Server werden angezeigt, Verbindungen zu ihnen werden aber nicht unterstützt.";
+/* File: GWNetworkMounter.m:1044 */
+/* Comment: connection failure */
+"smbnetfs could not be started." = "smbnetfs konnte nicht gestartet werden.";
+/* File: GWNetworkMounter.m:1021 */
+/* Comment: connection failure */
+"smbnetfs is needed to connect to SMB servers, and it is not installed." = "Für Verbindungen zu SMB-Servern wird smbnetfs benötigt, es ist aber nicht installiert.";
+/* File: GWNetworkMounter.m:408 */
+/* Comment: part of the SFTP consent question */
+"the cipher %@" = "die Verschlüsselung %@";
+/* File: GWNetworkMounter.m:407 */
+/* Comment: part of the SFTP consent question */
+"the ciphers %@" = "die Verschlüsselungen %@";
+/* File: GWNetworkMounter.m:404 */
+/* Comment: part of the SFTP consent question */
+"the host key type %@" = "der Hostschlüsseltyp %@";
+/* File: GWNetworkMounter.m:403 */
+/* Comment: part of the SFTP consent question */
+"the host key types %@" = "die Hostschlüsseltypen %@";
+/* File: GWNetworkMounter.m:400 */
+/* Comment: part of the SFTP consent question */
+"the key exchange method %@" = "das Schlüsselaustauschverfahren %@";
+/* File: GWNetworkMounter.m:399 */
+/* Comment: part of the SFTP consent question */
+"the key exchange methods %@" = "die Schlüsselaustauschverfahren %@";
+/* File: GWNetworkMounter.m:413 */
+/* Comment: part of the SFTP consent question */
+"the message authentication method %@" = "das Verfahren zur Nachrichtenauthentifizierung %@";
+/* File: GWNetworkMounter.m:411 */
+/* Comment: part of the SFTP consent question */
+"the message authentication methods %@" = "die Verfahren zur Nachrichtenauthentifizierung %@";

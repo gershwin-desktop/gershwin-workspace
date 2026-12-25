@@ -1,6 +1,6 @@
 /***
 English.lproj/Localizable.strings
-updated by make_strings 2026-12-25 20:44:31 +0000
+updated by make_strings 2026-12-25 20:49:22 +0000
 add comments above this one
 ***/
 
@@ -63,6 +63,12 @@ add comments above this one
 /* Comment: button */
 "Stop" = "Stop";
 
+/* File: GWConnectToServerPanel.m:275 */
+/* Comment: button */
+/* File: GWNetworkCommands.m:546 */
+/* Comment: button */
+/* File: GWNetworkCommands.m:870 */
+/* Comment: button */
 /* File: GWOperations.m:1027 */
 /* Comment: button */
 /* File: GWOperationsQuestion.m:121 */
@@ -72,6 +78,64 @@ add comments above this one
 /* File: GWOperationsQuestion.m:187 */
 /* Comment: button */
 "OK" = "OK";
+
+/* File: GWNetworkCommands.m:117 */
+/* Comment: button */
+/* File: GWOperations.m:454 */
+/* Comment: button */
+/* File: GWOperations.m:818 */
+/* Comment: button */
+/* File: GWOperations.m:824 */
+/* Comment: button */
+/* File: GWOperations.m:837 */
+/* Comment: button */
+/* File: GWOperations.m:849 */
+/* Comment: button */
+/* File: GWOperations.m:861 */
+/* Comment: button */
+/* File: GWOperations.m:877 */
+/* Comment: button */
+/* File: GWOperations.m:895 */
+/* Comment: button */
+/* File: GWOperations.m:909 */
+/* Comment: button */
+/* File: GWOperations.m:921 */
+/* Comment: button */
+/* File: GWOperations.m:1068 */
+/* Comment: button */
+"Cancel" = "Cancel";
+
+/* File: GWConnectToServerPanel.m:128 */
+/* Comment: window title */
+/* File: GWConnectToServerPanel.m:274 */
+/* Comment: window title */
+/* File: GWNetworkCommands.m:278 */
+/* Comment: window title */
+/* File: GWNetworkCommands.m:340 */
+/* Comment: window title */
+/* File: GWNetworkCommands.m:372 */
+/* Comment: window title */
+/* File: GWNetworkCommands.m:544 */
+/* Comment: window title */
+/* File: GWNetworkCommands.m:869 */
+/* Comment: window title */
+"Connect to Server" = "Connect to Server";
+
+/* File: GWConnectToServerPanel.m:204 */
+/* Comment: button */
+/* File: GWNetworkCommands.m:279 */
+/* Comment: button */
+/* File: GWNetworkCommands.m:341 */
+/* Comment: button */
+/* File: GWNetworkCommands.m:373 */
+/* Comment: button */
+"Connect" = "Connect";
+
+/* File: GWNetworkCommands.m:239 */
+/* Comment: radio button: connect as a guest */
+/* File: GWNetworkHeader.m:79 */
+/* Comment: connected as a guest */
+"Guest" = "Guest";
 
 
 /*** Strings from GWCommandTable.m ***/
@@ -410,10 +474,76 @@ add comments above this one
 "as List" = "as List";
 
 
+/*** Strings from GWConnectToServerPanel.m ***/
+/* File: GWConnectToServerPanel.m:169 */
+/* Comment: tooltip */
+"Add to Favorite Servers" = "Add to Favorite Servers";
+/* File: GWConnectToServerPanel.m:208 */
+/* Comment: button */
+"Browse" = "Browse";
+/* File: GWConnectToServerPanel.m:230 */
+/* Comment: menu item */
+"Clear Recent Servers" = "Clear Recent Servers";
+/* File: GWConnectToServerPanel.m:178 */
+/* Comment: label */
+"Favorite Servers:" = "Favorite Servers:";
+/* File: GWConnectToServerPanel.m:174 */
+/* Comment: tooltip */
+"Recent Servers" = "Recent Servers";
+/* File: GWConnectToServerPanel.m:201 */
+/* Comment: button */
+"Remove" = "Remove";
+/* File: GWConnectToServerPanel.m:149 */
+/* Comment: label */
+"Server Address:" = "Server Address:";
+/* File: GWConnectToServerPanel.m:276 */
+/* Comment: alert */
+"The address names no server." = "The address names no server.";
+
+
 /*** Strings from GWLowDiskWarning.m ***/
 /* File: GWLowDiskWarning.m:22 */
 /* Comment: alert */
 "The startup disk has less than %d%% free space.\n\nOnly %.1f%% (%llu MB) available." = "The startup disk has less than %d%% free space.\n\nOnly %.1f%% (%llu MB) available.";
+
+
+/*** Strings from GWNetworkCommands.m ***/
+/* File: GWNetworkCommands.m:244 */
+/* Comment: label */
+"Connect as:" = "Connect as:";
+/* File: GWNetworkCommands.m:256 */
+/* Comment: password dialog */
+"Enter your name and password for the server \"%@\"." = "Enter your name and password for the server \"%@\".";
+/* File: GWNetworkCommands.m:222 */
+/* Comment: label */
+"Name:" = "Name:";
+/* File: GWNetworkCommands.m:217 */
+/* Comment: label */
+"Password:" = "Password:";
+/* File: GWNetworkCommands.m:241 */
+/* Comment: radio button: connect with a user name */
+"Registered User" = "Registered User";
+/* File: GWNetworkCommands.m:322 */
+/* Comment: checkbox of the SFTP consent question */
+"Remember for this server" = "Remember for this server";
+/* File: GWNetworkCommands.m:360 */
+/* Comment: share dialog */
+"Select the share to connect to on \"%@\"." = "Select the share to connect to on \"%@\".";
+/* File: GWNetworkCommands.m:545 */
+/* Comment: alert */
+"The server \"%@\" cannot be connected: %@" = "The server \"%@\" cannot be connected: %@";
+/* File: GWNetworkCommands.m:364 */
+/* Comment: share dialog */
+"Type the name of the share to connect to on \"%@\"." = "Type the name of the share to connect to on \"%@\".";
+
+
+/*** Strings from GWNetworkHeader.m ***/
+/* File: GWNetworkHeader.m:30 */
+/* Comment: button */
+"Connect As..." = "Connect As...";
+/* File: GWNetworkHeader.m:78 */
+/* Comment: header of a server window */
+"Connected as: %@" = "Connected as: %@";
 
 
 /*** Strings from GWOperations.m ***/
@@ -501,29 +631,6 @@ add comments above this one
 /* File: GWOperations.m:1068 */
 /* Comment: button */
 "Authenticate" = "Authenticate";
-/* File: GWOperations.m:454 */
-/* Comment: button */
-/* File: GWOperations.m:818 */
-/* Comment: button */
-/* File: GWOperations.m:824 */
-/* Comment: button */
-/* File: GWOperations.m:837 */
-/* Comment: button */
-/* File: GWOperations.m:849 */
-/* Comment: button */
-/* File: GWOperations.m:861 */
-/* Comment: button */
-/* File: GWOperations.m:877 */
-/* Comment: button */
-/* File: GWOperations.m:895 */
-/* Comment: button */
-/* File: GWOperations.m:909 */
-/* Comment: button */
-/* File: GWOperations.m:921 */
-/* Comment: button */
-/* File: GWOperations.m:1068 */
-/* Comment: button */
-"Cancel" = "Cancel";
 /* File: GWOperations.m:818 */
 /* Comment: button */
 "Delete" = "Delete";

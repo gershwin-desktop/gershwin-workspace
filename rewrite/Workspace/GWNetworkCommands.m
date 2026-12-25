@@ -7,6 +7,7 @@
 #import "GWConnectToServerPanel.h"
 #import "GWImageWriteOperation.h"
 #import "GWItemCollectionController.h"
+#import "GWLocalization.h"
 #import "GWNetworkHeader.h"
 #import "GWNetworkPictures.h"
 #import "GWPanelMetrics.h"
@@ -113,7 +114,7 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
       action,
       NSMakeRect(x, GWMetricsContentBottomMargin, GWMetricsButtonMinWidth, GWMetricsButtonHeight),
       @"\r", @selector(stopModal));
-  NSButton *cancel = PushButton(@"Cancel",
+  NSButton *cancel = PushButton(GWLocalized(@"Cancel", @"button"),
                                 NSMakeRect(x - GWMetricsButtonSpacing - GWMetricsButtonMinWidth,
                                            GWMetricsContentBottomMargin, GWMetricsButtonMinWidth,
                                            GWMetricsButtonHeight),
@@ -213,12 +214,12 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
   CGFloat height;
 
   [controls addObject:Caption(NSMakeRect(GWMetricsTextLeft, y, CaptionWidth, GWMetricsLabelHeight),
-                              @"Password:", NSRightTextAlignment)];
+                              GWLocalized(@"Password:", @"label"), NSRightTextAlignment)];
   [controls addObject:secret];
   y += GWMetricsTextFieldHeight + GWMetricsLabelGap;
   name = Field(NSMakeRect(fieldLeft, y, fieldWidth, GWMetricsTextFieldHeight), NO);
   [controls addObject:Caption(NSMakeRect(GWMetricsTextLeft, y, CaptionWidth, GWMetricsLabelHeight),
-                              @"Name:", NSRightTextAlignment)];
+                              GWLocalized(@"Name:", @"label"), NSRightTextAlignment)];
   [controls addObject:name];
   y += GWMetricsTextFieldHeight;
   if (smb) {
@@ -235,22 +236,26 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
       [radio setAction:@selector(choose:)];
       [controls addObject:radio];
     }
-    [asGuest setTitle:@"Guest"];
-    [registered setTitle:@"Registered User"];
+    [asGuest setTitle:GWLocalized(@"Guest", @"radio button: connect as a guest")];
+    [registered
+        setTitle:GWLocalized(@"Registered User", @"radio button: connect with a user name")];
     [controls addObject:Caption(NSMakeRect(GWMetricsTextLeft, y + GWMetricsRadioLineSpacing,
                                            CaptionWidth, GWMetricsLabelHeight),
-                                @"Connect as:", NSRightTextAlignment)];
+                                GWLocalized(@"Connect as:", @"label"), NSRightTextAlignment)];
     y += GWMetricsRadioLineSpacing + GWMetricsRadioButtonSize;
   }
   y += GWMetricsControlGap;
   [controls
-      addObject:Caption(NSMakeRect(GWMetricsTextLeft, y,
-                                   width - GWMetricsContentSideMargin - GWMetricsTextLeft,
-                                   MessageHeight),
-                        [NSString stringWithFormat:@"Enter your name and password for the server "
-                                                   @"\"%@\".",
-                                                   [address displayName]],
-                        NSLeftTextAlignment)];
+      addObject:Caption(
+                    NSMakeRect(GWMetricsTextLeft, y,
+                               width - GWMetricsContentSideMargin - GWMetricsTextLeft,
+                               MessageHeight),
+                    [NSString
+                        stringWithFormat:GWLocalized(@"Enter your name and password for the server "
+                                                     @"\"%@\".",
+                                                     @"password dialog"),
+                                         [address displayName]],
+                    NSLeftTextAlignment)];
   y += MessageHeight;
   height = MAX(y + GWMetricsContentTopMargin, GWMetricsIconTop + GWMetricsIconSide +
                                                   GWMetricsContentBottomMargin +
@@ -270,7 +275,8 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
   if (smb) {
     [choice choose:*guest ? asGuest : registered];
   }
-  if (!RunDialog(@"Connect to Server", controls, @"Connect", height, window)) {
+  if (!RunDialog(GWLocalized(@"Connect to Server", @"window title"), controls,
+                 GWLocalized(@"Connect", @"button"), height, window)) {
     return NO;
   }
   *guest = smb && [asGuest state] == NSOnState;
@@ -312,7 +318,8 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
 
   [keep setButtonType:NSSwitchButton];
   [keep setFont:[NSFont systemFontOfSize:GWMetricsSystemFontSize]];
-  [keep setTitle:@"Remember for this server"];
+  [keep
+      setTitle:GWLocalized(@"Remember for this server", @"checkbox of the SFTP consent question")];
   [keep setState:NSOnState];
   y += GWMetricsRadioButtonSize + GWMetricsControlGap;
   /* Up to four lines: the algorithms are named. */
@@ -330,7 +337,8 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
   [icon setImage:GWNetworkPicture(GWNetworkEntryHost, GWNetworkDeviceComputer)];
   [icon setImageScaling:NSImageScaleProportionallyUpOrDown];
   [controls addObject:icon];
-  if (!RunDialog(@"Connect to Server", controls, @"Connect", height, nil)) {
+  if (!RunDialog(GWLocalized(@"Connect to Server", @"window title"), controls,
+                 GWLocalized(@"Connect", @"button"), height, nil)) {
     return NO;
   }
   *remember = [keep state] == NSOnState;
@@ -347,17 +355,22 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
   NSPopUpButton *list = [[NSPopUpButton alloc] initWithFrame:frame pullsDown:NO];
   BOOL listed = [shares count] > 0;
   NSString *prompt =
-      listed ? [NSString stringWithFormat:@"Select the share to connect to on \"%@\".",
-                                          [address displayName]]
-             : [NSString stringWithFormat:@"Type the name of the share to connect to on \"%@\".",
-                                          [address displayName]];
+      listed
+          ? [NSString stringWithFormat:GWLocalized(@"Select the share to connect to on \"%@\".",
+                                                   @"share dialog"),
+                                       [address displayName]]
+          : [NSString
+                stringWithFormat:GWLocalized(@"Type the name of the share to connect to on \"%@\".",
+                                             @"share dialog"),
+                                 [address displayName]];
   NSTextField *label;
 
   y += GWMetricsTextFieldHeight + GWMetricsLabelGap;
   label = Caption(NSMakeRect(GWMetricsContentSideMargin, y, width, GWMetricsLabelHeight), prompt,
                   NSLeftTextAlignment);
   [list addItemsWithTitles:shares ?: @[]];
-  if (!RunDialog(@"Connect to Server", @[ label, listed ? list : typed ], @"Connect",
+  if (!RunDialog(GWLocalized(@"Connect to Server", @"window title"),
+                 @[ label, listed ? list : typed ], GWLocalized(@"Connect", @"button"),
                  y + GWMetricsLabelHeight + GWMetricsContentTopMargin, nil)) {
     return nil;
   }
@@ -528,8 +541,10 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
       break;
     case GWMountFailed:
       /* S-NET-501: one alert, after every route was tried. */
-      NSRunAlertPanel(@"Connect to Server", @"The server \"%@\" cannot be connected: %@", @"OK",
-                      nil, nil, [address displayName], [answer objectForKey:@"message"] ?: @"");
+      NSRunAlertPanel(GWLocalized(@"Connect to Server", @"window title"),
+                      GWLocalized(@"The server \"%@\" cannot be connected: %@", @"alert"),
+                      GWLocalized(@"OK", @"button"), nil, nil, [address displayName],
+                      [answer objectForKey:@"message"] ?: @"");
       break;
   }
 }
@@ -851,7 +866,8 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
 
 + (void)showRefusedLink:(NSString *)reason
 {
-  NSRunAlertPanel(@"Connect to Server", @"%@", @"OK", nil, nil, reason ?: @"");
+  NSRunAlertPanel(GWLocalized(@"Connect to Server", @"window title"), @"%@",
+                  GWLocalized(@"OK", @"button"), nil, nil, reason ?: @"");
 }
 
 + (void)showLinkDialog:(NSString *)text

@@ -948,3 +948,12 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   application keeps the English names in any language).  Test: unit
   `rewrite/Tests/Workspace/t_GermanStrings.m`; contract
   `Tests/Contract/German/t_GermanAlerts.m`.
+- **S-SHELL-404** Connect to Server, its password, share and consent
+  questions, the server header and the failure reasons of GWPlatform
+  (the plain words for what ssh said, the address refusals, the missing
+  programs) are localized.  The consent question (S-NET-404) is one whole
+  sentence per kind of algorithm and number ("the older cipher %@, which
+  is less secure ... using it?"), and one for several kinds with the list
+  of their parts, so a language words and inflects each its own way.
+  Test: unit `rewrite/Tests/Workspace/t_GermanStrings.m` (the question in
+  German); contract `Tests/Contract/German/t_GermanAlerts.m`.

@@ -9,6 +9,7 @@
  * without a shell, through the injectable runner with a deadline, or the
  * injectable starter for smbnetfs, whose process is the mount. */
 
+#import "GWLocalization.h"
 #import "GWNetwork.h"
 
 #include <signal.h>
@@ -165,7 +166,7 @@ static NSString *FirstErrorLine(NSString *output)
       fallback = trimmed;
     }
   }
-  return fallback ?: @"The connection failed.";
+  return fallback ?: GWLocalized(@"The connection failed.", @"connection failure");
 }
 
 /* The smbnetfs mounts of this process, by mount folder: their process and
@@ -352,37 +353,89 @@ static NSArray *AlgorithmOptions(NSDictionary *algorithms)
   return options;
 }
 
+/* The words of one kind of algorithm in the consent question: alone
+ * (whole sentences, one per kind and number, so that a language words
+ * each its own way) and as a part of a list. */
+static NSString *AloneQuestion(NSString *option, BOOL several)
+{
+  if ([option isEqual:@"KexAlgorithms"]) {
+    return several ? GWLocalized(@"The server \"%@\" only supports the older key exchange methods "
+                                 @"%@, which are less secure.  Do you want to connect using them?",
+                                 @"SFTP consent question")
+                   : GWLocalized(@"The server \"%@\" only supports the older key exchange method "
+                                 @"%@, which is less secure.  Do you want to connect using it?",
+                                 @"SFTP consent question");
+  }
+  if ([option isEqual:@"HostKeyAlgorithms"]) {
+    return several ? GWLocalized(@"The server \"%@\" only supports the older host key types %@, "
+                                 @"which are less secure.  Do you want to connect using them?",
+                                 @"SFTP consent question")
+                   : GWLocalized(@"The server \"%@\" only supports the older host key type %@, "
+                                 @"which is less secure.  Do you want to connect using it?",
+                                 @"SFTP consent question");
+  }
+  if ([option isEqual:@"Ciphers"]) {
+    return several ? GWLocalized(@"The server \"%@\" only supports the older ciphers %@, which "
+                                 @"are less secure.  Do you want to connect using them?",
+                                 @"SFTP consent question")
+                   : GWLocalized(@"The server \"%@\" only supports the older cipher %@, which is "
+                                 @"less secure.  Do you want to connect using it?",
+                                 @"SFTP consent question");
+  }
+  return several
+             ? GWLocalized(@"The server \"%@\" only supports the older message authentication "
+                           @"methods %@, which are less secure.  Do you want to connect using "
+                           @"them?",
+                           @"SFTP consent question")
+             : GWLocalized(@"The server \"%@\" only supports the older message authentication "
+                           @"method %@, which is less secure.  Do you want to connect using it?",
+                           @"SFTP consent question");
+}
+
+static NSString *ListPart(NSString *option, BOOL several)
+{
+  if ([option isEqual:@"KexAlgorithms"]) {
+    return several
+               ? GWLocalized(@"the key exchange methods %@", @"part of the SFTP consent question")
+               : GWLocalized(@"the key exchange method %@", @"part of the SFTP consent question");
+  }
+  if ([option isEqual:@"HostKeyAlgorithms"]) {
+    return several ? GWLocalized(@"the host key types %@", @"part of the SFTP consent question")
+                   : GWLocalized(@"the host key type %@", @"part of the SFTP consent question");
+  }
+  if ([option isEqual:@"Ciphers"]) {
+    return several ? GWLocalized(@"the ciphers %@", @"part of the SFTP consent question")
+                   : GWLocalized(@"the cipher %@", @"part of the SFTP consent question");
+  }
+  return several ? GWLocalized(@"the message authentication methods %@",
+                               @"part of the SFTP consent question")
+                 : GWLocalized(@"the message authentication method %@",
+                               @"part of the SFTP consent question");
+}
+
 + (NSString *)questionForServer:(NSString *)server algorithms:(NSDictionary *)algorithms
 {
-  NSDictionary *nouns = @{
-    @"KexAlgorithms" : @"key exchange method",
-    @"HostKeyAlgorithms" : @"host key type",
-    @"Ciphers" : @"cipher",
-    @"MACs" : @"message authentication method"
-  };
   NSMutableArray *parts = [NSMutableArray array];
-  NSUInteger count = 0;
+  NSString *alone = nil;
 
   for (NSArray *kind in AlgorithmKinds()) {
-    NSArray *names = [algorithms objectForKey:[kind objectAtIndex:2]];
-    NSString *noun = [nouns objectForKey:[kind objectAtIndex:2]];
+    NSString *option = [kind objectAtIndex:2];
+    NSArray *names = [algorithms objectForKey:option];
 
     if ([names count] == 0) {
       continue;
     }
-    count += [names count];
-    [parts
-        addObject:[NSString stringWithFormat:@"the %@%@ %@", noun, [names count] > 1 ? @"s" : @"",
-                                             [names componentsJoinedByString:@", "]]];
+    NSString *list = [names componentsJoinedByString:@", "];
+    alone = [NSString stringWithFormat:AloneQuestion(option, [names count] > 1), server, list];
+    [parts addObject:[NSString stringWithFormat:ListPart(option, [names count] > 1), list]];
   }
   if ([parts count] == 1) {
-    return [NSString stringWithFormat:@"The server \"%@\" only supports the older %@, which %@ "
-                                      @"less secure.  Do you want to connect using %@?",
-                                      server, [[parts firstObject] substringFromIndex:4],
-                                      count > 1 ? @"are" : @"is", count > 1 ? @"them" : @"it"];
+    return alone;
   }
-  return [NSString stringWithFormat:@"The server \"%@\" only supports older methods, which are "
-                                    @"less secure: %@.  Do you want to connect using them?",
+  return [NSString stringWithFormat:GWLocalized(@"The server \"%@\" only supports older methods, "
+                                                @"which are less secure: %@.  Do you want to "
+                                                @"connect using them?",
+                                                @"SFTP consent question"),
                                     server, [parts componentsJoinedByString:@", "]];
 }
 
@@ -592,7 +645,10 @@ static BOOL Passable(NSString *value)
 {
   NSString *name =
       [address.path length] > 0
-          ? [NSString stringWithFormat:@"%@ on %@", [address displayName], address.host]
+          ? [NSString
+                stringWithFormat:GWLocalized(@"%@ on %@",
+                                             @"name of the folder of a share: share on server"),
+                                 [address displayName], address.host]
           : address.host;
   NSString *candidate;
   NSUInteger number = 2;
@@ -617,24 +673,44 @@ static NSString *SSHReason(NSString *log)
   NSArray *known = @[
     @[
       @"no matching key exchange method",
-      @"The server and this computer have no key exchange method in common."
+      GWLocalized(@"The server and this computer have no key exchange method in common.",
+                  @"SFTP failure reason")
     ],
     @[
-      @"no matching host key type", @"The server and this computer have no host key type in common."
+      @"no matching host key type",
+      GWLocalized(@"The server and this computer have no host key type in common.",
+                  @"SFTP failure reason")
     ],
-    @[ @"no matching cipher", @"The server and this computer have no cipher in common." ],
+    @[
+      @"no matching cipher", GWLocalized(@"The server and this computer have no cipher in common.",
+                                         @"SFTP failure reason")
+    ],
     @[
       @"no matching MAC",
-      @"The server and this computer have no message authentication method in common."
+      GWLocalized(@"The server and this computer have no message authentication method in common.",
+                  @"SFTP failure reason")
     ],
-    @[ @"Permission denied", @"The server did not accept the user name or password." ],
+    @[
+      @"Permission denied", GWLocalized(@"The server did not accept the user name or password.",
+                                        @"SFTP failure reason")
+    ],
     @[
       @"Connection refused",
-      @"The server refused the connection: no SFTP service answers on that port."
+      GWLocalized(@"The server refused the connection: no SFTP service answers on that port.",
+                  @"SFTP failure reason")
     ],
-    @[ @"Could not resolve hostname", @"The server's name could not be found." ],
-    @[ @"Connection timed out", @"The server could not be reached." ],
-    @[ @"No route to host", @"The server could not be reached." ]
+    @[
+      @"Could not resolve hostname",
+      GWLocalized(@"The server's name could not be found.", @"SFTP failure reason")
+    ],
+    @[
+      @"Connection timed out",
+      GWLocalized(@"The server could not be reached.", @"SFTP failure reason")
+    ],
+    @[
+      @"No route to host",
+      GWLocalized(@"The server could not be reached.", @"SFTP failure reason")
+    ]
   ];
   NSString *first = nil;
 
@@ -719,8 +795,10 @@ static GWMountResult Failed(NSString **message, NSString *text)
     rmdir([[existing mountPoint] fileSystemRepresentation]);
   }
   if (sshfs == nil) {
-    return Failed(message, @"Connecting to SFTP servers needs the program sshfs, which is not "
-                           @"installed.");
+    return Failed(message,
+                  GWLocalized(@"Connecting to SFTP servers needs the program sshfs, which is not "
+                              @"installed.",
+                              @"connection failure"));
   }
   for (NSString *option in allowed) {
     algorithms = [GWNetworkMounter algorithms:algorithms
@@ -763,7 +841,7 @@ static GWMountResult Failed(NSString **message, NSString *text)
   /* S-NET-502: rmdir only, which refuses a folder that is not empty. */
   rmdir([point fileSystemRepresentation]);
   if (status == -2) {
-    return Failed(message, @"The server did not answer.");
+    return Failed(message, GWLocalized(@"The server did not answer.", @"connection failure"));
   }
   said = [NSString stringWithFormat:@"%@\n%@", sshSaid ?: @"", output ?: @""];
   failure = [GWNetworkMounter negotiationFailureIn:sshSaid];
@@ -798,10 +876,13 @@ static GWMountResult Failed(NSString **message, NSString *text)
     if (approved != nil) {
       [self setApprovedAlgorithms:nil for:address];
     }
-    return Failed(message, [NSString stringWithFormat:@"The identity of the server \"%@\" changed "
-                                                      @"since the last connection, so no password "
-                                                      @"was sent.",
-                                                      address.host]);
+    return Failed(
+        message,
+        [NSString stringWithFormat:GWLocalized(@"The identity of the server \"%@\" changed "
+                                               @"since the last connection, so no password "
+                                               @"was sent.",
+                                               @"connection failure"),
+                                   address.host]);
   }
   if (password == nil && Says(said, @"Permission denied")) {
     return GWMountNeedsPassword;
@@ -934,8 +1015,10 @@ static void EndSMBMount(id<GWNetworkProcess> process, NSString *mountPoint, NSSt
   int status;
 
   if (smbnetfs == nil) {
-    return Failed(message, @"smbnetfs is needed to connect to SMB servers, and it is not "
-                           @"installed.");
+    return Failed(message,
+                  GWLocalized(@"smbnetfs is needed to connect to SMB servers, and it is not "
+                              @"installed.",
+                              @"connection failure"));
   }
   if (configuration == nil) {
     return GWMountFailed;
@@ -949,7 +1032,8 @@ static void EndSMBMount(id<GWNetworkProcess> process, NSString *mountPoint, NSSt
                                                   error:NULL];
   if (![self writePrivateFolder:private configuration:configuration]) {
     DiscardSMBMount(point, private);
-    return Failed(message, @"The configuration for smbnetfs could not be written.");
+    return Failed(message, GWLocalized(@"The configuration for smbnetfs could not be written.",
+                                       @"connection failure"));
   }
   environment = [[[NSProcessInfo processInfo] environment] mutableCopy];
   [environment setObject:private forKey:@"HOME"];
@@ -957,7 +1041,7 @@ static void EndSMBMount(id<GWNetworkProcess> process, NSString *mountPoint, NSSt
                      [private stringByAppendingPathComponent:@"output"]);
   if (process == nil) {
     DiscardSMBMount(point, private);
-    return Failed(message, @"smbnetfs could not be started.");
+    return Failed(message, GWLocalized(@"smbnetfs could not be started.", @"connection failure"));
   }
   limit = [NSDate dateWithTimeIntervalSinceNow:_mountDeadline];
   while (!up && [process isRunning] && [limit timeIntervalSinceNow] > 0) {
@@ -975,7 +1059,7 @@ static void EndSMBMount(id<GWNetworkProcess> process, NSString *mountPoint, NSSt
       return Failed(message, FirstErrorLine(output));
     }
     EndSMBMount(process, point, private);
-    return Failed(message, @"The server did not answer.");
+    return Failed(message, GWLocalized(@"The server did not answer.", @"connection failure"));
   }
   /* Only a listing shows whether the server takes the login. */
   status = ls != nil ? _runner(ls, @[ [point stringByAppendingPathComponent:server] ], nil,
@@ -984,14 +1068,16 @@ static void EndSMBMount(id<GWNetworkProcess> process, NSString *mountPoint, NSSt
   if (status != 0) {
     EndSMBMount(process, point, private);
     if (status == -2) {
-      return Failed(message, @"The server did not answer.");
+      return Failed(message, GWLocalized(@"The server did not answer.", @"connection failure"));
     }
     if (password == nil && !guest) {
       return GWMountNeedsPassword;
     }
-    return Failed(message, [NSString stringWithFormat:@"Could not connect to %@.  Check the user "
-                                                      @"name and password.",
-                                                      server]);
+    return Failed(
+        message, [NSString stringWithFormat:GWLocalized(@"Could not connect to %@.  Check the user "
+                                                        @"name and password.",
+                                                        @"connection failure"),
+                                            server]);
   }
   @synchronized(SMBMounts) {
     [SMBMounts setObject:@[ process, private ] forKey:point];
@@ -1047,8 +1133,9 @@ static void EndSMBMount(id<GWNetworkProcess> process, NSString *mountPoint, NSSt
                      error:message];
   }
   if (address.protocol != GWNetworkProtocolSMB) {
-    return Failed(message, @"WebDAV servers are listed, but connecting to them is not "
-                           @"supported.");
+    return Failed(message, GWLocalized(@"WebDAV servers are listed, but connecting to them is not "
+                                       @"supported.",
+                                       @"connection failure"));
   }
   if ([address share] == nil) {
     return GWMountNeedsShare;

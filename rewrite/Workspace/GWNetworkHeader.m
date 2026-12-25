@@ -4,6 +4,7 @@
  */
 
 #import "GWNetworkHeader.h"
+#import "GWLocalization.h"
 #import "GWNetworkCommands.h"
 #import "GWPanelMetrics.h"
 
@@ -26,7 +27,7 @@ static NSFont *ChromeFont(void)
 {
   self = [super initWithFrame:frame];
   if (self != nil) {
-    NSString *title = @"Connect As...";
+    NSString *title = GWLocalized(@"Connect As...", @"button");
     CGFloat text = [title sizeWithAttributes:@{ NSFontAttributeName : ChromeFont() }].width;
     _connectAs = [[NSButton alloc]
         initWithFrame:NSMakeRect(0, 0, MAX(GWMetricsButtonMinWidth, ceil(text) + 2 * GWPanelGap),
@@ -73,7 +74,9 @@ static NSFont *ChromeFont(void)
 - (NSString *)text
 {
   NSString *user = _host != nil ? [GWNetworkCommands userOfServer:_host] : nil;
-  return [NSString stringWithFormat:@"Connected as: %@", [user length] > 0 ? user : @"Guest"];
+  return [NSString
+      stringWithFormat:GWLocalized(@"Connected as: %@", @"header of a server window"),
+                       [user length] > 0 ? user : GWLocalized(@"Guest", @"connected as a guest")];
 }
 
 - (void)connectAs:(id)sender

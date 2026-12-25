@@ -3,18 +3,19 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* t_GermanAlerts.m - with NSLanguages (German) the questions and the
- * names an operation gives read German (S-SHELL-400): the question of
- * Delete Immediately and its buttons, and the name of a new folder.
- * Where the old application words them otherwise, the check is dashed. */
+/* t_GermanAlerts.m - with NSLanguages (German) the questions, windows and
+ * the names an operation gives read German (S-SHELL-403, S-SHELL-404):
+ * the question of Delete Immediately and its buttons, the name of a new
+ * folder and the Connect to Server window.  Where the old application
+ * words them otherwise, the check is dashed. */
 
+#import <Foundation/Foundation.h>
 #import "Testing.h"
 #import "WTPClient.h"
 #import "WTPExpect.h"
-#import <Foundation/Foundation.h>
 
 /* German text, written with escapes so that the source stays ASCII. */
-#define DE(utf8) [NSString stringWithUTF8String:utf8]
+#define DE(utf8) [NSString stringWithUTF8String: utf8]
 
 static WTPClient *C;
 
@@ -22,31 +23,35 @@ static WTPClient *C;
  * absorbs it. */
 static void Menu(NSString *path)
 {
-  [[(NSDistantObject *)C.app connectionForProxy] setReplyTimeout:4.0];
+  [[(NSDistantObject *)C.app connectionForProxy] setReplyTimeout: 4.0];
   NS_DURING
-  [C.app performMenuItem:path];
+    [C.app performMenuItem: path];
   NS_HANDLER
   NS_ENDHANDLER
-  [[(NSDistantObject *)C.app connectionForProxy] setReplyTimeout:60.0];
+  [[(NSDistantObject *)C.app connectionForProxy] setReplyTimeout: 60.0];
 }
 
 static NSNumber *Modal(NSTimeInterval timeout)
 {
-  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:timeout];
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
 
-  do {
-    NSArray *all = WTPPlain([C.app windows]);
-    NSUInteger i;
+  do
+    {
+      NSArray *all = WTPPlain([C.app windows]);
+      NSUInteger i;
 
-    for (i = 0; i < [all count]; i++) {
-      NSDictionary *d = [all objectAtIndex:i];
+      for (i = 0; i < [all count]; i++)
+        {
+          NSDictionary *d = [all objectAtIndex: i];
 
-      if ([[d objectForKey:WTPWindowModal] boolValue]) {
-        return [d objectForKey:WTPWindowNumber];
-      }
+          if ([[d objectForKey: WTPWindowModal] boolValue])
+            {
+              return [d objectForKey: WTPWindowNumber];
+            }
+        }
+      [NSThread sleepForTimeInterval: 0.2];
     }
-    [NSThread sleepForTimeInterval:0.2];
-  } while ([deadline timeIntervalSinceNow] > 0);
+  while ([deadline timeIntervalSinceNow] > 0);
   return nil;
 }
 
@@ -59,19 +64,20 @@ static NSString *Texts(NSNumber *window)
   NSUInteger i;
 
   NS_DURING
-  controls = WTPPlain([C.app controlsInWindow:window]);
+    controls = WTPPlain([C.app controlsInWindow: window]);
   NS_HANDLER
-  controls = nil;
+    controls = nil;
   NS_ENDHANDLER
+  for (i = 0; i < [controls count]; i++)
+    {
+      NSString *title = [[controls objectAtIndex: i] objectForKey: WTPControlTitle];
 
-  for (i = 0; i < [controls count]; i++) {
-    NSString *title = [[controls objectAtIndex:i] objectForKey:WTPControlTitle];
-
-    if ([title length] > 0) {
-      [texts addObject:title];
+      if ([title length] > 0)
+        {
+          [texts addObject: title];
+        }
     }
-  }
-  return [texts componentsJoinedByString:@"\n"];
+  return [texts componentsJoinedByString: @"\n"];
 }
 
 int main(void)
@@ -80,72 +86,108 @@ int main(void)
   NSFileManager *fm = [NSFileManager defaultManager];
 
   START_SET("German: the questions of operations")
-  NSString *root;
-  NSNumber *win;
-  NSNumber *modal;
-  NSString *texts;
+    NSString *root;
+    NSNumber *win;
+    NSNumber *modal;
+    NSString *texts;
 
-  C = [WTPClient connectWithTimeout:3.0];
-  if (C == nil) {
-    SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
-  }
-  [C waitUntilIdle:20.0];
+    C = [WTPClient connectWithTimeout: 3.0];
+    if (C == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    [C waitUntilIdle: 20.0];
 
-  root = [[NSTemporaryDirectory() stringByAppendingPathComponent:@"wtp-german-alerts"]
-      stringByResolvingSymlinksInPath];
-  [fm removeItemAtPath:root error:NULL];
-  [fm createDirectoryAtPath:root withIntermediateDirectories:YES attributes:nil error:NULL];
-  [fm createFileAtPath:[root stringByAppendingPathComponent:@"a.txt"]
-              contents:[@"a" dataUsingEncoding:NSUTF8StringEncoding]
-            attributes:nil];
-  [C.app openFolder:root newBrowser:YES];
-  [C waitUntilIdle:20.0];
-  win = [[C windowForPath:root] objectForKey:WTPWindowNumber];
-  PASS(win != nil, "a viewer window opens")
-  [C.app setViewType:WTPViewTypeIcon ofWindow:win];
-  [C.app selectItems:[NSArray arrayWithObject:@"a.txt"] inWindow:win];
-  [C waitUntilIdle:20.0];
+    root = [[NSTemporaryDirectory() stringByAppendingPathComponent: @"wtp-german-alerts"]
+             stringByResolvingSymlinksInPath];
+    [fm removeItemAtPath: root error: NULL];
+    [fm createDirectoryAtPath: root withIntermediateDirectories: YES attributes: nil error: NULL];
+    [fm createFileAtPath: [root stringByAppendingPathComponent: @"a.txt"]
+                contents: [@"a" dataUsingEncoding: NSUTF8StringEncoding]
+              attributes: nil];
+    [C.app openFolder: root newBrowser: YES];
+    [C waitUntilIdle: 20.0];
+    win = [[C windowForPath: root] objectForKey: WTPWindowNumber];
+    PASS(win != nil, "a viewer window opens")
+    [C.app setViewType: WTPViewTypeIcon ofWindow: win];
+    [C.app selectItems: [NSArray arrayWithObject: @"a.txt"] inWindow: win];
+    [C waitUntilIdle: 20.0];
 
-  Menu(@"File > Delete Immediately...");
-  modal = Modal(5.0);
-  PASS(modal != nil, "S-SHELL-400 Delete Immediately asks first")
-  texts = modal != nil ? Texts(modal) : @"";
-  WTP_PASS_FIXED([texts rangeOfString:DE("M\xc3\xb6"
-                                         "chten Sie")]
-                             .location != NSNotFound &&
-                     [texts rangeOfString:DE("wirklich l\xc3\xb6"
-                                             "schen?")]
-                             .location != NSNotFound,
-                 "S-SHELL-400", "the question reads German (%s)", [texts UTF8String]);
-  WTP_PASS_FIXED([texts rangeOfString:DE("L\xc3\xb6"
-                                         "schen")]
-                             .location != NSNotFound &&
-                     [texts rangeOfString:@"Abbrechen"].location != NSNotFound,
-                 "S-SHELL-400", "its buttons are Loeschen and Abbrechen (%s)", [texts UTF8String]);
-  if (modal != nil) {
-    BOOL pressed = [WTPClient succeeded:[C.app pressButton:@"Abbrechen" inWindow:modal]];
+    Menu(@"File > Delete Immediately...");
+    modal = Modal(5.0);
+    PASS(modal != nil, "S-SHELL-403 Delete Immediately asks first")
+    texts = modal != nil ? Texts(modal) : @"";
+    WTP_PASS_FIXED([texts rangeOfString: DE("M\xc3\xb6" "chten Sie")].location != NSNotFound
+                   && [texts rangeOfString: DE("wirklich l\xc3\xb6" "schen?")].location
+                        != NSNotFound,
+                   "S-SHELL-403",
+                   "the question reads German (%s)", [texts UTF8String]);
+    WTP_PASS_FIXED([texts rangeOfString: DE("L\xc3\xb6" "schen")].location != NSNotFound
+                   && [texts rangeOfString: @"Abbrechen"].location != NSNotFound,
+                   "S-SHELL-403",
+                   "its buttons are Loeschen and Abbrechen (%s)", [texts UTF8String]);
+    if (modal != nil)
+      {
+        BOOL pressed = [WTPClient succeeded: [C.app pressButton: @"Abbrechen" inWindow: modal]];
 
-    WTP_PASS_FIXED(pressed, "S-SHELL-400", "Abbrechen is pressed by its German title");
-    if (!pressed) {
-      [C.app pressButton:@"Cancel" inWindow:modal];
-    }
-    [C waitUntilIdle:20.0];
-  }
-  PASS([fm fileExistsAtPath:[root stringByAppendingPathComponent:@"a.txt"]],
-       "S-SHELL-400 Abbrechen keeps the item")
+        PASS(pressed, "S-SHELL-403 Abbrechen is pressed by its German title")
+        if (!pressed)
+          {
+            [C.app pressButton: @"Cancel" inWindow: modal];
+          }
+        [C waitUntilIdle: 20.0];
+      }
+    PASS([fm fileExistsAtPath: [root stringByAppendingPathComponent: @"a.txt"]],
+         "S-SHELL-403 Abbrechen keeps the item")
 
-  Menu(@"File > New Folder");
-  [C waitUntilIdle:20.0];
-  [NSThread sleepForTimeInterval:1.0];
-  /* The old application names it in English in any language. */
-  WTP_PASS_FIXED([fm fileExistsAtPath:[root stringByAppendingPathComponent:@"Neuer Ordner"]],
-                 "S-SHELL-400", "a new folder is named Neuer Ordner (%s)",
-                 WTPStr([fm contentsOfDirectoryAtPath:root error:NULL]));
+    Menu(@"File > New Folder");
+    [C waitUntilIdle: 20.0];
+    [NSThread sleepForTimeInterval: 1.0];
+    /* The old application names it in English in any language. */
+    WTP_PASS_FIXED([fm fileExistsAtPath: [root stringByAppendingPathComponent: @"Neuer Ordner"]],
+                   "S-SHELL-403",
+                   "a new folder is named Neuer Ordner (%s)",
+                   WTPStr([fm contentsOfDirectoryAtPath: root error: NULL]));
 
-  [C.app closeWindow:win];
-  [C waitUntilIdle:20.0];
-  [fm removeItemAtPath:root error:NULL];
+    [C.app closeWindow: win];
+    [C waitUntilIdle: 20.0];
+    [fm removeItemAtPath: root error: NULL];
   END_SET("German: the questions of operations")
+
+  START_SET("German: Connect to Server")
+    NSArray *all;
+    NSNumber *panel = nil;
+    NSUInteger i;
+
+    C = [WTPClient connectWithTimeout: 3.0];
+    if (C == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    Menu(@"Go > Connect to Server...");
+    [C waitUntilIdle: 20.0];
+    [NSThread sleepForTimeInterval: 1.0];
+    all = WTPPlain([C.app windows]);
+    for (i = 0; i < [all count]; i++)
+      {
+        if ([[[all objectAtIndex: i] objectForKey: WTPWindowTitle]
+              isEqual: @"Mit Server verbinden"])
+          {
+            panel = [[all objectAtIndex: i] objectForKey: WTPWindowNumber];
+          }
+      }
+    WTP_PASS_FIXED(panel != nil, "S-SHELL-404",
+                   "the Connect to Server window is titled Mit Server verbinden (%s)",
+                   WTPStr([all valueForKey: WTPWindowTitle]));
+    if (panel != nil)
+      {
+        WTP_PASS_FIXED([Texts(panel) rangeOfString: @"Verbinden"].location != NSNotFound,
+                       "S-SHELL-404",
+                       "its button reads Verbinden (%s)", [Texts(panel) UTF8String]);
+        [C.app closeWindow: panel];
+        [C waitUntilIdle: 20.0];
+      }
+  END_SET("German: Connect to Server")
 
   [pool release];
   return 0;

@@ -8,6 +8,7 @@
  * Network folder. */
 
 #import "GWNetwork.h"
+#import "GWLocalization.h"
 
 #include <unistd.h>
 
@@ -461,7 +462,9 @@ static void Fail(NSString **error, NSString *message)
   }
   if ([schemes objectForKey:scheme] == nil) {
     Fail(error,
-         [NSString stringWithFormat:@"Servers of the kind \"%@\" are not supported.", scheme]);
+         [NSString stringWithFormat:GWLocalized(@"Servers of the kind \"%@\" are not supported.",
+                                                @"address refusal"),
+                                    scheme]);
     return nil;
   }
   address->_protocol = [[schemes objectForKey:scheme] integerValue];
@@ -476,7 +479,8 @@ static void Fail(NSString **error, NSString *message)
     NSString *user = [authority substringToIndex:at.location];
     if ([user rangeOfString:@":"].location != NSNotFound) {
       /* It would be kept with the recent servers. */
-      Fail(error, @"Type the password when asked for it, not in the address.");
+      Fail(error, GWLocalized(@"Type the password when asked for it, not in the address.",
+                              @"address refusal"));
       return nil;
     }
     address->_user = [user stringByRemovingPercentEncoding] ?: user;
@@ -489,7 +493,8 @@ static void Fail(NSString **error, NSString *message)
     NSString *after =
         close.location == NSNotFound ? nil : [authority substringFromIndex:NSMaxRange(close)];
     if (close.location == NSNotFound || ([after length] > 0 && ![after hasPrefix:@":"])) {
-      Fail(error, @"The address contains characters that cannot be used.");
+      Fail(error, GWLocalized(@"The address contains characters that cannot be used.",
+                              @"address refusal"));
       return nil;
     }
     port = [after length] > 0 ? [after substringFromIndex:1] : nil;
@@ -507,19 +512,20 @@ static void Fail(NSString **error, NSString *message)
     NSInteger value = 0;
     if (![scanner scanInteger:&value] || ![scanner isAtEnd] || value <= 0 || value > 65535 ||
         [port hasPrefix:@"+"] || [port hasPrefix:@"-"]) {
-      Fail(error, @"The port of the address is not valid.");
+      Fail(error, GWLocalized(@"The port of the address is not valid.", @"address refusal"));
       return nil;
     }
     address->_port = value;
   }
   address->_host = authority;
   if ([address->_host length] == 0) {
-    Fail(error, @"The address names no server.");
+    Fail(error, GWLocalized(@"The address names no server.", @"address refusal"));
     return nil;
   }
   if (Unsafe(address->_host, NO) || (address->_user != nil && Unsafe(address->_user, NO)) ||
       Unsafe(address->_path, YES) || [address->_host rangeOfString:@" "].location != NSNotFound) {
-    Fail(error, @"The address contains characters that cannot be used.");
+    Fail(error,
+         GWLocalized(@"The address contains characters that cannot be used.", @"address refusal"));
     return nil;
   }
   return address;
@@ -867,7 +873,7 @@ static NSString *const FolderPictureName = @".dir.tiff";
     if (url != nil) {
       /* The home folder of an SFTP server, named after its server. */
       address = [GWServerAddress addressWithString:url error:NULL];
-      title = @"Home";
+      title = GWLocalized(@"Home", @"the home folder of an SFTP server");
     }
     else {
       for (NSString *service in server.services) {

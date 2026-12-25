@@ -12,6 +12,7 @@
 #import "Testing.h"
 #import <Foundation/Foundation.h>
 #import <GWCore/GWCore.h>
+#import <GWPlatform/GWNetwork.h>
 
 int main(void)
 {
@@ -56,6 +57,14 @@ int main(void)
                         }),
              @"a Kopie.txt", "GWCore: the copy of a.txt is a Kopie.txt");
 
+  PASS_EQUAL([GWNetworkMounter questionForServer:@"box"
+                                      algorithms:@{
+                                        @"Ciphers" : @[ @"aes128-cbc" ]
+                                      }],
+             @"Der Server \u201ebox\u201c unterst\u00fctzt nur die \u00e4ltere, weniger sichere "
+             @"Verschl\u00fcsselung aes128-cbc.  M\u00f6chten Sie die Verbindung damit herstellen?",
+             "GWPlatform: the SFTP consent question");
+
   PASS(app != nil, "the built application bundle is found");
   PASS_EQUAL([app localizedStringForKey:@"Move to Trash" value:@"" table:nil],
              @"In den Papierkorb legen", "the application: File > Move to Trash");
@@ -68,6 +77,8 @@ int main(void)
   PASS_EQUAL([app localizedStringForKey:@"Are you sure you want to delete %@?" value:@"" table:nil],
              @"M\u00f6chten Sie %@ wirklich l\u00f6schen?",
              "the application: the question of Delete");
+  PASS_EQUAL([app localizedStringForKey:@"Connect to Server" value:@"" table:nil],
+             @"Mit Server verbinden", "the application: the Connect to Server window");
   END_SET("the strings resolve to German")
 
   [pool release];
