@@ -10,7 +10,10 @@
   NSArray *_ordered;        /* every identity, in model order */
   NSDictionary *_positions; /* identity -> NSNumber index: constant time lookup */
   NSMutableSet *_selected;
-  GWItemIdentity *_extent; /* where the last Shift range ended */
+  /* The items the last Shift range covered, which the next one from the
+   * same anchor replaces.  Kept by identity, not by position, so a range
+   * means the same items after the rows moved (S-CORE-053). */
+  NSSet *_range;
   NSInteger _gestureDepth;
   BOOL _dirty;
 }
@@ -103,10 +106,17 @@
   }];
   _ordered = [identities copy];
   _positions = positions;
-  /* Positions mean nothing in a new order. */
-  _anchor = nil;
-  _cursor = nil;
-  _extent = nil;
+  /* A file added, a new sort or an opened folder moves the rows; the anchor
+   * and the cursor stay with their items, as a row index would point at
+   * another item now and a Shift range from it would take in rows the user
+   * never meant (S-CORE-053).  Without its anchor the range is forgotten. */
+  if (_anchor != nil && [positions objectForKey:_anchor] == nil) {
+    _anchor = nil;
+    _range = nil;
+  }
+  if (_cursor != nil && [positions objectForKey:_cursor] == nil) {
+    _cursor = nil;
+  }
   NSMutableSet *kept = [NSMutableSet setWithCapacity:[_selected count]];
   for (GWItemIdentity *identity in _selected) {
     if ([positions objectForKey:identity] != nil) {
@@ -124,7 +134,7 @@
     return;
   }
   _anchor = _cursor = identity;
-  _extent = nil;
+  _range = nil;
   [self replaceSelectionWith:[NSSet setWithObject:identity]];
 }
 
@@ -141,7 +151,7 @@
     [_selected addObject:identity];
   }
   _anchor = _cursor = identity;
-  _extent = nil;
+  _range = nil;
   _dirty = YES;
   [self reportIfSettled];
 }
@@ -166,13 +176,14 @@
   }
   /* The new range takes the place of the last one from this anchor; what
    * was selected apart from it stays (S-CORE-058). */
-  NSInteger last = [self positionOf:_extent];
+  NSSet *range = [self identitiesFrom:start to:end];
   NSMutableSet *selected = [_selected mutableCopy];
-  if (last >= 0) {
-    [selected minusSet:[self identitiesFrom:start to:last]];
+  if (_range != nil) {
+    [selected minusSet:_range];
   }
-  [selected unionSet:[self identitiesFrom:start to:end]];
-  _cursor = _extent = identity;
+  [selected unionSet:range];
+  _range = range;
+  _cursor = identity;
   [self replaceSelectionWith:selected];
 }
 
@@ -196,7 +207,8 @@
 
 - (void)clear
 {
-  _anchor = _cursor = _extent = nil;
+  _anchor = _cursor = nil;
+  _range = nil;
   [self replaceSelectionWith:[NSSet set]];
 }
 
@@ -209,7 +221,8 @@
     }
   }
   /* Set from outside: the Shift range starts afresh (S-CORE-053). */
-  _anchor = _cursor = _extent = nil;
+  _anchor = _cursor = nil;
+  _range = nil;
   [self replaceSelectionWith:known];
 }
 

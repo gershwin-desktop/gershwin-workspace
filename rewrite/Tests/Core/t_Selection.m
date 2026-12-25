@@ -111,8 +111,9 @@ int main(void)
     PASS(observer.reports == reports && [selection.anchor isEqual:ids[3]],
          "the same order again keeps selection and range")
     [selection setOrderedIdentities:[[ids reverseObjectEnumerator] allObjects]];
-    PASS([[selection identities] count] == 3 && selection.anchor == nil,
-         "a new order keeps items by identity and clears the range")
+    PASS([[selection identities] count] == 3 && [selection.anchor isEqual:ids[3]] &&
+             [selection.cursor isEqual:ids[5]],
+         "a new order keeps items, anchor and cursor by identity")
     PASS(observer.reports == reports, "and reports nothing, since the set is the same")
     [selection setOrderedIdentities:[ids subarrayWithRange:NSMakeRange(0, 4)]];
     PASS([[selection identities] isEqualToArray:@[ ids[3] ]] && observer.reports == reports + 1,
@@ -125,6 +126,49 @@ int main(void)
     [selection setSelectedIdentities:@[ [GWItemIdentity identityWithDevice:9 inode:9] ]];
     PASS([[selection identities] count] == 0, "unknown identities are ignored")
     END_SET("order changes")
+
+    START_SET("S-CORE-053 the anchor and the range follow their items into a new order")
+    /* The rows of a list move when a file is added, the sort changes or a
+     * folder opens; a Shift range then still starts at the item the user
+     * anchored on and replaces the range the last one added. */
+    [selection setOrderedIdentities:ids];
+    [selection selectOnly:ids[6]];
+    [selection extendTo:ids[4]];
+    NSMutableArray *added = [ids mutableCopy];
+    GWItemIdentity *newcomer = [GWItemIdentity identityWithDevice:2 inode:1];
+    [added insertObject:newcomer atIndex:5];
+    [selection setOrderedIdentities:added];
+    [selection extendTo:ids[7]];
+    PASS_EQUAL([selection identities], (@[ ids[6], ids[7] ]),
+               "after an item was added the range starts at the anchor and replaces the last")
+    [selection setOrderedIdentities:ids];
+    [selection selectOnly:ids[4]];
+    [selection extendTo:ids[2]];
+    /* Sorted the other way round: 9 8 7 6 5 4 3 2 1 0. */
+    [selection setOrderedIdentities:[[ids reverseObjectEnumerator] allObjects]];
+    [selection extendTo:ids[6]];
+    PASS_EQUAL([selection identities], (@[ ids[6], ids[5], ids[4] ]),
+               "after a new sort the range starts at the anchor and replaces the last")
+    [selection extendTo:ids[5]];
+    PASS_EQUAL([selection identities], (@[ ids[5], ids[4] ]),
+               "and a shorter range gives the rows up again")
+    [selection setOrderedIdentities:ids];
+    [selection selectOnly:ids[1]];
+    [selection toggle:ids[8]];
+    [selection extendTo:ids[9]];
+    NSMutableArray *expanded = [ids mutableCopy];
+    [expanded insertObject:newcomer atIndex:2];
+    [selection setOrderedIdentities:expanded];
+    [selection extendTo:ids[7]];
+    PASS_EQUAL([selection identities], (@[ ids[1], ids[7], ids[8] ]),
+               "rows shown in between leave a range from a Command-click anchor alone")
+    [selection setOrderedIdentities:[ids subarrayWithRange:NSMakeRange(0, 8)]];
+    PASS(selection.anchor == nil && [selection.cursor isEqual:ids[7]],
+         "an anchor whose item went is gone with it")
+    [selection extendTo:ids[3]];
+    PASS_EQUAL([selection identities], (@[ ids[1], ids[3], ids[4], ids[5], ids[6], ids[7] ]),
+               "a range without an anchor starts at the cursor")
+    END_SET("S-CORE-053 the anchor and the range follow their items into a new order")
 
     START_SET("S-CORE-053 a selection set from outside starts a new range")
     [selection setOrderedIdentities:ids];

@@ -25,10 +25,10 @@
 @property (nonatomic, readonly, strong) GWItemIdentity *anchor;
 @property (nonatomic, readonly, strong) GWItemIdentity *cursor;
 
-/* The model's items in order.  Handing the same order again keeps the
- * selection and the Shift range; a new order keeps the selected items by
- * identity and clears the range; items that are gone leave the selection
- * (S-CORE-046, S-CORE-053). */
+/* The items in the order they are shown.  The selected items, the anchor,
+ * the cursor and the last Shift range are kept by identity, so they stay
+ * with their items when the order changes; items that are gone leave the
+ * selection, and the range goes with its anchor (S-CORE-046, S-CORE-053). */
 - (void)setOrderedIdentities:(NSArray *)identities;
 
 - (BOOL)containsIdentity:(GWItemIdentity *)identity;

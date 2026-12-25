@@ -433,13 +433,23 @@ selection change ends any rename in progress, and a pending rename of the old
 selection is cancelled.
 Cards: Q-A-0184.  Test: unit `rewrite/Tests/Core/t_Selection.m`.
 
-**S-CORE-053** When the model hands the same items in the same order again (views
-do this before every event), the selection and the Shift range stay as they are.
-A selection set from outside the model (for example by the Look Inside panel or
-a Select command) forgets the Shift range.  When the item order changes, positions
-and the Shift range are cleared and the selected items are carried over by
-identity.
-Cards: Q-A-0189, Q-A-0190.  Test: unit `rewrite/Tests/Core/t_Selection.m`.
+**S-CORE-053** The selection's order is the order of the rows on screen: a list
+sorted by a column of its own, or showing the rows of expanded folders, hands
+its rows, so a Shift range covers the rows between the clicked ones and never
+items that lie between them only in the folder's order.  When the items are
+handed again in the same order (views do this before every event), the
+selection and the Shift range stay as they are.  When the order changes (a file
+added or removed, another sort, a folder expanded or folded), the selected
+items, the anchor, the cursor and the items of the last Shift range are carried
+over by identity, never by row index: the next Shift-click still ranges from
+the item the user anchored on and replaces the items the last range added.  An
+anchor whose item is gone takes its range with it; the next range then starts
+at the cursor, else at the first selected item.  A selection set from outside
+the model (for example by the Look Inside panel, a Select command or a band)
+forgets the Shift range.  The old application forgets the anchor when a file
+is added and ranges from the first selected row, which adds rows.
+Cards: Q-A-0189, Q-A-0190.  Test: unit `rewrite/Tests/Core/t_Selection.m`,
+`rewrite/Tests/Workspace/t_ItemCollection.m`; contract `Viewers/t_ListSelection.m`.
 
 **S-CORE-054** The window with the focus draws its selection in the theme's
 colour of a selected row (black where a theme has none) with light text; an
