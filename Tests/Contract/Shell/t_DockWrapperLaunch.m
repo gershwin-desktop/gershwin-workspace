@@ -104,7 +104,21 @@ int main(void)
         count = [ShTiles(client) count];
         ShX(@"mousemove 400 300");
         [NSThread sleepForTimeInterval: 1.5];
-        frame = NSRectFromString([TileOfPath(client, entry) objectForKey: WTPTileFrame]);
+        /* The Dock may still be making room for the tile it just kept: the
+         * frame is read until two reads agree (Debian at 388f6723 saw no
+         * lift at all, as if it watched a place the tile had left). */
+        frame = NSZeroRect;
+        for (int i = 0; i < 20; i++)
+          {
+            NSRect was = frame;
+
+            frame = NSRectFromString([TileOfPath(client, entry) objectForKey: WTPTileFrame]);
+            if (i > 0 && NSEqualRects(frame, was))
+              {
+                break;
+              }
+            [NSThread sleepForTimeInterval: 0.3];
+          }
         rest = LBRestOfFrame(d, frame, height, &r, &size);
         /* The click runs beside the watch, so the first hop, which a fast
          * program's window may end, is seen from its start. */
