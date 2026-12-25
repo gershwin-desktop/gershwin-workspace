@@ -20,7 +20,9 @@
  * and sidebar, and fewer pictures, for all of them to fit on the screen in
  * one row less. */
 #ifndef ST_PICTURES
-#define ST_PICTURES 24
+/* 18: with 24 the content needed 575 of the 580 points a window may take
+ * here, and more on the CI machines, where no threshold was found. */
+#define ST_PICTURES 18
 #endif
 #ifndef ST_SPATIAL
 #define ST_SPATIAL NO
