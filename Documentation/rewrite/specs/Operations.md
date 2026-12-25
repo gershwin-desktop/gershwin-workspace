@@ -1347,7 +1347,12 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   transparent overlay in the window that shows it, so it can never leave that
   window; its picture is fitted to its aspect ratio and never stretched.  No
   animation plays without a window, for an empty rectangle, or when the user
-  asked for reduced motion.  Cards: Q-B-0044.  Test: unit `rewrite/Tests/Workspace/t_OpenAnimation.m`.
+  asked for reduced motion.  It starts exactly on the icon: the icon's
+  rectangle is converted into the coordinates the overlay draws in, not its
+  superview's, so a flipped content view (the Desktop's) and a scrolled
+  folder window place it alike, at any scale factor and wherever the window
+  is.  Cards: Q-B-0044.  Test: unit
+  `rewrite/Tests/Workspace/t_OpenAnimation.m`.
 - **S-PLAT-312** The Trash flight overlay (S-OPS-409) is a borderless window
   above all windows that is never a click target and is reshaped on every frame
   to the current icon rectangles, because the icons shrink; the shape is

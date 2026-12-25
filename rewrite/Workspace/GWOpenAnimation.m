@@ -17,7 +17,8 @@ static const CGFloat Growth = 1.0;
 static const CGFloat StartAlpha = 0.7;
 
 @interface GWOpenAnimationView : NSView
-- (instancetype)initWithFrame:(NSRect)frame icon:(NSImage *)icon start:(NSRect)start;
+- (instancetype)initWithFrame:(NSRect)frame icon:(NSImage *)icon;
+- (void)setStart:(NSRect)start;
 @end
 
 @implementation GWOpenAnimationView {
@@ -27,15 +28,19 @@ static const CGFloat StartAlpha = 0.7;
   NSTimer *_timer;
 }
 
-- (instancetype)initWithFrame:(NSRect)frame icon:(NSImage *)icon start:(NSRect)start
+- (instancetype)initWithFrame:(NSRect)frame icon:(NSImage *)icon
 {
   self = [super initWithFrame:frame];
   if (self != nil) {
     _icon = icon;
-    _start = start;
     _began = [NSDate timeIntervalSinceReferenceDate];
   }
   return self;
+}
+
+- (void)setStart:(NSRect)start
+{
+  _start = start;
 }
 
 - (BOOL)isOpaque
@@ -110,11 +115,13 @@ void GWAnimateOpening(NSImage *icon, NSRect rect, NSView *view)
   if (icon == nil || content == nil || NSIsEmptyRect(rect) || GWReducedMotion()) {
     return;
   }
-  NSRect start = [content convertRect:rect fromView:view];
   GWOpenAnimationView *overlay = [[GWOpenAnimationView alloc] initWithFrame:[content bounds]
-                                                                       icon:icon
-                                                                      start:start];
+                                                                       icon:icon];
   [overlay setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
   [content addSubview:overlay];
+  /* Into the coordinates the overlay draws in, not its superview's: a
+   * flipped content view (the Desktop's) has its y the other way up, and
+   * the icon then grew from the mirror of its place. */
+  [overlay setStart:[overlay convertRect:rect fromView:view]];
   [overlay begin];
 }
