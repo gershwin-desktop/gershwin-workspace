@@ -1,0 +1,62 @@
+x11: keep the XDND drag pasteboard across XdndLeave
+
+XGDragView -resetDragInfo released dragPasteboard on every XdndLeave from
+another application.  dragPasteboard is the only owner of that
+NSPasteboard, and the XdndLeave is often handled re-entrantly: every
+query of the drag pasteboard is a synchronous call to gpbs, and while
+the reply is awaited the run loop (NSConnectionReplyMode) still reads X
+events.  The pasteboard was then freed in the middle of
+GSViewAcceptsDrag(), of a view's -draggingEntered:/-draggingUpdated:, or
+of +pasteboardWithName: in -setupDragInfoFromXEvent:, which then handed
+the freed object to the next XdndEnter.  Drags were refused, or the
+application crashed with SIGSEGV in GSViewAcceptsDrag().
+
+Keep the pasteboard instead.  NSDragPboard is a single long-lived
+pasteboard; the next XdndEnter gets the same object back from
++pasteboardWithName:, refreshed from gpbs.
+
+ChangeLog:
+
+	* Source/x11/XGDragView.m (-resetDragInfo): Do not release
+	dragPasteboard on XdndLeave.  It could be freed while it was still
+	in use, because X events are read during the synchronous calls to
+	gpbs, and the next XdndEnter was then handed the freed pasteboard.
+
+diff --git a/Source/x11/XGDragView.m b/Source/x11/XGDragView.m
+index 684e522..38a123d 100644
+--- a/Source/x11/XGDragView.m
++++ b/Source/x11/XGDragView.m
+@@ -189,6 +189,9 @@ static	XGDragView	*sharedDragView = nil;
+   destExternal = YES;
+   operationMask = NSDragOperationAll;
+ 
++  /* While dragPasteboard holds the drag pasteboard (see -resetDragInfo),
++   * this returns that same object, refreshed from the pasteboard server.
++   */
+   ASSIGN(dragPasteboard, [NSPasteboard pasteboardWithName: NSDragPboard]);
+ }
+ 
+@@ -203,7 +206,22 @@ static	XGDragView	*sharedDragView = nil;
+ 
+ - (void) resetDragInfo
+ {
+-  DESTROY(dragPasteboard);
++  /* Keep dragPasteboard: do not release it here.
++   *
++   * Every query of the drag pasteboard is a synchronous call to gpbs, and
++   * while the reply is awaited the run loop (in NSConnectionReplyMode)
++   * still reads X events.  An XdndLeave can therefore be handled in the
++   * middle of GSViewAcceptsDrag(), of a view's -draggingEntered: or
++   * -draggingUpdated:, or of +[NSPasteboard pasteboardWithName:] called
++   * from -setupDragInfoFromXEvent:.  dragPasteboard is the only owner of
++   * the pasteboard, so releasing it here freed the object those callers
++   * were still using, and the next XdndEnter could be handed the freed
++   * pasteboard: drags were refused, or the application crashed in
++   * GSViewAcceptsDrag().
++   *
++   * NSDragPboard is a single, long-lived pasteboard, so holding it until
++   * the next drag replaces it costs nothing.
++   */
+ }
+ 
+ /*
