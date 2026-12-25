@@ -1,19 +1,19 @@
 ﻿/***
 German.lproj/Localizable.strings
-updated by make_strings 2026-12-25 21:27:36 +0000
+updated by make_strings 2026-12-25 21:59:04 +0000
 add comments above this one
 ***/
 
 
 /*** Keys found in multiple places ***/
 
-/* File: GWGitExtension.m:475 */
+/* File: GWGitExtension.m:476 */
 /* Comment: alert title */
 /* File: GWGitRules.m:302 */
 /* Comment: Git window title word */
 "Switch Branch" = "Branch wechseln";
 
-/* File: GWGitExtension.m:498 */
+/* File: GWGitExtension.m:499 */
 /* Comment: alert title */
 /* File: GWGitRules.m:286 */
 /* Comment: Git menu item */
@@ -21,21 +21,21 @@ add comments above this one
 
 
 /*** Strings from GWGitExtension.m ***/
-/* File: GWGitExtension.m:396 */
+/* File: GWGitExtension.m:395 */
 /* Comment: button */
-/* File: GWGitExtension.m:675 */
+/* File: GWGitExtension.m:676 */
 /* Comment: button */
 "Cancel" = "Abbrechen";
-/* File: GWGitExtension.m:480 */
+/* File: GWGitExtension.m:481 */
 /* Comment: prompt */
 "Check out the branch:" = "Branch auschecken:";
-/* File: GWGitExtension.m:743 */
+/* File: GWGitExtension.m:744 */
 /* Comment: window title */
 "Clone Repository" = "Repository klonen";
-/* File: GWGitExtension.m:724 */
+/* File: GWGitExtension.m:725 */
 /* Comment: button */
 "Commit" = "Commit";
-/* File: GWGitExtension.m:707 */
+/* File: GWGitExtension.m:708 */
 /* Comment: window title */
 "Commit Changes" = "Änderungen committen";
 /* File: GWGitExtension.m:383 */
@@ -44,41 +44,41 @@ add comments above this one
 /* File: GWGitExtension.m:384 */
 /* Comment: prompt */
 "Delete the branch:" = "Branch löschen:";
-/* File: GWGitExtension.m:396 */
+/* File: GWGitExtension.m:395 */
 /* Comment: button */
 "Discard" = "Verwerfen";
-/* File: GWGitExtension.m:392 */
+/* File: GWGitExtension.m:394 */
 /* Comment: alert title */
 "Discard Changes" = "Änderungen verwerfen";
-/* File: GWGitExtension.m:710 */
+/* File: GWGitExtension.m:711 */
 /* Comment: label */
 "Enter a commit message." = "Geben Sie eine Commit-Nachricht ein.";
-/* File: GWGitExtension.m:752 */
+/* File: GWGitExtension.m:753 */
 /* Comment: button */
-/* File: GWGitExtension.m:780 */
+/* File: GWGitExtension.m:781 */
 /* Comment: button */
 "OK" = "OK";
-/* File: GWGitExtension.m:747 */
+/* File: GWGitExtension.m:748 */
 /* Comment: label */
 "Repository URL to clone into this folder:" = "Adresse des Repositorys, das in diesen Ordner geklont wird:";
-/* File: GWGitExtension.m:552 */
+/* File: GWGitExtension.m:553 */
 /* Comment: status */
 "Running git..." = "git läuft ...";
-/* File: GWGitExtension.m:714 */
+/* File: GWGitExtension.m:715 */
 /* Comment: checkbox */
 "Stage all changes first (git add -A)" = "Zuerst alle Änderungen vormerken (git add -A)";
-/* File: GWGitExtension.m:395 */
+/* File: GWGitExtension.m:398 */
 /* Comment: alert */
 "The changes to the selected items since the last commit will be lost. This cannot be undone." = "Die Änderungen an den ausgewählten Objekten seit dem letzten Commit gehen verloren. Dies kann nicht widerrufen werden.";
-/* File: GWGitExtension.m:474 */
+/* File: GWGitExtension.m:475 */
 /* Comment: alert */
 "There is no branch yet." = "Es gibt noch keinen Branch.";
-/* File: GWGitExtension.m:497 */
+/* File: GWGitExtension.m:498 */
 /* Comment: alert */
 "This repository has no remote with a web page." = "Dieses Repository hat kein Remote mit einer Webseite.";
-/* File: GWGitExtension.m:517 */
+/* File: GWGitExtension.m:518 */
 /* Comment: alert */
-/* File: GWGitExtension.m:565 */
+/* File: GWGitExtension.m:566 */
 /* Comment: alert */
 "git could not be started." = "git konnte nicht gestartet werden.";
 

@@ -388,13 +388,14 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
       }
       case GWGitCommandDiscard:
         /* Changes thrown away are gone: the user says so first (S-EXT-104). */
+        /* The message is an argument, never the format: a translation may
+         * hold a percent sign. */
         if (NSRunAlertPanel(
-                GWLocalized(@"Discard Changes", @"alert title"),
+                GWLocalized(@"Discard Changes", @"alert title"), @"%@",
+                GWLocalized(@"Cancel", @"button"), GWLocalized(@"Discard", @"button"), nil,
                 GWLocalized(@"The changes to the selected items since the last commit will be "
                             @"lost. This cannot be undone.",
-                            @"alert"),
-                GWLocalized(@"Cancel", @"button"), GWLocalized(@"Discard", @"button"),
-                nil) != NSAlertAlternateReturn) {
+                            @"alert")) != NSAlertAlternateReturn) {
           return;
         }
         break;

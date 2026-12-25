@@ -816,12 +816,12 @@ static void GWTakeOffForReplacement(GWViewerWindowController *viewer)
 - (void)runWorkspaceHelpAlert
 {
   NSRunAlertPanel(
-      GWLocalized(@"Workspace Help", @"alert title"),
+      GWLocalized(@"Workspace Help", @"alert title"), @"%@", GWLocalized(@"OK", @"button"), nil,
+      nil,
       GWLocalized(@"You can get help on any part of a window by holding down the Help key "
                   @"(the Super key on most keyboards; the pointer becomes a question mark) "
                   @"and clicking it.",
-                  @"help"),
-      GWLocalized(@"OK", @"button"), nil, nil);
+                  @"help"));
 }
 
 /* The toolkit asks the clicked view and then its window for help, so each

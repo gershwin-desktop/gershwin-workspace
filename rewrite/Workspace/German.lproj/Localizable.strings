@@ -1,6 +1,6 @@
 ﻿/***
 German.lproj/Localizable.strings
-updated by make_strings 2026-12-25 21:27:36 +0000
+updated by make_strings 2026-12-25 21:59:04 +0000
 add comments above this one
 ***/
 
@@ -71,7 +71,7 @@ add comments above this one
 /* Comment: search bar button */
 "Stop" = "Stoppen";
 
-/* File: GWAppDelegate.m:824 */
+/* File: GWAppDelegate.m:819 */
 /* Comment: button */
 /* File: GWConnectToServerPanel.m:275 */
 /* Comment: button */
@@ -683,7 +683,7 @@ add comments above this one
 /* File: GWAppDelegate.m:236 */
 /* Comment: alert */
 "The folder %@ cannot be created." = "Der Ordner %@ kann nicht erstellt werden.";
-/* File: GWAppDelegate.m:823 */
+/* File: GWAppDelegate.m:824 */
 /* Comment: help */
 "You can get help on any part of a window by holding down the Help key (the Super key on most keyboards; the pointer becomes a question mark) and clicking it." = "Hilfe zu jedem Teil eines Fensters erhalten Sie, indem Sie die Hilfetaste gedrückt halten (auf den meisten Tastaturen die Super-Taste; der Zeiger wird zum Fragezeichen) und darauf klicken.";
 

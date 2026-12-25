@@ -111,6 +111,10 @@ int main(void)
          WTPStr(labels))
     WTP_PASS_FIXED([labels containsObject: DE("Zur\xc3\xbc" "ck")], "S-SHELL-405",
                    "Back reads Zurueck, as Go > Back (%s)", WTPStr(labels));
+    /* The viewer is made key first: a window opened behind another one
+       does not take the View menu. */
+    [client.app selectItems: [NSArray arrayWithObject: @"a.txt"] inWindow: win];
+    [client waitUntilIdle: 20.0];
     answer = [client.app performMenuItem: @"View > as List"];
     [client waitUntilIdle: 20.0];
     PASS([WTPClient succeeded: answer]
