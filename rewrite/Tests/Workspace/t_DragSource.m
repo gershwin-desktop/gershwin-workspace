@@ -8,7 +8,8 @@
  * alone otherwise.  The controller is driven through the stand-in layout
  * of Support/ItemCollectionStubs.m; the view is one that records what it
  * is asked to drag.  Every other drag source, a Dock stack among them,
- * goes through the same Escape watch (S-CORE-096). */
+ * goes through the same Escape watch (S-CORE-096).  The drag pasteboard is
+ * held for the life of the application (S-CORE-117). */
 
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWDragEscape.h"
@@ -366,6 +367,25 @@ int main(void)
   }
   [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
   END_SET("S-CORE-089 Q-A-0145 every view behind a drag is told, whatever it answers")
+
+  START_SET("S-CORE-117 the drag pasteboard outlives the toolkit's hold on it")
+  if (!haveApplication) {
+    SKIP("no Xvfb could start")
+  }
+  GWHoldDragPasteboard();
+  NSPasteboard *board;
+  /* The toolkit takes the pasteboard like this when a drag from another
+   * program enters a window and lets go of it when the drag leaves; one
+   * more reference must remain, or the next drag is handed a released
+   * object. */
+  @autoreleasepool {
+    board = [[NSPasteboard pasteboardWithName:NSDragPboard] retain];
+  }
+  PASS([board retainCount] > 1, "the application holds the drag pasteboard too");
+  [board release];
+  PASS([NSPasteboard pasteboardWithName:NSDragPboard] == board,
+       "every drag is handed that same pasteboard");
+  END_SET("S-CORE-117 the drag pasteboard outlives the toolkit's hold on it")
 
   [pool drain];
   return 0;

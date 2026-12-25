@@ -9,12 +9,15 @@
  * pointer works its way down (S-CORE-095), and the file arrives where it
  * was released (S-CORE-096).  Space springs a folder at once (S-CORE-093).
  * A folder that springs open in the window the drag started from takes the
- * file dropped on its background (S-CORE-096). */
+ * file dropped on its background (S-CORE-096), and a drag from another
+ * program springs a desktop folder and drops in the window it opened, also
+ * the next time (S-CORE-117). */
 
 #import "../DragSupport.h"
 #import "MiscSupport.h"
 #import "Testing.h"
 #import "WTPExpect.h"
+#import <AppKit/AppKit.h>
 
 #define SNSTR(x) WTPStr(x)
 
@@ -119,11 +122,152 @@ static NSPoint EmptyAt(NSString *title)
   return NSMakePoint(NSMaxX(x) - 50, NSMinY(x) + 60);
 }
 
-int main(void)
+/* Run as another program (the test started again with --drag-source): a
+ * window titled sn-source whose content starts a file drag of path, as a
+ * user drags a file out of any application. */
+@interface SNSourceView : NSView
+{
+  NSString *path;
+}
+- (id)initWithFrame:(NSRect)frame path:(NSString *)aPath;
+@end
+
+@implementation SNSourceView
+
+- (id)initWithFrame:(NSRect)frame path:(NSString *)aPath
+{
+  if ((self = [super initWithFrame:frame]) != nil) {
+    path = [aPath copy];
+  }
+  return self;
+}
+
+- (void)dealloc
+{
+  [path release];
+  [super dealloc];
+}
+
+- (void)drawRect:(NSRect)rect
+{
+  [[NSColor orangeColor] set];
+  NSRectFill([self bounds]);
+}
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event
+{
+  return YES;
+}
+
+- (NSDragOperation)draggingSourceOperationMaskForLocal:(BOOL)local
+{
+  return NSDragOperationCopy | NSDragOperationMove | NSDragOperationLink;
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+}
+
+- (void)mouseDragged:(NSEvent *)event
+{
+  NSPasteboard *board = [NSPasteboard pasteboardWithName:NSDragPboard];
+  NSImage *image = [[NSWorkspace sharedWorkspace] iconForFile:path];
+
+  [board declareTypes:[NSArray arrayWithObject:NSFilenamesPboardType] owner:nil];
+  [board setPropertyList:[NSArray arrayWithObject:path] forType:NSFilenamesPboardType];
+  [image setSize:NSMakeSize(32, 32)];
+  [self dragImage:image
+               at:[self convertPoint:[event locationInWindow] fromView:nil]
+           offset:NSZeroSize
+            event:event
+       pasteboard:board
+           source:self
+        slideBack:NO];
+}
+
+@end
+
+static int SourceMain(const char *path)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
-  NSFileManager *fm = [NSFileManager defaultManager];
-  WTPClient *client = [WTPClient connectWithTimeout:3.0];
+  NSWindow *window;
+  SNSourceView *view;
+
+  [NSApplication sharedApplication];
+  /* Wide enough that the title is not shortened. */
+  window = [[NSWindow alloc] initWithContentRect:NSMakeRect(10, 40, 160, 90)
+                                       styleMask:NSTitledWindowMask
+                                         backing:NSBackingStoreBuffered
+                                           defer:NO];
+  view = [[SNSourceView alloc] initWithFrame:NSMakeRect(0, 0, 160, 90)
+                                        path:[NSString stringWithUTF8String:path]];
+  [window setTitle:@"sn-source"];
+  [window setContentView:view];
+  [view release];
+  [window orderFrontRegardless];
+  [NSApp run];
+  [pool release];
+  return 0;
+}
+
+/* The other program, started with the display the test drives. */
+static NSTask *StartSource(NSString *path)
+{
+  NSMutableDictionary *env =
+      [[[[NSProcessInfo processInfo] environment] mutableCopy] autorelease];
+  NSTask *task = [[[NSTask alloc] init] autorelease];
+
+  [env setObject:DGDisplay() forKey:@"DISPLAY"];
+  [task setLaunchPath:[[NSBundle mainBundle] executablePath]];
+  [task setArguments:[NSArray arrayWithObjects:@"--drag-source", path, nil]];
+  [task setEnvironment:env];
+  [task launch];
+  return task;
+}
+
+/* The middle of the shown window titled title. */
+static NSPoint Middle(NSString *title)
+{
+  NSRect x = XFrame(title);
+
+  return NSMakePoint(NSMidX(x), NSMidY(x));
+}
+
+/* One drag of the source's file onto the desktop folder at onFolder: rests
+ * there until the folder's window shows, then drops on that window's
+ * background.  Whether the window showed. */
+static BOOL DragFromSource(NSPoint onFolder, NSString *folderTitle)
+{
+  NSPoint from = Middle(@"sn-source");
+  BOOL sprang;
+
+  DGPressAndMove(from, onFolder);
+  sprang = Poll(
+      ^BOOL {
+        return Shown(folderTitle);
+      },
+      4.0);
+  usleep(500000);
+  if (sprang) {
+    DGMoveTo(onFolder, EmptyAt(folderTitle));
+    usleep(800000);
+  }
+  DGRelease();
+  return sprang;
+}
+
+int main(int argc, char **argv)
+{
+  NSAutoreleasePool *pool;
+  NSFileManager *fm;
+  WTPClient *client;
+
+  if (argc == 3 && strcmp(argv[1], "--drag-source") == 0) {
+    return SourceMain(argv[2]);
+  }
+  pool = [NSAutoreleasePool new];
+  fm = [NSFileManager defaultManager];
+  client = [WTPClient connectWithTimeout:3.0];
   NSString *desk = [NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"];
   NSString *outer = [desk stringByAppendingPathComponent:@"sn-outer"];
   NSString *middle = [outer stringByAppendingPathComponent:@"sn-middle"];
@@ -311,6 +455,72 @@ int main(void)
     [client waitUntilIdle:10.0];
   }
   END_SET("S-CORE-096 a folder that springs open in the drag's own window takes the drop")
+
+  /* Last: the old application crashes here, which would take every later
+   * test with it. */
+  START_SET("S-CORE-117 a drag from another program springs a folder and drops in its window")
+  NEEDS_APP;
+  if (WTPTargetIsOldApp()) {
+    WTP_PASS_FIXED(NO, "Q-A-0306",
+                   "S-CORE-117 a drag from another program that enters a second of the "
+                   "application's windows does not crash it");
+  }
+  else {
+    NSString *src = [NSHomeDirectory() stringByAppendingPathComponent:@"sn-foreign-src"];
+    NSString *srcFile = [src stringByAppendingPathComponent:@"sn-foreign.txt"];
+    NSString *target = [desk stringByAppendingPathComponent:@"sn-foreign"];
+    NSString *arrived = [target stringByAppendingPathComponent:@"sn-foreign.txt"];
+    NSTask *source;
+    NSPoint onTarget;
+    int round;
+
+    [fm removeItemAtPath:target error:NULL];
+    [fm removeItemAtPath:src error:NULL];
+    [fm createDirectoryAtPath:target withIntermediateDirectories:YES attributes:nil error:NULL];
+    [fm createDirectoryAtPath:src withIntermediateDirectories:YES attributes:nil error:NULL];
+    MSWriteFile(src, @"sn-foreign.txt", @"x");
+    [client waitUntilIdle:20.0];
+    Measure(client, target, NSMakeRect(120, 130, 460, 330), nil);
+    dn = Desktop(client);
+    Poll(
+        ^BOOL {
+          return [client itemNamed:@"sn-foreign" inWindow:dn] != nil;
+        },
+        10.0);
+    onTarget = DGItemPoint(client, dn, @"sn-foreign");
+    source = StartSource(srcFile);
+    PASS(Poll(
+             ^BOOL {
+               return Shown(@"sn-source");
+             },
+             15.0),
+         "the other program shows its window")
+    /* The first drag crosses from the desktop into the window it sprang
+     * open; the second shows that drags keep working afterwards. */
+    for (round = 1; round <= 2; round++) {
+      PASS(DragFromSource(onTarget, @"sn-foreign"),
+           "S-CORE-117 a drag from another program springs the desktop folder (drag %d)", round)
+      [client waitUntilIdle:20.0];
+      PASS(Desktop(client) != nil, "S-CORE-117 the application is still running (drag %d)",
+           round)
+      PASS(Poll(
+               ^BOOL {
+                 return [fm fileExistsAtPath:arrived];
+               },
+               8.0),
+           "S-CORE-117 the file dropped in the window that sprang open arrives there (drag %d)",
+           round)
+      [fm moveItemAtPath:arrived toPath:srcFile error:NULL];
+      [client.app closeWindow:[[client windowForPath:target] objectForKey:WTPWindowNumber]];
+      [client waitUntilIdle:10.0];
+      usleep(500000);
+    }
+    [source terminate];
+    [source waitUntilExit];
+    [fm removeItemAtPath:target error:NULL];
+    [fm removeItemAtPath:src error:NULL];
+  }
+  END_SET("S-CORE-117 a drag from another program springs a folder and drops in its window")
 
   [fm removeItemAtPath:outer error:NULL];
   [fm removeItemAtPath:file error:NULL];

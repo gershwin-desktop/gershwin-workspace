@@ -17,6 +17,9 @@ static BOOL Cancelled;
 static NSMutableArray *TypedKeys;
 /* Whether Space was typed during the drag since spring-loading last looked. */
 static BOOL SpaceTapped;
+/* The drag pasteboard, held so that it is one object for the life of the
+ * application (S-CORE-117). */
+static NSPasteboard *HeldDragPasteboard;
 
 static BOOL IsEscapeDown(NSEvent *event)
 {
@@ -139,4 +142,9 @@ BOOL GWDragTakeSpaceTap(void)
   BOOL tapped = SpaceTapped;
   SpaceTapped = NO;
   return tapped;
+}
+
+void GWHoldDragPasteboard(void)
+{
+  HeldDragPasteboard = [NSPasteboard pasteboardWithName:NSDragPboard];
 }

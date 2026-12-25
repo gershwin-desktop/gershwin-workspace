@@ -835,6 +835,17 @@ that appear are the ones opened for the drag.  While a large folder is opening, 
 from the end of the opening, so a slow open does not look like a finished drag.
 Cards: Q-A-0306 (isolate-external, platform fact), Q-A-0307.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m` (silence only after the pointer moved, 0.6 s; the 30 ms repeat is the toolkit's).
 
+**S-CORE-117** A drag from another program springs folders open and drops in the
+windows it opened, every time, however many such drags came before.  The toolkit
+lets go of its drag pasteboard whenever such a drag leaves one of our windows and
+may then hand the released object to the next window entered: that window refused
+the drag (no folder sprang, nothing was dropped) or the application crashed.  The
+application therefore holds the drag pasteboard for its whole life, taken before
+any window shows.  The old application crashes the same way.
+Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_DragSource.m` (the hold);
+contract `Misc/t_SpringNested.m` (two drags from another program onto a desktop
+folder, each dropped in the window that sprang open).
+
 ### 2.9 Cut dimming and Escape
 
 **S-CORE-116** The folder a drag would drop into is highlighted like a selected item

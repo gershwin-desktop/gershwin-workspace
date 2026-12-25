@@ -24,3 +24,11 @@ BOOL GWDragIsCancelled(void);
 /* Whether Space was typed during the drag under way since the last call;
  * spring-loading takes it as the sign to spring at once (S-CORE-093). */
 BOOL GWDragTakeSpaceTap(void);
+
+/* Takes hold of the drag pasteboard for the life of the application.  The
+ * toolkit lets go of it each time a drag from another program leaves one of
+ * our windows and can hand the released object to the next window entered,
+ * which then refuses the drag or the application crashes: such a drag never
+ * sprang a folder open and was never dropped (S-CORE-117).  Called once at
+ * start, before any window shows. */
+void GWHoldDragPasteboard(void);

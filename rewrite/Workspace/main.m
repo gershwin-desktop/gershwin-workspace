@@ -5,6 +5,7 @@
 
 #import "GWAppDelegate.h"
 #import "GWAppIcon.h"
+#import "GWDragEscape.h"
 #import "GWInspector.h"
 #import <AppKit/AppKit.h>
 #import <GWCore/GWCore.h>
@@ -27,6 +28,8 @@ int main(int argc, const char *argv[])
      * it is launched. */
     [[GWSettings sharedSettings] exportScaleFactorToEnvironment];
     [NSApplication sharedApplication];
+    /* Before a window can take part in a drag (S-CORE-117). */
+    GWHoldDragPasteboard();
     /* (T-039) Before the Dock and the menu take it; 128 pixels stay sharp
      * at the largest magnified size (S-DOCK-048). */
     [NSApp setApplicationIconImage:GWWorkspaceIcon(128)];
