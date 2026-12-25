@@ -4,7 +4,60 @@
  */
 
 #import "GWCommandTable.h"
+#import "GWLocalization.h"
 #import <GWCore/GWCore.h>
+
+/* The menus and submenus the paths of the table name: a path is English,
+ * and each of its names is shown as the user's language has it. */
+static NSString *const GWMenuNames[]
+    __attribute__((unused)) = { GWLocalizedNoop(@"File", @"menu"),
+                                GWLocalizedNoop(@"Edit", @"menu"),
+                                GWLocalizedNoop(@"View", @"menu"),
+                                GWLocalizedNoop(@"Go", @"menu"),
+                                GWLocalizedNoop(@"Tools", @"menu"),
+                                GWLocalizedNoop(@"Window", @"menu"),
+                                GWLocalizedNoop(@"Help", @"menu"),
+                                GWLocalizedNoop(@"Open With", @"submenu of File"),
+                                GWLocalizedNoop(@"Label", @"submenu of File"),
+                                GWLocalizedNoop(@"View Behavior", @"submenu of View"),
+                                GWLocalizedNoop(@"Show", @"submenu of View"),
+                                GWLocalizedNoop(@"Sort By", @"submenu of View"),
+                                GWLocalizedNoop(@"Clean Up By", @"submenu of View"),
+                                GWLocalizedNoop(@"Recent Folders", @"submenu of Go") };
+
+/* The English title of a shown one: the key whose translation it is, or
+ * the title itself when it has none (a folder of Recent Folders).  The
+ * test protocol names menu items by English paths (WTP.h). */
+static NSString *EnglishTitle(NSString *shown)
+{
+  static NSDictionary *keys;
+  if (keys == nil) {
+    NSMutableDictionary *inverse = [NSMutableDictionary dictionary];
+    NSString *path = [GWLocalizationBundle() pathForResource:@"Localizable" ofType:@"strings"];
+    NSString *text = path != nil ? [NSString stringWithContentsOfFile:path
+                                                             encoding:NSUTF8StringEncoding
+                                                                error:NULL]
+                                 : nil;
+    NSDictionary *table = [text propertyListFromStringsFileFormat];
+    for (NSString *key in [[table allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+      NSString *value = [table objectForKey:key];
+      /* Of two keys with one translation the first wins, so the answer
+       * does not depend on the order of a dictionary. */
+      if ([inverse objectForKey:value] == nil) {
+        [inverse setObject:key forKey:value];
+      }
+    }
+    keys = [inverse copy];
+  }
+  return [keys objectForKey:shown] ?: shown;
+}
+
+/* The item of menu named by an English title. */
+static NSMenuItem *ItemNamed(NSMenu *menu, NSString *english)
+{
+  NSMenuItem *item = (NSMenuItem *)[menu itemWithTitle:GWLocalizedKey(english)];
+  return item ?: (NSMenuItem *)[menu itemWithTitle:english];
+}
 
 @implementation GWCommand
 
@@ -59,151 +112,195 @@
      * menu paths use, whatever the executable is called during A/B.
      * A Shift item carries the upper-case letter: the keyboard delivers
      * that one, so a lower-case key never matches a real press. */
-    { @"Workspace", @"About Workspace", @"", 0, "showAboutPanel:", 0 },
+    { @"Workspace", GWLocalizedNoop(@"About Workspace", @"menu item"), @"", 0,
+      "showAboutPanel:", 0 },
     { @"Workspace", @"-", @"", 0, NULL, 0 },
-    { @"Workspace", @"Preferences...", @",", cmd, "showPreferences:", 0 },
+    { @"Workspace", GWLocalizedNoop(@"Preferences...", @"menu item"), @",", cmd,
+      "showPreferences:", 0 },
     { @"Workspace", @"-", @"", 0, NULL, 0 },
-    { @"Workspace", @"Empty Trash...", backspace, cmd | shift, "emptyTrash:", 0 },
+    { @"Workspace", GWLocalizedNoop(@"Empty Trash...", @"menu item"), backspace, cmd | shift,
+      "emptyTrash:", 0 },
     { @"Workspace", @"-", @"", 0, NULL, 0 },
     /* The toolkit fills it with the services other applications offer. */
-    { @"Workspace", @"Services", @"", 0, NULL, 0 },
+    { @"Workspace", GWLocalizedNoop(@"Services", @"menu item"), @"", 0, NULL, 0 },
     { @"Workspace", @"-", @"", 0, NULL, 0 },
-    { @"Workspace", @"Hide Workspace", @"h", cmd, "hide:", 0 },
-    { @"Workspace", @"Hide Others", @"h", cmd | option, "hideOtherApplications:", 0 },
-    { @"Workspace", @"Show All", @"", 0, "unhideAllApplications:", 0 },
-    { @"File", @"New Workspace Window", @"n", cmd, "newViewerWindow:", 0 },
-    { @"File", @"New Folder", @"N", cmd | shift, "newFolder:", 0 },
+    { @"Workspace", GWLocalizedNoop(@"Hide Workspace", @"menu item"), @"h", cmd, "hide:", 0 },
+    { @"Workspace", GWLocalizedNoop(@"Hide Others", @"menu item"), @"h", cmd | option,
+      "hideOtherApplications:", 0 },
+    { @"Workspace", GWLocalizedNoop(@"Show All", @"menu item"), @"", 0,
+      "unhideAllApplications:", 0 },
+    { @"File", GWLocalizedNoop(@"New Workspace Window", @"menu item"), @"n", cmd,
+      "newViewerWindow:", 0 },
+    { @"File", GWLocalizedNoop(@"New Folder", @"menu item"), @"N", cmd | shift, "newFolder:", 0 },
     { @"File", @"-", @"", 0, NULL, 0 },
-    { @"File", @"Open", @"o", cmd, "openSelection:", 0 },
+    { @"File", GWLocalizedNoop(@"Open", @"menu item"), @"o", cmd, "openSelection:", 0 },
     /* The applications are filled in each time the submenu opens (S-PREF-401). */
-    { @"File > Open With", @"Other...", @"", 0, "openWithOther:", 0 },
-    { @"File", @"Open as Folder", @"o", cmd | NSControlKeyMask, "openAsFolder:", 0 },
-    { @"File", @"Open in Terminal", @"T", cmd | shift, "openInTerminal:", 0 },
-    { @"File", @"Print", @"p", cmd, "printFiles:", 0 },
-    { @"File", @"Close Window", @"w", cmd, "closeViewerWindow:", 0 },
+    { @"File > Open With", GWLocalizedNoop(@"Other...", @"menu item"), @"", 0,
+      "openWithOther:", 0 },
+    { @"File", GWLocalizedNoop(@"Open as Folder", @"menu item"), @"o", cmd | NSControlKeyMask,
+      "openAsFolder:", 0 },
+    { @"File", GWLocalizedNoop(@"Open in Terminal", @"menu item"), @"T", cmd | shift,
+      "openInTerminal:", 0 },
+    { @"File", GWLocalizedNoop(@"Print", @"menu item"), @"p", cmd, "printFiles:", 0 },
+    { @"File", GWLocalizedNoop(@"Close Window", @"menu item"), @"w", cmd, "closeViewerWindow:", 0 },
     { @"File", @"-", @"", 0, NULL, 0 },
-    { @"File", @"Get Info", @"i", cmd, "getInfo:", 0 },
-    { @"File", @"Get Summary Info", @"i", cmd | NSControlKeyMask, "getSummaryInfo:", 0 },
+    { @"File", GWLocalizedNoop(@"Get Info", @"menu item"), @"i", cmd, "getInfo:", 0 },
+    { @"File", GWLocalizedNoop(@"Get Summary Info", @"menu item"), @"i", cmd | NSControlKeyMask,
+      "getSummaryInfo:", 0 },
     { @"File", @"-", @"", 0, NULL, 0 },
-    { @"File", @"Compress", @"", 0, "compress:", 0 },
+    { @"File", GWLocalizedNoop(@"Compress", @"menu item"), @"", 0, "compress:", 0 },
     /* Enabled for archives only (S-OPS-702, S-OPS-707). */
-    { @"File", @"Extract", @"", 0, "extract:", 0 },
-    { @"File", @"Mount", @"", 0, "mountArchive:", 0 },
-    { @"File", @"Duplicate", @"d", cmd, "duplicate:", 0 },
-    { @"File", @"Make Alias", @"l", cmd, "makeAlias:", 0 },
-    { @"File", @"Show Original", @"r", cmd, "showOriginal:", 0 },
-    { @"File", @"Look Inside", @"y", cmd, "lookInside:", 0 },
+    { @"File", GWLocalizedNoop(@"Extract", @"menu item"), @"", 0, "extract:", 0 },
+    { @"File", GWLocalizedNoop(@"Mount", @"menu item"), @"", 0, "mountArchive:", 0 },
+    { @"File", GWLocalizedNoop(@"Duplicate", @"menu item"), @"d", cmd, "duplicate:", 0 },
+    { @"File", GWLocalizedNoop(@"Make Alias", @"menu item"), @"l", cmd, "makeAlias:", 0 },
+    { @"File", GWLocalizedNoop(@"Show Original", @"menu item"), @"r", cmd, "showOriginal:", 0 },
+    { @"File", GWLocalizedNoop(@"Look Inside", @"menu item"), @"y", cmd, "lookInside:", 0 },
     /* A container the extensions and the toolkit may fill. */
-    { @"File", @"Share", @"", 0, NULL, 0 },
+    { @"File", GWLocalizedNoop(@"Share", @"menu item"), @"", 0, NULL, 0 },
     { @"File", @"-", @"", 0, NULL, 0 },
-    { @"File", @"Move to Trash", backspace, cmd, "moveToTrash:", 0 },
+    { @"File", GWLocalizedNoop(@"Move to Trash", @"menu item"), backspace, cmd, "moveToTrash:", 0 },
     /* Command-Option-Delete is not in the old menu but is the key
      * of S-OPS-405. */
-    { @"File", @"Delete Immediately...", backspace, cmd | option, "deleteImmediately:", 0 },
+    { @"File", GWLocalizedNoop(@"Delete Immediately...", @"menu item"), backspace, cmd | option,
+      "deleteImmediately:", 0 },
     { @"File", @"-", @"", 0, NULL, 0 },
-    { @"File", @"Find", @"f", cmd, "find:", 0 },
-    { @"File > Label", @"None", @"", 0, "setLabel:", GWLabelNone },
-    { @"File > Label", @"Red", @"", 0, "setLabel:", GWLabelRed },
-    { @"File > Label", @"Orange", @"", 0, "setLabel:", GWLabelOrange },
-    { @"File > Label", @"Yellow", @"", 0, "setLabel:", GWLabelYellow },
-    { @"File > Label", @"Green", @"", 0, "setLabel:", GWLabelGreen },
-    { @"File > Label", @"Blue", @"", 0, "setLabel:", GWLabelBlue },
-    { @"File > Label", @"Purple", @"", 0, "setLabel:", GWLabelPurple },
-    { @"File > Label", @"Gray", @"", 0, "setLabel:", GWLabelGray },
+    { @"File", GWLocalizedNoop(@"Find", @"menu item"), @"f", cmd, "find:", 0 },
+    { @"File > Label", GWLocalizedNoop(@"None", @"menu item"), @"", 0, "setLabel:", GWLabelNone },
+    { @"File > Label", GWLocalizedNoop(@"Red", @"menu item"), @"", 0, "setLabel:", GWLabelRed },
+    { @"File > Label", GWLocalizedNoop(@"Orange", @"menu item"), @"", 0,
+      "setLabel:", GWLabelOrange },
+    { @"File > Label", GWLocalizedNoop(@"Yellow", @"menu item"), @"", 0,
+      "setLabel:", GWLabelYellow },
+    { @"File > Label", GWLocalizedNoop(@"Green", @"menu item"), @"", 0, "setLabel:", GWLabelGreen },
+    { @"File > Label", GWLocalizedNoop(@"Blue", @"menu item"), @"", 0, "setLabel:", GWLabelBlue },
+    { @"File > Label", GWLocalizedNoop(@"Purple", @"menu item"), @"", 0,
+      "setLabel:", GWLabelPurple },
+    { @"File > Label", GWLocalizedNoop(@"Gray", @"menu item"), @"", 0, "setLabel:", GWLabelGray },
     /* The disk commands have no counterpart in the old menu. */
     { @"File", @"-", @"", 0, NULL, 0 },
-    { @"File", @"Eject", @"e", cmd, "eject:", 0 },
-    { @"File", @"Write Image to Disk...", @"", 0, "writeImageToDisk:", 0 },
-    { @"Edit", @"Undo", @"z", cmd, "undoFileOperation:", 0 },
-    { @"Edit", @"Redo", @"Z", cmd | shift, "redoFileOperation:", 0 },
+    { @"File", GWLocalizedNoop(@"Eject", @"menu item"), @"e", cmd, "eject:", 0 },
+    { @"File", GWLocalizedNoop(@"Write Image to Disk...", @"menu item"), @"", 0,
+      "writeImageToDisk:", 0 },
+    { @"Edit", GWLocalizedNoop(@"Undo", @"menu item"), @"z", cmd, "undoFileOperation:", 0 },
+    { @"Edit", GWLocalizedNoop(@"Redo", @"menu item"), @"Z", cmd | shift, "redoFileOperation:", 0 },
     { @"Edit", @"-", @"", 0, NULL, 0 },
-    { @"Edit", @"Cut", @"x", cmd, "cut:", 0 },
-    { @"Edit", @"Copy", @"c", cmd, "copy:", 0 },
-    { @"Edit", @"Paste", @"v", cmd, "paste:", 0 },
-    { @"Edit", @"Select All", @"a", cmd, "selectAll:", 0 },
-    { @"View", @"as Icons", @"1", cmd, "viewAsIcons:", 0 },
-    { @"View", @"as List", @"2", cmd, "viewAsList:", 0 },
-    { @"View", @"as Columns", @"3", cmd, "viewAsColumns:", 0 },
-    { @"View", @"as Item Flow", @"4", cmd, "viewAsFlow:", 0 },
+    { @"Edit", GWLocalizedNoop(@"Cut", @"menu item"), @"x", cmd, "cut:", 0 },
+    { @"Edit", GWLocalizedNoop(@"Copy", @"menu item"), @"c", cmd, "copy:", 0 },
+    { @"Edit", GWLocalizedNoop(@"Paste", @"menu item"), @"v", cmd, "paste:", 0 },
+    { @"Edit", GWLocalizedNoop(@"Select All", @"menu item"), @"a", cmd, "selectAll:", 0 },
+    { @"View", GWLocalizedNoop(@"as Icons", @"menu item"), @"1", cmd, "viewAsIcons:", 0 },
+    { @"View", GWLocalizedNoop(@"as List", @"menu item"), @"2", cmd, "viewAsList:", 0 },
+    { @"View", GWLocalizedNoop(@"as Columns", @"menu item"), @"3", cmd, "viewAsColumns:", 0 },
+    { @"View", GWLocalizedNoop(@"as Item Flow", @"menu item"), @"4", cmd, "viewAsFlow:", 0 },
     { @"View", @"-", @"", 0, NULL, 0 },
-    { @"View", @"Show Preview", @"", 0, "togglePreview:", 0 },
+    { @"View", GWLocalizedNoop(@"Show Preview", @"menu item"), @"", 0, "togglePreview:", 0 },
     { @"View", @"-", @"", 0, NULL, 0 },
-    { @"View > View Behavior", @"Browsing", @"b", cmd, "makeBrowsing:", 0 },
-    { @"View > View Behavior", @"Spatial", @"s", cmd, "makeSpatial:", 0 },
+    { @"View > View Behavior", GWLocalizedNoop(@"Browsing", @"menu item"), @"b", cmd,
+      "makeBrowsing:", 0 },
+    { @"View > View Behavior", GWLocalizedNoop(@"Spatial", @"menu item"), @"s", cmd,
+      "makeSpatial:", 0 },
     { @"View > View Behavior", @"-", @"", 0, NULL, 0 },
-    { @"View > View Behavior", @"Set Browsing as Default", @"", 0, "setBrowsingAsDefault:", 0 },
-    { @"View > View Behavior", @"Set Spatial as Default", @"", 0, "setSpatialAsDefault:", 0 },
+    { @"View > View Behavior", GWLocalizedNoop(@"Set Browsing as Default", @"menu item"), @"", 0,
+      "setBrowsingAsDefault:", 0 },
+    { @"View > View Behavior", GWLocalizedNoop(@"Set Spatial as Default", @"menu item"), @"", 0,
+      "setSpatialAsDefault:", 0 },
     { @"View", @"-", @"", 0, NULL, 0 },
     /* Has no effect in the old application either. */
-    { @"View > Show", @"Role", @"", 0, "showRole:", 0 },
+    { @"View > Show", GWLocalizedNoop(@"Role", @"menu item"), @"", 0, "showRole:", 0 },
     { @"View", @"-", @"", 0, NULL, 0 },
-    { @"View > Sort By", @"None", @"", 0, "sortBy:", GWCommandTagNone },
-    { @"View > Sort By", @"Name", @"", 0, "sortBy:", GWSortByName },
-    { @"View > Sort By", @"Kind", @"", 0, "sortBy:", GWSortByKind },
-    { @"View > Sort By", @"Date Modified", @"", 0, "sortBy:", GWSortByDateModified },
-    { @"View > Sort By", @"Date Created", @"", 0, "sortBy:", GWSortByDateCreated },
-    { @"View > Sort By", @"Size", @"", 0, "sortBy:", GWSortBySize },
-    { @"View > Sort By", @"Label", @"", 0, "sortBy:", GWSortByLabel },
+    { @"View > Sort By", GWLocalizedNoop(@"None", @"menu item"), @"", 0,
+      "sortBy:", GWCommandTagNone },
+    { @"View > Sort By", GWLocalizedNoop(@"Name", @"menu item"), @"", 0, "sortBy:", GWSortByName },
+    { @"View > Sort By", GWLocalizedNoop(@"Kind", @"menu item"), @"", 0, "sortBy:", GWSortByKind },
+    { @"View > Sort By", GWLocalizedNoop(@"Date Modified", @"menu item"), @"", 0,
+      "sortBy:", GWSortByDateModified },
+    { @"View > Sort By", GWLocalizedNoop(@"Date Created", @"menu item"), @"", 0,
+      "sortBy:", GWSortByDateCreated },
+    { @"View > Sort By", GWLocalizedNoop(@"Size", @"menu item"), @"", 0, "sortBy:", GWSortBySize },
+    { @"View > Sort By", GWLocalizedNoop(@"Label", @"menu item"), @"", 0,
+      "sortBy:", GWSortByLabel },
     { @"View", @"-", @"", 0, NULL, 0 },
-    { @"View", @"Clean Up", @"", 0, "cleanUp:", 0 },
-    { @"View > Clean Up By", @"Name", @"", 0, "cleanUpBy:", GWSortByName },
-    { @"View > Clean Up By", @"Kind", @"", 0, "cleanUpBy:", GWSortByKind },
-    { @"View > Clean Up By", @"Date Modified", @"", 0, "cleanUpBy:", GWSortByDateModified },
-    { @"View > Clean Up By", @"Date Created", @"", 0, "cleanUpBy:", GWSortByDateCreated },
-    { @"View > Clean Up By", @"Size", @"", 0, "cleanUpBy:", GWSortBySize },
-    { @"View > Clean Up By", @"Label", @"", 0, "cleanUpBy:", GWSortByLabel },
+    { @"View", GWLocalizedNoop(@"Clean Up", @"menu item"), @"", 0, "cleanUp:", 0 },
+    { @"View > Clean Up By", GWLocalizedNoop(@"Name", @"menu item"), @"", 0,
+      "cleanUpBy:", GWSortByName },
+    { @"View > Clean Up By", GWLocalizedNoop(@"Kind", @"menu item"), @"", 0,
+      "cleanUpBy:", GWSortByKind },
+    { @"View > Clean Up By", GWLocalizedNoop(@"Date Modified", @"menu item"), @"", 0,
+      "cleanUpBy:", GWSortByDateModified },
+    { @"View > Clean Up By", GWLocalizedNoop(@"Date Created", @"menu item"), @"", 0,
+      "cleanUpBy:", GWSortByDateCreated },
+    { @"View > Clean Up By", GWLocalizedNoop(@"Size", @"menu item"), @"", 0,
+      "cleanUpBy:", GWSortBySize },
+    { @"View > Clean Up By", GWLocalizedNoop(@"Label", @"menu item"), @"", 0,
+      "cleanUpBy:", GWSortByLabel },
     /* Folder windows only; the desktop never answers it (S-VIEW-050). */
-    { @"View", @"Arrange Logically", @"", 0, "arrangeLogically:", 0 },
+    { @"View", GWLocalizedNoop(@"Arrange Logically", @"menu item"), @"", 0,
+      "arrangeLogically:", 0 },
     { @"View", @"-", @"", 0, NULL, 0 },
-    { @"View", @"Show Sidebar", @"", 0, "toggleSidebar:", 0 },
-    { @"View", @"Show Path Bar", @"", 0, "togglePathBar:", 0 },
-    { @"View", @"Show Status Bar", @"", 0, "toggleStatusBar:", 0 },
+    { @"View", GWLocalizedNoop(@"Show Sidebar", @"menu item"), @"", 0, "toggleSidebar:", 0 },
+    { @"View", GWLocalizedNoop(@"Show Path Bar", @"menu item"), @"", 0, "togglePathBar:", 0 },
+    { @"View", GWLocalizedNoop(@"Show Status Bar", @"menu item"), @"", 0, "toggleStatusBar:", 0 },
     { @"View", @"-", @"", 0, NULL, 0 },
-    { @"View", @"Hide Toolbar", @"t", cmd | option, "toggleToolbar:", 0 },
+    { @"View", GWLocalizedNoop(@"Hide Toolbar", @"menu item"), @"t", cmd | option,
+      "toggleToolbar:", 0 },
     /* Dimmed while the front window has no toolbar to customize. */
-    { @"View", @"Customize Toolbar...", @"", 0, "customizeToolbar:", 0 },
+    { @"View", GWLocalizedNoop(@"Customize Toolbar...", @"menu item"), @"", 0,
+      "customizeToolbar:", 0 },
     { @"View", @"-", @"", 0, NULL, 0 },
-    { @"View", @"Show View Options", @"j", cmd, "showViewOptions:", 0 },
+    { @"View", GWLocalizedNoop(@"Show View Options", @"menu item"), @"j", cmd,
+      "showViewOptions:", 0 },
     { @"View", @"-", @"", 0, NULL, 0 },
-    { @"View", @"Enter Full Screen", @"f", cmd | NSControlKeyMask, "toggleViewerFullScreen:", 0 },
-    { @"Go", @"Back", @"[", cmd, "goBack:", 0 },
-    { @"Go", @"Forward", @"]", cmd, "goForward:", 0 },
+    { @"View", GWLocalizedNoop(@"Enter Full Screen", @"menu item"), @"f", cmd | NSControlKeyMask,
+      "toggleViewerFullScreen:", 0 },
+    { @"Go", GWLocalizedNoop(@"Back", @"menu item"), @"[", cmd, "goBack:", 0 },
+    { @"Go", GWLocalizedNoop(@"Forward", @"menu item"), @"]", cmd, "goForward:", 0 },
     { @"Go", @"-", @"", 0, NULL, 0 },
     /* Command-Up is not in the old menu but is the usual key for it. */
-    { @"Go", @"Enclosing Folder", up, cmd, "goToEnclosingFolder:", 0 },
+    { @"Go", GWLocalizedNoop(@"Enclosing Folder", @"menu item"), up, cmd,
+      "goToEnclosingFolder:", 0 },
     { @"Go", @"-", @"", 0, NULL, 0 },
-    { @"Go", @"Recents", @"F", cmd | shift, "goToRecents:", 0 },
-    { @"Go", @"Documents", @"O", cmd | shift, "goToDocuments:", 0 },
-    { @"Go", @"Desktop", @"D", cmd | shift, "goToDesktop:", 0 },
-    { @"Go", @"Downloads", @"L", cmd | shift, "goToDownloads:", 0 },
-    { @"Go", @"Music", @"M", cmd | shift, "goToMusic:", 0 },
-    { @"Go", @"Pictures", @"P", cmd | shift, "goToPictures:", 0 },
-    { @"Go", @"Videos", @"V", cmd | shift, "goToVideos:", 0 },
-    { @"Go", @"Home", @"H", cmd | shift, "goToHome:", 0 },
-    { @"Go", @"Computer", @"C", cmd | shift, "goToComputer:", 0 },
+    { @"Go", GWLocalizedNoop(@"Recents", @"menu item"), @"F", cmd | shift, "goToRecents:", 0 },
+    { @"Go", GWLocalizedNoop(@"Documents", @"menu item"), @"O", cmd | shift, "goToDocuments:", 0 },
+    { @"Go", GWLocalizedNoop(@"Desktop", @"menu item"), @"D", cmd | shift, "goToDesktop:", 0 },
+    { @"Go", GWLocalizedNoop(@"Downloads", @"menu item"), @"L", cmd | shift, "goToDownloads:", 0 },
+    { @"Go", GWLocalizedNoop(@"Music", @"menu item"), @"M", cmd | shift, "goToMusic:", 0 },
+    { @"Go", GWLocalizedNoop(@"Pictures", @"menu item"), @"P", cmd | shift, "goToPictures:", 0 },
+    { @"Go", GWLocalizedNoop(@"Videos", @"menu item"), @"V", cmd | shift, "goToVideos:", 0 },
+    { @"Go", GWLocalizedNoop(@"Home", @"menu item"), @"H", cmd | shift, "goToHome:", 0 },
+    { @"Go", GWLocalizedNoop(@"Computer", @"menu item"), @"C", cmd | shift, "goToComputer:", 0 },
     /* Dimmed in the old application too: nothing answers it. */
-    { @"Go", @"Transfer", @"", 0, "transfer:", 0 },
-    { @"Go", @"Network", @"K", cmd | shift, "goToNetwork:", 0 },
-    { @"Go", @"Applications", @"A", cmd | shift, "goToApplications:", 0 },
-    { @"Go", @"Utilities", @"U", cmd | shift, "goToUtilities:", 0 },
+    { @"Go", GWLocalizedNoop(@"Transfer", @"menu item"), @"", 0, "transfer:", 0 },
+    { @"Go", GWLocalizedNoop(@"Network", @"menu item"), @"K", cmd | shift, "goToNetwork:", 0 },
+    { @"Go", GWLocalizedNoop(@"Applications", @"menu item"), @"A", cmd | shift,
+      "goToApplications:", 0 },
+    { @"Go", GWLocalizedNoop(@"Utilities", @"menu item"), @"U", cmd | shift, "goToUtilities:", 0 },
     { @"Go", @"-", @"", 0, NULL, 0 },
     /* The folders themselves are filled in each time the submenu opens. */
-    { @"Go > Recent Folders", @"Clear Menu", @"", 0, "clearRecentFolders:", 0 },
-    { @"Go", @"Go to Folder...", @"G", cmd | shift, "goToFolder:", 0 },
-    { @"Go", @"Connect to Server...", @"k", cmd, "connectToServer:", 0 },
+    { @"Go > Recent Folders", GWLocalizedNoop(@"Clear Menu", @"menu item"), @"", 0,
+      "clearRecentFolders:", 0 },
+    { @"Go", GWLocalizedNoop(@"Go to Folder...", @"menu item"), @"G", cmd | shift,
+      "goToFolder:", 0 },
+    { @"Go", GWLocalizedNoop(@"Connect to Server...", @"menu item"), @"k", cmd,
+      "connectToServer:", 0 },
     /* (T-039) Tools and Help, in the order of the menu bar (S-DESK-047). */
-    { @"Tools", @"Run...", @"R", cmd | shift, "runCommand:", 0 },
-    { @"Window", @"Minimize", @"m", cmd, "performMiniaturize:", 0 },
-    { @"Window", @"Zoom", @"", 0, "performZoom:", 0 },
+    { @"Tools", GWLocalizedNoop(@"Run...", @"menu item"), @"R", cmd | shift, "runCommand:", 0 },
+    { @"Window", GWLocalizedNoop(@"Minimize", @"menu item"), @"m", cmd, "performMiniaturize:", 0 },
+    { @"Window", GWLocalizedNoop(@"Zoom", @"menu item"), @"", 0, "performZoom:", 0 },
     { @"Window", @"-", @"", 0, NULL, 0 },
-    { @"Window", @"Cycle Through Windows", @"`", cmd, "cycleWindows:", 0 },
+    { @"Window", GWLocalizedNoop(@"Cycle Through Windows", @"menu item"), @"`", cmd,
+      "cycleWindows:", 0 },
     { @"Window", @"-", @"", 0, NULL, 0 },
-    { @"Window", @"Bring All to Front", @"", 0, "arrangeInFront:", 0 },
-    { @"Help", @"Workspace Help", @"", 0, "showWorkspaceHelp:", 0 },
-    { @"Help", @"Gershwin Help", @"", 0, "openHelpLink:", GWHelpLinkGershwin },
+    { @"Window", GWLocalizedNoop(@"Bring All to Front", @"menu item"), @"", 0,
+      "arrangeInFront:", 0 },
+    { @"Help", GWLocalizedNoop(@"Workspace Help", @"menu item"), @"", 0, "showWorkspaceHelp:", 0 },
+    { @"Help", GWLocalizedNoop(@"Gershwin Help", @"menu item"), @"", 0,
+      "openHelpLink:", GWHelpLinkGershwin },
     { @"Help", @"-", @"", 0, NULL, 0 },
-    { @"Help", @"Feedback", @"", 0, "openHelpLink:", GWHelpLinkFeedback },
-    { @"Help", @"Legal & Regulatory", @"", 0, "openHelpLink:", GWHelpLinkLegal },
+    { @"Help", GWLocalizedNoop(@"Feedback", @"menu item"), @"", 0,
+      "openHelpLink:", GWHelpLinkFeedback },
+    { @"Help", GWLocalizedNoop(@"Legal & Regulatory", @"menu item"), @"", 0,
+      "openHelpLink:", GWHelpLinkLegal },
   };
   NSMutableArray *rows = [NSMutableArray array];
   for (size_t i = 0; i < sizeof(spec) / sizeof(spec[0]); i++) {
@@ -224,7 +321,7 @@
   if ([command.title isEqualToString:@"-"]) {
     return (NSMenuItem *)[NSMenuItem separatorItem];
   }
-  NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title ?: command.title
+  NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:title ?: GWLocalizedKey(command.title)
                                                 action:command.action
                                          keyEquivalent:command.keyEquivalent];
   [item setKeyEquivalentModifierMask:command.modifiers];
@@ -236,7 +333,8 @@
 + (NSMenu *)menuAtPath:(NSString *)path in:(NSMenu *)main
 {
   NSMenu *menu = main;
-  for (NSString *title in [path componentsSeparatedByString:@" > "]) {
+  for (NSString *english in [path componentsSeparatedByString:@" > "]) {
+    NSString *title = GWLocalizedKey(english);
     NSMenuItem *item = (NSMenuItem *)[menu itemWithTitle:title];
     if (item == nil) {
       item = (NSMenuItem *)[menu addItemWithTitle:title action:NULL keyEquivalent:@""];
@@ -259,7 +357,7 @@
      * the toolkit or an extension fills (Services, Share); without a
      * submenu it would show no arrow and stay dimmed. */
     if (command.action == NULL && ![command.title isEqualToString:@"-"]) {
-      [item setSubmenu:[[NSMenu alloc] initWithTitle:command.title]];
+      [item setSubmenu:[[NSMenu alloc] initWithTitle:[item title]]];
     }
   }
   return main;
@@ -294,7 +392,7 @@ static void UpdateMenu(NSMenu *menu, BOOL (^validate)(NSMenuItem *item))
   NSMenuItem *found = nil;
   for (NSString *title in [path componentsSeparatedByString:@" > "]) {
     UpdateMenu(menu, validate);
-    found = (NSMenuItem *)[menu itemWithTitle:title];
+    found = ItemNamed(menu, title);
     if (found == nil) {
       return nil;
     }
@@ -321,9 +419,9 @@ static void UpdateMenu(NSMenu *menu, BOOL (^validate)(NSMenuItem *item))
     }
     /* Validated before its title is read for the path. */
     BOOL enabled = validate(item);
-    NSString *path = [menuPath length] > 0
-                         ? [NSString stringWithFormat:@"%@ > %@", menuPath, [item title]]
-                         : [item title];
+    NSString *english = EnglishTitle([item title]);
+    NSString *path =
+        [menuPath length] > 0 ? [NSString stringWithFormat:@"%@ > %@", menuPath, english] : english;
     block(item, path, enabled);
   }
   return YES;
@@ -355,12 +453,14 @@ static void UpdateMenu(NSMenu *menu, BOOL (^validate)(NSMenuItem *item))
 + (NSString *)compressTitleForCount:(NSUInteger)count firstName:(NSString *)name
 {
   if (count == 0) {
-    return @"Compress";
+    return GWLocalized(@"Compress", @"menu item");
   }
   if (count == 1) {
-    return [NSString stringWithFormat:@"Compress %C%@%C", (unichar)0x201C, name, (unichar)0x201D];
+    return [NSString stringWithFormat:GWLocalized(@"Compress %C%@%C", @"menu item for one item"),
+                                      (unichar)0x201C, name, (unichar)0x201D];
   }
-  return [NSString stringWithFormat:@"Compress %lu Items", (unsigned long)count];
+  return [NSString stringWithFormat:GWLocalized(@"Compress %lu Items", @"menu item for items"),
+                                    (unsigned long)count];
 }
 
 + (NSMenuItem *)itemForPath:(NSString *)path title:(NSString *)title
@@ -379,7 +479,9 @@ static void UpdateMenu(NSMenu *menu, BOOL (^validate)(NSMenuItem *item))
     }
   }
   if ([submenu numberOfItems] > 0) {
-    item = [[NSMenuItem alloc] initWithTitle:title ?: name action:NULL keyEquivalent:@""];
+    item = [[NSMenuItem alloc] initWithTitle:title ?: GWLocalizedKey(name)
+                                      action:NULL
+                               keyEquivalent:@""];
     [item setSubmenu:submenu];
   }
   else {

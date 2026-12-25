@@ -928,3 +928,14 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   new key untranslated), and a translation keeps the placeholders of its
   key, in any order ("%2$@ ... %1$@").  Test: unit
   `rewrite/Tests/Workspace/t_LocalizationKeys.m`.
+- **S-SHELL-402** The menus are built from the one command table with
+  English titles and paths, and show each title and menu name in the
+  user's language.  The test protocol keeps naming menu items by English
+  paths (WTP.h): a path is looked up by the translation of each of its
+  names (an item the table does not know, such as a folder of Recent
+  Folders, by its own title), and a listing reports the English path of
+  each item and its title as shown.  The title of File > Compress for a
+  selection is one format per case ("Compress %C%@%C", "Compress %lu
+  Items").  The old application reports its paths in the user's language.
+  Test: unit `rewrite/Tests/Workspace/t_GermanStrings.m`; contract
+  `Tests/Contract/German/t_GermanMenus.m`.
