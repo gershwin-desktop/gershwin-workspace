@@ -11,6 +11,7 @@
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWDesktopWindowController.h"
 #import "GWDockBounce.h"
+#import "GWDockHiddenWindows.h"
 #import "GWDockStack.h"
 #import "GWDockTile.h"
 #import "GWDockWindowController.h"
@@ -171,8 +172,9 @@ static void UseMemoryDefaults(void)
 - (void)growIn:(GWDockTile *)tile;
 - (CGFloat)growthOf:(GWDockTile *)tile;
 - (NSRect)windowFrame;
-- (void)noteHiddenWindows:(NSArray *)windows;
-- (NSArray *)miniaturesWithoutHidden:(NSArray *)show;
+- (NSArray *)miniaturesWithoutHidden:(NSArray *)show listed:(NSArray *)listed;
+- (NSArray *)windowsToBringBackAmong:(NSArray *)clients stacking:(NSArray *)stacking;
+- (int)processOfWindow:(NSNumber *)window;
 - (CGFloat)windowStart;
 - (CGFloat)alongOfPoint:(NSPoint)point;
 - (NSRect)restBar;
@@ -494,6 +496,24 @@ static RequestRecorder *ServingApplication;
 static id ServingApplicationOf(id self, SEL _cmd, GWDockTile *tile)
 {
   return ServingApplication;
+}
+
+/* Windows below 9 belong to the process 77777, the others to none. */
+static int ProcessOfWindow(id self, SEL _cmd, NSNumber *window)
+{
+  return [window intValue] < 9 ? 77777 : 0;
+}
+
+static GWClientWindow *ClientWindow(unsigned long number, int pid, BOOL mapped, BOOL minimized)
+{
+  return [[[GWClientWindow alloc] initWithID:number
+                                       title:@"w"
+                                       class:@"Alpha"
+                                    instance:@"alpha"
+                                         pid:pid
+                                      hidden:minimized
+                                skipsTaskbar:NO
+                                      mapped:mapped] autorelease];
 }
 
 int main(void)
@@ -1610,13 +1630,30 @@ int main(void)
   END_SET("S-DOCK-049 how far the effect reaches")
 
   START_SET("S-DOCK-061 a hidden application has no miniature")
-  dock = MakeDock(@{});
-  [dock noteHiddenWindows:@[ @7 ]];
-  PASS_EQUAL(([dock miniaturesWithoutHidden:@[ @7, @8 ]]), (@[ @8 ]),
-             "the window Hide put away is left out");
-  PASS_EQUAL(([dock miniaturesWithoutHidden:@[ @8 ]]), (@[ @8 ]), "it was brought back");
-  PASS_EQUAL(([dock miniaturesWithoutHidden:@[ @7, @8 ]]), (@[ @7, @8 ]),
-             "minimized again, it has its miniature");
+  /* Windows 7 and 8 are of the application Alpha, which hides by
+   * minimizing both; window 20 of a process with no tile. */
+  class_replaceMethod([GWDockWindowController class], @selector(processOfWindow:),
+                      (IMP)ProcessOfWindow, "i@:@");
+  dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
+  alphaTile = TileNamed(dock, @"Alpha");
+  [alphaTile handleLaunchEvent:GWLaunchEventDidLaunch];
+  alphaTile.pid = 77777;
+  PASS_EQUAL(([dock miniaturesWithoutHidden:@[ @7, @8, @20 ] listed:@[ @7, @8, @20 ]]), (@[]),
+             "windows just listed wait for the rest of a Hide");
+  [NSThread sleepForTimeInterval:GWDockHideSettleInterval + 0.05];
+  PASS_EQUAL(([dock miniaturesWithoutHidden:@[ @7, @8, @20 ] listed:@[ @7, @8, @20 ]]), (@[ @20 ]),
+             "the windows an application's Hide minimized get no miniature");
+  PASS(ItemTitled([dock menuAt:CentreOf(dock, alphaTile)], @"Show") != nil,
+       "the application that hid itself offers Show");
+  GWClientWindow *seven = ClientWindow(7, 77777, NO, NO);
+  GWClientWindow *nine = ClientWindow(9, 77777, NO, NO);
+  GWClientWindow *ten = ClientWindow(10, 77777, YES, NO);
+  PASS_EQUAL(([dock windowsToBringBackAmong:@[ ten, seven, nine ] stacking:@[ @9, @7, @10 ]]),
+             (@[ @10, @7 ]),
+             "showing it brings back what Hide put away, not a window minimized before");
+  PASS_EQUAL(([dock windowsToBringBackAmong:@[ seven, nine ] stacking:@[ @7, @9 ]]), (@[ @9 ]),
+             "with nothing on the screen and nothing put away the top minimized window comes back");
+  [alphaTile handleLaunchEvent:GWLaunchEventEnded];
   END_SET("S-DOCK-061 a hidden application has no miniature")
 
   START_SET("S-DOCK-011 a long operation shows on the Workspace tile")

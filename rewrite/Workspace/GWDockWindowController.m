@@ -11,6 +11,7 @@
 #import "GWDockAppControl.h"
 #import "GWDockBadge.h"
 #import "GWDockBounce.h"
+#import "GWDockHiddenWindows.h"
 #import "GWDockLabel.h"
 #import "GWDockLiveness.h"
 #import "GWDockPrograms.h"
@@ -474,10 +475,9 @@ static BOOL IsPlainFolder(NSString *path)
   NSTimeInterval _lastBounceLook;
   /* GWAppIdentity of each tile's file (S-DOCK-070). */
   NSMutableDictionary *_identities;
-  /* The windows Hide put away, which get no miniature, and those of them
-   * the window manager has listed since. */
-  NSMutableSet *_hiddenWindows;
-  NSMutableSet *_hiddenListed;
+  /* The windows Hide put away, which get no miniature and are what Show
+   * brings back (S-DOCK-061, S-DOCK-014). */
+  GWDockHiddenWindows *_putAway;
   BOOL _liveMiniatures;
   NSUInteger _miniatureLimit;
   /* The name label and the tile it is for (S-DOCK-056). */
@@ -553,6 +553,7 @@ static BOOL IsPlainFolder(NSString *path)
   /* The window manager's list is read on a connection of its own; the
    * watch runs also while the setting is off, so turning it on needs no
    * restart. */
+  _putAway = [[GWDockHiddenWindows alloc] init];
   _miniatures = [[GWLiveMiniatures alloc] initWithDisplayName:nil];
   _miniatures.delegate = self;
   [_miniatures start];
@@ -1212,6 +1213,9 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (void)clientListDidChange
 {
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  [_putAway keepOnlyWindowsIn:[server longsOfProperty:@"_NET_CLIENT_LIST"
+                                               window:[server rootWindow]]];
   [self lookForWindowsOfBouncingTiles:[NSDate timeIntervalSinceReferenceDate]];
   [self scanWindows];
 }
@@ -1721,8 +1725,7 @@ static BOOL IsPlainFolder(NSString *path)
       return;
     case GWDockTileProgram:
       /* A program the Dock hid is shown again (S-DOCK-032). */
-      [_hiddenPids removeObject:@(tile.pid)];
-      [self raiseWindowsOf:tile];
+      [self raiseWindowsOfProgram:tile];
       return;
     case GWDockTileApplication:
       break;
@@ -1799,11 +1802,6 @@ static BOOL IsPlainFolder(NSString *path)
   }
 }
 
-- (void)raiseWindowsOf:(GWDockTile *)tile
-{
-  [self raiseWindows:tile.windowIDs];
-}
-
 /* The application's own route (S-DOCK-014, S-DOCK-032): a GNUstep
  * application serves its name and hides, unhides and quits itself.
  * NSRunningApplication cannot do this here: GNUstep finds no running
@@ -1844,47 +1842,42 @@ static BOOL IsPlainFolder(NSString *path)
   return application != nil;
 }
 
+- (NSArray *)stackingOrder
+{
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  return [server longsOfProperty:@"_NET_CLIENT_LIST_STACKING" window:[server rootWindow]];
+}
+
 /* The window manager's part: the windows of the application and of the
  * processes it started come forward, so they do even when the toolkit
- * believes the application is active already.  Minimized windows stay
- * where they are unless nothing else is shown, when the one on top comes
- * back; all of them come back for an application the Dock hid. */
+ * believes the application is active already, with what its Hide put
+ * away (S-DOCK-014). */
 - (BOOL)raiseWindowsOfApplication:(GWDockTile *)tile
 {
   NSSet *processes = [[GWProcessTree currentTree] processesStartedBy:tile.pid];
-  NSMutableArray *shown = [NSMutableArray array];
-  NSMutableArray *minimized = [NSMutableArray array];
+  NSMutableArray *windows = [NSMutableArray array];
   for (GWClientWindow *window in [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES]) {
-    if (window.pid <= 0 || (window.pid != tile.pid && ![processes containsObject:@(window.pid)])) {
-      continue;
-    }
-    if (window.mapped && !window.hidden) {
-      [shown addObject:@(window.windowID)];
-    }
-    else {
-      [minimized addObject:@(window.windowID)];
+    if (window.pid > 0 && (window.pid == tile.pid || [processes containsObject:@(window.pid)])) {
+      [windows addObject:window];
     }
   }
-  if ([_hiddenPids containsObject:@(tile.pid)]) {
-    [_hiddenPids removeObject:@(tile.pid)];
-    [shown addObjectsFromArray:minimized];
-  }
-  else if ([shown count] == 0 && [minimized count] > 0) {
-    GWWindowServer *server = [GWWindowServer sharedServer];
-    NSArray *stacking = [server longsOfProperty:@"_NET_CLIENT_LIST_STACKING"
-                                         window:[server rootWindow]];
-    NSNumber *top = [minimized firstObject];
-    for (NSNumber *window in minimized) {
-      if ([stacking indexOfObject:window] != NSNotFound &&
-          ([stacking indexOfObject:top] == NSNotFound ||
-           [stacking indexOfObject:window] > [stacking indexOfObject:top])) {
-        top = window;
-      }
-    }
-    [shown addObject:top];
-  }
+  [_hiddenPids removeObject:@(tile.pid)];
+  NSArray *shown = [self windowsToBringBackAmong:windows stacking:[self stackingOrder]];
   [self raiseWindows:shown];
   return [shown count] > 0;
+}
+
+/* A plain X11 program's windows by the same rule (S-DOCK-068). */
+- (void)raiseWindowsOfProgram:(GWDockTile *)tile
+{
+  NSMutableArray *windows = [NSMutableArray array];
+  for (GWClientWindow *window in [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES]) {
+    if ([tile.windowIDs containsObject:@(window.windowID)]) {
+      [windows addObject:window];
+    }
+  }
+  [_hiddenPids removeObject:@(tile.pid)];
+  [self raiseWindows:[self windowsToBringBackAmong:windows stacking:[self stackingOrder]]];
 }
 
 /* T-034, S-PLAT-303, S-DOCK-014: the application unhides itself, its
@@ -3162,6 +3155,17 @@ static BOOL IsPlainFolder(NSString *path)
 
 /* S-PLAT-305: the window ids of the application and the processes it
  * started. */
+- (NSArray *)shownWindowsAmong:(NSArray *)windows
+{
+  NSMutableArray *shown = [NSMutableArray array];
+  for (GWClientWindow *window in [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES]) {
+    if (window.mapped && !window.hidden && [windows containsObject:@(window.windowID)]) {
+      [shown addObject:@(window.windowID)];
+    }
+  }
+  return shown;
+}
+
 - (NSArray *)windowIDsOfTile:(GWDockTile *)tile
 {
   NSSet *processes = [[GWProcessTree currentTree] processesStartedBy:tile.pid];
@@ -3170,41 +3174,103 @@ static BOOL IsPlainFolder(NSString *path)
       [processes setByAddingObject:@(tile.pid)]);
 }
 
-/* An application that announces itself hides itself; one that does not
- * gets its windows minimized or restored, and Workspace records the state
- * because it is not reported (S-PLAT-305). */
-- (void)noteHiddenWindows:(NSArray *)windows
+/* The process that published the window, 0 when none did. */
+- (int)processOfWindow:(NSNumber *)window
 {
-  if (_hiddenWindows == nil) {
-    _hiddenWindows = [NSMutableSet set];
-    _hiddenListed = [NSMutableSet set];
-  }
-  [_hiddenWindows addObjectsFromArray:windows];
+  return [[[[GWWindowServer sharedServer] longsOfProperty:@"_NET_WM_PID"
+                                                   window:[window unsignedLongValue]] firstObject]
+      intValue];
 }
 
-/* A hidden application has no miniature.  A window that was listed and is
- * no more was brought back: minimized again, it gets one. */
-- (NSArray *)miniaturesWithoutHidden:(NSArray *)show
+/* Hide is not minimize: the windows a Hide put away get no miniature
+ * (S-DOCK-061).  listed is the window manager's list.  An application that
+ * hid offers Show (S-DOCK-032); a newly listed window is looked at again
+ * once it has waited for the rest of its Hide. */
+- (NSArray *)miniaturesWithoutHidden:(NSArray *)show listed:(NSArray *)listed
 {
-  NSMutableArray *kept = [NSMutableArray arrayWithArray:show];
-  for (NSNumber *window in [_hiddenWindows allObjects]) {
-    if ([show containsObject:window]) {
-      [_hiddenListed addObject:window];
-      [kept removeObject:window];
+  NSArray *kept = [_putAway miniaturesToShow:show
+      listed:listed
+      now:[NSDate timeIntervalSinceReferenceDate]
+      processOf:^int(NSNumber *window) {
+        return [self processOfWindow:window];
+      }
+      showsWindows:^BOOL(int pid) {
+        return [self process:pid showsWindowBesides:listed];
+      }];
+  for (NSNumber *pid in _putAway.processesPutAway) {
+    GWDockTile *tile = [self tileForProcess:[pid intValue]];
+    if (tile != nil) {
+      if (_hiddenPids == nil) {
+        _hiddenPids = [NSMutableSet set];
+      }
+      [_hiddenPids addObject:@(tile.pid)];
     }
-    else if ([_hiddenListed containsObject:window]) {
-      [_hiddenWindows removeObject:window];
-      [_hiddenListed removeObject:window];
-    }
+  }
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(updateMiniatureTiles)
+                                             object:nil];
+  if (_putAway.nextDecision > 0) {
+    [self
+        performSelector:@selector(updateMiniatureTiles)
+             withObject:nil
+             afterDelay:MAX(0.01, _putAway.nextDecision - [NSDate timeIntervalSinceReferenceDate])];
   }
   return kept;
 }
 
-/* Hide: a GNUstep application hides itself, so it knows to show its
- * windows again; the windows of any other program are minimized.  The Dock
- * records the state, which is not reported (S-PLAT-305).  Unhide is the
- * click on the tile: the application is asked to unhide and every window
- * of it comes back (S-DOCK-014). */
+/* Whether pid has a window of its own on the screen that the window
+ * manager does not list as being minimized. */
+- (BOOL)process:(int)pid showsWindowBesides:(NSArray *)listed
+{
+  for (GWClientWindow *window in [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES]) {
+    if (window.pid == pid && window.mapped && !window.hidden && !window.secondary &&
+        ![listed containsObject:@(window.windowID)]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+/* The windows a click on an application's tile brings back, given those
+ * of the application and its processes, the window manager's stacking
+ * order and whether the Dock hid it.  The windows on the screen come
+ * forward and the ones its Hide put away come back; those minimized
+ * before stay minimized.  With nothing else to show, the minimized one on
+ * top comes back (S-DOCK-014). */
+- (NSArray *)windowsToBringBackAmong:(NSArray *)clients stacking:(NSArray *)stacking
+{
+  NSMutableArray *shown = [NSMutableArray array];
+  NSMutableArray *minimized = [NSMutableArray array];
+  for (GWClientWindow *window in clients) {
+    if (window.mapped && !window.hidden) {
+      [shown addObject:@(window.windowID)];
+    }
+    else {
+      [minimized addObject:@(window.windowID)];
+    }
+  }
+  NSArray *putAway = [_putAway windowsAmong:minimized];
+  [_putAway forgetWindows:putAway];
+  [shown addObjectsFromArray:putAway];
+  if ([shown count] == 0 && [minimized count] > 0) {
+    NSNumber *top = [minimized firstObject];
+    for (NSNumber *window in minimized) {
+      if ([stacking indexOfObject:window] != NSNotFound &&
+          ([stacking indexOfObject:top] == NSNotFound ||
+           [stacking indexOfObject:window] > [stacking indexOfObject:top])) {
+        top = window;
+      }
+    }
+    [shown addObject:top];
+  }
+  return shown;
+}
+
+/* Hide: a GNUstep application hides itself (here by minimizing its
+ * windows); the windows of any other program are minimized.  The Dock
+ * records the state, which is not reported (S-PLAT-305), and which windows
+ * it put away.  Unhide is the click on the tile: the application is asked
+ * to unhide and the windows put away come back (S-DOCK-014). */
 - (void)hideTile:(NSMenuItem *)sender
 {
   GWDockTile *tile = [sender representedObject];
@@ -3214,16 +3280,18 @@ static BOOL IsPlainFolder(NSString *path)
   BOOL program = tile.kind == GWDockTileProgram;
   if ([_hiddenPids containsObject:@(tile.pid)]) {
     if (program) {
-      [_hiddenPids removeObject:@(tile.pid)];
-      [self raiseWindowsOf:tile];
+      [self raiseWindowsOfProgram:tile];
     }
     else {
       [self activateRunningTile:tile];
     }
     return;
   }
-  NSArray *windows = program ? tile.windowIDs : [self windowIDsOfTile:tile];
-  [self noteHiddenWindows:windows];
+  /* Only the windows on the screen are put away: one minimized before
+   * keeps its miniature and stays minimized when the program is shown. */
+  NSArray *windows =
+      [self shownWindowsAmong:program ? tile.windowIDs : [self windowIDsOfTile:tile]];
+  [_putAway noteWindows:windows];
   if (_hiddenPids == nil) {
     _hiddenPids = [NSMutableSet set];
   }
@@ -3971,7 +4039,8 @@ static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
 - (void)updateMiniatureTiles
 {
   NSUInteger limit = (_liveMiniatures && _shown && !_hidden) ? _miniatureLimit : 0;
-  NSArray *show = [self miniaturesWithoutHidden:[_miniatures windowsToShowWithLimit:limit]];
+  NSArray *show = [self miniaturesWithoutHidden:[_miniatures windowsToShowWithLimit:limit]
+                                         listed:_miniatures.listedWindows];
   NSMutableArray *old = [NSMutableArray array];
   for (GWDockTile *tile in _tiles) {
     if (tile.kind == GWDockTileMiniature) {

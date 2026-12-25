@@ -210,6 +210,11 @@ Support/AliasCommandsStubs.m_FILE_FLAGS += -fobjc-arc
 t_DockAdoption_OBJC_FILES += GWDockAdoption.m GWDockWindowMatch.m
 ../../Workspace/GWDockAdoption.m_FILE_FLAGS += -fobjc-arc
 
+# (S-DOCK-061, S-DOCK-014) What Hide put away, built in as it is, with ARC
+# like the application.
+t_DockHiddenWindows_OBJC_FILES += GWDockHiddenWindows.m
+../../Workspace/GWDockHiddenWindows.m_FILE_FLAGS += -fobjc-arc
+
 # Stand-ins shared by several tests live in Support/, where gnustep-tests
 # does not take them for tests of their own.
 ADDITIONAL_INCLUDE_DIRS += -ISupport
@@ -617,6 +622,9 @@ t_ViewOptionsPanel_OBJC_FILES += GWViewOptionsPanel.m
 # the Dock's controller.
 t_DockController_OBJC_FILES += GWDockPrograms.m GWDockBadge.m GWAppIdentity.m GWDockRunningMark.m
 t_DockLabel_OBJC_FILES += GWDockPrograms.m GWDockBadge.m GWAppIdentity.m GWDockRunningMark.m
+# (S-DOCK-061, S-DOCK-014) What Hide put away.
+t_DockController_OBJC_FILES += GWDockHiddenWindows.m
+t_DockLabel_OBJC_FILES += GWDockHiddenWindows.m
 ../../Workspace/GWDockRunningMark.m_FILE_FLAGS += -fobjc-arc
 t_DockPrograms_OBJC_FILES += GWDockPrograms.m GWDockWindowMatch.m GWAppIdentity.m
 ../../Workspace/GWAppIdentity.m_FILE_FLAGS += -fobjc-arc

@@ -797,14 +797,20 @@ not a separate process.
   itself active; an answer is awaited at most 1.5 s); then the window
   manager raises the windows of the application and of the processes it
   started, bottom one first, so they come forward even when the toolkit
-  thinks the application is active already.  Minimized windows stay
+  thinks the application is active already.  A hidden application gets
+  back exactly the windows its Hide put away (S-DOCK-061), in the stacking
+  order they kept, so the one that was key is on top and active; windows
+  that were minimized before the Hide stay minimized, also for an
+  application hidden from the Dock menu.  Otherwise minimized windows stay
   minimized unless the application shows no other window, when the one on
-  top comes back; an application hidden from the Dock menu gets all of them
-  back.  An application without windows is named frontmost by process id.
+  top comes back.  An application without windows is named frontmost by process id.
   Plain X11 programs take the window-manager part only.  The menu's "Bring
   to Front" does the same.  Cards: Q-B-0237, Q-B-0232.  Test: Shell/t_Dock.m
   (one process after a second click), Shell/t_DockClick.m (real clicks
-  bring a running, a self-hidden and a minimized program forward).
+  bring a running, a self-hidden and a minimized program forward),
+  Shell/t_DockHide.m (after TextEdit hid itself a real click brings back
+  its two hidden documents in their order, the key one active, and its
+  document minimized before stays minimized).
 - **S-DOCK-015** Folder tiles are for directories only: a package, a file or
   an invalid path is never kept, and a kept folder is never treated as an
   application, whatever its name is.  A kept folder that is deleted or moved
@@ -1367,8 +1373,25 @@ not a separate process.
   `rewrite/Tests/Platform/t_LiveMiniatures.m` (plays the window manager on a
   private X server; old unit: Tests/Dock/t_DockMiniatures.m,
   Tests/Dock/t_DockPoll.m).
-  An application put away by "Hide" gets no miniature for the windows that
-  were hidden.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
+  Hide is not minimize: the windows a Hide put away get no miniature
+  (the classic convention; the old Dock gives them miniatures).  Nobody
+  reports a Hide: a GNUstep application that keeps no application icon
+  (GSSuppressAppIcon, as on this desktop) hides by minimizing all its
+  windows and does not count itself hidden.  So each window the window
+  manager newly lists waits 0.15 s for the rest of its Hide (within the
+  0.4 s minimize flight, which a later tile still catches); the windows of
+  a process are then taken as hidden when two or more came together and
+  the process has no other window on the screen.  A single window is taken
+  as minimized, since one window minimized and one hidden cannot be told
+  apart.  The windows the Dock menu's Hide puts away are known.  A window
+  put away keeps that while the window manager minimizes it the old way and
+  drops it from its list; it is forgotten when it comes back, when it goes
+  away, or when it is minimized again on its own.  An application found
+  hidden offers Show (S-DOCK-032).  Test: unit
+  `rewrite/Tests/Workspace/t_DockHiddenWindows.m`,
+  `rewrite/Tests/Workspace/t_DockController.m`; Shell/t_DockHide.m (the
+  two documents TextEdit's Hide took away get no miniature and no answer,
+  the one minimized before keeps its own).
 - **S-DOCK-064** A miniature tile stands after the folder tiles, before the
   Trash.  The Dock draws a frame for it and the window manager paints the
   window inside.  A click on it, or Restore in its menu, brings the window
