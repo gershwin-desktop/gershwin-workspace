@@ -188,13 +188,20 @@ static size_t skipName(const unsigned char *data, size_t len, size_t pos)
     uint8_t type = entry[15];
     unsigned int entryFlags = (entry[16] << 8) | entry[17];
     BOOL group = (entryFlags & 0x8000) != 0;
+    /* Names are in the host's OEM code page, not UTF-8: one that is not
+       valid UTF-8 is read byte for byte rather than lost. */
+    NSString *text = [NSString stringWithUTF8String:clean];
+    if (text == nil) {
+      text = [[NSString alloc] initWithBytes:clean
+                                      length:strlen(clean)
+                                    encoding:NSISOLatin1StringEncoding];
+    }
 
-    [names addObject:[NSDictionary
-        dictionaryWithObjectsAndKeys:
-          [NSString stringWithUTF8String:clean], @"name",
-          [NSNumber numberWithUnsignedInt:type], @"type",
-          [NSNumber numberWithBool:group], @"group",
-          nil]];
+    [names
+        addObject:[NSDictionary
+                      dictionaryWithObjectsAndKeys:text, @"name",
+                                                   [NSNumber numberWithUnsignedInt:type], @"type",
+                                                   [NSNumber numberWithBool:group], @"group", nil]];
     off += 18;
   }
 
@@ -211,6 +218,50 @@ static size_t skipName(const unsigned char *data, size_t len, size_t pos)
                                    mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]],
           @"mac",
         nil];
+}
+
+/* The suffixes of RFC 1001 names: the workstation (and, as a group, the
+   workgroup) and the file server. */
+#define NBNS_SUFFIX_WORKSTATION 0x00
+#define NBNS_SUFFIX_FILE_SERVER 0x20
+
++ (NSDictionary *)summaryOfNodeStatus:(NSDictionary *)status
+{
+  NSString *name = nil;
+  NSString *workgroup = nil;
+  BOOL server = NO;
+
+  for (NSDictionary *entry in [status objectForKey:@"names"]) {
+    NSString *text = [entry objectForKey:@"name"];
+    unsigned type = [[entry objectForKey:@"type"] unsignedIntValue];
+    if ([text length] == 0) {
+      continue;
+    }
+    if ([[entry objectForKey:@"group"] boolValue]) {
+      /* The master browser's "\x01\x02__MSBROWSE__\x02" is no workgroup. */
+      if (workgroup == nil && type == NBNS_SUFFIX_WORKSTATION &&
+          [text rangeOfString:@"__MSBROWSE__"].location == NSNotFound) {
+        workgroup = text;
+      }
+      continue;
+    }
+    if (name == nil) {
+      name = text;
+    }
+    if (type == NBNS_SUFFIX_FILE_SERVER) {
+      server = YES;
+    }
+  }
+  if (name == nil) {
+    return nil;
+  }
+  NSMutableDictionary *summary = [NSMutableDictionary dictionary];
+  [summary setObject:name forKey:@"name"];
+  [summary setObject:[NSNumber numberWithBool:server] forKey:@"server"];
+  if (workgroup != nil) {
+    [summary setObject:workgroup forKey:@"workgroup"];
+  }
+  return summary;
 }
 
 #pragma mark - UDP send/receive

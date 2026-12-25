@@ -499,6 +499,26 @@ static void EndSMBMount(id<GWNetworkProcess> process, NSString *mountPoint, NSSt
   }
 }
 
+/* Writes file, readable by this user only, in a private folder of its own
+ * (S-NET-402). */
+- (BOOL)writePrivateFile:(NSString *)file contents:(NSString *)contents
+{
+  NSFileManager *files = [NSFileManager defaultManager];
+  NSDictionary *folderMode = @{ NSFilePosixPermissions : @0700 };
+
+  [files createDirectoryAtPath:_configurationFolder
+      withIntermediateDirectories:YES
+                       attributes:folderMode
+                            error:NULL];
+  return [files createDirectoryAtPath:[file stringByDeletingLastPathComponent]
+             withIntermediateDirectories:NO
+                              attributes:folderMode
+                                   error:NULL] &&
+         [files createFileAtPath:file
+                        contents:[contents dataUsingEncoding:NSUTF8StringEncoding]
+                      attributes:@{ NSFilePosixPermissions : @0600 }];
+}
+
 /* Writes the private folder smbnetfs gets as its home (S-NET-308). */
 - (BOOL)writePrivateFolder:(NSString *)private configuration:(NSString *)configuration
 {
@@ -655,17 +675,56 @@ static void EndSMBMount(id<GWNetworkProcess> process, NSString *mountPoint, NSSt
 
 - (NSArray *)sharesOfServer:(GWServerAddress *)address
 {
+  return [self sharesOfServer:address user:nil password:nil];
+}
+
+- (NSArray *)sharesOfServer:(GWServerAddress *)address
+                       user:(NSString *)user
+                   password:(NSString *)password
+{
   NSString *smbclient = _toolLocator(@"smbclient");
   NSString *output = nil;
   NSMutableArray *shares = [NSMutableArray array];
   NSString *where = SMBServer(address);
+  NSMutableArray *arguments =
+      [NSMutableArray arrayWithObjects:@"-L", [@"//" stringByAppendingString:where], @"-g", nil];
+  NSString *private = nil;
+  int status;
 
   if (smbclient == nil) {
     return nil;
   }
-  /* Anonymously: the list of shares is public on most servers. */
-  if (_runner(smbclient, @[ @"-L", [@"//" stringByAppendingString:where], @"-N", @"-g" ], nil,
-              ListDeadline, &output) != 0) {
+  if ([user length] == 0) {
+    /* Anonymously: the list of shares is public on most servers. */
+    [arguments addObject:@"-N"];
+  }
+  else {
+    /* S-NET-402: the password goes in a file only this user can read, which
+     * smbclient is given by name; a value it cannot hold is refused. */
+    NSString *contents;
+    if (!Passable(user) || !Passable(password ?: @"")) {
+      return nil;
+    }
+    private = [_configurationFolder
+        stringByAppendingPathComponent:[NSString
+                                           stringWithFormat:@"list-%@", [[NSProcessInfo processInfo]
+                                                                            globallyUniqueString]]];
+    contents = [NSString stringWithFormat:@"username = %@\npassword = %@\n",
+                                          [user stringByReplacingOccurrencesOfString:@"\\"
+                                                                          withString:@"/"],
+                                          password ?: @""];
+    if (![self writePrivateFile:[private stringByAppendingPathComponent:@"auth"]
+                       contents:contents]) {
+      return nil;
+    }
+    [arguments addObject:@"-A"];
+    [arguments addObject:[private stringByAppendingPathComponent:@"auth"]];
+  }
+  status = _runner(smbclient, arguments, nil, ListDeadline, &output);
+  if (private != nil) {
+    [[NSFileManager defaultManager] removeItemAtPath:private error:NULL];
+  }
+  if (status != 0) {
     return nil;
   }
   for (NSString *line in [output componentsSeparatedByString:@"\n"]) {

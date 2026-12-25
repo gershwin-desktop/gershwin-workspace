@@ -25,9 +25,6 @@
 #include <unistd.h>
 #endif
 
-/* The NetBIOS suffix of a host that offers file sharing. */
-static const unsigned FileServerSuffix = 0x20;
-
 static NSInteger DefaultPort(GWNetworkProtocol protocol)
 {
   switch (protocol) {
@@ -39,6 +36,10 @@ static NSInteger DefaultPort(GWNetworkProtocol protocol)
       return 443;
     case GWNetworkProtocolWebDAV:
       return 80;
+    case GWNetworkProtocolPrinting:
+      return 631;
+    case GWNetworkProtocolDeviceInfo:
+      return 0;
   }
   return 445;
 }
@@ -96,7 +97,11 @@ static NSDictionary *ProtocolsByType(void)
     @"_smb._tcp." : @(GWNetworkProtocolSMB),
     @"_sftp-ssh._tcp." : @(GWNetworkProtocolSFTP),
     @"_webdavs._tcp." : @(GWNetworkProtocolWebDAVS),
-    @"_webdav._tcp." : @(GWNetworkProtocolWebDAV)
+    @"_webdav._tcp." : @(GWNetworkProtocolWebDAV),
+    /* S-NET-111: what a host is, for its picture. */
+    @"_ipp._tcp." : @(GWNetworkProtocolPrinting),
+    @"_printer._tcp." : @(GWNetworkProtocolPrinting),
+    @"_device-info._tcp." : @(GWNetworkProtocolDeviceInfo)
   };
 }
 
@@ -413,6 +418,19 @@ static NSString *IPv4Of(NSArray *addresses)
   return nil;
 }
 
+/* The model a host's device description names (its "model" TXT key). */
+static NSString *ModelOf(NSNetService *service)
+{
+  NSData *record = [service TXTRecordData];
+  NSData *model = record != nil
+                      ? [[NSNetService dictionaryFromTXTRecordData:record] objectForKey:@"model"]
+                      : nil;
+  if (![model isKindOfClass:[NSData class]] || [model length] == 0) {
+    return nil;
+  }
+  return [[NSString alloc] initWithData:model encoding:NSUTF8StringEncoding];
+}
+
 - (void)netServiceDidResolveAddress:(NSNetService *)service
 {
   NSNumber *protocol = [ProtocolsByType() objectForKey:[service type]];
@@ -432,6 +450,9 @@ static NSString *IPv4Of(NSArray *addresses)
                                    protocol:[protocol integerValue]
                                        port:port
                                      source:GWNetworkSourceMDNS];
+  if ([protocol integerValue] == GWNetworkProtocolDeviceInfo) {
+    found = [found serviceWithModel:ModelOf(service) workgroup:nil];
+  }
   [_found setObject:found forKey:FoundKey(service)];
   /* S-NET-008: dropped by the list when it is this machine. */
   if ([_list addService:found]) {
@@ -491,41 +512,33 @@ static NSString *IPv4Of(NSArray *addresses)
         continue;
       }
       [seen addObject:address];
-      [services addObject:[GWNetworkService serviceWithName:name
-                                                       host:nil
-                                                    address:address
-                                                   protocol:GWNetworkProtocolSMB
-                                                       port:0
-                                                     source:GWNetworkSourceWSDiscovery]];
+      [services addObject:[[GWNetworkService serviceWithName:name
+                                                        host:nil
+                                                     address:address
+                                                    protocol:GWNetworkProtocolSMB
+                                                        port:0
+                                                      source:GWNetworkSourceWSDiscovery]
+                              serviceWithModel:nil
+                                     workgroup:[device objectForKey:@"workgroup"]]];
     }
     for (NSString *address in [NBNSProbe broadcastQueriedHostsWithTimeout:2.0]) {
-      NSDictionary *status;
-      NSString *name = nil;
-      BOOL server = NO;
+      NSDictionary *summary;
       if (_stopped || [seen containsObject:address] || [NBNSProbe isLocalIPv4Address:address]) {
         continue;
       }
-      status = [NBNSProbe nodeStatusOfHost:address timeout:1.0];
-      for (NSDictionary *entry in [status objectForKey:@"names"]) {
-        if ([[entry objectForKey:@"group"] boolValue]) {
-          continue;
-        }
-        if (name == nil) {
-          name = [entry objectForKey:@"name"];
-        }
-        if ([[entry objectForKey:@"type"] unsignedIntValue] == FileServerSuffix) {
-          server = YES;
-        }
-      }
+      summary = [NBNSProbe summaryOfNodeStatus:[NBNSProbe nodeStatusOfHost:address timeout:1.0]];
       /* Only hosts that offer file sharing are servers. */
-      if (server && name != nil) {
-        [services addObject:[GWNetworkService serviceWithName:name
-                                                         host:nil
-                                                      address:address
-                                                     protocol:GWNetworkProtocolSMB
-                                                         port:0
-                                                       source:GWNetworkSourceNetBIOS]];
+      if (![[summary objectForKey:@"server"] boolValue]) {
+        continue;
       }
+      [services addObject:[[GWNetworkService serviceWithName:[summary objectForKey:@"name"]
+                                                        host:nil
+                                                     address:address
+                                                    protocol:GWNetworkProtocolSMB
+                                                        port:0
+                                                      source:GWNetworkSourceNetBIOS]
+                              serviceWithModel:nil
+                                     workgroup:[summary objectForKey:@"workgroup"]]];
     }
     if (!_stopped) {
       [self performSelector:@selector(roundFinished:)

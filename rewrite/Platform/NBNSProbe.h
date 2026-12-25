@@ -26,6 +26,11 @@
  * "group") and "mac" when the host sent one; nil for anything else. */
 + (NSDictionary *)parseNodeStatusData:(NSData *)packet;
 
+/* What a node status answer says of the host: "name" (its own name),
+ * "workgroup" (its workgroup or domain) and "server" (YES when it offers
+ * file sharing); nil when it names no host. */
++ (NSDictionary *)summaryOfNodeStatus:(NSDictionary *)status;
+
 /* The node status of the host at ip, nil on timeout. */
 + (NSDictionary *)nodeStatusOfHost:(NSString *)ip timeout:(NSTimeInterval)seconds;
 

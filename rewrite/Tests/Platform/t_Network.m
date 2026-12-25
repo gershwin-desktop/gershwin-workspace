@@ -398,6 +398,7 @@ int main(void)
     GWNetworkFolder *folder = [[[GWNetworkFolder alloc] initWithPath:networkPath] autorelease];
     GWNetworkHostList *shown =
         [[[GWNetworkHostList alloc] initWithLocalAddresses:@[] localName:@"me"] autorelease];
+    BOOL folderShown = NO;
     [shown
         addService:Service(@"NAS", nil, @"10.0.0.9", GWNetworkProtocolSFTP, GWNetworkSourceMDNS)];
     [shown
@@ -409,10 +410,16 @@ int main(void)
         sortedArrayUsingSelector:@selector(compare:)];
     PASS([names isEqual:(@[ @"NAS", @"a-b" ])], "one entry per host, a slash becomes a hyphen");
     NSString *entry = [networkPath stringByAppendingPathComponent:@"NAS"];
+    PASS([files fileExistsAtPath:entry isDirectory:&folderShown] && folderShown,
+         "a server is a folder, which opens in the window (S-NET-112)");
     NSArray *services = [folder servicesOfEntry:entry];
     PASS([services count] == 2 && [[services firstObject] isEqual:@"smb://10.0.0.9"],
          "an entry records its services, preferred first");
     PASS([[folder addressOfEntry:entry] isEqual:@"10.0.0.9"], "and the address of its host");
+    PASS([folder kindOfEntry:entry] == GWNetworkEntryHost, "and that it is a server");
+    PASS([[folder hostEntries]
+             isEqual:(@[ [networkPath stringByAppendingPathComponent:@"a-b"], entry ])],
+         "the servers are listed by name, case ignored, for the sidebar");
     NSDate *written = [[files attributesOfItemAtPath:entry error:NULL] fileModificationDate];
     usleep(1100000);
     PASS(![folder showHosts:[shown hosts]] && [[[files attributesOfItemAtPath:entry error:NULL]
@@ -426,12 +433,105 @@ int main(void)
              ![folder isEntry:[[networkPath stringByAppendingPathComponent:@"NAS"]
                                   stringByAppendingPathComponent:@"deeper"]] &&
              ![folder isEntry:networkPath],
-         "only direct children are entries (S-NET-103)");
+         "only the servers, workgroups and shares are entries (S-NET-103)");
     NSString *stray = [root stringByAppendingPathComponent:@"stray"];
     [@"x" writeToFile:stray atomically:NO encoding:NSUTF8StringEncoding error:NULL];
     PASS([folder servicesOfEntry:stray] == nil, "a file elsewhere is no entry");
     PASS([[GWNetworkFolder defaultPath] hasSuffix:@"/Network"], "the application's folder");
     END_SET("S-NET-101 to S-NET-104 the Network folder")
+
+    START_SET("S-NET-111 servers are devices, not documents")
+    PASS(GWNetworkDeviceKindFor(@"office-pc", nil, YES, NO) == GWNetworkDeviceComputer,
+         "a server that says nothing of itself is a computer");
+    PASS(GWNetworkDeviceKindFor(@"box", @"Xserve", YES, NO) == GWNetworkDeviceFileServer &&
+             GWNetworkDeviceKindFor(@"DiskStation", nil, YES, NO) == GWNetworkDeviceFileServer &&
+             GWNetworkDeviceKindFor(@"Storage NAS", nil, YES, NO) == GWNetworkDeviceFileServer,
+         "a model or a name of a storage box or a server is a file server");
+    PASS(GWNetworkDeviceKindFor(@"laser", nil, NO, YES) == GWNetworkDevicePrinter &&
+             GWNetworkDeviceKindFor(@"laser", nil, YES, YES) == GWNetworkDeviceComputer,
+         "a host that only prints is a printer; one that shares files is not");
+    NSString *devices = [root stringByAppendingPathComponent:@"Devices"];
+    GWNetworkFolder *pictured = [[[GWNetworkFolder alloc] initWithPath:devices] autorelease];
+    pictured.pictureProvider = ^NSData *(GWNetworkEntryKind kind, GWNetworkDeviceKind device) {
+      return [[NSString stringWithFormat:@"%d/%d", (int)kind, (int)device]
+          dataUsingEncoding:NSUTF8StringEncoding];
+    };
+    GWNetworkHostList *kinds =
+        [[[GWNetworkHostList alloc] initWithLocalAddresses:@[] localName:@"me"] autorelease];
+    [kinds addService:[Service(@"Storage", nil, @"10.0.0.20", GWNetworkProtocolSMB,
+                               GWNetworkSourceMDNS) serviceWithModel:nil
+                                                           workgroup:@"home"]];
+    [kinds addService:[Service(@"Storage", nil, @"10.0.0.20", GWNetworkProtocolDeviceInfo,
+                               GWNetworkSourceMDNS) serviceWithModel:@"RackMac"
+                                                           workgroup:nil]];
+    [kinds addService:[Service(@"pc", nil, @"10.0.0.21", GWNetworkProtocolSMB,
+                               GWNetworkSourceNetBIOS) serviceWithModel:nil
+                                                              workgroup:@"OFFICE"]];
+    [kinds addService:Service(@"laser", nil, @"10.0.0.22", GWNetworkProtocolPrinting,
+                              GWNetworkSourceMDNS)];
+    [kinds addService:Service(@"quiet", nil, @"10.0.0.23", GWNetworkProtocolDeviceInfo,
+                              GWNetworkSourceMDNS)];
+    [pictured showHosts:[kinds hosts]];
+    NSString * (^Picture)(NSString *) = ^NSString *(NSString *name) {
+      NSData *data =
+          [NSData dataWithContentsOfFile:[[devices stringByAppendingPathComponent:name]
+                                             stringByAppendingPathComponent:@".dir.tiff"]];
+      return data != nil
+                 ? [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease]
+                 : nil;
+    };
+    PASS([Picture(@"Storage") isEqual:([NSString stringWithFormat:@"%d/%d", (int)GWNetworkEntryHost,
+                                                                  (int)GWNetworkDeviceFileServer])],
+         "a file server's folder wears the file server picture");
+    PASS([Picture(@"pc") isEqual:([NSString stringWithFormat:@"%d/%d", (int)GWNetworkEntryHost,
+                                                             (int)GWNetworkDeviceComputer])],
+         "a computer's folder wears the computer picture");
+    PASS([Picture(@"laser") isEqual:([NSString stringWithFormat:@"%d/%d", (int)GWNetworkEntryHost,
+                                                                (int)GWNetworkDevicePrinter])],
+         "a printer's folder wears the printer picture");
+    PASS(![files fileExistsAtPath:[devices stringByAppendingPathComponent:@"quiet"]],
+         "a host that only describes itself is no server");
+    PASS([pictured kindOfEntry:[devices stringByAppendingPathComponent:@"HOME"]] ==
+                 GWNetworkEntryWorkgroup &&
+             [pictured kindOfEntry:[devices stringByAppendingPathComponent:@"OFFICE"]] ==
+                 GWNetworkEntryWorkgroup &&
+             [Picture(@"OFFICE")
+                 isEqual:([NSString stringWithFormat:@"%d/%d", (int)GWNetworkEntryWorkgroup, 0])],
+         "with two workgroups each is a network folder");
+    PASS([pictured kindOfEntry:[[devices stringByAppendingPathComponent:@"OFFICE"]
+                                   stringByAppendingPathComponent:@"pc"]] == GWNetworkEntryHost &&
+             ![files fileExistsAtPath:[[devices stringByAppendingPathComponent:@"OFFICE"]
+                                          stringByAppendingPathComponent:@"Storage"]],
+         "which holds its own servers");
+    [kinds replaceServicesOfSource:GWNetworkSourceNetBIOS with:@[]];
+    [pictured showHosts:[kinds hosts]];
+    PASS([pictured kindOfEntry:[devices stringByAppendingPathComponent:@"HOME"]] ==
+                 GWNetworkEntryNone &&
+             ![files fileExistsAtPath:[devices stringByAppendingPathComponent:@"HOME"]],
+         "one workgroup is no folder of its own");
+    /* S-NET-112 a server's shares. */
+    NSString *storage = [devices stringByAppendingPathComponent:@"Storage"];
+    PASS([pictured showShares:(@[ @"Public", @"Media" ]) ofHost:storage],
+         "listing shares changes the server");
+    NSString *share = [storage stringByAppendingPathComponent:@"Public"];
+    PASS([pictured kindOfEntry:share] == GWNetworkEntryShare &&
+             [[pictured URLOfShare:share] isEqual:@"smb://10.0.0.20/Public"] &&
+             [[pictured hostOfEntry:share] isEqual:storage] &&
+             [[pictured addressOfEntry:share] isEqual:@"10.0.0.20"],
+         "a share is an entry of its server that connects to it");
+    PASS([Picture(@"Storage/Public")
+             isEqual:([NSString stringWithFormat:@"%d/%d", (int)GWNetworkEntryShare, 0])],
+         "a share wears the share point picture");
+    PASS(![pictured showShares:(@[ @"Public", @"Media" ]) ofHost:storage] &&
+             [pictured showShares:@[ @"Media" ] ofHost:storage] && ![files fileExistsAtPath:share],
+         "listed again, the same shares change nothing and a share that went is removed");
+    [pictured showHosts:[kinds hosts]];
+    PASS([pictured kindOfEntry:[storage stringByAppendingPathComponent:@"Media"]] ==
+             GWNetworkEntryShare,
+         "a new round keeps the shares of a server that stays");
+    PASS(![pictured showShares:@[ @"x" ] ofHost:[devices stringByAppendingPathComponent:@"nope"]],
+         "only a server has shares");
+    END_SET("S-NET-111 servers are devices, not documents")
 
     START_SET("S-NET-301 to S-NET-304, S-NET-401 mounting")
     GWNetworkMounter *mounter = Mounter(GWSystemLinux, root, @[]);
@@ -761,6 +861,29 @@ int main(void)
       PASS([NBNSProbe parseNodeStatusData:[NSData dataWithBytes:packet
                                                          length:sizeof(packet)]] == nil,
            "only a response is accepted (Q-C-0215)");
+      packet[2] = 0x84;
+      NSDictionary *summary = [NBNSProbe
+          summaryOfNodeStatus:[NBNSProbe
+                                  parseNodeStatusData:[NSData dataWithBytes:packet
+                                                                     length:sizeof(packet)]]];
+      PASS([[summary objectForKey:@"name"] isEqual:@"NAS"] &&
+               [[summary objectForKey:@"workgroup"] isEqual:@"WORKGROUP"] &&
+               [[summary objectForKey:@"server"] boolValue],
+           "a node status names the host, its workgroup and that it shares files (S-NET-102)");
+      packet[13 + 33 + 10 + 1 + 15] = 0x00;
+      summary = [NBNSProbe
+          summaryOfNodeStatus:[NBNSProbe
+                                  parseNodeStatusData:[NSData dataWithBytes:packet
+                                                                     length:sizeof(packet)]]];
+      PASS(summary != nil && ![[summary objectForKey:@"server"] boolValue],
+           "a host without the file server name is no server");
+      packet[13 + 33 + 10 + 1] = 0xe9;
+      summary = [NBNSProbe
+          summaryOfNodeStatus:[NBNSProbe
+                                  parseNodeStatusData:[NSData dataWithBytes:packet
+                                                                     length:sizeof(packet)]]];
+      PASS([[summary objectForKey:@"name"] isEqual:@"\u00e9AS"],
+           "a name that is not UTF-8 is read byte for byte, not dropped");
     }
     NSString *matches =
         @"<s:Envelope><s:Body><d:ProbeMatches><d:ProbeMatch>"

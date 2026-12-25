@@ -105,7 +105,9 @@ for discovery: the window opens at once and fills as servers are found.
 ## 1.2 The Network window (1xx)
 
 - **S-NET-101** Go > Network (Shift-Command-K) opens a folder window titled
-  "Network" on a folder that holds one entry per host.  The folder is the
+  "Network" on a folder that holds one entry per server, never per service,
+  and, when the servers belong to two or more workgroups, a folder per
+  workgroup (its name in capitals) that holds that workgroup's servers too.  The folder is the
   application's own (in its per-user temporary folder), so it is an ordinary
   folder to every view: icons, list and columns all show it, and entries
   appear and go through the folder model as hosts come and go.  With no
@@ -116,9 +118,15 @@ for discovery: the window opens at once and fills as servers are found.
   `rewrite/Tests/Workspace/t_SidebarHighlight.m` (the highlight).
 - **S-NET-102** An entry is named after the host (a slash in the name becomes
   a hyphen; not a colon, which GNUstep takes for a drive letter at the start
-  of a name) and records the host's services as links.  An entry is rewritten
-  only when what it records changed, so the window does not flicker on every
-  round.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_Network.m`.
+  of a name).  It is a folder, so every view opens it as one; what discovery
+  knows of the server (its services, address, model, workgroup from the
+  NetBIOS node status) the application keeps in memory.  Discovery tells a
+  file server (its name or the model it announces over mDNS says NAS,
+  server, storage and the like), a printer (it announces printing only) and
+  a computer apart.  An entry is made again only when its kind or its device
+  changed, so the window does not flicker on every round.  A host that
+  offers neither file sharing nor printing is not listed.  Cards: none.
+  Test: unit `rewrite/Tests/Platform/t_Network.m`.
 - **S-NET-103** Opening an entry connects instead of opening a file: only the
   Network folder's direct children are entries; anything deeper (a folder
   inside a mounted share, a file there that looks like an entry) is handled

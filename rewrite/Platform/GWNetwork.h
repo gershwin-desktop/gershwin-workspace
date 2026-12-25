@@ -16,13 +16,34 @@
 
 #import "GWVolumes.h"
 
-/* In the order a host with several services connects (S-NET-104). */
+/* In the order a host with several services connects (S-NET-104).  The
+ * last two are no file services: a printer, and the description a host
+ * gives of itself (its model), which only chooses its picture (S-NET-111). */
 typedef NS_ENUM(NSInteger, GWNetworkProtocol) {
   GWNetworkProtocolSMB = 0,
   GWNetworkProtocolSFTP,
   GWNetworkProtocolWebDAVS,
-  GWNetworkProtocolWebDAV
+  GWNetworkProtocolWebDAV,
+  GWNetworkProtocolPrinting,
+  GWNetworkProtocolDeviceInfo
 };
+
+/* Whether protocol shares files, so a host offering it can be opened. */
+BOOL GWNetworkProtocolIsFileService(GWNetworkProtocol protocol);
+
+/* S-NET-111: what a server is, which the picture it wears in the Network
+ * window and the sidebar shows. */
+typedef NS_ENUM(NSInteger, GWNetworkDeviceKind) {
+  GWNetworkDeviceComputer = 0,
+  GWNetworkDeviceFileServer,
+  GWNetworkDevicePrinter
+};
+
+/* S-NET-111: a printer when the host prints and shares no files; a file
+ * server when its model or its name says it is a storage box or a server;
+ * else a computer.  Pure. */
+GWNetworkDeviceKind GWNetworkDeviceKindFor(NSString *name, NSString *model, BOOL sharesFiles,
+                                           BOOL prints);
 
 typedef NS_OPTIONS(NSUInteger, GWNetworkSource) {
   GWNetworkSourceMDNS = 1 << 0,
@@ -47,12 +68,18 @@ NSString *GWNetworkHostKey(NSString *name);
 @property (nonatomic, readonly) GWNetworkProtocol protocol;
 @property (nonatomic, readonly) NSInteger port; /* 0: the protocol's default */
 @property (nonatomic, readonly) GWNetworkSource source;
+/* What the host says it is (the mDNS device description), nil if unknown. */
+@property (nonatomic, readonly, copy) NSString *model;
+/* The NetBIOS workgroup or domain of the host, nil if unknown. */
+@property (nonatomic, readonly, copy) NSString *workgroup;
 + (instancetype)serviceWithName:(NSString *)name
                            host:(NSString *)host
                         address:(NSString *)address
                        protocol:(GWNetworkProtocol)protocol
                            port:(NSInteger)port
                          source:(GWNetworkSource)source;
+/* The same finding with a model and a workgroup. */
+- (instancetype)serviceWithModel:(NSString *)model workgroup:(NSString *)workgroup;
 /* S-NET-303: smb:// names the address when known, the others the host. */
 - (NSString *)URLString;
 @end
@@ -63,8 +90,14 @@ NSString *GWNetworkHostKey(NSString *name);
 @property (nonatomic, readonly, copy) NSString *host;
 @property (nonatomic, readonly, copy) NSString *address;
 @property (nonatomic, readonly) GWNetworkSource sources;
-/* One per protocol, in the order of GWNetworkProtocol. */
+/* One per file sharing protocol, in the order of GWNetworkProtocol. */
 @property (nonatomic, readonly, copy) NSArray *services;
+@property (nonatomic, readonly, copy) NSString *model;
+@property (nonatomic, readonly, copy) NSString *workgroup;
+/* Whether the host offers printing. */
+@property (nonatomic, readonly) BOOL prints;
+/* S-NET-111. */
+- (GWNetworkDeviceKind)deviceKind;
 - (GWNetworkService *)preferredService;
 @end
 
@@ -131,22 +164,60 @@ typedef NS_ENUM(NSInteger, GWLinkRoute) {
  * for a refused link, error is the reason. */
 GWLinkRoute GWRouteOfLink(NSString *link, NSString **text, NSString **error);
 
-/* S-NET-101 to S-NET-103: the folder the Network window shows. */
+/* What an entry of the Network folder stands for (S-NET-102). */
+typedef NS_ENUM(NSInteger, GWNetworkEntryKind) {
+  GWNetworkEntryNone = 0,
+  GWNetworkEntryHost,
+  GWNetworkEntryWorkgroup,
+  GWNetworkEntryShare
+};
+
+/* S-NET-101 to S-NET-103: the folder the Network window shows.  A server
+ * is a folder of its own, which holds its shares once they are listed; a
+ * workgroup is a folder that holds its servers.  What each entry stands for
+ * is kept here, in memory, so its picture is chosen without reading it. */
 @interface GWNetworkFolder : NSObject
 - (instancetype)initWithPath:(NSString *)path;
+/* The folder at defaultPath that the application shows. */
++ (instancetype)sharedFolder;
 @property (nonatomic, readonly, copy) NSString *path;
-/* Makes the folder hold exactly one entry per host; an unchanged entry is
- * not rewritten (S-NET-102).  YES when anything changed. */
+/* S-NET-111: the picture an entry wears, as TIFF data, which is written as
+ * the entry folder's own picture (the toolkit's ".dir.tiff"), so every view
+ * shows it; nil: the folder keeps the plain folder picture. */
+@property (nonatomic, copy) NSData * (^pictureProvider)
+    (GWNetworkEntryKind kind, GWNetworkDeviceKind device);
+/* Makes the folder hold exactly one entry per host, and a folder per
+ * workgroup once there are two; an unchanged entry is not rewritten
+ * (S-NET-102).  YES when anything changed. */
 - (BOOL)showHosts:(NSArray *)hosts;
+/* S-NET-112: the shares of the server at host (an entry), each a share
+ * entry inside it; a name that is an sftp:// address is the server's home
+ * folder over SFTP, an entry named Home.  YES when anything changed. */
+- (BOOL)showShares:(NSArray *)names ofHost:(NSString *)host;
 /* The application's folder: <temporary folder>/WorkspaceNext-<uid>/Network. */
 + (NSString *)defaultPath;
-/* S-NET-103: only direct children of the folder are entries. */
+/* S-NET-103: the servers, workgroups and shares the folder holds, nothing
+ * else (in particular nothing inside a mounted share). */
 - (BOOL)isEntry:(NSString *)path;
-/* The services an entry records, preferred first; nil for anything else. */
+- (GWNetworkEntryKind)kindOfEntry:(NSString *)path;
+/* S-NET-111: the device a server entry stands for (a computer for any
+ * other path). */
+- (GWNetworkDeviceKind)deviceKindOfEntry:(NSString *)path;
+/* The server entry of a share entry, a server entry itself, nil else. */
+- (NSString *)hostOfEntry:(NSString *)path;
+/* The server entries directly in the folder, sorted as shown. */
+- (NSArray *)hostEntries;
+/* The services a server entry records, preferred first (a share's are its
+ * server's); nil for anything else. */
 - (NSArray *)servicesOfEntry:(NSString *)path;
-/* The IPv4 address an entry records, nil when unknown. */
+/* The IPv4 address a server or share entry records, nil when unknown. */
 - (NSString *)addressOfEntry:(NSString *)path;
+/* The address a share entry connects to, nil for anything else. */
+- (NSString *)URLOfShare:(NSString *)path;
 @end
+
+/* Posted on the main thread when the hosts of the shared folder changed. */
+extern NSString *const GWNetworkHostsDidChangeNotification;
 
 /* Runs tool without a shell, input on its standard input, ended after
  * deadline seconds.  Answers the exit status, -1 when it could not run
@@ -207,6 +278,11 @@ typedef id<GWNetworkProcess> (^GWNetworkStarter)(NSString *tool, NSArray *argume
 
 /* S-NET-204: the shares of an SMB server, nil when they cannot be listed. */
 - (NSArray *)sharesOfServer:(GWServerAddress *)address;
+/* S-NET-112: the same as user (nil: as guest), the password read from a
+ * private file, never from the command line (S-NET-402). */
+- (NSArray *)sharesOfServer:(GWServerAddress *)address
+                       user:(NSString *)user
+                   password:(NSString *)password;
 
 /* S-NET-305: unmounts a share this mounter would have made. */
 - (BOOL)unmountPath:(NSString *)path error:(NSString **)message;
