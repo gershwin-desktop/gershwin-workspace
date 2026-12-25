@@ -12,6 +12,7 @@
 #import "WTPClient.h"
 #import "WTPExpect.h"
 #import "ItemsSupport.h"
+#import "WTPRestart.h"
 
 static NSRect GFrame(NSDictionary *d, NSString *key)
 {
@@ -331,6 +332,7 @@ int main(void)
     NSNumber *w, *panel;
     NSFileManager *fm = [NSFileManager defaultManager];
     NSDictionary *answer;
+    BOOL idle;
 
     client = [WTPClient connectWithTimeout: 3.0];
     if (client == nil)
@@ -391,7 +393,12 @@ int main(void)
                  "the clash is answered with Skip")
           }
       }
-    [client waitUntilIdle: 20.0];
+    /* The progress bar of the old application can raise while it is drawn
+     * as the merge ends; raised inside the pass that draws the windows, it
+     * stops that pass for good: no window is drawn again and the
+     * application never becomes idle. */
+    idle = [client waitUntilIdle: 20.0];
+    WTP_PASS_FIXED(idle, "Q-A-0108", "the application settles once the merge has ended");
     PASS(ITEMS_WAIT([fm fileExistsAtPath: [t stringByAppendingPathComponent: @"A/new.txt"]], 10.0),
          "Q-A-0108 the new item arrived in the existing folder")
     PASS([fm fileExistsAtPath: [t stringByAppendingPathComponent: @"A/extra.txt"]],
@@ -400,7 +407,16 @@ int main(void)
          "the skipped file is as it was")
     PASS([fm fileExistsAtPath: [s stringByAppendingPathComponent: @"A/new.txt"]],
          "the copy left the source alone")
-    ItemsClose(client, w);
+    if (!idle && WTPTargetIsOldApp())
+      {
+        /* Every file after this one would wait for it in vain: they get an
+         * application started afresh. */
+        PASS(WTPRestartApp() != nil, "the application starts again after the merge")
+      }
+    else
+      {
+        ItemsClose(client, w);
+      }
     [fm removeItemAtPath: root error: NULL];
   END_SET("Items: folder merge question")
 
