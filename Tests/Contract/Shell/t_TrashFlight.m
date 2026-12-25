@@ -183,8 +183,12 @@ static NSString *Watch(Display *d, void (^trigger)(void), NSRect icon, NSRect ti
             }
           [seen->places addObject: [NSValue valueWithRect: r]];
           /* Once on its way, the screen is grabbed where the window
-           * stands, a few times, to see that it shows a picture there. */
-          if ([seen->places count] % 3 == 0 && seen->count < 5)
+           * stands, a few times, to see that it shows a picture there:
+           * every other place, as a loaded machine shows a flight in as
+           * few as eight places, and the picture may lag the first moves
+           * (18 pixels of it in the two grabs of every third place, Arch
+           * at 4c759733). */
+          if ([seen->places count] % 2 == 0 && seen->count < 5)
             {
               XImage *image = GrabScreen(d);
 
