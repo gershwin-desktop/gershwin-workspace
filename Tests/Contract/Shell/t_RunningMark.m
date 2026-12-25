@@ -49,7 +49,21 @@ int main(void)
     [client waitUntilIdle: 10.0];
     ShX(@"mousemove 400 300");
     [NSThread sleepForTimeInterval: 1.5];
-    frame = NSRectFromString([ShTileNamed(client, @"TextEdit") objectForKey: WTPTileFrame]);
+    /* The Dock rests on the screen's edge once a stop or a bounce from an
+     * earlier file is over: two reads of the tile agree and it sits at the
+     * bottom; read once, it did not pass for a strip at the bottom in CI. */
+    frame = NSZeroRect;
+    for (i = 0; i < 50; i++)
+      {
+        NSRect was = frame;
+
+        frame = NSRectFromString([ShTileNamed(client, @"TextEdit") objectForKey: WTPTileFrame]);
+        if (i > 0 && NSEqualRects(frame, was) && !NSIsEmptyRect(frame) && NSMinY(frame) < 1)
+          {
+            break;
+          }
+        [NSThread sleepForTimeInterval: 0.2];
+      }
     /* Tiles are 64 points; the screen tells the scale. */
     scale = NSHeight(frame) / 64.0;
     along = (int)floor(3 * scale) + 1;
@@ -76,7 +90,8 @@ int main(void)
         after = LBGrab(d, r);
       }
     PASS(before != nil && after != nil,
-         "the strip under the tile of TextEdit on a Dock at the bottom is read before and after")
+         "the strip under the tile of TextEdit on a Dock at the bottom is read before and after (%s)",
+         [NSStringFromRect(frame) UTF8String])
     if (before != nil && after != nil)
       {
         a = [before bytes];
