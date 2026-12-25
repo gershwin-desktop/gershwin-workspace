@@ -18,6 +18,11 @@
 static const NSUInteger TailLines = 20;
 static const NSUInteger TailBytes = 4000;
 
+NSString *const GWLauncherWillStartApplicationNotification =
+    @"GWLauncherWillStartApplicationNotification";
+NSString *const GWLauncherDidStartApplicationNotification =
+    @"GWLauncherDidStartApplicationNotification";
+
 static void (^AlertHandler)(NSString *, NSString *) = nil;
 static void (^QueueLogHandler)(NSString *) = nil;
 /* Runs the rounds of the open queue while files wait (S-SHELL-152). */
@@ -664,6 +669,11 @@ static NSSet *LaunchedBundlePaths(void)
     return NO;
   }
   NSString *name = [[bundle lastPathComponent] stringByDeletingPathExtension];
+  NSDictionary *launch = @{ @"NSApplicationName" : name, @"NSApplicationPath" : bundle };
+  NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+  [center postNotificationName:GWLauncherWillStartApplicationNotification
+                        object:self
+                      userInfo:launch];
   [[workspace notificationCenter] postNotificationName:NSWorkspaceWillLaunchApplicationNotification
                                                 object:workspace
                                               userInfo:@{
@@ -676,6 +686,12 @@ static NSSet *LaunchedBundlePaths(void)
                                            arguments:arguments
                                            directory:nil
                                                 task:&task];
+  NSMutableDictionary *started = [launch mutableCopy];
+  [started setObject:@(outcome == GWLaunchStarted ? [task processIdentifier] : 0)
+              forKey:@"NSApplicationProcessIdentifier"];
+  [center postNotificationName:GWLauncherDidStartApplicationNotification
+                        object:self
+                      userInfo:started];
   if (outcome != GWLaunchStarted) {
     return NO;
   }

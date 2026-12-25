@@ -4,7 +4,9 @@
  */
 
 #import "GWDockBounce.h"
+#import "GWDockWindowMatch.h"
 #import <GWPlatform/GWGeometry.h>
+#import <GWPlatform/GWWindowServer.h>
 #include <math.h>
 
 /* The figures of the earlier Workspace, measured frame by frame on the
@@ -13,6 +15,13 @@
 const NSTimeInterval GWDockBouncePeriod = 0.9;
 const NSTimeInterval GWDockBounceHopTime = 0.4;
 const CGFloat GWDockBounceHeight = 17;
+/* An application on a global menu bar may show no window at all; it gets
+ * about two hops more once it announced itself. */
+const NSTimeInterval GWDockBounceRegisteredGrace = 2;
+/* Longer than any start that ends in a window, short enough that a launch
+ * whose program never shows does not hop on for long. */
+const NSTimeInterval GWDockBounceTimeout = 30;
+
 CGFloat GWDockBounceLift(NSTimeInterval elapsed)
 {
   if (elapsed < 0) {
@@ -39,3 +48,75 @@ NSRect GWDockBouncedRect(NSRect icon, CGFloat lift, NSInteger edge)
       return NSOffsetRect(icon, 0, lift);
   }
 }
+
+BOOL GWDockBounceWindowShown(NSArray *windows, NSSet *processes, NSArray *names)
+{
+  for (GWClientWindow *window in windows) {
+    if (!window.mapped || window.hidden || window.skipsTaskbar) {
+      continue;
+    }
+    if (window.pid > 0 && [processes containsObject:@(window.pid)]) {
+      return YES;
+    }
+    if ([names containsObject:GWFoldedWindowClass(window.windowClass)] ||
+        [names containsObject:GWFoldedWindowClass(window.windowInstance)]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+@implementation GWDockBounce {
+  NSTimeInterval _start;
+  /* When the icon comes to rest for good. */
+  NSTimeInterval _end;
+  BOOL _settled;
+}
+
+@synthesize start = _start;
+@synthesize settled = _settled;
+
+/* The first moment at or after time when the icon is at rest. */
+- (NSTimeInterval)landingAt:(NSTimeInterval)time
+{
+  NSTimeInterval phase = fmod(MAX(time - _start, 0), GWDockBouncePeriod);
+  return phase < GWDockBounceHopTime ? time + GWDockBounceHopTime - phase : time;
+}
+
+- (instancetype)initWithStart:(NSTimeInterval)start
+{
+  if ((self = [super init])) {
+    _start = start;
+    _end = [self landingAt:start + GWDockBounceTimeout];
+  }
+  return self;
+}
+
+- (void)handleEvent:(GWDockBounceEvent)event at:(NSTimeInterval)now
+{
+  switch (event) {
+    case GWDockBounceEventRegistered:
+      _end = MIN(_end, [self landingAt:now + GWDockBounceRegisteredGrace]);
+      break;
+    case GWDockBounceEventWindowShown:
+      _settled = YES;
+      _end = MIN(_end, [self landingAt:now]);
+      break;
+    case GWDockBounceEventEnded:
+      _settled = YES;
+      _end = MIN(_end, now);
+      break;
+  }
+}
+
+- (BOOL)isBouncingAt:(NSTimeInterval)now
+{
+  return now < _end;
+}
+
+- (CGFloat)liftAt:(NSTimeInterval)now
+{
+  return [self isBouncingAt:now] ? GWDockBounceLift(now - _start) : 0;
+}
+
+@end

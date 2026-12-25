@@ -60,6 +60,9 @@ static const CGFloat ShelfSlant = 16;
 static const CGFloat ShelfLift = 9;
 /* How often the processes of running tiles are checked as a fallback. */
 static const NSTimeInterval LivenessInterval = 1.0;
+/* How often the windows of a bouncing tile are looked for besides the
+ * changes of the window manager's list. */
+static const NSTimeInterval BounceLookInterval = 0.5;
 static const CGFloat DragThreshold = 4;
 /* How long an application gets to answer the request to unhide. */
 static const NSTimeInterval AskTimeout = 1.5;
@@ -465,6 +468,8 @@ static BOOL IsPlainFolder(NSString *path)
    * (S-DOCK-062). */
   BOOL _startupScanned;
   BOOL _showWaiting;
+  /* When the windows of the bouncing tiles were last looked for. */
+  NSTimeInterval _lastBounceLook;
   /* The windows Hide put away, which get no miniature, and those of them
    * the window manager has listed since. */
   NSMutableSet *_hiddenWindows;
@@ -558,6 +563,17 @@ static BOOL IsPlainFolder(NSString *path)
                     name:NSWorkspaceDidTerminateApplicationNotification
                   object:nil];
   NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+  /* Every launch of the user's ends in the launcher, which says so before
+   * it starts the process: the tile bounces from the request on, whoever
+   * asked (S-DOCK-022, S-SHELL-104). */
+  [center addObserver:self
+             selector:@selector(launcherWillStart:)
+                 name:GWLauncherWillStartApplicationNotification
+               object:nil];
+  [center addObserver:self
+             selector:@selector(launcherDidStart:)
+                 name:GWLauncherDidStartApplicationNotification
+               object:nil];
   [center addObserver:self
              selector:@selector(defaultsChanged:)
                  name:NSUserDefaultsDidChangeNotification
@@ -1014,14 +1030,28 @@ static BOOL IsPlainFolder(NSString *path)
   if (!GWLaunchNoticeBelongsToSession(info)) {
     return;
   }
-  GWDockTile *known = [self applicationTileFor:[info objectForKey:@"NSApplicationName"]
-                                          path:[info objectForKey:@"NSApplicationPath"]];
-  if (known != nil && GWLaunchNoticeIsRedundant(known.pid)) {
+  NSString *name = [info objectForKey:@"NSApplicationName"];
+  NSString *path = [info objectForKey:@"NSApplicationPath"];
+  GWDockTile *known = [self applicationTileFor:name path:path];
+  /* The launcher records the process it started; its notice still ends
+   * the launch. */
+  if (known != nil && known.launchState != GWLaunchStateLaunching &&
+      GWLaunchNoticeIsRedundant(known.pid)) {
     return;
   }
-  [self noteLaunchOf:[info objectForKey:@"NSApplicationName"]
-                path:[info objectForKey:@"NSApplicationPath"]
+  BOOL fresh = known == nil || known.launchState == GWLaunchStateIdle;
+  [self noteLaunchOf:name
+                path:path
                  pid:[[info objectForKey:@"NSApplicationProcessIdentifier"] intValue]];
+  GWDockTile *tile = [self applicationTileFor:name path:path];
+  /* An application started outside Workspace bounces from its notice
+   * until its window shows (S-DOCK-028). */
+  if (fresh && _startupScanned) {
+    [self beginBounceOfTile:tile];
+  }
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  [(GWDockBounce *)tile.bounce handleEvent:GWDockBounceEventRegistered at:now];
+  [self lookForWindowsOfBouncingTiles:now];
 }
 
 - (void)applicationDidTerminate:(NSNotification *)note
@@ -1105,6 +1135,8 @@ static BOOL IsPlainFolder(NSString *path)
     return;
   }
   [tile handleLaunchEvent:GWLaunchEventEnded];
+  [(GWDockBounce *)tile.bounce handleEvent:GWDockBounceEventEnded
+                                        at:[NSDate timeIntervalSinceReferenceDate]];
   /* No stuck badge or progress stays on a tile whose application is gone
    * (S-DOCK-057). */
   [tile.indicators clear];
@@ -1170,6 +1202,7 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (void)clientListDidChange
 {
+  [self lookForWindowsOfBouncingTiles:[NSDate timeIntervalSinceReferenceDate]];
   [self scanWindows];
 }
 
@@ -1240,9 +1273,13 @@ static BOOL IsPlainFolder(NSString *path)
                                        [[result objectAtIndex:0] unsignedIntegerValue],
                                        _adoptionScan, known);
   for (NSDictionary *adoption in wanted) {
-    [self noteLaunchOf:nil
-                  path:[adoption objectForKey:@"path"]
-                   pid:[[adoption objectForKey:@"pid"] intValue]];
+    NSString *path = [adoption objectForKey:@"path"];
+    GWDockTile *known = [self applicationTileFor:nil path:path];
+    BOOL fresh = known == nil || known.launchState == GWLaunchStateIdle;
+    [self noteLaunchOf:nil path:path pid:[[adoption objectForKey:@"pid"] intValue]];
+    if (fresh) {
+      [self hopOnce:[self applicationTileFor:nil path:path]];
+    }
   }
   if ([result count] > 2) {
     [self updateProgramTiles:[result objectAtIndex:2]];
@@ -1346,6 +1383,7 @@ static BOOL IsPlainFolder(NSString *path)
       [tile handleLaunchEvent:GWLaunchEventDidLaunch];
       [_tiles insertObject:tile atIndex:[self applicationSectionEnd]];
       [self growIn:tile];
+      [self hopOnce:tile];
       changed = YES;
     }
     tile.windowIDs = [program objectForKey:GWProgramWindows];
@@ -1508,6 +1546,108 @@ static BOOL IsPlainFolder(NSString *path)
   }
 }
 
+#pragma mark - The launch bounce
+
+/* S-DOCK-022: the tile of a launch bounces from the request on. */
+- (void)beginBounceOfTile:(GWDockTile *)tile
+{
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  if (tile == nil || [(GWDockBounce *)tile.bounce isBouncingAt:now]) {
+    return;
+  }
+  tile.bounce = [[GWDockBounce alloc] initWithStart:now];
+  [_view setNeedsDisplay:YES];
+  [self ensureTimer];
+}
+
+/* A program seen only by its first window hops once (S-DOCK-028). */
+- (void)hopOnce:(GWDockTile *)tile
+{
+  if (!_startupScanned || tile == nil || tile.bounce != nil) {
+    return;
+  }
+  [self beginBounceOfTile:tile];
+  [(GWDockBounce *)tile.bounce handleEvent:GWDockBounceEventWindowShown
+                                        at:[NSDate timeIntervalSinceReferenceDate]];
+}
+
+/* The launcher is about to start a new process of an application: its
+ * tile is there and bounces before the process exists, in this very turn
+ * of the run loop, so the request shows at once (S-DOCK-022). */
+- (void)launcherWillStart:(NSNotification *)note
+{
+  NSDictionary *info = [note userInfo];
+  NSString *name = [info objectForKey:@"NSApplicationName"];
+  NSString *path = [info objectForKey:@"NSApplicationPath"];
+  if (![self wantsTileForPath:path pid:0]) {
+    return;
+  }
+  GWDockTile *tile = [self applicationTileFor:name path:path];
+  if (tile == nil) {
+    tile = [[GWDockTile alloc] initWithKind:GWDockTileApplication name:name path:path];
+    [self loadImageOf:tile];
+    [_tiles insertObject:tile atIndex:[self applicationSectionEnd]];
+    [self growIn:tile];
+  }
+  if (tile.running) {
+    return;
+  }
+  [tile handleLaunchEvent:GWLaunchEventRequest];
+  [self beginBounceOfTile:tile];
+  [self tilesChanged];
+  [[_view window] displayIfNeeded];
+}
+
+/* The process the launcher started is the launch's (S-DOCK-022); a start
+ * that failed ends the launch. */
+- (void)launcherDidStart:(NSNotification *)note
+{
+  NSDictionary *info = [note userInfo];
+  GWDockTile *tile = [self applicationTileFor:[info objectForKey:@"NSApplicationName"]
+                                         path:[info objectForKey:@"NSApplicationPath"]];
+  if (tile == nil || tile.launchState != GWLaunchStateLaunching) {
+    return;
+  }
+  int pid = [[info objectForKey:@"NSApplicationProcessIdentifier"] intValue];
+  if (pid <= 0) {
+    [self applicationEnded:tile];
+    return;
+  }
+  if (tile.pid == 0) {
+    tile.pid = pid;
+    [self watchProcessOfTile:tile];
+  }
+}
+
+/* The bounce stops at the first window of its application (S-DOCK-022,
+ * S-DOCK-025); the sight of it is a launch seen as well (S-DOCK-021).  One
+ * read of the client list serves every tile. */
+- (void)lookForWindowsOfBouncingTiles:(NSTimeInterval)now
+{
+  _lastBounceLook = now;
+  NSArray *clients = nil;
+  for (GWDockTile *tile in [_tiles copy]) {
+    GWDockBounce *bounce = tile.bounce;
+    if (bounce == nil || bounce.settled) {
+      continue;
+    }
+    if (clients == nil) {
+      clients = [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES];
+    }
+    NSSet *processes = tile.pid > 0 ? [[self processTree] processesStartedBy:tile.pid] : nil;
+    NSArray *names = tile.path != nil ? GWWindowClassNamesOfBundle(tile.path)
+                                      : @[ GWFoldedWindowClass(tile.name) ];
+    if (!GWDockBounceWindowShown(clients, processes, names)) {
+      continue;
+    }
+    [bounce handleEvent:GWDockBounceEventWindowShown at:now];
+    if (tile.launchState == GWLaunchStateLaunching) {
+      [tile handleLaunchEvent:GWLaunchEventDidLaunch];
+      [self tilesChanged];
+    }
+  }
+}
+
 #pragma mark - Launching
 
 - (void)activateTile:(GWDockTile *)tile
@@ -1540,6 +1680,9 @@ static BOOL IsPlainFolder(NSString *path)
   }
   BOOL wasRunning = tile.running;
   [tile handleLaunchEvent:GWLaunchEventRequest];
+  if (!wasRunning) {
+    [self beginBounceOfTile:tile];
+  }
   [self tilesChanged];
   [self ensureTimer];
   /* After this pass, so the bounce shows before the launch work. */
@@ -2075,14 +2218,22 @@ static BOOL IsPlainFolder(NSString *path)
   }
 }
 
-- (BOOL)anyLaunching
+/* Whether a tile bounces at now; a bounce that is over is let go after
+ * the frame that puts its icon back. */
+- (BOOL)stepBounces:(NSTimeInterval)now
 {
+  BOOL any = NO;
   for (GWDockTile *tile in _tiles) {
-    if (tile.launchState == GWLaunchStateLaunching) {
-      return YES;
+    GWDockBounce *bounce = tile.bounce;
+    if (bounce == nil) {
+      continue;
     }
+    if (![bounce isBouncingAt:now]) {
+      tile.bounce = nil;
+    }
+    any = YES;
   }
-  return NO;
+  return any;
 }
 
 /* The pointer in the view's coordinates; NO when it cannot be read. */
@@ -2103,8 +2254,11 @@ static BOOL IsPlainFolder(NSString *path)
   NSTimeInterval elapsed = _lastTick > 0 ? MIN(now - _lastTick, 0.1) : FrameInterval;
   _lastTick = now;
   [self lookForLaunchedWindows:now];
+  if (now - _lastBounceLook >= BounceLookInterval) {
+    [self lookForWindowsOfBouncingTiles:now];
+  }
   [self checkLiveness:now];
-  if ([self anyLaunching]) {
+  if ([self stepBounces:now]) {
     [_view setNeedsDisplay:YES];
   }
   if ([_growing count] > 0) {
@@ -2296,10 +2450,9 @@ static BOOL IsPlainFolder(NSString *path)
       /* The icons stand on the shelf, not on the screen edge. */
       icon = NSOffsetRect(icon, 0, ShelfLift);
     }
-    if (tile.launchState == GWLaunchStateLaunching) {
-      /* A hop, then a pause, until the state changes (S-DOCK-022). */
-      CGFloat lift = GWDockBounceLift(now - [tile.launchStarted timeIntervalSinceReferenceDate]);
-      icon = GWDockBouncedRect(icon, lift, _edge);
+    if (tile.bounce != nil) {
+      /* A hop, then a pause, until a window shows (S-DOCK-022). */
+      icon = GWDockBouncedRect(icon, [(GWDockBounce *)tile.bounce liftAt:now], _edge);
     }
     if (tile.indicators.urgent || tile == _flashTile || tile == _stackTile) {
       [self drawGlowBehind:icon urgent:tile.indicators.urgent];

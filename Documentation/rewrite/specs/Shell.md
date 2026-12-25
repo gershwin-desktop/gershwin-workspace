@@ -69,7 +69,10 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   configured terminal program) and the request services of other
   processes.  Opening a URL stays with the system's handling until the
   URL opener of the Shell spec is written; it will end in the launcher
-  too.  Card: Q-B-0055.  Test: Workspace/t_Launcher.m.
+  too.  The launcher announces each new process of an application on the
+  default notification centre before and after it starts it, which the
+  Dock bounces the tile on (S-DOCK-022).  Card: Q-B-0055.  Test:
+  Workspace/t_Launcher.m.
 - **S-SHELL-105** Applications.  For an application that runs, nothing is
   started: a plain launch brings it to the front and a file is handed to
   it through NSWorkspace, as before.  For one that does not run, the

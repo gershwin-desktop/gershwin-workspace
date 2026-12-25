@@ -10,9 +10,11 @@
 
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWDesktopWindowController.h"
+#import "GWDockBounce.h"
 #import "GWDockStack.h"
 #import "GWDockTile.h"
 #import "GWDockWindowController.h"
+#import "GWLauncher.h"
 #import "Testing.h"
 #import <GWCore/GWCore.h>
 #import <GWPlatform/GWPlatform.h>
@@ -151,6 +153,8 @@ static void UseMemoryDefaults(void)
 - (void)computeFramesInto:(NSMutableArray *)frames progress:(CGFloat)progress;
 - (GWDockTile *)applicationTileFor:(NSString *)name path:(NSString *)path;
 - (void)noteLaunchOf:(NSString *)name path:(NSString *)path pid:(int)pid;
+- (void)applicationEnded:(GWDockTile *)tile;
+- (void)applicationDidLaunch:(NSNotification *)note;
 - (void)adoptLaunchedApplications:(id)list;
 - (NSUInteger)applicationSectionEnd;
 - (NSUInteger)folderSectionEnd;
@@ -854,6 +858,64 @@ int main(void)
   [first terminate];
   [first waitUntilExit];
   END_SET("S-DOCK-022 Q-B-0166 the launch process is recorded only when none is known")
+
+  START_SET("S-DOCK-022 a launch bounces from the request on, whoever asked")
+  NSTask *started = [NSTask launchedTaskWithLaunchPath:@"/bin/sleep" arguments:@[ @"30" ]];
+  dock = MakeDock(@{});
+  NSDictionary *launch =
+      [@{ @"NSApplicationName" : @"Gamma", @"NSApplicationPath" : gamma } retain];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:GWLauncherWillStartApplicationNotification
+                    object:nil
+                  userInfo:launch];
+  GWDockTile *gammaTile = [[TileNamed(dock, @"Gamma") retain] autorelease];
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  PASS(gammaTile != nil && gammaTile.launchState == GWLaunchStateLaunching,
+       "the launcher's request puts a tile for an application not in the Dock there at once");
+  PASS(gammaTile.bounce != nil && [gammaTile.bounce isBouncingAt:now],
+       "and it bounces before the process is started, in the same turn of the run loop");
+  NSDictionary *done = [[NSDictionary alloc]
+      initWithObjectsAndKeys:@"Gamma", @"NSApplicationName", gamma, @"NSApplicationPath",
+                             @([started processIdentifier]), @"NSApplicationProcessIdentifier",
+                             nil];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:GWLauncherDidStartApplicationNotification
+                    object:nil
+                  userInfo:done];
+  PASS(gammaTile.pid == [started processIdentifier], "the started process is the launch's");
+  [dock applicationDidLaunch:[NSNotification notificationWithName:@"launched"
+                                                           object:nil
+                                                         userInfo:done]];
+  now = [NSDate timeIntervalSinceReferenceDate];
+  PASS(gammaTile.running && [gammaTile.bounce isBouncingAt:now] &&
+           [Names(dock, GWDockTileApplication) count] == 1,
+       "its own notice shows the running dot and the bounce waits for the window, one tile");
+  [dock applicationEnded:gammaTile];
+  PASS(TileNamed(dock, @"Gamma") == nil &&
+           ![gammaTile.bounce isBouncingAt:[NSDate timeIntervalSinceReferenceDate]],
+       "the end of the process stops the bounce and takes the tile away");
+  [started terminate];
+  [started waitUntilExit];
+  [done release];
+
+  dock = MakeDock(@{});
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:GWLauncherWillStartApplicationNotification
+                    object:nil
+                  userInfo:launch];
+  gammaTile = [[TileNamed(dock, @"Gamma") retain] autorelease];
+  NSDictionary *failed = [NSDictionary
+      dictionaryWithObjectsAndKeys:@"Gamma", @"NSApplicationName", gamma, @"NSApplicationPath", @0,
+                                   @"NSApplicationProcessIdentifier", nil];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:GWLauncherDidStartApplicationNotification
+                    object:nil
+                  userInfo:failed];
+  PASS(TileNamed(dock, @"Gamma") == nil &&
+           ![gammaTile.bounce isBouncingAt:[NSDate timeIntervalSinceReferenceDate]],
+       "a start that failed stops the bounce");
+  [launch release];
+  END_SET("S-DOCK-022 a launch bounces from the request on, whoever asked")
 
   START_SET("S-DOCK-022 the running applications are adopted from whatever list arrives")
   /* Another process holding the workspace name answered with a list of

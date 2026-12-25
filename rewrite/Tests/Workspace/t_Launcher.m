@@ -197,8 +197,34 @@ int main(void)
     NSString *body = [NSString
         stringWithFormat:@"#!/bin/sh\necho \"$@|$QT_SCALE_FACTOR\" > %@\nsleep 1\n", args];
     WriteExecutable([app stringByAppendingPathComponent:@"Quokka"], body);
+    /* S-DOCK-022: the Dock hears of the launch before the process exists
+     * and again with its process. */
+    NSMutableArray *notices = [NSMutableArray array];
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    id willObserver = [center addObserverForName:GWLauncherWillStartApplicationNotification
+                                          object:nil
+                                           queue:nil
+                                      usingBlock:^(NSNotification *note) {
+                                        [notices addObject:@[ @"will", [note userInfo] ]];
+                                      }];
+    id didObserver = [center addObserverForName:GWLauncherDidStartApplicationNotification
+                                         object:nil
+                                          queue:nil
+                                     usingBlock:^(NSNotification *note) {
+                                       [notices addObject:@[ @"did", [note userInfo] ]];
+                                     }];
     PASS([GWLauncher openFile:@"/tmp/some file.txt" withApplication:app],
          "a file opens in an application that is not running");
+    [center removeObserver:willObserver];
+    [center removeObserver:didObserver];
+    PASS([notices count] == 2 && [[[notices objectAtIndex:0] objectAtIndex:0] isEqual:@"will"] &&
+             [[[[notices objectAtIndex:0] objectAtIndex:1] objectForKey:@"NSApplicationPath"]
+                 isEqual:[app stringByStandardizingPath]],
+         "the launcher announces the application it is about to start, before it starts");
+    PASS([notices count] == 2 && [[[notices objectAtIndex:1] objectAtIndex:0] isEqual:@"did"] &&
+             [[[[notices objectAtIndex:1] objectAtIndex:1]
+                 objectForKey:@"NSApplicationProcessIdentifier"] intValue] > 0,
+         "and then the process it started");
     PASS(WaitForFile(args), "which starts");
     PASS([Slurp(args) isEqualToString:@"-GSFilePath /tmp/some file.txt|1"],
          "with the file path argument of the system's own launch and the scale");

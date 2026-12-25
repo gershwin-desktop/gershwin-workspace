@@ -862,23 +862,47 @@ not a separate process.
   application each move any state to running.  The end of the process, a
   failed launch or a termination move any state to idle.  "Launching and
   running" cannot occur: an application whose launch notice is late or lost
-  stops bouncing when its window appears.  Cards: Q-B-0174, Q-B-0165,
+  is running once its window appears.  The bounce (S-DOCK-022) is not this
+  state but its own: a registered application shows its running dot while
+  its tile may still hop, waiting for its window.  Cards: Q-B-0174, Q-B-0165,
   Q-B-0166.  Test: unit `rewrite/Tests/Workspace/t_DockMagnification.m`.
 - **S-DOCK-022** A launching tile bounces: it hops, pauses about half a second
-  and hops again, until the state changes.  The figures are the earlier
+  and hops again, until the application's first window shows.  The figures are the earlier
   Workspace's, measured frame by frame on the screen: a hop starts every
   0.9 s and is 0.4 s in the air, the icon rises 17 points at its top (26
   pixels at scale 1.5) on a thrown body's arc (fast off the tile, slow at
   the top), and rests for the other 0.5 s.  A Dock on the left or right
   bounces sideways, away from the screen edge.  Where the window has no
   room above the bar (magnification off), the hop is cut at the window's
-  edge, as in the earlier Workspace.  The bounce stops at the first
-  on-screen window of the application, including utility windows and
-  panels, and not only at a launch notice.  The launch process id is
+  edge, as in the earlier Workspace.
+  The bounce starts with the launch request, in the same turn of the run
+  loop and before the process is started, whoever asked: the launcher
+  (S-SHELL-100) posts `GWLauncherWillStartApplicationNotification` before it
+  starts a new process of an application and
+  `GWLauncherDidStartApplicationNotification` with its process id (0 when
+  the start failed) after; the Dock puts in a tile for an application that
+  has none, makes it launching and bouncing, and draws it at once.  So a
+  double click in a viewer (any view) or on the desktop, a Dock click, Open
+  (Cmd-O), Open With, opening a document (its application bounces), Run,
+  and the NSWorkspace requests of other GNUstep programs (handed to
+  Workspace as the workspace application, S-SHELL-156; the menu bar
+  starts its applications through `gopen`, which asks NSWorkspace) all
+  bounce.  A running application only comes forward and does not bounce.
+  The bounce stops at the first on-screen window of the application, a
+  window of the launched process or one it started, or whose class names
+  the application (S-DOCK-025), including utility windows and panels: the
+  hop in the air lands and no other starts.  The windows are looked for at
+  each change of the window manager's list and twice a second while a tile
+  bounces.  The application's did-launch notice shows the running dot at
+  once and lets the bounce go on for at most 2 seconds more, for an
+  application on the global menu bar that shows no window.  The end of the
+  process, or a failed start, stops it at once; a launch that shows nothing
+  stops bouncing after 30 seconds (its liveness is S-DOCK-023's).  The
+  launch process id is
   recorded only when none is known; a later notice naming another process
   does not replace it.  The applications running when the Dock starts are
   taken from NSWorkspace's list; an entry that is no application description
-  is passed over and never ends the start-up.  Cards: Q-B-0165, Q-B-0166.  Test: unit `rewrite/Tests/Workspace/t_DockBounce.m` (height, rhythm, curve, side), `rewrite/Tests/Workspace/t_DockController.m` (the process rule, the list rule; the window rule is not pinned).
+  is passed over and never ends the start-up.  Cards: Q-B-0165, Q-B-0166.  Test: unit `rewrite/Tests/Workspace/t_DockBounce.m` (height, rhythm, curve, side; start, stop at a window, at the end, after registration, time-out; the window rule), `rewrite/Tests/Workspace/t_DockController.m` (the launcher's notices, the process rule, the list rule), `rewrite/Tests/Workspace/t_Launcher.m` (the notices come before and after the start), Contract Shell/t_LaunchBounce.m (a viewer double click and an NSWorkspace request of another program bounce the tile until the window shows).
 - **S-DOCK-023** A failed launch must not bounce for ever.  A launch can be a
   launcher or wrapper that exits after starting the program, so liveness is
   decided by walking the process table: the launched process or any process
@@ -932,7 +956,10 @@ not a separate process.
   a proxy talks to a dead peer.  Cards: Q-B-0232.  Test: Shell/t_Dock.m (a
   killed application is noticed once, other tiles stay).
 - **S-DOCK-028** An application started outside Workspace (a terminal, a
-  launcher) gets a tile.  It is registered by its process id from the notice,
+  launcher) gets a tile.  When its tile was idle or absent, it bounces from
+  the did-launch notice until its window shows (S-DOCK-022), which is most
+  often one hop; a program first seen by its window (a plain X11 program,
+  S-DOCK-068, or one adopted by the window scan) hops once.  It is registered by its process id from the notice,
   not by waiting on its connection; Workspace stays responsive while this
   happens.  An application with no windows is reported to the window manager
   as frontmost so the menu bar shows its menu.  Cards: Q-B-0238, Q-B-0252.

@@ -37,6 +37,14 @@ typedef NS_ENUM(NSInteger, GWLaunchOutcome) {
   GWLaunchFailed
 };
 
+/* Posted on the default centre as a new process of an application is
+ * about to be started (before the fork) and once it was, so the Dock shows
+ * the launch at once whoever asked for it (S-DOCK-022, S-SHELL-104).  The
+ * user info has NSApplicationName and NSApplicationPath (the bundle), and
+ * in the second NSApplicationProcessIdentifier, 0 when the start failed. */
+extern NSString *const GWLauncherWillStartApplicationNotification;
+extern NSString *const GWLauncherDidStartApplicationNotification;
+
 @interface GWLauncher : NSObject
 
 /* Starts a program that is not a bundle: Run, Open in Terminal.  directory
