@@ -186,7 +186,15 @@ int main(void)
        (unsigned long)n.white, (unsigned long)n.dark)
 
   Click(client, dn, @"wtp-look.txt");
-  n = Sample(label);
+  /* On a busy machine the selection can be drawn a moment after the click
+   * is answered (Arch at 175b3f44): the screen is read again for a while. */
+  for (int tries = 0; tries < 15; tries++) {
+    n = Sample(label);
+    if (n.plate * 3 > n.total && n.white > 10 && n.grey == 0) {
+      break;
+    }
+    [NSThread sleepForTimeInterval:0.2];
+  }
   PASS(n.plate * 3 > n.total && n.white > 10 && n.grey == 0,
        "S-CORE-054 a clicked desktop icon is selected in the active colour with white text "
        "(%lu of %lu, %lu white)",
@@ -219,7 +227,13 @@ int main(void)
   [client.app setFrame:NSStringFromRect(NSMakeRect(10, 80, 780, 440)) ofWindow:vn];
   Settle(client);
   ClickRow(client, vn, @"other.txt");
-  n = Sample(RowStart(client, vn, @"other.txt"));
+  for (int tries = 0; tries < 15; tries++) {
+    n = Sample(RowStart(client, vn, @"other.txt"));
+    if (n.plate * 2 > n.total) {
+      break;
+    }
+    [NSThread sleepForTimeInterval:0.2];
+  }
   PASS(n.plate * 2 > n.total, "S-CORE-054 and a clicked column row (%lu of %lu)",
        (unsigned long)n.plate, (unsigned long)n.total)
   [client.app setViewType:WTPViewTypeIcon ofWindow:vn];
