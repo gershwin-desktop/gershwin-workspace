@@ -47,15 +47,38 @@ int main(void)
      * earlier test closed can still be unmapping), so watch the panel's own. */
     panel = [[ShXWindowIds() mutableCopy] autorelease];
     [panel minusSet: beforeIds];
-    ShX(@"key Return");
-    /* Another window may map in the same moment as the panel (seen once on
-     * the old application: two new windows), and Return closes only the
-     * panel, so one of the new windows going is enough. */
+    /* Return reaches the panel only once it has the keyboard: typed while
+     * the window manager still gave the focus to it, the key went elsewhere
+     * and the panel stayed (seen in CI).  Another window may map in the
+     * same moment as the panel (seen once on the old application: two new
+     * windows), and Return closes only the panel, so one of the new windows
+     * going is enough. */
     gone = NO;
-    for (tries = 0; [panel count] > 0 && !gone && tries < 60; tries++)
+    for (tries = 0; [panel count] > 0 && !gone && tries < 100; tries++)
       {
         NSMutableSet *left = [[panel mutableCopy] autorelease];
 
+        if (tries % 30 == 0)
+          {
+            NSCharacterSet *space = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+            BOOL focused = NO;
+            int wait;
+
+            for (wait = 0; wait < 50 && !focused; wait++)
+              {
+                focused = [panel containsObject:
+                                   [ShX(@"getwindowfocus") stringByTrimmingCharactersInSet: space]];
+                if (!focused)
+                  {
+                    [NSThread sleepForTimeInterval: 0.1];
+                  }
+              }
+            /* The first time it is typed in any case, as before. */
+            if (focused || tries == 0)
+              {
+                ShX(@"key Return");
+              }
+          }
         [left intersectSet: ShXWindowIds()];
         gone = [left count] < [panel count];
         if (!gone)
