@@ -7,6 +7,7 @@
  * S-VIEW-326, S-VIEW-328, S-VIEW-036, S-VIEW-327). */
 
 #import "CoreTestSupport.h"
+#include "DSParse.inc"
 #import "GWDSStore.h"
 #import "GWFolderViewState.h"
 #import "Testing.h"
@@ -244,6 +245,114 @@ int main(void)
          "unticking drops the style and keeps the other records")
     PASS(!again.alwaysOpensInViewType, "and reads as unticked")
     END_SET("always open in (S-PREF-304)")
+
+    START_SET("S-VIEW-373 the view a window shows a folder in")
+    PASS_EQUAL([GWFolderViewState viewTypeForStoredStyle:@"list"
+                                           shownViewType:@"icon"
+                                      rememberedViewType:@"column"],
+               @"list", "the folder's own style wins over the view the window shows")
+    PASS_EQUAL([GWFolderViewState viewTypeForStoredStyle:nil
+                                           shownViewType:@"flow"
+                                      rememberedViewType:@"column"],
+               @"flow", "without one, a window moving to the folder keeps its view")
+    PASS_EQUAL([GWFolderViewState viewTypeForStoredStyle:nil
+                                           shownViewType:nil
+                                      rememberedViewType:@"column"],
+               @"column", "a new window takes what its kind remembered for the folder")
+    PASS_EQUAL([GWFolderViewState viewTypeForStoredStyle:nil
+                                           shownViewType:nil
+                                      rememberedViewType:nil],
+               @"icon", "and shows icons when nothing chose a view")
+    END_SET("S-VIEW-373 the view a window shows a folder in")
+
+    START_SET("S-VIEW-373 the folder's own style, as another system stores it")
+    MakeFolder(root, @"styles");
+    NSString *styles = [root stringByAppendingPathComponent:@"styles"];
+    NSArray *names = @[ @"column", @"flow", @"gallery", @"icon", @"list", @"plain" ];
+    NSArray *codes = @[ @"clmv", @"Flwv", @"glyv", @"icnv", @"Nlsv" ];
+    NSMutableArray *raws = [NSMutableArray array];
+    for (NSUInteger i = 0; i < [names count]; i++) {
+      MakeFolder(styles, [names objectAtIndex:i]);
+      if (i < [codes count]) {
+        /* A vstl record as the other system writes it: the code as a
+         * four-letter "type" value. */
+        NSData *code = [[codes objectAtIndex:i] dataUsingEncoding:NSASCIIStringEncoding];
+        [raws addObject:[DSFile rawRecordNamed:[names objectAtIndex:i]
+                                          code:@"vstl"
+                                          type:@"type"
+                                         value:code]];
+      }
+    }
+    [[DSFile storeWithRawRecords:raws] writeToFile:Store(styles) atomically:NO];
+    NSString * (^styleOf)(NSString *) = ^NSString *(NSString *name) {
+      return
+          [[[[GWFolderViewState alloc] initWithFolder:[styles stringByAppendingPathComponent:name]
+                                              spatial:NO
+                                             defaults:defaults] autorelease] storedViewStyle];
+    };
+    PASS_EQUAL(styleOf(@"list"), @"list", "Nlsv reads as the list view")
+    PASS_EQUAL(styleOf(@"icon"), @"icon", "icnv reads as the icon view")
+    PASS_EQUAL(styleOf(@"column"), @"column", "clmv reads as the column view")
+    PASS_EQUAL(styleOf(@"flow"), @"flow", "Flwv reads as Item Flow")
+    PASS(styleOf(@"gallery") == nil, "a style the views cannot show is none")
+    PASS(styleOf(@"plain") == nil, "a folder without a record has no style")
+
+    /* A view chosen in a window without the box is remembered for that kind
+     * of window, but it is no style of the folder (S-PREF-304). */
+    GWFolderViewState *plain =
+        [[[GWFolderViewState alloc] initWithFolder:[styles stringByAppendingPathComponent:@"plain"]
+                                           spatial:NO
+                                          defaults:defaults] autorelease];
+    [plain setWindowFrame:NSMakeRect(10, 10, 300, 200)];
+    plain.viewType = @"list";
+    PASS(plain.storedViewStyle == nil, "choosing a view does not give the folder a style")
+    plain.alwaysOpensInViewType = YES;
+    PASS_EQUAL(plain.storedViewStyle, @"list", "ticking Always open in does")
+    plain.viewType = @"column";
+    PASS_EQUAL(plain.storedViewStyle, @"column", "and a later choice then changes the style")
+    [plain saveWithBarSnapshot:nil];
+    DSRecord *written = [[DSFile fileAtPath:Store(styles)] recordNamed:@"plain" code:@"vstl"];
+    PASS([[written type] isEqual:@"type"] &&
+             [[written value] isEqual:[@"clmv" dataUsingEncoding:NSASCIIStringEncoding]],
+         "the style is written as the other system writes it, a type record clmv")
+    PASS([[DSFile fileAtPath:Store(styles)] recordNamed:@"list" code:@"vstl"] != nil &&
+             [[DSFile fileAtPath:Store(styles)] recordNamed:@"gallery" code:@"vstl"] != nil,
+         "the styles of the other folders stay, the one this program cannot show included")
+    PASS_EQUAL(styleOf(@"plain"), @"column", "and reads back")
+    GWFolderViewState *untick =
+        [[[GWFolderViewState alloc] initWithFolder:[styles stringByAppendingPathComponent:@"plain"]
+                                           spatial:NO
+                                          defaults:defaults] autorelease];
+    untick.alwaysOpensInViewType = NO;
+    PASS(untick.storedViewStyle == nil, "unticked, the folder has no style")
+    [untick saveWithBarSnapshot:nil];
+    PASS(styleOf(@"plain") == nil, "also when read again")
+    END_SET("S-VIEW-373 the folder's own style, as another system stores it")
+
+    START_SET("S-VIEW-373 the style of a folder in a read-only parent")
+    MakeFolder(root, @"rostyle");
+    NSString *ro = [root stringByAppendingPathComponent:@"rostyle"];
+    MakeFolder(ro, @"child");
+    NSString *child = [ro stringByAppendingPathComponent:@"child"];
+    chmod([ro fileSystemRepresentation], 0555);
+    if (geteuid() == 0) {
+      chmod([ro fileSystemRepresentation], 0755);
+      SKIP("file permissions do not bind root")
+    }
+    GWFolderViewState *s = [[[GWFolderViewState alloc] initWithFolder:child
+                                                              spatial:NO
+                                                             defaults:defaults] autorelease];
+    [s setWindowFrame:NSMakeRect(20, 20, 300, 200)];
+    s.viewType = @"list";
+    s.alwaysOpensInViewType = YES;
+    [s saveWithBarSnapshot:nil];
+    PASS(![fm fileExistsAtPath:Store(ro)], "nothing is written into the read-only parent")
+    GWFolderViewState *again = [[[GWFolderViewState alloc] initWithFolder:child
+                                                                  spatial:NO
+                                                                 defaults:defaults] autorelease];
+    PASS_EQUAL(again.storedViewStyle, @"list", "the per-volume cache keeps the style")
+    chmod([ro fileSystemRepresentation], 0755);
+    END_SET("S-VIEW-373 the style of a folder in a read-only parent")
 
     START_SET("stored options tell themselves from defaults (S-VIEW-349)")
     MakeFolder(root, @"stored");

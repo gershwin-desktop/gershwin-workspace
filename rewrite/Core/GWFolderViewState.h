@@ -77,6 +77,20 @@ extern NSString *const GWViewRecordList;   /* lsvp */
 /* "icon", "list", "column" or "flow"; nil when nothing chose one. */
 @property (nonatomic, copy) NSString *viewType;
 
+/* The folder's own view style (vstl), as a view type: what "Always open
+ * in" stored, here or by another system.  nil when the folder has none, or
+ * one the views cannot show.  A view chosen in a window without the box is
+ * no style of the folder (S-PREF-304). */
+@property (nonatomic, readonly, copy) NSString *storedViewStyle;
+
+/* The view a window shows a folder in (S-VIEW-373): the folder's own
+ * style; without one, a browsing window moving to the folder keeps shown,
+ * the view it shows; a new window takes remembered, what its kind of
+ * window last showed the folder in; icons when nothing chose a view. */
++ (NSString *)viewTypeForStoredStyle:(NSString *)style
+                       shownViewType:(NSString *)shown
+                  rememberedViewType:(NSString *)remembered;
+
 /* "Always open in" (S-PREF-304): whether the folder's record holds its
  * view style.  YES writes viewType as the style on the next save, NO drops
  * the style from the record; it is the only way a style is written for a

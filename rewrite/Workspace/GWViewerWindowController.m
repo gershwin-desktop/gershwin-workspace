@@ -202,7 +202,12 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   [self buildChrome];
   [_history addItem:_path maxCount:[[GWSettings sharedSettings] navigationHistoryLimit]];
   [self loadFolder:_path selecting:nil];
-  [self applyViewType:viewType ?: (_state.viewType ?: GWViewTypeIcon) store:NO];
+  /* A replacement window keeps the view of the one it replaces. */
+  NSString *shown = viewType
+                        ?: [GWFolderViewState viewTypeForStoredStyle:_state.storedViewStyle
+                                                       shownViewType:nil
+                                                  rememberedViewType:_state.viewType];
+  [self applyViewType:shown store:NO];
   [self arrangeOnFirstOpen]; /* (T-037) */
   [self restoreScroll];
   [[NSNotificationCenter defaultCenter] addObserver:self
@@ -701,6 +706,13 @@ static NSDictionary *SortKeyNames(void)
 
 - (void)showFolder:(NSString *)path selecting:(NSArray *)names
 {
+  [self showFolder:path selecting:names followingStyle:YES];
+}
+
+/* following: whether the folder's own view style applies; moving within the
+ * column view's own columns keeps the columns. */
+- (void)showFolder:(NSString *)path selecting:(NSArray *)names followingStyle:(BOOL)following
+{
   [self leaveSearch];
   if (_spatial || [path isEqualToString:_path]) {
     if (names != nil) {
@@ -721,8 +733,12 @@ static NSDictionary *SortKeyNames(void)
   [[NSNotificationCenter defaultCenter] postNotificationName:GWHistoryDidChangeNotification
                                                       object:self];
   /* A browsing window keeps its view while it moves from folder to folder,
-   * whatever a folder has stored (S-VIEW-373). */
-  [self applyViewType:_viewType store:NO];
+   * unless the folder has a style of its own (S-VIEW-373). */
+  NSString *style = following ? _state.storedViewStyle : nil;
+  [self applyViewType:[GWFolderViewState viewTypeForStoredStyle:style
+                                                  shownViewType:_viewType
+                                             rememberedViewType:nil]
+                store:NO];
   [self restoreScroll];
   [self touch];
 }
@@ -1726,7 +1742,7 @@ static BOOL ItemFlowBuiltIn(void)
     /* A spatial window keeps its folder; the column view only selects. */
     return;
   }
-  [self showFolder:folder selecting:name != nil ? @[ name ] : @[]];
+  [self showFolder:folder selecting:name != nil ? @[ name ] : @[] followingStyle:NO];
 }
 
 - (NSDragOperation)dragFromChrome:(id<NSDraggingInfo>)info

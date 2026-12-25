@@ -111,6 +111,9 @@ static BOOL DirectoryIsWritable(NSString *path)
    * from a stored value. */
   NSMutableDictionary *_storedKeys;
   BOOL _hadViewStyle;
+  /* The view type the folder's style names, nil for one the views cannot
+   * show; it counts only while the style is kept (-storedViewStyle). */
+  NSString *_styleViewType;
   BOOL _viewStyleChanged;
   /* "Always open in" was unticked: the style goes from the record. */
   BOOL _dropViewStyle;
@@ -369,6 +372,7 @@ static NSString *FileSystemTypeOfPath(NSString *path)
     /* A style the views cannot show stays stored and reads as none
      * (S-VIEW-018). */
     _viewType = [[ViewStyleNames() objectForKey:style] copy];
+    _styleViewType = [_viewType copy];
     found = YES;
   }
   if ([self takeLegacyWindowFromStore:store name:name]) {
@@ -542,6 +546,9 @@ static NSString *FileSystemTypeOfPath(NSString *path)
   /* vstl is written only where the folder already had one (S-VIEW-328);
    * the choice itself is kept with the remainder. */
   _viewStyleChanged = _viewStyleChanged || (_hadViewStyle && !_dropViewStyle);
+  if ([self alwaysOpensInViewType]) {
+    _styleViewType = [_viewType copy];
+  }
   [self setRemainderValue:viewType forKey:@"viewtype"];
 }
 
@@ -558,6 +565,19 @@ static NSString *FileSystemTypeOfPath(NSString *path)
   _dropViewStyle = !always;
   /* Unticking a style that was never written changes nothing on disk. */
   _viewStyleChanged = always || _hadViewStyle;
+  _styleViewType = always ? [_viewType copy] : nil;
+}
+
+- (NSString *)storedViewStyle
+{
+  return [self alwaysOpensInViewType] ? _styleViewType : nil;
+}
+
++ (NSString *)viewTypeForStoredStyle:(NSString *)style
+                       shownViewType:(NSString *)shown
+                  rememberedViewType:(NSString *)remembered
+{
+  return style ?: (shown ?: (remembered ?: [ViewStyleNames() objectForKey:@"icnv"]));
 }
 
 - (id)option:(NSString *)key ofRecord:(NSString *)code

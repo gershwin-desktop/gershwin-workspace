@@ -50,3 +50,8 @@ t_ColumnPackages_OBJC_FILES += ../WTPClient.m
 # record with the store library.
 t_ScrollerThreshold_OBJC_FILES += ../WTPClient.m
 t_ScrollerThreshold_TOOL_LIBS += -lDSStore -lgnustep-gui
+
+# (S-VIEW-373, S-PREF-304) A folder's own view style; the stores are read
+# and written with the Items suite's strict reader of the format.
+t_FolderViewStyle_OBJC_FILES += ../WTPClient.m
+ADDITIONAL_INCLUDE_DIRS += -I../Items
