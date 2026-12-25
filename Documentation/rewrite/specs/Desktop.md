@@ -1012,8 +1012,12 @@ not a separate process.
   growing tiles moved another one under the pointer.  A press that moves is
   a drag (S-DOCK-036), never a click.  Cards: Q-B-0237.  Test: unit
   `rewrite/Tests/Workspace/t_DockController.m`, Shell/t_Dock.m (one click
-  on a dead pinned tile launches it) and Shell/t_DockClick.m (a real click
-  on a tile right after the pointer arrives launches it).  Open question 1.
+  on a dead pinned tile launches it), Shell/t_DockClick.m (a real click
+  on a tile right after the pointer arrives launches it) and
+  Shell/t_DockClickBusy.m (one click answers at once right after the
+  Workspace tile opened a viewer, while a viewer or another program is
+  active, on a running program and on the Trash; nothing the viewers do
+  holds the main thread up, S-EXT-107).  Open question 1.
   The square of a held tile is shaded until the button is released or the
   press becomes a drag.  Test: Shell/t_DockDrop.m.
 - **S-DOCK-032** The menu of a running application tile starts with its

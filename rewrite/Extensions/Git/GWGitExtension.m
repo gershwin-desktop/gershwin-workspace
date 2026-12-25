@@ -159,17 +159,67 @@ static const NSUInteger MostWatchedTrees = 16;
 #pragma mark - Watching a tree
 
 @class GWGitExtension;
+@class GWGitWatch;
 
 @interface GWGitExtension ()
 - (void)changeInTree:(NSString *)root folders:(NSArray *)folders;
+- (void)watchFailed:(GWGitWatch *)watch;
 @end
 
-/* One event stream over one working tree (S-EXT-107). */
+/* The thread every tree is watched on.  A recursive watch visits each
+ * folder of the tree as it is made, which takes seconds in a large tree;
+ * made on the main thread, it held up every click meanwhile, the Dock's
+ * too (S-EXT-107). */
+@interface GWGitWatchThread : NSObject
++ (NSThread *)thread;
+@end
+
+@implementation GWGitWatchThread
+
+/* Asked on the main thread only. */
++ (NSThread *)thread
+{
+  static NSThread *thread;
+  if (thread == nil) {
+    thread = [[NSThread alloc] initWithTarget:self selector:@selector(run:) object:nil];
+    [thread setName:@"GWGitWatch"];
+    [thread start];
+  }
+  return thread;
+}
+
+- (void)keepWaiting:(NSTimer *)timer
+{
+}
+
++ (void)run:(id)unused
+{
+  /* A run loop with nothing to wait for returns at once; the timer keeps
+   * it waiting while no tree is watched. */
+  NSTimer *timer = [NSTimer timerWithTimeInterval:1e6
+                                           target:[[GWGitWatchThread alloc] init]
+                                         selector:@selector(keepWaiting:)
+                                         userInfo:nil
+                                          repeats:YES];
+  [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSDefaultRunLoopMode];
+  while (YES) {
+    @autoreleasepool {
+      [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate distantFuture]];
+    }
+  }
+}
+
+@end
+
+/* One event stream over one working tree (S-EXT-107), made, run and
+ * stopped on the watch thread; what it sees is handed to the owner on the
+ * main thread. */
 @interface GWGitWatch : NSObject
 @property (nonatomic, copy) NSString *root;
 @property (nonatomic, weak) GWGitExtension *owner;
-- (BOOL)start;
+- (void)start;
 - (void)stopWatching;
+- (void)deliver:(NSArray *)folders;
 @end
 
 static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t count, void *paths,
@@ -184,32 +234,67 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
       [folders addObject:[folder stringByStandardizingPath]];
     }
   }
-  [watch.owner changeInTree:watch.root folders:folders];
+  [watch performSelectorOnMainThread:@selector(deliver:) withObject:folders waitUntilDone:NO];
 }
 
 @implementation GWGitWatch {
+  /* The watch thread's alone. */
   FSEventStreamRef _stream;
+  /* The main thread's alone: events still on their way are dropped. */
+  BOOL _stopped;
 }
 
-- (BOOL)start
+- (void)start
+{
+  [self performSelector:@selector(startOnWatchThread)
+               onThread:[GWGitWatchThread thread]
+             withObject:nil
+          waitUntilDone:NO];
+}
+
+- (void)startOnWatchThread
 {
   FSEventStreamContext context = { 0, (__bridge void *)self, NULL, NULL, NULL };
   _stream = FSEventStreamCreate(GW_ALLOCATOR_DEFAULT, GWGitWatchCallback, &context,
                                 GW_CF_ARRAY(@[ _root ]),
                                 kFSEventStreamEventIdSinceNow, 1.0, kFSEventStreamCreateFlagNone);
   if (_stream == NULL) {
-    return NO;
+    [self performSelectorOnMainThread:@selector(failed) withObject:nil waitUntilDone:NO];
+    return;
   }
-  FSEventStreamScheduleWithRunLoop(_stream, GW_CF_RUNLOOP([NSRunLoop mainRunLoop]),
+  FSEventStreamScheduleWithRunLoop(_stream, GW_CF_RUNLOOP([NSRunLoop currentRunLoop]),
                                    GW_RUNLOOP_DEFAULT_MODE);
   if (!FSEventStreamStart(_stream)) {
-    [self stopWatching];
-    return NO;
+    [self stopOnWatchThread];
+    [self performSelectorOnMainThread:@selector(failed) withObject:nil waitUntilDone:NO];
   }
-  return YES;
 }
 
+- (void)failed
+{
+  if (!_stopped) {
+    [_owner watchFailed:self];
+  }
+}
+
+- (void)deliver:(NSArray *)folders
+{
+  if (!_stopped) {
+    [_owner changeInTree:_root folders:folders];
+  }
+}
+
+/* Queued after the start, so it finds the stream the start made. */
 - (void)stopWatching
+{
+  _stopped = YES;
+  [self performSelector:@selector(stopOnWatchThread)
+               onThread:[GWGitWatchThread thread]
+             withObject:nil
+          waitUntilDone:NO];
+}
+
+- (void)stopOnWatchThread
 {
   if (_stream != NULL) {
     FSEventStreamStop(_stream);
@@ -217,11 +302,6 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
     FSEventStreamRelease(_stream);
     _stream = NULL;
   }
-}
-
-- (void)dealloc
-{
-  [self stopWatching];
 }
 
 @end
@@ -922,15 +1002,22 @@ static NSTextField *PanelLabel(NSString *text, NSRect frame)
     GWGitWatch *watch = [[GWGitWatch alloc] init];
     watch.root = root;
     watch.owner = self;
-    if ([watch start]) {
-      [_watches setObject:watch forKey:root];
-    }
+    [_watches setObject:watch forKey:root];
+    [watch start];
   }
   while ([_watchOrder count] > MostWatchedTrees) {
     NSString *oldest = [_watchOrder firstObject];
     [(GWGitWatch *)[_watches objectForKey:oldest] stopWatching];
     [_watches removeObjectForKey:oldest];
     [_watchOrder removeObjectAtIndex:0];
+  }
+}
+
+/* A tree that cannot be watched is tried again at its next count. */
+- (void)watchFailed:(GWGitWatch *)watch
+{
+  if ([_watches objectForKey:watch.root] == watch) {
+    [_watches removeObjectForKey:watch.root];
   }
 }
 

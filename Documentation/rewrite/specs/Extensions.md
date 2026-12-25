@@ -261,8 +261,15 @@ part of git is built in.
   second; a change in the tree marks its count stale and the badges are
   drawn again, which counts it anew.  A change inside `.git` while a count
   runs or within 3 seconds after it is git's own index refresh and is
-  ignored, or every count would start the next.  Cards: none.  Test:
-  white-box `rewrite/Tests/Extensions/t_Git.m` (which changes count).
+  ignored, or every count would start the next.  Making the watch visits
+  every folder of the tree, seconds in a large one (a Gershwin system's
+  `/Developer`, shown in the viewer of the startup disk), so the watches
+  are made, run and stopped on a thread of their own and what they see is
+  handed to the main thread; made on the main thread, they held up every
+  click meanwhile, the Dock's too (S-DOCK-031).  Cards: none.  Test:
+  white-box `rewrite/Tests/Extensions/t_Git.m` (which changes count) and
+  `rewrite/Tests/Extensions/t_GitWatch.m` (the watch starts off the main
+  thread and reports on it), contract Shell/t_DockClickBusy.m.
 - **S-EXT-108** No command needs a network in a test: the contract test
   makes a local repository with `git init` and runs Status only.  Cards:
   none.  Test: Shell/t_Extensions.m.

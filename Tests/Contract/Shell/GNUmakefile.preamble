@@ -40,6 +40,8 @@ t_DockDrop_OBJC_FILES += ../WTPClient.m
 t_ShortcutKeys_OBJC_FILES += ../WTPClient.m
 t_DockStackClick_OBJC_FILES += ../WTPClient.m
 t_DockClick_OBJC_FILES += ../WTPClient.m
+# (S-DOCK-031, S-EXT-107) A Dock click while a large Git tree is shown.
+t_DockClickBusy_OBJC_FILES += ../WTPClient.m
 t_DesktopBesideDock_OBJC_FILES += ../WTPClient.m
 t_DiskImages_OBJC_FILES += ../WTPClient.m
 t_DesktopVolumes_OBJC_FILES += ../WTPClient.m
