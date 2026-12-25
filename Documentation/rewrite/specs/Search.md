@@ -996,8 +996,8 @@ Options panel, 4xx history and default applications.
   items, Command-W and opening again).
 - **S-PREF-003** Items inside a pane are found by what they are, not by their
   position; reordering or translating a pane's items cannot send a setting to
-  another.  Controls that depend on a switch sit indented under it, are
-  disabled with it, and their labels are sized to their text, so no label is
+  another.  Controls that depend on a switch sit in the rows under it, in
+  the control column of the form (S-PREF-201), are disabled with it, and their labels are sized to their text, so no label is
   cut off in any language.  Cards: Q-C-0238, Q-C-0239 (design-away; the
   generator in section 3.2 is the cause removed).  Test: unit `rewrite/Tests/Workspace/t_PreferencesWindow.m`.
 - **S-PREF-004** Every control writes its setting when the user changes it,
@@ -1026,9 +1026,10 @@ Options panel, 4xx history and default applications.
 For each pane: what it shows, what each control does and its key.  Defaults
 and types are those in Core 3.3 unless stated.
 
-- **S-PREF-100** Editor.  Shows the default editor application's icon and
-  name (or "No Default Editor") in a box titled "Default Editor", with a
-  Choose button below it.  Choose opens a file
+- **S-PREF-100** Editor.  The row "Default Editor:" shows the default
+  editor application's icon and name (or "No Default Editor"), with a
+  Choose... button below the icon, as Mail shows an application in its
+  form (S-PREF-201).  Choose opens a file
   panel on the system applications folder that accepts application bundles
   (`app`, `debug`, `profile`) and refuses anything that is not a valid
   application with a message "is not a valid application!".  The choice is
@@ -1059,7 +1060,9 @@ and types are those in Core 3.3 unless stated.
   `t_SearchSpecPins.m` (no pane, no setting).
 - **S-PREF-103** Sorting Order.  A group of five: Name, Type, Date, Size,
   Owner, with the text "The method will apply to all the folders that have no
-  order specified", and a Set button.  Choosing enables Set; Set stores
+  order specified", and a Set button.  Here the row "Sort by:" has a pop-up
+  of the five, with that text in small grey type under it, as Mail notes
+  what a setting does.  Choosing enables Set; Set stores
   `default_sortorder` (0 name, 1 kind, 2 date, 3 size, 4 owner) and posts the
   distributed notice `GWSortTypeDidChangeNotification` with no object; every
   open window shows its new order at once.  A folder's stored sort wins
@@ -1196,7 +1199,16 @@ and types are those in Core 3.3 unless stated.
   of the pane, never concatenated from parts; a control sized to its text
   and laid out by the toolkit's rules (the appearance metrics of the
   Views spec), so a long German or
-  Finnish label widens the pane and the window follows.  Cards: Q-C-0239.
+  Finnish label widens the pane and the window follows.  Each pane is a
+  form as in Mail: labels end with a colon and stand right-aligned in a
+  left column ending at 200, their controls start 8 later in one column,
+  pop-ups and sliders 220 wide; a pane starts 15 under the toolbar, keeps
+  24 from the sides and 20 under its lowest row; rows are 12 apart,
+  switches of one group 8 and a new group 16.  A switch has its title
+  beside it; the first switch of a group has the group's name in the label
+  column.  A label longer than the column widens the column for its pane.
+  The text is 13 points, notes 11 points in grey (the metrics in
+  `rewrite/Workspace/GWPanelMetrics.h`).  Cards: Q-C-0239.
   Test: unit `rewrite/Tests/Workspace/t_PreferencesWindow.m` (labels, group titles and
   button titles are looked up in the table "Preferences" of the strings bundle by their English
   text; the entries of pop-ups and the labels of the toolbar items are looked up the same way).

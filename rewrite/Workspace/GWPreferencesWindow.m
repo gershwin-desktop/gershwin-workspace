@@ -5,18 +5,12 @@
 
 #import "GWPreferencesWindow.h"
 #import "GWDesktopBackground.h"
+#import "GWPanelMetrics.h"
 #import "GWWindowPlace.h"
 #import <GWCore/GWCore.h>
 
-static const CGFloat Margin = 16;
-static const CGFloat Indent = 20;
-static const CGFloat LineGap = 8;
-static const CGFloat PaneWidth = 396;
 /* Where the pane shown last is kept (S-PREF-002). */
 static NSString *const LastPaneKey = @"WorkspacePreferencesPane";
-
-/* Under the lowest row of every pane, so all panes end alike (S-PREF-001). */
-static const CGFloat BottomMargin = 20;
 
 /* The toolkit lays out a pictured toolbar item this wide at least, and
  * wider by its label's width and this inset on each side. */
@@ -40,7 +34,7 @@ static CGFloat ToolbarWidth(NSToolbar *toolbar)
 
 static NSFont *PaneFont(void)
 {
-  return [NSFont systemFontOfSize:12];
+  return [NSFont systemFontOfSize:GWPrefsFontSize];
 }
 
 /* Whether the file is one the toolkit reads as a picture. */
@@ -166,6 +160,11 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   NSPopUpButton *_imageStyle;
   /* Editor: the icon of the default editor. */
   NSImageView *_editorIcon;
+  /* The pane being built: its width, where its labels end, and the widest
+   * label's own width. */
+  CGFloat _paneWidth;
+  CGFloat _labelRight;
+  CGFloat _widestLabel;
   BOOL _updating;
 }
 
@@ -189,7 +188,7 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
 {
   _stringsBundle = [NSBundle mainBundle];
   NSWindow *window = [[GWPreferencesFrameWindow alloc]
-      initWithContentRect:NSMakeRect(0, 0, PaneWidth, 300)
+      initWithContentRect:NSMakeRect(0, 0, GWPrefsMinimumWidth, 300)
                 styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask
                   backing:NSBackingStoreBuffered
                     defer:YES];
@@ -291,37 +290,28 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   }
   [toolbar setSelectedItemIdentifier:pane];
   [_pane removeFromSuperview];
-  [_controlsByKey removeAllObjects];
-  [_settingsByControl removeAllObjects];
-  _hiddenTable = nil;
-  _colorWell = nil;
-  _useImage = nil;
-  _imageName = nil;
-  _imageStyle = nil;
-  _pane = [[GWPreferencesPaneView alloc] initWithFrame:NSMakeRect(0, 0, PaneWidth, 100)];
-  CGFloat y = Margin;
-  if ([pane isEqualToString:@"Desktop"]) {
-    y = [self addBackgroundAt:y] + LineGap;
-  }
-  NSString *group = nil;
-  for (GWSettingDescription *setting in [GWPreferencesDescriptions descriptionsForPane:pane]) {
-    if (setting.group != nil && ![setting.group isEqual:group]) {
-      y = [self addTitle:setting.group at:y] + 2;
-    }
-    group = setting.group;
-    y = [self addControlFor:setting at:y] + LineGap;
-  }
-  [self refreshValues];
   /* The pane is as wide as the toolbar's items need, as far as the screen
-   * allows, and as its widest control needs, never under 396; the window
-   * follows (S-PREF-002, S-PREF-201, S-PREF-001).  Controls anchored to the
-   * right edge move with it.  The screen is device pixels (S-PLAT-206). */
+   * allows (S-PREF-002); the screen is device pixels (S-PLAT-206).  The
+   * label column is as wide as the widest label needs, never under its
+   * usual width, so the pane is built again for a longer one
+   * (S-PREF-201). */
   NSWindow *window = [self window];
   CGFloat screenWidth =
       NSWidth([[NSScreen mainScreen] visibleFrame]) / [window userSpaceScaleFactor];
-  CGFloat width = MAX(PaneWidth, MIN(ToolbarWidth(toolbar), screenWidth));
+  _paneWidth = MAX(GWPrefsMinimumWidth, MIN(ToolbarWidth(toolbar), screenWidth));
+  _labelRight = GWPrefsLabelColumn;
+  [self buildPane:pane];
+  if (GWPrefsSideMargin + _widestLabel > _labelRight) {
+    _labelRight = GWPrefsSideMargin + _widestLabel;
+    [self buildPane:pane];
+  }
+  [self refreshValues];
+  /* A control wider than the pane, as a long title of a switch, widens it
+   * and the window follows (S-PREF-201, S-PREF-001); controls anchored to
+   * the right edge move with it. */
+  CGFloat width = _paneWidth;
   for (NSView *control in [_pane subviews]) {
-    width = MAX(width, NSMaxX([control frame]) + Margin);
+    width = MAX(width, NSMaxX([control frame]) + GWPrefsSideMargin);
   }
   [_pane setFrameSize:NSMakeSize(width, 100)];
   /* The window takes the height of the pane that shows, its rows and the
@@ -331,7 +321,7 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   for (NSView *control in [_pane subviews]) {
     lowest = MAX(lowest, NSMaxY([control frame]));
   }
-  CGFloat height = lowest + BottomMargin;
+  CGFloat height = lowest + GWPrefsBottomMargin;
   /* Grown from its top, it must not reach under the Dock (S-PREF-001). */
   [window setFrame:GWFrameClearOfBottom([self frameForContentSize:NSMakeSize(width, height)],
                                         [[NSScreen mainScreen] visibleFrame])
@@ -378,14 +368,83 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   return frame;
 }
 
-- (CGFloat)addTitle:(NSString *)title at:(CGFloat)y
+/* The rows of a pane, top down: the Desktop pane's background first, then
+ * a row per setting.  Two switches of one group are closer than other rows,
+ * and a new group is set off further (S-PREF-201). */
+- (void)buildPane:(NSString *)pane
 {
-  NSTextField *label = [self labelWithText:title];
-  [label setFont:[NSFont boldSystemFontOfSize:12]];
-  [label sizeToFit];
-  [label setFrameOrigin:NSMakePoint(Margin, y)];
+  [_controlsByKey removeAllObjects];
+  [_settingsByControl removeAllObjects];
+  _hiddenTable = nil;
+  _colorWell = nil;
+  _useImage = nil;
+  _imageName = nil;
+  _imageStyle = nil;
+  _editorIcon = nil;
+  _widestLabel = 0;
+  _pane = [[GWPreferencesPaneView alloc] initWithFrame:NSMakeRect(0, 0, _paneWidth, 100)];
+  CGFloat y = GWPrefsTopMargin;
+  BOOL placed = NO;
+  if ([pane isEqualToString:@"Desktop"]) {
+    y = [self addBackgroundAt:y];
+    placed = YES;
+  }
+  GWSettingDescription *previous = nil;
+  for (GWSettingDescription *setting in [GWPreferencesDescriptions descriptionsForPane:pane]) {
+    BOOL sameGroup = previous != nil && (previous.group == setting.group ||
+                                         [previous.group isEqualToString:setting.group]);
+    if (placed) {
+      BOOL switches = previous.type == GWSettingBool && setting.type == GWSettingBool;
+      y += !sameGroup ? GWPrefsGroupGap : switches ? GWPrefsLineGap : GWPrefsRowGap;
+    }
+    /* The group's name ends in a colon, as every label of the column; the
+     * whole text is the key looked up (S-PREF-201). */
+    NSString *groupLabel =
+        setting.group != nil && !sameGroup ? [setting.group stringByAppendingString:@":"] : nil;
+    y = [self addControlFor:setting at:y groupLabel:groupLabel];
+    previous = setting;
+    placed = YES;
+  }
+}
+
+/* The controls' column, right of the labels. */
+- (CGFloat)controlX
+{
+  return _labelRight + GWPrefsLabelGap;
+}
+
+- (CGFloat)controlWidth
+{
+  return _paneWidth - [self controlX] - GWPrefsSideMargin;
+}
+
+/* A label of the form's left column, right-aligned against the controls
+ * and centered on a row of the given height; the widest one is noted, so
+ * the column can grow to it (S-PREF-201). */
+- (void)addRowLabel:(NSString *)text at:(CGFloat)y height:(CGFloat)height
+{
+  NSTextField *label = [self labelWithText:text];
+  [label setAlignment:NSRightTextAlignment];
+  CGFloat natural = NSWidth([label frame]);
+  _widestLabel = MAX(_widestLabel, natural);
+  [label setFrame:NSMakeRect(GWPrefsSideMargin, y + floor((height - NSHeight([label frame])) / 2),
+                             _labelRight - GWPrefsSideMargin, NSHeight([label frame]))];
   [_pane addSubview:label];
-  return NSMaxY([label frame]);
+}
+
+/* Small grey text under a control that says what it does, wrapped in the
+ * control column (S-PREF-103). */
+- (CGFloat)addNote:(NSString *)text at:(CGFloat)y
+{
+  NSTextField *note = [self labelWithText:text];
+  [note setFont:[NSFont systemFontOfSize:GWPrefsNoteFontSize]];
+  [note setTextColor:[NSColor disabledControlTextColor]];
+  [[note cell] setWraps:YES];
+  CGFloat width = [self controlWidth];
+  NSSize size = [[note cell] cellSizeForBounds:NSMakeRect(0, 0, width, 1000)];
+  [note setFrame:NSMakeRect([self controlX], y, width, ceil(size.height))];
+  [_pane addSubview:note];
+  return NSMaxY([note frame]);
 }
 
 - (NSTextField *)labelWithText:(NSString *)text
@@ -415,63 +474,83 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   return button;
 }
 
+- (NSButton *)checkboxTitled:(NSString *)title at:(NSPoint)origin action:(SEL)action
+{
+  NSButton *box = [[NSButton alloc] initWithFrame:NSZeroRect];
+  [box setButtonType:NSSwitchButton];
+  [box setTitle:[self localized:title]];
+  [box setFont:PaneFont()];
+  [box sizeToFit];
+  [box setFrameOrigin:origin];
+  [box setTarget:self];
+  [box setAction:action];
+  [_pane addSubview:box];
+  return box;
+}
+
+- (NSPopUpButton *)popUpWithTitles:(NSArray *)titles at:(CGFloat)y action:(SEL)action
+{
+  NSPopUpButton *popup = [[NSPopUpButton alloc]
+      initWithFrame:NSMakeRect([self controlX], y, GWPrefsPopUpWidth, GWPanelButtonHeight)];
+  [popup setFont:PaneFont()];
+  for (NSString *title in titles) {
+    [popup addItemWithTitle:[self localized:title]];
+  }
+  [popup setTarget:self];
+  [popup setAction:action];
+  [_pane addSubview:popup];
+  return popup;
+}
+
 - (void)remember:(NSControl *)control for:(GWSettingDescription *)setting
 {
   [_settingsByControl setObject:setting forKey:control];
   [_controlsByKey setObject:control forKey:setting.key];
 }
 
-/* One control per setting, chosen by its type (S-PREF-200); answers the
- * bottom of what it placed. */
-- (CGFloat)addControlFor:(GWSettingDescription *)setting at:(CGFloat)y
+/* One row per setting, its control chosen by its type (S-PREF-200): the
+ * label in the left column, the control in the right one, as Mail lays out
+ * its panes.  A switch has its title beside it, and the first switch of a
+ * group has the group's name in the left column.  Answers the bottom of
+ * what it placed. */
+- (CGFloat)addControlFor:(GWSettingDescription *)setting at:(CGFloat)y groupLabel:(NSString *)group
 {
-  CGFloat x = Margin + (setting.dependsOn != nil || setting.group != nil ? Indent : 0);
-  CGFloat width = PaneWidth - x - Margin;
+  CGFloat x = [self controlX];
   switch (setting.type) {
     case GWSettingBool: {
-      NSButton *box = [[NSButton alloc] initWithFrame:NSZeroRect];
-      [box setButtonType:NSSwitchButton];
-      [box setTitle:[self localized:setting.label]];
-      [box setFont:PaneFont()];
-      [box sizeToFit];
-      [box setFrameOrigin:NSMakePoint(x, y)];
-      [box setTarget:self];
-      [box setAction:@selector(controlChanged:)];
-      [_pane addSubview:box];
+      NSButton *box = [self checkboxTitled:setting.label
+                                        at:NSMakePoint(x, y)
+                                    action:@selector(controlChanged:)];
+      if (group != nil) {
+        [self addRowLabel:group at:y height:NSHeight([box frame])];
+      }
       [self remember:box for:setting];
       return NSMaxY([box frame]);
     }
     case GWSettingChoice: {
-      NSTextField *label = [self labelWithText:setting.label];
-      [label setFrame:NSMakeRect(x, y, width, 34)];
-      [[label cell] setWraps:YES];
-      [_pane addSubview:label];
-      NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(x, y + 38, 160, 24)];
-      [popup setFont:PaneFont()];
-      for (NSString *title in setting.choiceTitles) {
-        [popup addItemWithTitle:[self localized:title]];
-      }
-      [popup setTarget:self];
-      [popup setAction:@selector(controlChanged:)];
-      [_pane addSubview:popup];
+      [self addRowLabel:setting.label at:y height:GWPanelButtonHeight];
+      NSPopUpButton *popup = [self popUpWithTitles:setting.choiceTitles
+                                                at:y
+                                            action:@selector(controlChanged:)];
       [self remember:popup for:setting];
+      if (setting.note != nil) {
+        return [self addNote:setting.note at:NSMaxY([popup frame]) + 4];
+      }
       return NSMaxY([popup frame]);
     }
     case GWSettingInteger:
     case GWSettingReal: {
-      NSTextField *label = [self labelWithText:setting.label];
-      [label setFrameOrigin:NSMakePoint(x, y + 2)];
-      [_pane addSubview:label];
+      [self addRowLabel:setting.label at:y height:GWPanelFieldHeight];
       if (setting.rangeTitles == nil) {
         /* A field with a stepper (History). */
         NSTextField *field =
-            [[NSTextField alloc] initWithFrame:NSMakeRect(NSMaxX([label frame]) + 8, y, 70, 22)];
+            [[NSTextField alloc] initWithFrame:NSMakeRect(x, y, 70, GWPanelFieldHeight)];
         [field setFont:PaneFont()];
         [field setTarget:self];
         [field setAction:@selector(controlChanged:)];
         [_pane addSubview:field];
-        NSStepper *stepper =
-            [[NSStepper alloc] initWithFrame:NSMakeRect(NSMaxX([field frame]) + 4, y, 16, 22)];
+        NSStepper *stepper = [[NSStepper alloc]
+            initWithFrame:NSMakeRect(NSMaxX([field frame]) + 4, y, 16, GWPanelFieldHeight)];
         [stepper setMinValue:setting.minimum];
         [stepper setMaxValue:setting.maximum];
         [stepper setIncrement:1];
@@ -482,8 +561,9 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
         [_settingsByControl setObject:setting forKey:stepper];
         return NSMaxY([field frame]);
       }
+      /* As wide as the pop-ups, so the controls line up. */
       NSSlider *slider =
-          [[NSSlider alloc] initWithFrame:NSMakeRect(x, NSMaxY([label frame]) + 4, width, 22)];
+          [[NSSlider alloc] initWithFrame:NSMakeRect(x, y, GWPrefsPopUpWidth, GWPanelFieldHeight)];
       [slider setMinValue:setting.minimum];
       [slider setMaxValue:setting.maximum];
       [slider setContinuous:NO];
@@ -500,22 +580,24 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
       [slider setTarget:self];
       [slider setAction:@selector(controlChanged:)];
       [_pane addSubview:slider];
+      NSFont *small = [NSFont systemFontOfSize:GWPrefsNoteFontSize];
       NSTextField *low = [self labelWithText:[setting.rangeTitles firstObject]];
       NSTextField *high = [self labelWithText:[setting.rangeTitles lastObject]];
+      for (NSTextField *end in @[ low, high ]) {
+        [end setFont:small];
+        [end sizeToFit];
+        [_pane addSubview:end];
+      }
       [low setFrameOrigin:NSMakePoint(x, NSMaxY([slider frame]) + 2)];
-      [high setFrameOrigin:NSMakePoint(x + width - NSWidth([high frame]),
+      [high setFrameOrigin:NSMakePoint(NSMaxX([slider frame]) - NSWidth([high frame]),
                                        NSMaxY([slider frame]) + 2)];
-      [_pane addSubview:low];
-      [_pane addSubview:high];
       [self remember:slider for:setting];
       return NSMaxY([low frame]);
     }
     case GWSettingText: {
-      NSTextField *label = [self labelWithText:setting.label];
-      [label setFrameOrigin:NSMakePoint(x, y + 2)];
-      [_pane addSubview:label];
-      NSTextField *field =
-          [[NSTextField alloc] initWithFrame:NSMakeRect(x + 90, y, width - 90, 22)];
+      [self addRowLabel:setting.label at:y height:GWPanelFieldHeight];
+      NSTextField *field = [[NSTextField alloc]
+          initWithFrame:NSMakeRect(x, y, [self controlWidth], GWPanelFieldHeight)];
       [field setFont:PaneFont()];
       /* Written on Return and when the field loses the focus (S-PREF-004). */
       [field setTarget:self];
@@ -526,51 +608,36 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
       return NSMaxY([field frame]);
     }
     case GWSettingApplication: {
-      /* The editor shows as a framed icon and name with Choose below, centred in the pane. */
-      static const CGFloat BoxWidth = 196, BoxHeight = 110, IconSide = 48;
-      CGFloat top = y + 32;
-      NSBox *box = [[NSBox alloc]
-          initWithFrame:NSMakeRect((PaneWidth - BoxWidth) / 2, top, BoxWidth, BoxHeight)];
-      [box setTitle:[self localized:@"Default Editor"]];
-      [box setTitleFont:PaneFont()];
-      [box setContentViewMargins:NSZeroSize];
-      NSSize inside = [[box contentView] frame].size;
-      _editorIcon = [[NSImageView alloc]
-          initWithFrame:NSMakeRect((inside.width - IconSide) / 2, inside.height - IconSide - 14,
-                                   IconSide, IconSide)];
+      /* The editor's icon and name, with Choose under them. */
+      static const CGFloat IconSide = 32;
+      [self addRowLabel:setting.label at:y height:IconSide];
+      _editorIcon = [[NSImageView alloc] initWithFrame:NSMakeRect(x, y, IconSide, IconSide)];
       [_editorIcon setImageScaling:NSImageScaleProportionallyUpOrDown];
-      [[box contentView] addSubview:_editorIcon];
+      [_pane addSubview:_editorIcon];
       NSTextField *name = [self labelWithText:@"No Default Editor"];
-      [name setAlignment:NSCenterTextAlignment];
-      [name setFrame:NSMakeRect(8, 8, inside.width - 16, 18)];
-      [[box contentView] addSubview:name];
-      [_pane addSubview:box];
-      NSButton *choose = [self buttonTitled:@"Choose" action:@selector(chooseApplication:)];
-      [choose setFrameOrigin:NSMakePoint((PaneWidth - NSWidth([choose frame])) / 2,
-                                         NSMaxY([box frame]) + 10)];
-      /* Centered in the pane however wide the toolbar makes it. */
-      [box setAutoresizingMask:NSViewMinXMargin | NSViewMaxXMargin];
-      [choose setAutoresizingMask:NSViewMinXMargin | NSViewMaxXMargin];
+      CGFloat nameX = NSMaxX([_editorIcon frame]) + GWPrefsLabelGap;
+      [name setFrame:NSMakeRect(nameX, y + floor((IconSide - NSHeight([name frame])) / 2),
+                                _paneWidth - GWPrefsSideMargin - nameX, NSHeight([name frame]))];
+      [[name cell] setLineBreakMode:NSLineBreakByTruncatingMiddle];
+      [_pane addSubview:name];
+      NSButton *choose = [self buttonTitled:@"Choose..." action:@selector(chooseApplication:)];
+      [choose setFrameOrigin:NSMakePoint(x, NSMaxY([_editorIcon frame]) + GWPrefsLineGap)];
       [self remember:name for:setting];
       [_settingsByControl setObject:setting forKey:choose];
       return NSMaxY([choose frame]);
     }
     case GWSettingPathList:
-      return [self addPathListFor:setting x:x y:y width:width];
+      return [self addPathListFor:setting at:y];
   }
   return y;
 }
 
-- (CGFloat)addPathListFor:(GWSettingDescription *)setting
-                        x:(CGFloat)x
-                        y:(CGFloat)y
-                    width:(CGFloat)width
+- (CGFloat)addPathListFor:(GWSettingDescription *)setting at:(CGFloat)y
 {
-  NSTextField *label = [self labelWithText:setting.label];
-  [label setFrameOrigin:NSMakePoint(x, y)];
-  [_pane addSubview:label];
-  NSScrollView *scroll =
-      [[NSScrollView alloc] initWithFrame:NSMakeRect(x, NSMaxY([label frame]) + 4, width, 110)];
+  CGFloat x = [self controlX];
+  CGFloat width = [self controlWidth];
+  [self addRowLabel:setting.label at:y height:GWPrefsCheckboxHeight];
+  NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(x, y, width, 110)];
   [scroll setHasVerticalScroller:YES];
   [scroll setBorderType:NSBezelBorder];
   _hiddenTable = [[NSTableView alloc] initWithFrame:[[scroll contentView] bounds]];
@@ -584,63 +651,51 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   _hiddenPaths = [[GWPreferencesDescriptions valueOf:setting in:[self defaults]] mutableCopy];
   /* The table counted its rows when it got its data source, before the list. */
   [_hiddenTable reloadData];
-  CGFloat below = NSMaxY([scroll frame]) + 6;
+  CGFloat below = NSMaxY([scroll frame]) + GWPrefsLineGap;
   NSButton *add = [self buttonTitled:@"Add" action:@selector(addHiddenPath:)];
   [add setFrameOrigin:NSMakePoint(x, below)];
   NSButton *remove = [self buttonTitled:@"Remove" action:@selector(removeHiddenPath:)];
-  [remove setFrameOrigin:NSMakePoint(NSMaxX([add frame]) + 6, below)];
+  [remove setFrameOrigin:NSMakePoint(NSMaxX([add frame]) + GWPrefsLabelGap, below)];
   return NSMaxY([add frame]);
 }
 
 #pragma mark - Desktop background
 
-/* The Background tab (S-PREF-107): not a described setting, since it is one
+/* The Background rows (S-PREF-107): not a described setting, since it is one
  * record of `desktopinfo` that the desktop follows (S-DESK-029). */
 - (CGFloat)addBackgroundAt:(CGFloat)y
 {
-  y = [self addTitle:@"Background" at:y] + 2;
-  NSTextField *colorLabel = [self labelWithText:@"Color:"];
-  [colorLabel setFrameOrigin:NSMakePoint(Margin + Indent, y + 4)];
-  [_pane addSubview:colorLabel];
-  _colorWell =
-      [[NSColorWell alloc] initWithFrame:NSMakeRect(NSMaxX([colorLabel frame]) + 6, y, 44, 24)];
+  CGFloat x = [self controlX];
+  [self addRowLabel:@"Background:" at:y height:GWPanelButtonHeight];
+  _colorWell = [[NSColorWell alloc] initWithFrame:NSMakeRect(x, y, 44, GWPanelButtonHeight)];
   [_colorWell setTarget:self];
   [_colorWell setAction:@selector(backgroundChanged:)];
   [_pane addSubview:_colorWell];
-  y = NSMaxY([_colorWell frame]) + LineGap;
-  _useImage = [[NSButton alloc] initWithFrame:NSZeroRect];
-  [_useImage setButtonType:NSSwitchButton];
-  [_useImage setTitle:[self localized:@"Use image"]];
-  [_useImage setFont:PaneFont()];
-  [_useImage sizeToFit];
-  [_useImage setFrameOrigin:NSMakePoint(Margin + Indent, y)];
-  [_useImage setTarget:self];
-  [_useImage setAction:@selector(backgroundChanged:)];
-  [_pane addSubview:_useImage];
+  y = NSMaxY([_colorWell frame]) + GWPrefsRowGap;
   NSButton *choose = [self buttonTitled:@"Choose..." action:@selector(chooseBackground:)];
-  [choose setFrameOrigin:NSMakePoint(PaneWidth - Margin - NSWidth([choose frame]), y)];
+  [choose setFrameOrigin:NSMakePoint(_paneWidth - GWPrefsSideMargin - NSWidth([choose frame]), y)];
   [choose setAutoresizingMask:NSViewMinXMargin];
+  _useImage = [self
+      checkboxTitled:@"Use image"
+                  at:NSMakePoint(x,
+                                 y + floor((NSHeight([choose frame]) - GWPrefsCheckboxHeight) / 2))
+              action:@selector(backgroundChanged:)];
   _imageName = [self labelWithText:@""];
-  [_imageName setFrame:NSMakeRect(NSMaxX([_useImage frame]) + 6, y + 4,
-                                  NSMinX([choose frame]) - NSMaxX([_useImage frame]) - 12, 18)];
+  [_imageName
+      setFrame:NSMakeRect(NSMaxX([_useImage frame]) + GWPrefsLabelGap, NSMinY([_useImage frame]),
+                          NSMinX([choose frame]) - NSMaxX([_useImage frame]) - 2 * GWPrefsLabelGap,
+                          NSHeight([_useImage frame]))];
   [[_imageName cell] setLineBreakMode:NSLineBreakByTruncatingMiddle];
+  [_imageName setAutoresizingMask:NSViewWidthSizable];
   [_pane addSubview:_imageName];
-  y = NSMaxY([choose frame]) + LineGap;
-  NSTextField *styleLabel = [self labelWithText:@"Placement:"];
-  [styleLabel setFrameOrigin:NSMakePoint(Margin + Indent, y + 4)];
-  [_pane addSubview:styleLabel];
-  _imageStyle =
-      [[NSPopUpButton alloc] initWithFrame:NSMakeRect(NSMaxX([styleLabel frame]) + 6, y, 120, 24)];
-  [_imageStyle setFont:PaneFont()];
-  for (NSString *title in @[ @"Center", @"Fit", @"Tile", @"Scale" ]) {
-    [_imageStyle addItemWithTitle:[self localized:title]];
-  }
-  [_imageStyle setTarget:self];
-  [_imageStyle setAction:@selector(backgroundChanged:)];
-  [_pane addSubview:_imageStyle];
-  y = NSMaxY([_imageStyle frame]) + LineGap;
-  GWPictureDropView *drop = [[GWPictureDropView alloc]
-      initWithFrame:NSMakeRect(Margin + Indent, y, PaneWidth - 2 * Margin - Indent, 36)];
+  y = NSMaxY([choose frame]) + GWPrefsRowGap;
+  [self addRowLabel:@"Placement:" at:y height:GWPanelButtonHeight];
+  _imageStyle = [self popUpWithTitles:@[ @"Center", @"Fit", @"Tile", @"Scale" ]
+                                   at:y
+                               action:@selector(backgroundChanged:)];
+  y = NSMaxY([_imageStyle frame]) + GWPrefsLineGap;
+  GWPictureDropView *drop =
+      [[GWPictureDropView alloc] initWithFrame:NSMakeRect(x, y, [self controlWidth], 36)];
   drop.preferences = self;
   drop.prompt = [self localized:@"Drop a picture file here"];
   [drop setAutoresizingMask:NSViewWidthSizable];

@@ -139,27 +139,103 @@ int main(void)
   PASS(allMapBack, "and each control maps back to the setting it was made for");
   END_SET("S-PREF-003 controls are found by the setting they stand for")
 
-  START_SET("S-PREF-100 the Editor pane frames the icon and name, with Choose below")
+  START_SET("S-PREF-100 the Editor pane shows the icon and name, with Choose below")
   [prefs showPane:@"Editor"];
   NSView *pane = FieldOf(prefs, "_pane");
-  NSBox *box = nil;
+  NSImageView *icon = FieldOf(prefs, "_editorIcon");
+  NSTextField *editorLabel = nil;
   NSButton *choose = nil;
   for (NSView *view in [pane subviews]) {
-    if ([view isKindOfClass:[NSBox class]]) {
-      box = (NSBox *)view;
+    if ([view isKindOfClass:[NSTextField class]] &&
+        [[(NSTextField *)view stringValue] isEqual:@"Default Editor:"]) {
+      editorLabel = (NSTextField *)view;
     }
-    if ([view isKindOfClass:[NSButton class]] && [[(NSButton *)view title] isEqual:@"Choose"]) {
+    if ([view isKindOfClass:[NSButton class]] && [[(NSButton *)view title] isEqual:@"Choose..."]) {
       choose = (NSButton *)view;
     }
   }
-  PASS_EQUAL([box title], @"Default Editor", "a box titled Default Editor");
-  BOOL hasIcon = NO;
-  for (NSView *view in [[box contentView] subviews]) {
-    hasIcon = hasIcon || [view isKindOfClass:[NSImageView class]];
+  PASS(editorLabel != nil && icon != nil && [icon superview] == pane &&
+           NSMaxX([editorLabel frame]) <= NSMinX([icon frame]),
+       "the label Default Editor: stands left of the editor's icon");
+  PASS(choose != nil && NSMinY([choose frame]) >= NSMaxY([icon frame]) &&
+           NSMinX([choose frame]) == NSMinX([icon frame]),
+       "Choose... sits below the icon, in the same column");
+  END_SET("S-PREF-100 the Editor pane shows the icon and name, with Choose below")
+
+  START_SET("S-PREF-201 every pane is a form of labels and controls, as in Mail")
+  /* The labels end at one edge, right-aligned, and the controls start a
+   * gap later in one column, in every pane; a pane starts 15 under the
+   * toolbar and its rows keep 24 from the sides. */
+  BOOL aligned = YES, column = YES, margins = YES;
+  for (NSString *name in [GWPreferencesDescriptions paneNames]) {
+    [prefs showPane:name];
+    NSView *shown = FieldOf(prefs, "_pane");
+    CGFloat labelsEnd = -1, controlsStart = -1, top = 1000;
+    for (NSView *view in [shown subviews]) {
+      top = MIN(top, NSMinY([view frame]));
+      margins = margins && NSMinX([view frame]) >= 24 &&
+                NSMaxX([view frame]) <= NSWidth([shown frame]) - 24 + 0.5;
+      BOOL label = [view isKindOfClass:[NSTextField class]] && ![(NSTextField *)view isEditable] &&
+                   [(NSTextField *)view alignment] == NSRightTextAlignment;
+      if (label) {
+        if (labelsEnd >= 0 && fabs(NSMaxX([view frame]) - labelsEnd) > 0.5) {
+          aligned = NO;
+          printf("pane %s: a label ends at %g, another at %g\n", [name UTF8String],
+                 NSMaxX([view frame]), labelsEnd);
+        }
+        labelsEnd = NSMaxX([view frame]);
+      }
+    }
+    for (NSView *view in [shown subviews]) {
+      BOOL control = [view isKindOfClass:[NSPopUpButton class]] ||
+                     [view isKindOfClass:[NSSlider class]] ||
+                     ([view isKindOfClass:[NSTextField class]] && [(NSTextField *)view isEditable]);
+      if (control) {
+        if (controlsStart >= 0 && fabs(NSMinX([view frame]) - controlsStart) > 0.5) {
+          column = NO;
+          printf("pane %s: a control starts at %g, another at %g\n", [name UTF8String],
+                 NSMinX([view frame]), controlsStart);
+        }
+        controlsStart = NSMinX([view frame]);
+      }
+    }
+    if (labelsEnd >= 0 && controlsStart >= 0 && fabs(controlsStart - labelsEnd - 8) > 0.5) {
+      column = NO;
+      printf("pane %s: labels end at %g, controls start at %g\n", [name UTF8String], labelsEnd,
+             controlsStart);
+    }
+    margins = margins && fabs(top - 15) < 0.5;
   }
-  PASS(hasIcon, "it holds the editor's icon");
-  PASS(choose != nil && NSMinY([choose frame]) >= NSMaxY([box frame]), "Choose sits below it");
-  END_SET("S-PREF-100 the Editor pane frames the icon and name, with Choose below")
+  PASS(aligned, "the labels of a pane are right-aligned and end at one edge");
+  PASS(column, "its controls start 8 after them, in one column");
+  PASS(margins, "rows start 15 under the toolbar and keep 24 from the sides");
+  [prefs showPane:@"Sorting Order"];
+  NSPopUpButton *order = [FieldOf(prefs, "_controlsByKey") objectForKey:@"default_sortorder"];
+  BOOL noted = NO;
+  for (NSView *view in [FieldOf(prefs, "_pane") subviews]) {
+    noted = noted || ([view isKindOfClass:[NSTextField class]] &&
+                      [[(NSTextField *)view stringValue] hasPrefix:@"The method will apply"] &&
+                      NSMinY([view frame]) >= NSMaxY([order frame]) &&
+                      NSMinX([view frame]) == NSMinX([order frame]));
+  }
+  PASS(noted, "what a setting does stands in small text under its control");
+  [prefs showPane:@"File Operations"];
+  NSView *operations = FieldOf(prefs, "_pane");
+  NSTextField *groupLabel = nil;
+  for (NSView *view in [operations subviews]) {
+    if ([view isKindOfClass:[NSTextField class]] &&
+        [[(NSTextField *)view stringValue] isEqual:@"Confirmation:"]) {
+      groupLabel = (NSTextField *)view;
+    }
+  }
+  NSButton *move = [FieldOf(prefs, "_controlsByKey") objectForKey:@"moveConfirm"];
+  NSButton *copy = [FieldOf(prefs, "_controlsByKey") objectForKey:@"copyConfirm"];
+  PASS(groupLabel != nil && fabs(NSMidY([groupLabel frame]) - NSMidY([move frame])) <= 1,
+       "a group's name labels its first switch");
+  PASS(NSMinY([copy frame]) - NSMaxY([move frame]) == 8 &&
+           NSMinX([copy frame]) == NSMinX([move frame]),
+       "and its switches follow 8 apart in the control column");
+  END_SET("S-PREF-201 every pane is a form of labels and controls, as in Mail")
 
   START_SET("S-PREF-003 dependent controls sit indented and disabled with their switch")
   [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"SpringLoadedFolders" : @NO}];

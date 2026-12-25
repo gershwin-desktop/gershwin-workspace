@@ -13,6 +13,7 @@
 @property (nonatomic, readwrite) GWSettingStorage storage;
 @property (nonatomic, readwrite, strong) id defaultValue;
 @property (nonatomic, readwrite, copy) NSString *label;
+@property (nonatomic, readwrite, copy) NSString *note;
 @property (nonatomic, readwrite, copy) NSString *pane;
 @property (nonatomic, readwrite, copy) NSString *group;
 @property (nonatomic, readwrite) double minimum;
@@ -103,7 +104,7 @@ static double Snapped(double value, GWSettingDescription *s)
   GWSettingDescription *d;
 
   /* S-PREF-100 */
-  d = Describe(@"Editor", @"defaulteditor", GWSettingApplication, @"", @"Default Editor");
+  d = Describe(@"Editor", @"defaulteditor", GWSettingApplication, @"", @"Default Editor:");
   d.notification = @"GWDefaultEditorChangedNotification";
   [t addObject:d];
 
@@ -121,8 +122,8 @@ static double Snapped(double value, GWSettingDescription *s)
    * their own, as the old application's do whatever its setting says. */
 
   /* S-PREF-103: applies at once (decided); 0 name ... 4 owner. */
-  d = Describe(@"Sorting Order", @"default_sortorder", GWSettingChoice, @0,
-               @"The method will apply to all the folders that have no order specified");
+  d = Describe(@"Sorting Order", @"default_sortorder", GWSettingChoice, @0, @"Sort by:");
+  d.note = @"The method will apply to all the folders that have no order specified";
   d.choiceTitles = @[ @"Name", @"Type", @"Date", @"Size", @"Owner" ];
   d.notification = @"GWSortTypeDidChangeNotification";
   d.distributed = YES;
@@ -152,7 +153,7 @@ static double Snapped(double value, GWSettingDescription *s)
   [t addObject:d];
 
   /* S-PREF-106: the lists are the pane's own control. */
-  d = Describe(@"Hidden Files", @"hiddendirs", GWSettingPathList, @[], @"Hidden folders");
+  d = Describe(@"Hidden Files", @"hiddendirs", GWSettingPathList, @[], @"Hidden folders:");
   [t addObject:d];
 
   /* S-PREF-107: the Dock settings this pane offers.  No switch for single
@@ -177,7 +178,7 @@ static double Snapped(double value, GWSettingDescription *s)
   d.group = @"Dock";
   [t addObject:d];
   /* The edge of the largest icon; the Dock reads it as a number. */
-  d = Describe(@"Desktop", @"docklargesize", GWSettingInteger, @96, @"Size");
+  d = Describe(@"Desktop", @"docklargesize", GWSettingInteger, @96, @"Size:");
   d.group = @"Dock";
   /* Chosen by marks, not continuously: the standard icon sizes in the
    * Dock's range, each drawn sharply. */
@@ -204,7 +205,7 @@ static double Snapped(double value, GWSettingDescription *s)
   }
 
   /* S-PREF-109 */
-  d = Describe(@"History", @"history_cache", GWSettingInteger, @20, @"Number of saved paths");
+  d = Describe(@"History", @"history_cache", GWSettingInteger, @20, @"Number of saved paths:");
   d.minimum = 4;
   d.maximum = 10000;
   d.belowMinimumIsDefault = YES;

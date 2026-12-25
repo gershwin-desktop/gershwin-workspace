@@ -15,6 +15,27 @@ static const CGFloat GWPanelFieldHeight = 22;
 static const CGFloat GWPanelButtonHeight = 24;
 static const CGFloat GWPanelMinimumButtonWidth = 72;
 
+/* The preferences window lays out each pane as a form, as Mail's does
+ * (S-PREF-201): labels right-aligned in a column that ends at
+ * GWPrefsLabelColumn (or further for a longer label), their controls in the
+ * column beside it, pop-ups and sliders one width. */
+static const CGFloat GWPrefsTopMargin = 15;
+static const CGFloat GWPrefsSideMargin = 24;
+static const CGFloat GWPrefsBottomMargin = 20;
+static const CGFloat GWPrefsLabelColumn = 200;
+static const CGFloat GWPrefsLabelGap = 8;
+static const CGFloat GWPrefsPopUpWidth = 220;
+/* Between rows, between the switches of one group, and before a group. */
+static const CGFloat GWPrefsRowGap = 12;
+static const CGFloat GWPrefsLineGap = 8;
+static const CGFloat GWPrefsGroupGap = 16;
+static const CGFloat GWPrefsCheckboxHeight = 18;
+static const CGFloat GWPrefsFontSize = 13;
+static const CGFloat GWPrefsNoteFontSize = 11;
+/* A pane is never narrower than its two columns. */
+static const CGFloat GWPrefsMinimumWidth =
+    GWPrefsLabelColumn + GWPrefsLabelGap + GWPrefsPopUpWidth + GWPrefsSideMargin;
+
 /* A small question panel opens centred near the top of the screen, under the menu bar, where the
  * progress window also opens (S-DESK-048, S-NET-201, S-OPS-202). */
 static const CGFloat GWPanelBelowMenuBar = 14;

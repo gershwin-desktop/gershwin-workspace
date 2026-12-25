@@ -37,6 +37,8 @@ typedef NS_ENUM(NSInteger, GWSettingStorage) {
 @property (nonatomic, readonly) GWSettingStorage storage;
 @property (nonatomic, readonly, strong) id defaultValue;
 @property (nonatomic, readonly, copy) NSString *label;
+/* What the setting does, in small text under its control, or nil. */
+@property (nonatomic, readonly, copy) NSString *note;
 @property (nonatomic, readonly, copy) NSString *pane;
 /* A titled box inside the pane, or nil. */
 @property (nonatomic, readonly, copy) NSString *group;
