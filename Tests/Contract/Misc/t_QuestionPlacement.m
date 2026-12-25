@@ -14,6 +14,7 @@
 #import "Testing.h"
 #import "WTPExpect.h"
 #import "../Shell/ShellHelpers.h"
+#import "WTPRestart.h"
 
 /* The frame of the topmost nameless window of the application that is 500 wide, as xdotool
  * reports it ("Position: x,y" and "Geometry: WxH"); NSZeroRect when there is none. */
@@ -116,6 +117,24 @@ int main(void)
          WTPStr(NSStringFromRect(frame)))
     ShX(@"key Escape");
     [NSThread sleepForTimeInterval: 1.0];
+    /* The old application once ended right after Escape answered the
+     * conflict question (Arch at 9646e61d, once in eleven runs), and every
+     * file after this one found no application; it is started again then. */
+    {
+      NS_DURING
+        [client waitUntilIdle: 10.0];
+      NS_HANDLER
+      NS_ENDHANDLER
+      WTP_PASS_FIXED(WTPAppPid() > 0, "S-OPS-101",
+                     "the application runs on once Escape answers the conflict question");
+      if (WTPAppPid() <= 0 && WTPTargetIsOldApp())
+        {
+          client = WTPRestartApp();
+          PASS(client != nil, "the application starts again after it ended")
+          [[NSFileManager defaultManager] removeItemAtPath: root error: NULL];
+          SKIP("the old application ended after the conflict question")
+        }
+    }
 
     /* The Empty Trash question opens under the menu bar. */
     [client.app selectItems: [NSArray arrayWithObject: @"file1.txt"]
