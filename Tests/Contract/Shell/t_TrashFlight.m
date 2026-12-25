@@ -242,14 +242,15 @@ static NSString *Watch(Display *d, void (^trigger)(void), NSRect icon, NSRect ti
               where = seen->grabbed[g];
             }
         }
-      /* Begins on the icon: within an icon's width, or an eighth of the way
+      /* Begins on the icon: within an icon's width, or a sixth of the way
        * to the Trash, as on a busy machine the first place seen can be a few
        * frames into the flight (29 and 43 pixels on from a 16 pixel icon, of
-       * over 500, on Arch at 6d58128d and Debian at 0de4963c).  Takes
+       * over 500, on Arch at 6d58128d and Debian at 0de4963c; 56 of 441 for
+       * the old application's Desktop icon on Arch at 1eeb6a2a).  Takes
        * several places, shows a picture on its way (a tenth of its
        * rectangle at least) and ends on the Trash tile. */
       ok = [seen->places count] >= 3
-           && Distance(first, icon) <= MAX(NSWidth(icon), Distance(icon, tile) / 8)
+           && Distance(first, icon) <= MAX(NSWidth(icon), Distance(icon, tile) / 6)
            && Distance(last, tile) <= NSWidth(tile)
            && drawn > 0 && drawn * 10 >= NSWidth(where) * NSHeight(where);
       if (ok || !*flew)
