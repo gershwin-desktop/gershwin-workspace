@@ -106,7 +106,13 @@ jobs:
             # The rewrite builds on its own; this compiles its kqueue backend.
             # GNUstep.sh reads unset variables, and gnustep-tests needs bash,
             # which the OpenBSD image does not have (run-suites.sh says so).
+            # Its Item Flow view is built in when the ItemFlow framework of
+            # gershwin-components is installed (S-VIEW-344); where that
+            # framework does not build, the rewrite builds without the view.
             (set +u; . /System/Library/Makefiles/GNUstep.sh &&
+              { { gmake -C "$BASE/gershwin-developer/Library/Sources/gershwin-components/ItemFlow" &&
+                  gmake -C "$BASE/gershwin-developer/Library/Sources/gershwin-components/ItemFlow" install; } ||
+                echo "NOTE ItemFlow did not build: the rewrite builds without Item Flow"; } &&
               gmake -C "$BASE/gershwin-workspace/rewrite" &&
               if command -v bash >/dev/null 2>&1; then
                 cd "$BASE/gershwin-workspace/rewrite/Tests" && { gnustep-tests CoreServices Core ||
@@ -172,6 +178,16 @@ jobs:
         # come from the session's theme, Eau.
         working-directory: gershwin-developer
         run: make windowmanager eau-theme terminal textedit
+
+      - name: Build the ItemFlow framework for the rewrite
+        # WorkspaceNext builds its Item Flow view in when the ItemFlow
+        # framework of gershwin-components is installed (S-VIEW-344,
+        # rewrite/Workspace/GNUmakefile); the contract suites drive it.
+        working-directory: gershwin-developer/Library/Sources/gershwin-components/ItemFlow
+        run: |
+          . /System/Library/Makefiles/GNUstep.sh
+          make
+          make install
 
       - name: Build and test the rewrite
         # rewrite/ builds on its own against the installed GNUstep; its unit
@@ -326,6 +342,16 @@ jobs:
         working-directory: gershwin-developer
         run: make windowmanager eau-theme terminal textedit
 
+      - name: Build the ItemFlow framework for the rewrite
+        # WorkspaceNext builds its Item Flow view in when the ItemFlow
+        # framework of gershwin-components is installed (S-VIEW-344,
+        # rewrite/Workspace/GNUmakefile); the contract suites drive it.
+        working-directory: gershwin-developer/Library/Sources/gershwin-components/ItemFlow
+        run: |
+          . /System/Library/Makefiles/GNUstep.sh
+          make
+          make install
+
       - name: Build and test the rewrite
         # rewrite/ builds on its own against the installed GNUstep; its unit
         # suites need no display.
@@ -476,7 +502,13 @@ jobs:
             # The rewrite builds on its own; this compiles its kqueue backend.
             # GNUstep.sh reads unset variables, and gnustep-tests needs bash,
             # which the OpenBSD image does not have (run-suites.sh says so).
+            # Its Item Flow view is built in when the ItemFlow framework of
+            # gershwin-components is installed (S-VIEW-344); where that
+            # framework does not build, the rewrite builds without the view.
             (set +u; . /System/Library/Makefiles/GNUstep.sh &&
+              { { gmake -C "$BASE/gershwin-developer/Library/Sources/gershwin-components/ItemFlow" &&
+                  gmake -C "$BASE/gershwin-developer/Library/Sources/gershwin-components/ItemFlow" install; } ||
+                echo "NOTE ItemFlow did not build: the rewrite builds without Item Flow"; } &&
               gmake -C "$BASE/gershwin-workspace/rewrite" &&
               if command -v bash >/dev/null 2>&1; then
                 cd "$BASE/gershwin-workspace/rewrite/Tests" && { gnustep-tests CoreServices Core ||
