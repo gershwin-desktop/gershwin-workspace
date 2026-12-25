@@ -49,10 +49,12 @@ int main(void)
              [[style.choiceTitles objectAtIndex:1] isEqual:@"Modern"],
          "Style offers Classic and Modern under the stored codes");
     GWSettingDescription *size = [GWPreferencesDescriptions descriptionForKey:@"docklargesize"];
-    PASS(size.type == GWSettingInteger && size.minimum == 16 && size.maximum == 128 &&
+    PASS(size.type == GWSettingInteger && size.minimum == 32 && size.maximum == 128 &&
              [size.defaultValue isEqual:@96],
-         "the size is the large icon edge, 16 to 128, 96 by default");
-    PASS(size.step == 16, "chosen in steps of 16, not continuously (%g)", size.step);
+         "the size is the large icon edge, 32 to 128, 96 by default");
+    NSArray *standard = @[ @32, @48, @64, @96, @128 ];
+    PASS([size.stops isEqual:standard],
+         "chosen from the standard sizes 32 to 128, not continuously");
     END_SET("S-PREF-107 Q-C-0237 the Desktop pane's described settings")
   }
   return 0;

@@ -218,6 +218,10 @@ static NSString *MainThreadStoreStamp(NSString *folder)
                                            selector:@selector(settingChanged:)
                                                name:GWSettingsDidChangeNotification
                                              object:nil];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(followAppIconSize:)
+                                               name:NSUserDefaultsDidChangeNotification
+                                             object:nil];
   _pollTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
                                                 target:self
                                               selector:@selector(pollStore:)
@@ -1085,7 +1089,16 @@ static NSDictionary *SortKeyNames(void)
                                                         object:self];
     return;
   }
-  if (![key isEqual:@"iconsize"]) {
+  if ([key isEqual:@"iconsize"]) {
+    [self followAppIconSize:nil];
+  }
+}
+
+/* Also when another tool writes the size, which only the defaults notice
+ * tells; a size that did not change is left alone. */
+- (void)followAppIconSize:(NSNotification *)note
+{
+  if (_iconLayout.iconSize == [_state iconSizeWithDefault:[[GWSettings sharedSettings] iconSize]]) {
     return;
   }
   [self applyIconOptions];

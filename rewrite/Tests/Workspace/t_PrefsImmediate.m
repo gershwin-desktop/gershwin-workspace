@@ -30,6 +30,41 @@ static NSArray *ButtonTitles(GWPreferencesWindow *prefs)
   return titles;
 }
 
+/* Whether the marks of slider are the same distance apart. */
+static BOOL StopsEvenlySpaced(NSSlider *slider)
+{
+  NSInteger marks = [slider numberOfTickMarks];
+  if (marks < 3) {
+    return NO;
+  }
+  double gap = [slider tickMarkValueAtIndex:1] - [slider tickMarkValueAtIndex:0];
+  for (NSInteger i = 2; i < marks; i++) {
+    double next = [slider tickMarkValueAtIndex:i] - [slider tickMarkValueAtIndex:i - 1];
+    if (gap <= 0 || fabs(next - gap) > 0.001) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
+/* Whether moving slider to each mark in turn writes that mark's size. */
+static BOOL StopsWrite(NSSlider *slider, NSArray *sizes, NSString *key)
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  if ([slider numberOfTickMarks] != (NSInteger)[sizes count]) {
+    return NO;
+  }
+  for (NSUInteger i = 0; i < [sizes count]; i++) {
+    [slider setDoubleValue:[slider tickMarkValueAtIndex:i]];
+    [slider sendAction:[slider action] to:[slider target]];
+    if (![[defaults objectForKey:key] isEqual:[sizes objectAtIndex:i]]) {
+      NSLog(@"mark %lu wrote %@", (unsigned long)i, [defaults objectForKey:key]);
+      return NO;
+    }
+  }
+  return YES;
+}
+
 int main(void)
 {
   /* Nothing the window stores may reach the real home folder. */
@@ -101,36 +136,44 @@ int main(void)
   PASS([[defaults objectForKey:@"use_thumbnails"] isEqual:@YES], "and ticking it on again");
   END_SET("S-PREF-104 thumbnails are on unless the user turned them off")
 
-  START_SET("S-PREF-104 the icon size is a slider of the classic sizes that applies at once")
+  START_SET("S-PREF-104 the icon size is a slider of the standard sizes that applies at once")
   [defaults removeObjectForKey:@"iconsize"];
   [prefs showPane:@"Icons"];
   NSSlider *size = [FieldOf(prefs, "_controlsByKey") objectForKey:@"iconsize"];
+  NSArray *standard = @[ @16, @22, @32, @48, @64, @96, @128 ];
   PASS([size isKindOfClass:[NSSlider class]], "the Icons pane has an icon size slider");
-  PASS([size minValue] == 16 && [size maxValue] == 128, "from 16 to 128 points (%g to %g)",
-       [size minValue], [size maxValue]);
-  PASS([size numberOfTickMarks] == 29 && [size allowsTickMarkValuesOnly],
-       "in steps of 4, snapping to them (%ld marks)", (long)[size numberOfTickMarks]);
-  PASS([size doubleValue] == 48, "showing the default 48 (%g)", [size doubleValue]);
-  [size setDoubleValue:[size closestTickMarkValueToValue:61]];
+  PASS([size numberOfTickMarks] == 7 && [size allowsTickMarkValuesOnly],
+       "a mark per standard size, snapping to them (%ld marks)", (long)[size numberOfTickMarks]);
+  PASS(StopsEvenlySpaced(size), "the marks are evenly spaced, whatever the sizes between them");
+  PASS([size isContinuous], "it applies while it is dragged");
+  PASS([size doubleValue] == [size tickMarkValueAtIndex:3], "showing the default 48 (%g)",
+       [size doubleValue]);
+  PASS(StopsWrite(size, standard, @"iconsize"), "each mark writes its size exactly");
+  [size setDoubleValue:[size tickMarkValueAtIndex:4]];
   [size sendAction:[size action] to:[size target]];
-  PASS_EQUAL([defaults objectForKey:@"iconsize"], @60, "moving it writes the size at once");
-  PASS([[GWSettings sharedSettings] iconSize] == 60, "and windows read the new size");
-  END_SET("S-PREF-104 the icon size is a slider of the classic sizes that applies at once")
+  PASS([[GWSettings sharedSettings] iconSize] == 64, "and windows read the new size at once");
+  [defaults setObject:@52 forKey:@"iconsize"];
+  [prefs showPane:@"Icons"];
+  /* Showing a pane makes its controls anew. */
+  size = [FieldOf(prefs, "_controlsByKey") objectForKey:@"iconsize"];
+  PASS([size doubleValue] == [size tickMarkValueAtIndex:3] &&
+           [[defaults objectForKey:@"iconsize"] isEqual:@52],
+       "a size of the earlier steps of 4 shows at the nearest mark and is kept until moved");
+  END_SET("S-PREF-104 the icon size is a slider of the standard sizes that applies at once")
 
   START_SET("S-PREF-107 the Dock magnification slider snaps to its marks")
   [defaults removeObjectForKey:@"docklargesize"];
   [prefs showPane:@"Desktop"];
   NSSlider *magnified = [FieldOf(prefs, "_controlsByKey") objectForKey:@"docklargesize"];
-  PASS([magnified isKindOfClass:[NSSlider class]] && [magnified numberOfTickMarks] == 8 &&
-           [magnified allowsTickMarkValuesOnly],
-       "eight marks from 16 to 128, and only they can be chosen (%ld)",
+  NSArray *dockSizes = @[ @32, @48, @64, @96, @128 ];
+  PASS([magnified isKindOfClass:[NSSlider class]] && [magnified numberOfTickMarks] == 5 &&
+           [magnified allowsTickMarkValuesOnly] && StopsEvenlySpaced(magnified),
+       "five evenly spaced marks, the standard sizes from 32 to 128, and only they can be chosen "
+       "(%ld)",
        (long)[magnified numberOfTickMarks]);
-  PASS([magnified doubleValue] == 96, "it shows the default 96 (%g)", [magnified doubleValue]);
-  [magnified setDoubleValue:[magnified closestTickMarkValueToValue:123]];
-  [magnified sendAction:[magnified action] to:[magnified target]];
-  PASS([[defaults objectForKey:@"docklargesize"] doubleValue] == 128,
-       "a value near the top writes the top mark at once (%s)",
-       [[[defaults objectForKey:@"docklargesize"] description] UTF8String]);
+  PASS([magnified doubleValue] == [magnified tickMarkValueAtIndex:3],
+       "it shows the default 96 (%g)", [magnified doubleValue]);
+  PASS(StopsWrite(magnified, dockSizes, @"docklargesize"), "each mark writes its size exactly");
   END_SET("S-PREF-107 the Dock magnification slider snaps to its marks")
 
   [[NSFileManager defaultManager] removeItemAtPath:home error:NULL];

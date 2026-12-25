@@ -1024,18 +1024,25 @@ and types are those in Core 3.3 unless stated.
   name keeps to one line and loses its middle to an ellipsis, and the rows
   of icons are a line lower, as in the old application; every shown view,
   the desktop's included, follows at once), and a slider
-  "Icon size:" from "Small" to "Large" (`iconsize`, 16 to 128 points in the
-  classic steps of 4, default 48) with a tick mark per step that it snaps
-  to; it is the size of every folder that has no size of its own
-  (S-VIEW-349) and of the desktop unless the Desktop folder has a size of
-  its own (S-DESK-024), and open windows and the desktop follow at once.  A value between two steps
-  is stored and shown as the nearer step.  All apply to all open windows at
-  once.  Decided: the steps and range are those of the classic icon size
-  slider (16 to 128 by 4); a folder's own size, set in View Options, may
-  still be up to 512.  Cards: none.  Test: unit
+  "Icon size:" from "Small" to "Large" (`iconsize`, default 48) that offers
+  exactly the standard icon sizes 16, 22, 32, 48, 64, 96 and 128, one evenly
+  spaced tick mark each that it snaps to, so every size is one icon themes
+  draw sharply; each mark writes its size exactly.  It is the size of every
+  folder that has no size of its own (S-VIEW-349) and of the desktop unless
+  the Desktop folder has a size of its own (S-DESK-024).  Open windows and
+  the desktop follow at once, also while the slider is dragged (only a new
+  mark is written), and also when another tool writes the default.  A
+  stored size that is not one of them (52, from an earlier slider in steps
+  of 4) shows at the nearest mark and is snapped to it only when it is next
+  written, never rewritten by reading; one above 128 shows as 128.  All
+  apply to all open windows at once.  Decided (user): the standard sizes,
+  128 at most; a folder's own size, set in View Options, may still be up to
+  512.  Cards: none.  Test: unit
   `rewrite/Tests/Core/t_SearchSpecPins.m` (defaults),
-  `t_PreferencesDescriptions.m` (the steps),
-  `rewrite/Tests/Workspace/t_PrefsImmediate.m` (the slider) and
+  `t_PreferencesDescriptions.m` (the sizes and the snapping),
+  `rewrite/Tests/Workspace/t_PrefsImmediate.m` (the slider),
+  Shell/t_DesktopIconSize.m and Scale/t_ScaledDesktopIconSize.m (desktop and
+  folder window at 22 to 128) and
   `rewrite/Tests/Workspace/t_IconLayout.m` (names on one line, at once).
 - **S-PREF-105** Spring-loading.  A checkbox "Spring-loaded folders and
   windows" (`SpringLoadedFolders`, default on) and under it a slider "Delay:"
@@ -1067,9 +1074,10 @@ and types are those in Core 3.3 unless stated.
   opens on a single click, and a Dock tile always does (S-DOCK-031).  Cards: Q-C-0237, Q-B-0179, Q-B-0204,
   Q-B-0208.  Test: unit `rewrite/Tests/Core/t_PrefsDesktopPane.m` (no Single
   Click Launch, and the Dock group: Show Dock as the opposite of `hidedock`, Position,
-  Style (`dockstyle`, Classic, Modern, 3D), the size (`docklargesize`, 16 to 128,
-  a slider with a tick mark every 16 points that it snaps to, never a
-  continuous value) and Magnification; the live update is `Tests/Workspace/t_PrefsLive.m`).
+  Style (`dockstyle`, Classic, Modern, 3D), the size (`docklargesize`, a slider
+  of the standard icon sizes in the Dock's range, 32, 48, 64, 96 and 128,
+  one evenly spaced tick mark each that it snaps to, never a continuous
+  value; a stored value between them shows at the nearest) and Magnification; the live update is `Tests/Workspace/t_PrefsLive.m`).
   The Background tab is a "Background" group above them with a color well,
   "Use image" with a Choose button (which also switches the picture on) and
   the placement pop-up; each control writes its keys into `desktopinfo` at

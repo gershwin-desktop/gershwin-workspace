@@ -197,9 +197,10 @@ int main(void)
     PASS([[GWPreferencesDescriptions descriptionsForPane:@"Icons"] count] == 3,
          "three settings: thumbnails, long names and the icon size")
     GWSettingDescription *size = Setting(@"iconsize");
+    NSArray *standard = @[ @16, @22, @32, @48, @64, @96, @128 ];
     PASS(size.type == GWSettingInteger && [size.defaultValue isEqual:@48] && size.minimum == 16 &&
-             size.maximum == 128 && size.step == 4,
-         "the icon size: 16 to 128 in steps of 4, default 48")
+             size.maximum == 128 && [size.stops isEqual:standard],
+         "the icon size: the standard sizes 16, 22, 32, 48, 64, 96 and 128, default 48")
 
     END_SET("S-PREF-104 icons")
 

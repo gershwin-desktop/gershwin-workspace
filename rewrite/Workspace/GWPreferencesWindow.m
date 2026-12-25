@@ -374,14 +374,17 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
           [[NSSlider alloc] initWithFrame:NSMakeRect(x, NSMaxY([label frame]) + 4, width, 22)];
       [slider setMinValue:setting.minimum];
       [slider setMaxValue:setting.maximum];
-      if (setting.step > 0) {
-        /* A stepped range snaps to its marks, so only allowed values are written. */
-        [slider setNumberOfTickMarks:(NSInteger)round((setting.maximum - setting.minimum) /
-                                                      setting.step) +
-                                     1];
-        [slider setAllowsTickMarkValuesOnly:YES];
-      }
       [slider setContinuous:NO];
+      if ([setting.stops count] > 1) {
+        /* One evenly spaced mark per stop, whatever the values between them:
+         * the slider's value is the index of the stop.  Only stops can be
+         * written, so each is applied while the slider is dragged. */
+        [slider setMinValue:0];
+        [slider setMaxValue:[setting.stops count] - 1];
+        [slider setNumberOfTickMarks:(NSInteger)[setting.stops count]];
+        [slider setAllowsTickMarkValuesOnly:YES];
+        [slider setContinuous:YES];
+      }
       [slider setTarget:self];
       [slider setAction:@selector(controlChanged:)];
       [_pane addSubview:slider];
@@ -612,7 +615,10 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
         break;
       case GWSettingInteger:
       case GWSettingReal:
-        if ([control isKindOfClass:[NSSlider class]]) {
+        if ([control isKindOfClass:[NSSlider class]] && [setting.stops count] > 1) {
+          [control setDoubleValue:[setting indexOfStopNearest:[value doubleValue]]];
+        }
+        else if ([control isKindOfClass:[NSSlider class]]) {
           [control setDoubleValue:[value doubleValue]];
         }
         else {
@@ -679,6 +685,14 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
     case GWSettingInteger:
     case GWSettingReal:
       value = @([control doubleValue]);
+      if ([control isKindOfClass:[NSSlider class]] && [setting.stops count] > 1) {
+        NSUInteger index = (NSUInteger)MAX(0, round([control doubleValue]));
+        value = [setting.stops objectAtIndex:MIN(index, [setting.stops count] - 1)];
+        /* Dragged, the slider reports every move; only a new stop is written. */
+        if ([[[self defaults] objectForKey:setting.key] isEqual:value]) {
+          return;
+        }
+      }
       break;
     default:
       return;

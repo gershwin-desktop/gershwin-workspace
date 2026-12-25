@@ -7,7 +7,8 @@
  * Icons preferences write) is the desktop's too: written while the
  * application runs, the desktop's icons take the new size and lie out
  * again without overlapping, also after Clean Up stored their places at
- * the old size (S-DESK-024, S-PREF-104).  Shared by Shell/t_DesktopIconSize.m
+ * the old size (S-DESK-024, S-PREF-104), and so does a folder window
+ * without a size of its own, at the standard sizes from 22 to 128.  Shared by Shell/t_DesktopIconSize.m
  * and Scale/t_ScaledDesktopIconSize.m, which runs it at a scale factor;
  * sizes are judged against the 48 points the desktop starts with, so the
  * test does not need to know the factor.  The old application takes the
@@ -131,19 +132,51 @@ static void DISetIconSize(NSString *value)
     }
 }
 
+/* Writes size and checks the desktop and the folder window follow it
+ * without overlapping; unit is device pixels per point.  Once the desktop
+ * did not follow, *wait drops, so the old application is not waited for. */
+static void DIStep(WTPClient *c, NSNumber *desk, NSNumber *folder, int size, double unit,
+                   NSTimeInterval *wait, const char *label)
+{
+  BOOL followed;
+  NSString *overlap;
+
+  DISetIconSize([NSString stringWithFormat: @"%d", size]);
+  followed = DIWaitForSize(c, desk, size * unit, *wait);
+  WTP_PASS_FIXED(followed, "S-DESK-024",
+                 "%s: written while the application runs, a size of %d shows on the desktop",
+                 label, size);
+  if (!followed)
+    {
+      *wait = 3.0;
+    }
+  overlap = DIOverlap(c, desk);
+  PASS(overlap == nil, "%s: at %d points no two desktop icons overlap (%s)", label, size,
+       WTPStr(overlap ?: @"none"));
+  if (folder == nil)
+    {
+      return;
+    }
+  WTP_PASS_FIXED(DIWaitForSize(c, folder, size * unit, followed ? 10.0 : 3.0), "S-PREF-104",
+                 "%s: a folder window without a size of its own shows %d too", label, size);
+  overlap = DIOverlap(c, folder);
+  PASS(overlap == nil, "%s: at %d points no two icons of the folder window overlap (%s)",
+       label, size, WTPStr(overlap ?: @"none"));
+}
+
 /* Runs the checks; label names the suite in the messages. */
 static void DIRun(WTPClient *c, const char *label)
 {
   NSString *desktop = [ShHome() stringByAppendingPathComponent: @"Desktop"];
   NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *shown = [ShHome() stringByAppendingPathComponent: @"wtp-size-folder"];
   NSNumber *desk = DIDesk(c);
+  NSNumber *folder = nil;
   NSRect first;
   double unit;
   /* The old application reads its defaults again about every half
    * minute; once a change was not followed, the rest is not waited for. */
   NSTimeInterval wait = 75.0;
-  BOOL followed;
-  NSString *overlap;
   int i;
 
   if (desk == nil)
@@ -175,39 +208,29 @@ static void DIRun(WTPClient *c, const char *label)
   [NSThread sleepForTimeInterval: 1.0];
   [c waitUntilIdle: 20.0];
 
-  DISetIconSize(@"96");
-  followed = DIWaitForSize(c, desk, 96 * unit, wait);
-  WTP_PASS_FIXED(followed, "S-DESK-024",
-                 "%s: written while the application runs, a size of 96 shows on the desktop", label);
-  if (!followed)
+  /* A folder window without a size of its own follows the same size. */
+  [fm createDirectoryAtPath: shown withIntermediateDirectories: YES attributes: nil error: NULL];
+  for (i = 0; i < 6; i++)
     {
-      wait = 3.0;
+      ShWrite([shown stringByAppendingPathComponent:
+                         [NSString stringWithFormat: @"item-%d.txt", i]], @"x");
     }
-  overlap = DIOverlap(c, desk);
-  PASS(overlap == nil, "%s: at 96 points no two icons overlap (%s)", label,
-       WTPStr(overlap ?: @"none"));
+  [c.app openFolder: shown newBrowser: NO];
+  folder = [ShViewerFor(c, shown, 15.0) objectForKey: WTPWindowNumber];
+  [c waitUntilIdle: 20.0];
+  PASS(folder != nil, "%s: a folder window opens", label);
 
-  DISetIconSize(@"128");
-  followed = DIWaitForSize(c, desk, 128 * unit, wait);
-  WTP_PASS_FIXED(followed, "S-DESK-024", "%s: and so does 128", label);
-  overlap = DIOverlap(c, desk);
-  PASS(overlap == nil, "%s: at 128 points no two icons overlap (%s)", label,
-       WTPStr(overlap ?: @"none"));
-
-  DISetIconSize(@"22");
-  followed = DIWaitForSize(c, desk, 22 * unit, wait);
-  WTP_PASS_FIXED(followed, "S-DESK-024", "%s: and the small size of 22", label);
-  overlap = DIOverlap(c, desk);
-  PASS(overlap == nil, "%s: at 22 points no two icons overlap (%s)", label,
-       WTPStr(overlap ?: @"none"));
-
-  DISetIconSize(@"48");
-  followed = DIWaitForSize(c, desk, 48 * unit, wait);
-  WTP_PASS_FIXED(followed, "S-DESK-024", "%s: and back at 48 the icons are 48 again", label);
-  overlap = DIOverlap(c, desk);
-  PASS(overlap == nil, "%s: back at 48 points no two icons overlap (%s)", label,
-       WTPStr(overlap ?: @"none"));
+  DIStep(c, desk, folder, 96, unit, &wait, label);
+  DIStep(c, desk, folder, 128, unit, &wait, label);
+  DIStep(c, desk, folder, 22, unit, &wait, label);
+  DIStep(c, desk, folder, 48, unit, &wait, label);
   DISetIconSize(nil);
+  if (folder != nil)
+    {
+      [c.app closeWindow: folder];
+      [c waitUntilIdle: 10.0];
+    }
+  [fm removeItemAtPath: shown error: NULL];
 
   for (i = 0; i < 6; i++)
     {

@@ -42,9 +42,11 @@ typedef NS_ENUM(NSInteger, GWSettingStorage) {
 @property (nonatomic, readonly, copy) NSString *group;
 @property (nonatomic, readonly) double minimum;
 @property (nonatomic, readonly) double maximum;
-/* The distance between the values a slider snaps to, from the minimum; 0
- * for a continuous range. */
-@property (nonatomic, readonly) double step;
+/* The only values a slider offers, ascending NSNumbers from the minimum to
+ * the maximum, one evenly spaced mark each; nil for a continuous range. */
+@property (nonatomic, readonly, copy) NSArray *stops;
+/* The index in stops of the stop nearest value. */
+- (NSUInteger)indexOfStopNearest:(double)value;
 /* A stored value below the minimum reads as the default instead of the
  * minimum (history_cache, S-CORE-107). */
 @property (nonatomic, readonly) BOOL belowMinimumIsDefault;

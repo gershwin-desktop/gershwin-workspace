@@ -17,7 +17,7 @@
 @property (nonatomic, readwrite, copy) NSString *group;
 @property (nonatomic, readwrite) double minimum;
 @property (nonatomic, readwrite) double maximum;
-@property (nonatomic, readwrite) double step;
+@property (nonatomic, readwrite, copy) NSArray *stops;
 @property (nonatomic, readwrite) BOOL belowMinimumIsDefault;
 @property (nonatomic, readwrite, copy) NSArray *choiceTitles;
 @property (nonatomic, readwrite, copy) NSString *dependsOn;
@@ -27,6 +27,19 @@
 @end
 
 @implementation GWSettingDescription
+
+- (NSUInteger)indexOfStopNearest:(double)value
+{
+  NSUInteger nearest = 0;
+  for (NSUInteger i = 1; i < [_stops count]; i++) {
+    if (fabs([[_stops objectAtIndex:i] doubleValue] - value) <
+        fabs([[_stops objectAtIndex:nearest] doubleValue] - value)) {
+      nearest = i;
+    }
+  }
+  return nearest;
+}
+
 @end
 
 static GWSettingDescription *Describe(NSString *pane, NSString *key, GWSettingType type,
@@ -53,13 +66,21 @@ static void AnnounceWrite(NSUserDefaults *defaults, NSString *pane, NSString *ke
   [center postNotificationName:NSUserDefaultsDidChangeNotification object:defaults];
 }
 
-/* The nearest value a stepped range allows. */
+/* The range a slider offers is exactly these values. */
+static void SetStops(GWSettingDescription *d, NSArray *stops)
+{
+  d.stops = stops;
+  d.minimum = [[stops firstObject] doubleValue];
+  d.maximum = [[stops lastObject] doubleValue];
+}
+
+/* The nearest value a range of stops allows. */
 static double Snapped(double value, GWSettingDescription *s)
 {
-  if (s.step <= 0) {
+  if ([s.stops count] == 0) {
     return value;
   }
-  return MIN(s.minimum + round((value - s.minimum) / s.step) * s.step, s.maximum);
+  return [[s.stops objectAtIndex:[s indexOfStopNearest:value]] doubleValue];
 }
 
 @implementation GWPreferencesDescriptions
@@ -112,11 +133,10 @@ static double Snapped(double value, GWSettingDescription *s)
   [t addObject:Describe(@"Icons", @"FSNWrapsIconLabels", GWSettingBool, @YES,
                         @"Show long names on two lines")];
   /* The edge of the icons of a folder that has no size of its own
-   * (S-VIEW-349), in the classic steps of 4 points. */
+   * (S-VIEW-349) and of the desktop (S-DESK-024): the standard icon sizes,
+   * which icon themes draw, so every one is sharp. */
   d = Describe(@"Icons", @"iconsize", GWSettingInteger, @48, @"Icon size:");
-  d.minimum = 16;
-  d.maximum = 128;
-  d.step = 4;
+  SetStops(d, @[ @16, @22, @32, @48, @64, @96, @128 ]);
   d.rangeTitles = @[ @"Small", @"Large" ];
   [t addObject:d];
 
@@ -159,11 +179,9 @@ static double Snapped(double value, GWSettingDescription *s)
   /* The edge of the largest icon; the Dock reads it as a number. */
   d = Describe(@"Desktop", @"docklargesize", GWSettingInteger, @96, @"Size");
   d.group = @"Dock";
-  d.minimum = 16;
-  d.maximum = 128;
-  /* Chosen by marks, not continuously: every mark is a size the Dock draws
-   * sharply. */
-  d.step = 16;
+  /* Chosen by marks, not continuously: the standard icon sizes in the
+   * Dock's range, each drawn sharply. */
+  SetStops(d, @[ @32, @48, @64, @96, @128 ]);
   d.rangeTitles = @[ @"Small", @"Large" ];
   [t addObject:d];
 
