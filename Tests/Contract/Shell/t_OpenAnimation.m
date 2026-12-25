@@ -293,7 +293,11 @@ static NSArray *Watch(NSArray *icons, void (^trigger)(void), NSString **why)
               worst = box;
             }
         }
-      [ok addObject: [NSNumber numberWithBool: [seen count] > 0 && off == 0]];
+      /* One square off is forgiven: a grab taken while the window is
+       * being drawn has the top of one frame and the bottom of the next,
+       * a square a few pixels low (2.5 on the old application on Arch at
+       * 6fffa61f).  A picture that grows elsewhere is off in every grab. */
+      [ok addObject: [NSNumber numberWithBool: [seen count] > off && off <= 1]];
       [line appendFormat: @"%sicon %s: %lu growing squares", k > 0 ? "; " : "",
             [NSStringFromRect(icon) UTF8String], (unsigned long)[seen count]];
       if (off > 0)
