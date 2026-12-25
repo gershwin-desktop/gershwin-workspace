@@ -339,7 +339,9 @@ int main(void)
 
       /* The old application's Hide does not always take away the windows of
        * a program here. */
-      shown = ShowsWindow(pid, @"UNTITLED");
+      /* Just restored, the window can be out of the list of shown ones
+       * for a moment (Debian at 0de4963c, 60 ms after it was found). */
+      shown = WaitShown(@"TextEdit", @"UNTITLED", 5.0);
       chosen = shown && ChooseInTileMenu(client, @"TextEdit", @"Hide");
       WTP_PASS_FIXED(chosen && WaitHidden(pid, @"UNTITLED", 10.0),
                      "S-DOCK-032", "Hide in the tile's menu hides TextEdit (shown %d, chosen %d)",
