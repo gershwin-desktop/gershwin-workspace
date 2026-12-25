@@ -76,3 +76,5 @@ t_TrashFlight_TOOL_LIBS += -lX11 -lXext
 # (S-PREF-001) Preferences comes to the front; judged from the X stacking order.
 t_PreferencesFront_OBJC_FILES += ../WTPClient.m
 t_PreferencesFront_TOOL_LIBS += -lX11
+
+t_DesktopIconSize_OBJC_FILES += ../WTPClient.m

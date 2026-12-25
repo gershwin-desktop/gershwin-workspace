@@ -1027,7 +1027,8 @@ and types are those in Core 3.3 unless stated.
   "Icon size:" from "Small" to "Large" (`iconsize`, 16 to 128 points in the
   classic steps of 4, default 48) with a tick mark per step that it snaps
   to; it is the size of every folder that has no size of its own
-  (S-VIEW-349), and open windows follow at once.  A value between two steps
+  (S-VIEW-349) and of the desktop unless the Desktop folder has a size of
+  its own (S-DESK-024), and open windows and the desktop follow at once.  A value between two steps
   is stored and shown as the nearer step.  All apply to all open windows at
   once.  Decided: the steps and range are those of the classic icon size
   slider (16 to 128 by 4); a folder's own size, set in View Options, may

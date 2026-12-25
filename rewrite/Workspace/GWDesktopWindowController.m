@@ -35,7 +35,6 @@ NSString *const GWDockThicknessKey = @"thickness";
 /* The strip the menu bar takes at the top of the primary monitor. */
 static const CGFloat MenuBarHeight = 22;
 /* (T-039) The icon size of a desktop with no stored view options. */
-static const CGFloat DesktopIconSize = 48;
 /* Position writes are gathered for this long (S-DESK-022). */
 static const NSTimeInterval PositionWriteDelay = 0.35;
 /* A screen change is laid out once the backend has settled (S-DESK-012). */
@@ -241,6 +240,12 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
              selector:@selector(defaultsChanged:)
                  name:NSUserDefaultsDidChangeNotification
                object:nil];
+  /* The Icons preferences announce the app's icon size here at once, the
+   * defaults notice follows only when the defaults are next saved. */
+  [center addObserver:self
+             selector:@selector(settingChanged:)
+                 name:GWSettingsDidChangeNotification
+               object:nil];
   [center addObserver:self
              selector:@selector(screenChanged:)
                  name:NSApplicationDidChangeScreenParametersNotification
@@ -410,25 +415,31 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 #pragma mark - Settings
 
+/* The Desktop folder's own size, the desktopinfo default's before the
+ * folder has a store, else the app's (S-DESK-024). */
+- (CGFloat)chosenIconSize
+{
+  NSString *icons = GWViewRecordIcons;
+  CGFloat own = [_state hasStoredOption:@"iconSize" ofRecord:icons]
+                    ? [[_state option:@"iconSize" ofRecord:icons] doubleValue]
+                    : 0;
+  NSDictionary *info = _state.hasStoredState ? nil
+                                             : [[NSUserDefaults standardUserDefaults]
+                                                   dictionaryForKey:DesktopInfoKey];
+  return GWDesktopIconSize(own, info, [[GWSettings sharedSettings] iconSize]);
+}
+
 /* The Desktop folder's own store first, the desktopinfo default for the
  * time before it has one (S-DESK-024). */
 - (void)applyIconOptions
 {
   NSDictionary *info = [[NSUserDefaults standardUserDefaults] dictionaryForKey:DesktopInfoKey];
   NSString *icons = GWViewRecordIcons;
-  CGFloat iconSize = [[_state option:@"iconSize" ofRecord:icons] doubleValue];
   CGFloat textSize = [[_state option:@"textSize" ofRecord:icons] doubleValue];
-  if (!_state.hasStoredState) {
-    /* (T-039) The desktop's own size, not a folder window's (S-DESK-024). */
-    iconSize = DesktopIconSize;
-    if ([info objectForKey:@"iconsize"] != nil) {
-      iconSize = [[info objectForKey:@"iconsize"] doubleValue];
-    }
-    if ([info objectForKey:@"labeltxtsize"] != nil) {
-      textSize = [[info objectForKey:@"labeltxtsize"] doubleValue];
-    }
+  if (!_state.hasStoredState && [info objectForKey:@"labeltxtsize"] != nil) {
+    textSize = [[info objectForKey:@"labeltxtsize"] doubleValue];
   }
-  _layout.iconSize = iconSize >= 16 ? iconSize : DesktopIconSize;
+  _layout.iconSize = [self chosenIconSize];
   _layout.textSize = textSize >= 8 ? textSize : 12;
   _layout.gridSpacing = [[_state option:@"gridSpacing" ofRecord:icons] doubleValue];
   _layout.labelOnRight = ![[_state option:@"labelOnBottom" ofRecord:icons] boolValue];
@@ -437,6 +448,48 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   }
   _layout.showItemInfo = [[_state option:@"showItemInfo" ofRecord:icons] boolValue];
   [self applyStoredPlaces:_state.iconPositions];
+}
+
+/* The app's icon size, moved in the Icons preferences or written by
+ * another tool, shows at once.  Stored places keep their cells: each takes
+ * the same cell of the new grid, so larger icons never overlap and a
+ * column that no longer fits goes on in the next, in the same order; the
+ * new places are written, so they hold after a restart (S-DESK-024). */
+- (void)followIconSize
+{
+  CGFloat size = [self chosenIconSize];
+  if (size == _layout.iconSize) {
+    return;
+  }
+  NSDictionary *stored = _layout.storedPlaces;
+  NSDictionary *shown = [_layout shownPlaces];
+  NSMutableDictionary *held = [NSMutableDictionary dictionary];
+  for (NSString *name in stored) {
+    NSValue *place = [shown objectForKey:name];
+    if (place != nil) {
+      [held setObject:place forKey:name];
+    }
+  }
+  NSDictionary *cells = GWDesktopCellsOfPlaces(held, _layout.grid);
+  _layout.iconSize = size;
+  /* Lays the grid out at the new size before its cells are asked for. */
+  [_layout reloadItems];
+  if ([held count] > 0) {
+    NSMutableDictionary *places = [stored mutableCopy];
+    [places removeObjectsForKeys:[held allKeys]];
+    [places addEntriesFromDictionary:GWDesktopPlacesOfCells(cells, _layout.grid)];
+    _layout.storedPlaces = places;
+    [_layout reloadItems];
+    [self scheduleWrite];
+  }
+  [self touch];
+}
+
+- (void)settingChanged:(NSNotification *)note
+{
+  if ([[[note userInfo] objectForKey:GWSettingsKeyKey] isEqual:@"iconsize"]) {
+    [self followIconSize];
+  }
 }
 
 - (void)applyStoredPlaces:(NSDictionary *)stored
@@ -473,6 +526,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 - (void)defaultsChanged:(NSNotification *)note
 {
   [self readBackground];
+  /* Another tool's write arrives only as a defaults notice. */
+  [self followIconSize];
   /* (T-035) A changed scale factor is laid out at once, not at the next
    * start (S-DESK-009). */
   double scale = [[GWSettings sharedSettings] scaleFactor];

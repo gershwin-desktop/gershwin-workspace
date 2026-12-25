@@ -22,6 +22,18 @@
 @property (nonatomic) CGFloat iconSize;
 @end
 
+/* (S-DESK-024) The desktop's icon size: the Desktop folder's own stored size
+ * (0 for none), else the `desktopinfo` default's (nil once the folder has a
+ * store), else the app's, which the Icons preferences set for every folder
+ * without a size of its own. */
+CGFloat GWDesktopIconSize(CGFloat ownSize, NSDictionary *desktopInfo, CGFloat appSize);
+/* The cell of grid each place by name belongs to, as an NSNumber.  Of two
+ * places nearest one cell only the nearer is kept; the other is left out so
+ * that the grid gives it a free cell. */
+NSDictionary *GWDesktopCellsOfPlaces(NSDictionary *places, GWIconGrid *grid);
+/* The places of those cells in grid, by name. */
+NSDictionary *GWDesktopPlacesOfCells(NSDictionary *cells, GWIconGrid *grid);
+
 @interface GWDesktopLayout : GWIconLayout
 /* NSValue rects of the monitors in the layout's coordinates. */
 @property (nonatomic, copy) NSArray *monitorRects;

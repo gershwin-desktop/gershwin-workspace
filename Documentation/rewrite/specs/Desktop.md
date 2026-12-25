@@ -264,13 +264,28 @@ Dock and the menu bar.
   desktop too.  The `desktopinfo` default holds the same values as a
   fallback for the time before the folder has a store (keys `iconsize`,
   `labeltxtsize`, `iconposition`, `fsn_info_type`, `ext_info_type`) and
-  holds the background alone (S-DESK-029).  With neither (a new account)
-  the desktop's icons are 48 points with 12-point names, the desktop's own
-  defaults, never a folder window's 64-point default (T-039).  A setting is
+  holds the background alone (S-DESK-029).  With neither the icon size is
+  the app's (`iconsize`, set by the Icons preferences slider, S-PREF-104),
+  as for every folder without a size of its own (S-VIEW-349), so a new
+  account shows 48-point icons with 12-point names, never a folder
+  window's 64-point default (T-039).  A change of the app's size shows on
+  the desktop at once, live while the slider moves, and also when another
+  tool writes the default.  Stored places keep their cells: each takes the
+  same cell of the grid at the new size, so larger icons never overlap and
+  a column that no longer fits goes on in the next one, in the same order;
+  of two places nearest one cell the nearer keeps it and the other takes a
+  free cell.  The new places are written to the store, so size and places
+  hold after a restart, and returning to the old size gives the old places
+  back.  Decided: the desktop shares the app's size, as the old
+  application does when it starts (it does not follow a change while it
+  runs, and lets enlarged icons overlap).  A setting is
   written to the
   store only when it really changes, so a same-value apply does not touch
   the folder or wake the watcher.  Cards: none.  Test: Shell/t_Look.m
-  (48-point icons without stored options).
+  (48-point icons without stored options), Shell/t_DesktopIconSize.m and
+  Scale/t_ScaledDesktopIconSize.m (the size followed at once, no overlap
+  after Clean Up), unit `rewrite/Tests/Workspace/t_DesktopGrid.m` (the
+  size chosen, the places kept in their cells).
 - **S-DESK-025** Names on the desktop are drawn light, each with a dark copy
   one point lower as its shadow,
   so they read over any picture; hit testing and renaming use the same cell

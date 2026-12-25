@@ -12,6 +12,53 @@ static const CGFloat DesktopColumnWidth = 128;
  * (S-VIEW-024). */
 static const CGFloat DesktopNameWidth = 114;
 
+CGFloat GWDesktopIconSize(CGFloat ownSize, NSDictionary *desktopInfo, CGFloat appSize)
+{
+  if (ownSize >= 16) {
+    return ownSize;
+  }
+  id fallback = [desktopInfo objectForKey:@"iconsize"];
+  if ([fallback respondsToSelector:@selector(doubleValue)] && [fallback doubleValue] >= 16) {
+    return [fallback doubleValue];
+  }
+  return appSize;
+}
+
+NSDictionary *GWDesktopCellsOfPlaces(NSDictionary *places, GWIconGrid *grid)
+{
+  NSMutableDictionary *cells = [NSMutableDictionary dictionary];
+  NSMutableDictionary *owners = [NSMutableDictionary dictionary];
+  NSMutableDictionary *distances = [NSMutableDictionary dictionary];
+  /* In name order, so equal distances always go the same way. */
+  for (NSString *name in [[places allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+    NSPoint place = [[places objectForKey:name] pointValue];
+    NSNumber *cell = @([grid cellNearestPoint:place]);
+    NSPoint centre = [grid placeOfCell:[cell unsignedIntegerValue]];
+    double distance = hypot(place.x - centre.x, place.y - centre.y);
+    NSString *owner = [owners objectForKey:cell];
+    if (owner != nil && [[distances objectForKey:cell] doubleValue] <= distance) {
+      continue;
+    }
+    if (owner != nil) {
+      [cells removeObjectForKey:owner];
+    }
+    [owners setObject:name forKey:cell];
+    [distances setObject:@(distance) forKey:cell];
+    [cells setObject:cell forKey:name];
+  }
+  return cells;
+}
+
+NSDictionary *GWDesktopPlacesOfCells(NSDictionary *cells, GWIconGrid *grid)
+{
+  NSMutableDictionary *places = [NSMutableDictionary dictionaryWithCapacity:[cells count]];
+  for (NSString *name in cells) {
+    NSPoint place = [grid placeOfCell:[[cells objectForKey:name] unsignedIntegerValue]];
+    [places setObject:[NSValue valueWithPoint:place] forKey:name];
+  }
+  return places;
+}
+
 @implementation GWDesktopGrid
 
 - (void)setCellWidth:(CGFloat)width

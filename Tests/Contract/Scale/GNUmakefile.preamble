@@ -17,3 +17,5 @@ t_ScaledDockTrash_OBJC_FILES += ../WTPClient.m
 
 t_ScaledPreferencesFront_OBJC_FILES += ../WTPClient.m
 t_ScaledPreferencesFront_TOOL_LIBS += -lX11
+
+t_ScaledDesktopIconSize_OBJC_FILES += ../WTPClient.m

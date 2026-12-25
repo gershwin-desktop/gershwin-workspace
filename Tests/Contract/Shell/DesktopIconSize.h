@@ -1,0 +1,218 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* DesktopIconSize.h - the app's icon size (the `iconsize` default the
+ * Icons preferences write) is the desktop's too: written while the
+ * application runs, the desktop's icons take the new size and lie out
+ * again without overlapping, also after Clean Up stored their places at
+ * the old size (S-DESK-024, S-PREF-104).  Shared by Shell/t_DesktopIconSize.m
+ * and Scale/t_ScaledDesktopIconSize.m, which runs it at a scale factor;
+ * sizes are judged against the 48 points the desktop starts with, so the
+ * test does not need to know the factor.  The old application takes the
+ * size only when it starts. */
+
+#import <Foundation/Foundation.h>
+#import "Testing.h"
+#import "ShellHelpers.h"
+#import "WTPExpect.h"
+
+static NSNumber *DIDesk(WTPClient *c)
+{
+  NSArray *desks = ShWindowsOfKind(c, WTPKindDesktop);
+
+  return [desks count] > 0 ? [[desks objectAtIndex: 0] objectForKey: WTPWindowNumber] : nil;
+}
+
+/* The desktop's items with a name starting with prefix, or every item when
+ * prefix is nil. */
+static NSArray *DIItems(WTPClient *c, NSNumber *desk, NSString *prefix)
+{
+  NSArray *all = ShItems(c, desk);
+  NSMutableArray *out = [NSMutableArray array];
+  NSUInteger i;
+
+  for (i = 0; i < [all count]; i++)
+    {
+      NSDictionary *item = [all objectAtIndex: i];
+
+      if (prefix == nil || [[item objectForKey: WTPItemName] hasPrefix: prefix])
+        {
+          [out addObject: item];
+        }
+    }
+  return out;
+}
+
+/* Whether every icon of the desktop is size device pixels wide and high. */
+static BOOL DIAllIconsAre(WTPClient *c, NSNumber *desk, double size)
+{
+  NSArray *items = DIItems(c, desk, nil);
+  NSUInteger i;
+
+  for (i = 0; i < [items count]; i++)
+    {
+      NSRect icon = NSRectFromString([[items objectAtIndex: i] objectForKey: WTPItemIconFrame]);
+
+      if (fabs(NSWidth(icon) - size) > 1 || fabs(NSHeight(icon) - size) > 1)
+        {
+          return NO;
+        }
+    }
+  return [items count] > 0;
+}
+
+static BOOL DIWaitForSize(WTPClient *c, NSNumber *desk, double size, NSTimeInterval timeout)
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
+
+  do
+    {
+      if (DIAllIconsAre(c, desk, size))
+        {
+          /* The layout settles in the same pass, but a reload may follow. */
+          [NSThread sleepForTimeInterval: 0.5];
+          [c waitUntilIdle: 10.0];
+          return YES;
+        }
+      [NSThread sleepForTimeInterval: 0.3];
+    }
+  while ([deadline timeIntervalSinceNow] > 0);
+  return NO;
+}
+
+/* The names of two items whose icons or names overlap, nil when none do. */
+static NSString *DIOverlap(WTPClient *c, NSNumber *desk)
+{
+  NSArray *items = DIItems(c, desk, nil);
+  NSUInteger i, j;
+
+  for (i = 0; i < [items count]; i++)
+    {
+      NSDictionary *a = [items objectAtIndex: i];
+
+      for (j = i + 1; j < [items count]; j++)
+        {
+          NSDictionary *b = [items objectAtIndex: j];
+          NSString *keys[] = { WTPItemIconFrame, WTPItemLabelFrame };
+          NSUInteger k, l;
+
+          for (k = 0; k < 2; k++)
+            {
+              for (l = 0; l < 2; l++)
+                {
+                  NSRect ra = NSInsetRect(NSRectFromString([a objectForKey: keys[k]]), 0.5, 0.5);
+                  NSRect rb = NSInsetRect(NSRectFromString([b objectForKey: keys[l]]), 0.5, 0.5);
+
+                  if (NSIntersectsRect(ra, rb))
+                    {
+                      return [NSString stringWithFormat: @"%@ and %@",
+                                       [a objectForKey: WTPItemName],
+                                       [b objectForKey: WTPItemName]];
+                    }
+                }
+            }
+        }
+    }
+  return nil;
+}
+
+static void DISetIconSize(NSString *value)
+{
+  if (value == nil)
+    {
+      ShSh(@"defaults delete org.gnustep.Workspace iconsize", NULL);
+    }
+  else
+    {
+      ShSh([NSString stringWithFormat: @"defaults write org.gnustep.Workspace iconsize %@",
+                                       value], NULL);
+    }
+}
+
+/* Runs the checks; label names the suite in the messages. */
+static void DIRun(WTPClient *c, const char *label)
+{
+  NSString *desktop = [ShHome() stringByAppendingPathComponent: @"Desktop"];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSNumber *desk = DIDesk(c);
+  NSRect first;
+  double unit;
+  /* The old application reads its defaults again about every half
+   * minute; once a change was not followed, the rest is not waited for. */
+  NSTimeInterval wait = 75.0;
+  BOOL followed;
+  NSString *overlap;
+  int i;
+
+  if (desk == nil)
+    {
+      SKIP("the application lists no desktop window")
+    }
+  [fm createDirectoryAtPath: desktop withIntermediateDirectories: YES attributes: nil error: NULL];
+  for (i = 0; i < 6; i++)
+    {
+      ShWrite([desktop stringByAppendingPathComponent:
+                           [NSString stringWithFormat: @"wtp-size-%d.txt", i]], @"x");
+    }
+  for (i = 0; i < 100 && [DIItems(c, desk, @"wtp-size-") count] < 6; i++)
+    {
+      [NSThread sleepForTimeInterval: 0.2];
+    }
+  [c waitUntilIdle: 20.0];
+  PASS([DIItems(c, desk, @"wtp-size-") count] == 6, "%s: the six files show on the desktop", label)
+  first = NSRectFromString([[DIItems(c, desk, nil) objectAtIndex: 0]
+                               objectForKey: WTPItemIconFrame]);
+  /* 48 points without a size of the app's own (S-DESK-024). */
+  unit = NSWidth(first) / 48;
+  PASS(unit >= 1 && DIAllIconsAre(c, desk, 48 * unit),
+       "%s: the desktop's icons start at 48 points (%g pixels)", label, NSWidth(first))
+
+  /* Places stored at 48 points must not make larger icons overlap. */
+  [c.app selectItems: [NSArray array] inWindow: desk];
+  [c.app performMenuItem: @"View > Clean Up"];
+  [NSThread sleepForTimeInterval: 1.0];
+  [c waitUntilIdle: 20.0];
+
+  DISetIconSize(@"96");
+  followed = DIWaitForSize(c, desk, 96 * unit, wait);
+  WTP_PASS_FIXED(followed, "S-DESK-024",
+                 "%s: written while the application runs, a size of 96 shows on the desktop", label);
+  if (!followed)
+    {
+      wait = 3.0;
+    }
+  overlap = DIOverlap(c, desk);
+  PASS(overlap == nil, "%s: at 96 points no two icons overlap (%s)", label,
+       WTPStr(overlap ?: @"none"));
+
+  DISetIconSize(@"128");
+  followed = DIWaitForSize(c, desk, 128 * unit, wait);
+  WTP_PASS_FIXED(followed, "S-DESK-024", "%s: and so does 128", label);
+  overlap = DIOverlap(c, desk);
+  PASS(overlap == nil, "%s: at 128 points no two icons overlap (%s)", label,
+       WTPStr(overlap ?: @"none"));
+
+  DISetIconSize(@"22");
+  followed = DIWaitForSize(c, desk, 22 * unit, wait);
+  WTP_PASS_FIXED(followed, "S-DESK-024", "%s: and the small size of 22", label);
+  overlap = DIOverlap(c, desk);
+  PASS(overlap == nil, "%s: at 22 points no two icons overlap (%s)", label,
+       WTPStr(overlap ?: @"none"));
+
+  DISetIconSize(@"48");
+  followed = DIWaitForSize(c, desk, 48 * unit, wait);
+  WTP_PASS_FIXED(followed, "S-DESK-024", "%s: and back at 48 the icons are 48 again", label);
+  overlap = DIOverlap(c, desk);
+  PASS(overlap == nil, "%s: back at 48 points no two icons overlap (%s)", label,
+       WTPStr(overlap ?: @"none"));
+  DISetIconSize(nil);
+
+  for (i = 0; i < 6; i++)
+    {
+      [fm removeItemAtPath: [desktop stringByAppendingPathComponent:
+                                         [NSString stringWithFormat: @"wtp-size-%d.txt", i]]
+                     error: NULL];
+    }
+}
