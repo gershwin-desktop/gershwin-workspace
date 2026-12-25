@@ -956,11 +956,14 @@ Options panel, 4xx history and default applications.
   S-VIEW-337).  Decided: the old application leaves the window hidden
   behind a full screen folder window; that is a bug.  Its place is
   remembered in the defaults as the window system's frame name
-  `preferencesWin`; the default is a window of 396 by 303 inside its title
-  bar (the old application's, with the Editor pane that opens first) near
-  the top left.  A taller pane grows it from its top, a
-  shorter one keeps that height, and the window is moved up where it would
-  reach under the Dock at the bottom of the screen.  Cards: none.  Test: unit
+  `preferencesWin`.  It is placed when it comes on screen, from whichever
+  command shows it: the first time at the place kept under that name (the
+  system's defaults may give one), centered on the screen when none is
+  kept, as Mail's preferences window, with the size of the pane it shows,
+  keeping the top edge; each time it is moved up where it would reach
+  under the Dock at the bottom of the screen.  A taller pane grows it from
+  its top, a shorter one keeps a height of 303 inside its title bar and
+  toolbar.  Cards: none.  Test: unit
   `rewrite/Tests/Workspace/t_PreferencesWindow.m`,
   `rewrite/Tests/Workspace/t_WindowPlace.m` (clear of the Dock); contract
   `Tests/Contract/Shell/t_PreferencesFront.m` and

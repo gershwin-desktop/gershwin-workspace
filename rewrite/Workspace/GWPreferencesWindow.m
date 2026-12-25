@@ -130,6 +130,23 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
 @end
 
 @interface GWPreferencesWindow () <NSTableViewDataSource, NSTextFieldDelegate, NSToolbarDelegate>
+- (void)windowWillAppear;
+@end
+
+/* The window tells its controller when it is about to come on screen, from
+ * whichever command shows it, so it is placed by the screen as it is then
+ * (S-PREF-001). */
+@interface GWPreferencesFrameWindow : NSWindow
+@end
+
+@implementation GWPreferencesFrameWindow
+- (void)orderWindow:(NSWindowOrderingMode)place relativeTo:(NSInteger)otherWindow
+{
+  if (place != NSWindowOut && ![self isVisible]) {
+    [(GWPreferencesWindow *)[self windowController] windowWillAppear];
+  }
+  [super orderWindow:place relativeTo:otherWindow];
+}
 @end
 
 @implementation GWPreferencesWindow {
@@ -169,10 +186,8 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
 - (instancetype)init
 {
   _stringsBundle = [NSBundle mainBundle];
-  NSRect screen = [[NSScreen mainScreen] visibleFrame];
-  NSRect content = NSMakeRect(NSMinX(screen) + 40, NSMaxY(screen) - 350, PaneWidth, 310);
-  NSWindow *window = [[NSWindow alloc]
-      initWithContentRect:content
+  NSWindow *window = [[GWPreferencesFrameWindow alloc]
+      initWithContentRect:NSMakeRect(0, 0, PaneWidth, 300)
                 styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask
                   backing:NSBackingStoreBuffered
                     defer:YES];
@@ -182,9 +197,6 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   }
   [window setReleasedWhenClosed:NO];
   [window setTitle:@"Workspace Preferences"];
-  /* The window system's own frame name keeps its place (S-PREF-001). */
-  [window setFrameUsingName:@"preferencesWin"];
-  [window setFrameAutosaveName:@"preferencesWin"];
   _controlsByKey = [NSMutableDictionary dictionary];
   _settingsByControl = [NSMapTable strongToStrongObjectsMapTable];
   /* The panes are a row of pictured items, the one shown selected
@@ -313,6 +325,26 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
            display:YES];
   [_pane setFrame:NSMakeRect(0, 0, width, height)];
   [[window contentView] addSubview:_pane];
+}
+
+/* Before the window comes on screen: the first time at the place kept
+ * under the window system's frame name, centered when none is kept; then
+ * as big as its pane, keeping the top edge, and clear of the Dock
+ * (S-PREF-001).  The name is given only now, as the toolkit saves the
+ * frame as soon as it has the name. */
+- (void)windowWillAppear
+{
+  NSWindow *window = [self window];
+  if ([[window frameAutosaveName] length] == 0) {
+    NSSize content = [[window contentView] frame].size;
+    if (![window setFrameUsingName:@"preferencesWin"]) {
+      [window center];
+    }
+    [window setFrame:[self frameForContentSize:content] display:NO];
+    [window setFrameAutosaveName:@"preferencesWin"];
+  }
+  [window setFrame:GWFrameClearOfBottom([window frame], [[NSScreen mainScreen] visibleFrame])
+           display:NO];
 }
 
 /* The window's frame for content of this size, keeping its top edge.  The

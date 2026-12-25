@@ -44,8 +44,6 @@ int main(void)
   START_SET("S-PREF-001 one window with its own place")
   PASS([GWPreferencesWindow sharedWindow] == prefs, "a second request finds the same window");
   PASS_EQUAL([window title], @"Workspace Preferences", "the title");
-  PASS_EQUAL([window frameAutosaveName], @"preferencesWin",
-             "its place is kept under the window system's frame name");
   baseWidth = NSWidth([[window contentView] frame]);
   [prefs showPane:@"Editor"];
   CGFloat editor = NSHeight([window frame]);
@@ -222,6 +220,41 @@ int main(void)
   PASS(NSWidth([[window contentView] frame]) == baseWidth,
        "and a short one leaves it at its usual width");
   END_SET("S-PREF-201 labels come from the strings of the pane and a long one widens it")
+
+  START_SET("S-PREF-001 the window is placed when it is shown")
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSRect screen = [[NSScreen mainScreen] frame];
+  NSRect usable = [[NSScreen mainScreen] visibleFrame];
+  /* A place kept from the old application's window, at the bottom of the
+   * screen and shorter than any pane with the toolbar. */
+  [defaults setObject:[NSString stringWithFormat:@"131 0 396 310 0 0 %d %d", (int)NSWidth(screen),
+                                                 (int)NSHeight(screen)]
+               forKey:@"NSWindow Frame preferencesWin"];
+  GWPreferencesWindow *placed = [[GWPreferencesWindow alloc] init];
+  NSWindow *placedWindow = [placed window];
+  [placedWindow orderFront:nil];
+  NSView *placedPane = FieldOf(placed, "_pane");
+  PASS(fabs(NSMinX([placedWindow frame]) - 131) < 1,
+       "it opens at the place kept under its frame name (%s)",
+       [NSStringFromRect([placedWindow frame]) UTF8String]);
+  PASS(NSEqualSizes([[placedWindow contentView] frame].size, [placedPane frame].size),
+       "with the size of its pane, not the size kept");
+  PASS(NSMinY([placedWindow frame]) >= NSMinY(usable),
+       "and moved up clear of the bottom of the usable area");
+  PASS_EQUAL([placedWindow frameAutosaveName], @"preferencesWin",
+             "its place is kept under the window system's frame name from then on");
+  [placedWindow orderOut:nil];
+  [placedWindow setFrameAutosaveName:@""];
+  /* With no place kept anywhere it opens centered on the screen. */
+  [defaults removeObjectForKey:@"NSWindow Frame preferencesWin"];
+  [defaults removeVolatileDomainForName:@"GSConfigDomain"];
+  GWPreferencesWindow *centered = [[GWPreferencesWindow alloc] init];
+  [[centered window] orderFront:nil];
+  PASS(fabs(NSMidX([[centered window] frame]) - NSMidX(usable)) <= 1,
+       "the first time it opens centered (%s)",
+       [NSStringFromRect([[centered window] frame]) UTF8String]);
+  [[centered window] orderOut:nil];
+  END_SET("S-PREF-001 the window is placed when it is shown")
 
   [[NSFileManager defaultManager] removeItemAtPath:home error:NULL];
   [pool release];
