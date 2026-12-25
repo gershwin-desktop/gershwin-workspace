@@ -312,6 +312,9 @@ static int CompareIndexes(const void *a, const void *b)
   /* The place of each item of _items, as shown; plain points, so a resize step of a big
    * folder makes no object per item. */
   NSPoint *_placePoints;
+  /* Whether each place is one the user chose rather than a grid cell: only those may lie
+   * past the right edge and widen the view (S-VIEW-342). */
+  BOOL *_freePlaces;
   NSUInteger _placeCount;
   NSDictionary *_places; /* identity -> NSValue, made when first asked for */
   /* Shown name -> GWPlate, measured once (S-VIEW-026): measuring text is
@@ -328,7 +331,13 @@ static int CompareIndexes(const void *a, const void *b)
   NSDictionary *_textAttributes;
   NSMutableDictionary *_expected; /* name -> NSValue */
   NSMutableSet *_promoted;        /* names whose stored place came from _expected */
+  /* The room the items are laid out in, and the room the view was offered: in a scroll
+   * view that hides its scrollers, the room with no scroller shown (S-VIEW-382). */
   NSSize _visible;
+  NSSize _offered;
+  /* Set while the view sets its own frame: the scroll view then shows or hides its
+   * scrollers, and the layout checks the outcome itself afterwards. */
+  BOOL _settingFrame;
   /* The inputs of the last reload, so a resize that changed only the visible size
    * keeps what it need not redo (S-VIEW-370). */
   GWLayoutInputs _reloaded;
@@ -403,7 +412,7 @@ static int CompareIndexes(const void *a, const void *b)
 - (void)settingDidChange:(NSNotification *)note
 {
   if ([[[note userInfo] objectForKey:GWSettingsKeyKey] isEqual:@"FSNWrapsIconLabels"]) {
-    [self tileForVisibleSize:_visible];
+    [self tileForVisibleSize:_offered];
     [self setNeedsDisplay:YES];
   }
 }
@@ -413,6 +422,7 @@ static int CompareIndexes(const void *a, const void *b)
   [[GWDecorationQueue sharedQueue] cancelClient:self];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   free(_placePoints);
+  free(_freePlaces);
   free(_geometry);
   free(_labelSizes);
   free(_rows);
@@ -420,7 +430,9 @@ static int CompareIndexes(const void *a, const void *b)
 
 /* The scroll view does not always pass a resize on to its document view,
  * so the view follows the frame of its own holder (S-VIEW-040, Q-A-0240).
- * A change the viewer already tiled for is not laid out again. */
+ * A change the viewer already tiled for is not laid out again, nor is the
+ * one the view's own new frame brings about: the layout already chose the
+ * scrollers for it (S-VIEW-382). */
 - (void)viewWillMoveToSuperview:(NSView *)superview
 {
   NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
@@ -436,6 +448,9 @@ static int CompareIndexes(const void *a, const void *b)
 
 - (void)holderFrameDidChange:(NSNotification *)note
 {
+  if (_settingFrame) {
+    return;
+  }
   NSSize size = [[note object] frame].size;
   if (!NSEqualSizes(size, _visible)) {
     [self tileForVisibleSize:size];
@@ -631,17 +646,43 @@ static int CompareIndexes(const void *a, const void *b)
   return now;
 }
 
+/* The scroll view the view is the document of, when it shows a scroller only where the
+ * content needs one; the view then chooses the scrollers itself (S-VIEW-382). */
+- (NSScrollView *)hidingScrollView
+{
+  NSScrollView *scroll = [self enclosingScrollView];
+  if (scroll == nil || ![scroll autohidesScrollers] || [scroll documentView] != self) {
+    return nil;
+  }
+  return scroll;
+}
+
+/* The room the scroll view leaves with no scroller shown. */
+static NSSize RoomWithoutScrollers(NSScrollView *scroll)
+{
+  return [NSScrollView contentSizeForFrameSize:[scroll frame].size
+                         hasHorizontalScroller:NO
+                           hasVerticalScroller:NO
+                                    borderType:[scroll borderType]];
+}
+
 /* A resize step lays out once: the same size with nothing else changed is
  * left as it is, and a new size alone keeps the decoration requests and the
- * measured plates (S-VIEW-370). */
+ * measured plates (S-VIEW-370).  In a scroll view that hides its scrollers the
+ * size the scroll view leaves with no scroller counts, whatever scroller it
+ * shows at the moment (S-VIEW-382). */
 - (void)tileForVisibleSize:(NSSize)size
 {
+  NSScrollView *scroll = [self hidingScrollView];
+  if (scroll != nil) {
+    size = RoomWithoutScrollers(scroll);
+  }
   GWLayoutInputs now = [self currentInputsForItems:_collection.items];
   BOOL unchanged = _hasReloaded && SameInputs(&now, &_reloaded) && [_expected count] == 0;
-  if (unchanged && NSEqualSizes(size, _visible)) {
+  if (unchanged && NSEqualSizes(size, _offered)) {
     return;
   }
-  _visible = size;
+  _offered = size;
   [self reloadKeepingRequests:unchanged];
 }
 
@@ -669,7 +710,88 @@ static int CompareIndexes(const void *a, const void *b)
   [self reloadKeepingRequests:NO];
 }
 
+/* Lays the items out for the room offered, choosing the scrollers the way the scroll view
+ * will (S-VIEW-382): the items are laid out for the room with no scroller; content taller
+ * than that room gets the vertical scroller, and only when the scroller's width costs a
+ * column are they laid out again for the narrower room.  Content that needs the scroller at
+ * the full width needs it at the narrower one too, so the choice is final: the scroller
+ * toggles no second layout, and a later pass at the same size finds nothing to change. */
 - (void)reloadKeepingRequests:(BOOL)keep
+{
+  NSScrollView *scroll = [self hidingScrollView];
+  if (scroll != nil) {
+    _offered = RoomWithoutScrollers(scroll);
+  }
+  _visible = _offered;
+  [self placeItemsKeepingRequests:keep];
+  if (scroll != nil) {
+    /* Only a scroll view that shows a horizontal scroller at all can take its height away;
+     * the folder window's icon view shows none (S-VIEW-342). */
+    NSSize content = [self contentSize];
+    CGFloat width = [scroll hasHorizontalScroller] ? content.width : 0;
+    [self takeRoom:GWRoomForDocument(self, content.height, width, 0)];
+  }
+  [self showContent];
+  /* The scroll view rounds on its own; should it still have chosen other scrollers, the
+   * view takes the room it was left, once.  A narrower room only makes the content taller
+   * and a wider one only shorter, so the scroll view keeps its choice. */
+  if (scroll != nil && !NSEqualSizes([[scroll contentView] frame].size, _visible)) {
+    [self takeRoom:[[scroll contentView] frame].size];
+    [self showContent];
+  }
+  _reloaded = [self currentInputsForItems:_collection.items];
+  _reloadedItems = _collection.items;
+  _reloadedStored = _storedPlaces;
+  _hasReloaded = YES;
+  [self setNeedsDisplay:YES];
+}
+
+/* Lays the items out again for another room, which only a changed number of columns
+ * moves. */
+- (void)takeRoom:(NSSize)room
+{
+  if (NSEqualSizes(room, _visible)) {
+    return;
+  }
+  NSUInteger columns = [_grid columns];
+  _visible = room;
+  [self updateGrid];
+  if ([_grid columns] != columns) {
+    [self placeItemsKeepingRequests:YES];
+  }
+}
+
+/* The extent the items need: the grid fits the room it was laid out for, if only one
+ * column wide, and only icons the user placed reach past its right edge (S-VIEW-342). */
+- (NSSize)contentSize
+{
+  NSSize content = NSMakeSize(_grid.cellWidth + 2 * Margin, 0);
+  for (NSUInteger i = 0; i < _geometryCount; i++) {
+    NSRect whole = _geometry[i].whole;
+    if (NSEqualRects(whole, NSZeroRect)) {
+      continue;
+    }
+    if (i < _placeCount && _freePlaces[i]) {
+      content.width = MAX(content.width, NSMaxX(whole) + Margin);
+    }
+    content.height = MAX(content.height, NSMaxY(whole) + Margin);
+  }
+  return content;
+}
+
+/* Sizes the view to its content; the scrollers this shows or hides are the ones the
+ * layout chose, so the holder's frame change it brings is not laid out again. */
+- (void)showContent
+{
+  NSSize content = [self contentSize];
+  _settingFrame = YES;
+  [self setFrameSize:NSMakeSize(GWDocumentExtent(content.width, _visible.width),
+                                GWDocumentExtent(content.height, _visible.height))];
+  _settingFrame = NO;
+}
+
+/* Places the items for the room in _visible and brings their rectangles up to date. */
+- (void)placeItemsKeepingRequests:(BOOL)keep
 {
   _reloadCount++;
   _items = [_collection.items copy] ?: @[];
@@ -716,6 +838,11 @@ static int CompareIndexes(const void *a, const void *b)
   _placePoints = malloc((count + 1) * sizeof(NSPoint));
   _placeCount = count;
   [_grid getPlaces:_placePoints forStoredPoints:wanted count:count];
+  free(_freePlaces);
+  _freePlaces = calloc(count + 1, sizeof(BOOL));
+  for (NSUInteger i = 0; wanted != NULL && !_arranged && !_snapToGrid && i < count; i++) {
+    _freePlaces[i] = wanted[i].x >= 0 && NSEqualPoints(wanted[i], _placePoints[i]);
+  }
   free(wanted);
   /* The lookup by identity is made only when something asks for one item's place: a resize
    * step needs the places in order alone. */
@@ -724,24 +851,6 @@ static int CompareIndexes(const void *a, const void *b)
    * depend on changed. */
   _hasGeometry = NO;
   [self refreshGeometry];
-  NSSize content = NSMakeSize(_visible.width, _visible.height);
-  for (NSUInteger i = 0; i < _geometryCount; i++) {
-    NSRect whole = _geometry[i].whole;
-    if (NSEqualRects(whole, NSZeroRect)) {
-      continue;
-    }
-    content.width = MAX(content.width, NSMaxX(whole) + Margin);
-    content.height = MAX(content.height, NSMaxY(whole) + Margin);
-  }
-  /* An icon view that can never need a horizontal scroller shows none
-   * (S-VIEW-342): only icons placed by hand widen it. */
-  [self setFrameSize:NSMakeSize(GWDocumentExtent(content.width, _visible.width),
-                                GWDocumentExtent(content.height, _visible.height))];
-  _reloaded = [self currentInputsForItems:_collection.items];
-  _reloadedItems = _collection.items;
-  _reloadedStored = _storedPlaces;
-  _hasReloaded = YES;
-  [self setNeedsDisplay:YES];
 }
 
 #pragma mark - Geometry

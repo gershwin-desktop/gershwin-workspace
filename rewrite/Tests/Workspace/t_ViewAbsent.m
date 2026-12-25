@@ -82,7 +82,9 @@ int main(void)
 
   START_SET("S-VIEW-343 content a fraction over the room needs no scroller")
   PASS(GWDocumentExtent(400.4, 400) == 400, "slack under a point from rounding is dropped");
-  PASS(GWDocumentExtent(401, 400) == 401, "a real overflow stays");
+  PASS(GWDocumentExtent(401, 400) == 400,
+       "S-VIEW-382 a point over is dropped too: the scroll view shows no scroller for it");
+  PASS(GWDocumentExtent(401.5, 400) == 401.5, "a real overflow stays");
   PASS(GWDocumentExtent(300, 400) == 400, "less content than room gets the room");
   END_SET("S-VIEW-343 content a fraction over the room needs no scroller")
 

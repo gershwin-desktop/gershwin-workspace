@@ -44,3 +44,8 @@ t_LookInsideZoom_TOOL_LIBS += -lX11 -lXtst
 
 # (S-VIEW-214, S-CORE-112) Packages in columns.
 t_ColumnPackages_OBJC_FILES += ../WTPClient.m
+
+# (S-VIEW-382) The pictures of the fixture are written with AppKit, its view
+# record with the store library.
+t_ScrollerThreshold_OBJC_FILES += ../WTPClient.m
+t_ScrollerThreshold_TOOL_LIBS += -lDSStore -lgnustep-gui

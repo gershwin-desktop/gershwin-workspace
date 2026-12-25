@@ -35,3 +35,8 @@ t_ScaledOpenAnimation_TOOL_LIBS += -lX11 -lz -lgnustep-gui
 
 t_ScaledRunningMark_OBJC_FILES += ../WTPClient.m
 t_ScaledRunningMark_TOOL_LIBS += -lgnustep-gui -lX11
+
+# (S-VIEW-382) The scroller threshold test of the Viewers suite, scaled.
+t_ScaledScrollerThreshold_OBJC_FILES += ../WTPClient.m
+t_ScaledScrollerThreshold_INCLUDE_DIRS += -I../Viewers
+t_ScaledScrollerThreshold_TOOL_LIBS += -lDSStore -lgnustep-gui

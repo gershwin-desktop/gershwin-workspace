@@ -113,6 +113,10 @@ Support/IconLayoutStubs.m_FILE_FLAGS += -fobjc-arc
 # test that looks only at the items near it, in the icon view of a big folder.
 t_IconLayoutScale_OBJC_FILES += GWIconLayout.m Support/IconLayoutStubs.m
 
+# (S-VIEW-382) The icon view in a scroll view that hides its scrollers, at
+# the sizes where the vertical scroller comes and goes.
+t_ScrollerThreshold_OBJC_FILES += GWIconLayout.m Support/IconLayoutStubs.m
+
 # (S-EXT-010, S-EXT-012, S-EXT-027) The extension manager is built in as it
 # is, with ARC like the application, with the rules it calls.
 t_ExtensionsManager_OBJC_FILES += GWExtensionsManager.m \

@@ -161,12 +161,20 @@ static inline NSString *GWIconCacheToken(NSString *path, BOOL folder)
 }
 
 /* S-VIEW-343: the size of a document whose content needs extent where room
- * is available.  Content that overshoots the room by less than a point is
- * the rounding of a fractional scale factor, not something to scroll to, so
- * it gets the room and the scroller stays hidden. */
+ * is available.  Content that overshoots the room by up to a point is the
+ * rounding of a fractional scale factor, not something to scroll to, so it
+ * gets the room and the scroller stays hidden.  The scroll view allows the
+ * same point before it shows a scroller, so a document one point too big
+ * would show none and still not fit (S-VIEW-382). */
 static inline CGFloat GWDocumentExtent(CGFloat extent, CGFloat room)
 {
-  return extent - room < 1 ? room : extent;
+  return extent - room <= 1 ? room : extent;
+}
+
+/* Whether content of the given extent needs a scroller in room. */
+static inline BOOL GWOverflows(CGFloat extent, CGFloat room)
+{
+  return GWDocumentExtent(extent, room) > room;
 }
 
 /* The room a document of the given height and needed width gets in the
@@ -184,23 +192,22 @@ static inline NSSize GWRoomForDocument(NSView *view, CGFloat height, CGFloat wid
   NSSize frame = [scroll frame].size;
   frame.height -= headerHeight;
   NSBorderType border = [scroll borderType];
-  BOOL vertical = height > [NSScrollView contentSizeForFrameSize:frame
-                                           hasHorizontalScroller:NO
-                                             hasVerticalScroller:NO
-                                                      borderType:border]
-                               .height;
-  BOOL horizontal = width - [NSScrollView contentSizeForFrameSize:frame
-                                            hasHorizontalScroller:NO
-                                              hasVerticalScroller:vertical
-                                                       borderType:border]
-                                .width >=
-                    1;
+  BOOL vertical = GWOverflows(height, [NSScrollView contentSizeForFrameSize:frame
+                                                      hasHorizontalScroller:NO
+                                                        hasVerticalScroller:NO
+                                                                 borderType:border]
+                                          .height);
+  BOOL horizontal = GWOverflows(width, [NSScrollView contentSizeForFrameSize:frame
+                                                       hasHorizontalScroller:NO
+                                                         hasVerticalScroller:vertical
+                                                                  borderType:border]
+                                           .width);
   if (horizontal && !vertical) {
-    vertical = height > [NSScrollView contentSizeForFrameSize:frame
-                                        hasHorizontalScroller:YES
-                                          hasVerticalScroller:NO
-                                                   borderType:border]
-                            .height;
+    vertical = GWOverflows(height, [NSScrollView contentSizeForFrameSize:frame
+                                                   hasHorizontalScroller:YES
+                                                     hasVerticalScroller:NO
+                                                              borderType:border]
+                                       .height);
   }
   return [NSScrollView contentSizeForFrameSize:frame
                          hasHorizontalScroller:horizontal

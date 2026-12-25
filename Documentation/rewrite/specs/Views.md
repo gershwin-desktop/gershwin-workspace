@@ -1357,10 +1357,36 @@ is persisted; everything else is shared.
 - **S-VIEW-343** Scroller autohide is exact at fractional scale factors; no
   slack leaves a scroller visible with nothing to scroll.  Cards: none in
   this area (PLAN section 4.1).  `GWDocumentExtent` (GWLayoutHost.h) gives
-  content that overshoots the room by under a point the room, in the icon,
-  list and column views.  A list wider than its window shows the horizontal
-  scroller alone when the rows fit above it (`GWRoomForDocument`).  Test:
-  Workspace/t_ViewAbsent.m "S-VIEW-343", Viewers/t_FindParity.m.
+  content that overshoots the room by up to a point the room, in the icon,
+  list and column views; the scroll view allows the same point before it
+  shows a scroller, so the two never disagree.  A list wider than its window
+  shows the horizontal scroller alone when the rows fit above it
+  (`GWRoomForDocument`).  Test: Workspace/t_ViewAbsent.m "S-VIEW-343",
+  Viewers/t_FindParity.m.
+- **S-VIEW-382** A window just about as tall as its content settles at once.
+  The icon view chooses its scrollers itself, as the scroll view will: it
+  lays the items out for the room with no scroller, gives content taller
+  than that room the vertical scroller, and lays out again for the narrower
+  room only when the scroller's width costs a column.  Content that needs
+  the scroller at the full width needs it at the narrower one too, so the
+  choice is final: the frame change its own new size brings about is not
+  laid out again, a second pass at the same size changes nothing, and no
+  size takes more than two layouts.  Should the scroll view round to other
+  scrollers all the same, the view takes the room it was left, once.  Grid
+  icons never widen the view, however wide their name plates (S-VIEW-342);
+  only icons the user placed do, and only a scroll view that shows a
+  horizontal scroller at all takes height for one.  Before this, a window
+  whose content fit only without the scroller (a folder of pictures shown
+  as a list and then as icons, at the size where the scroller's width costs
+  a column) laid out for one width, toggled the scroller, laid out for the
+  other and toggled it back until the stack ran out.  Cards: none (crash
+  report).  Tests: unit `rewrite/Tests/Workspace/t_ScrollerThreshold.m`
+  (every size around both thresholds from 300 to 760 points wide, with 32
+  and 64 point icons, settles within two layouts), Contract
+  Viewers/t_ScrollerThreshold.m and Scale/t_ScaledScrollerThreshold.m (a
+  folder of generated pictures, its window swept pixel by pixel across the
+  threshold in the icon, list and column views; the old application keeps
+  its icons in place on resize and dashes the icon sweep).
 
 ### 4.7 Item Flow
 

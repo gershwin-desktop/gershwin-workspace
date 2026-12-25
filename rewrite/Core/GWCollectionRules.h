@@ -46,6 +46,9 @@ NSUInteger GWNearestRectInDirection(NSArray *rects, NSUInteger from, NSInteger d
 /* Every icon in reading order, stored places ignored (S-VIEW-015). */
 @property (nonatomic) BOOL arranged;
 
+/* The cells in a row, at least one: only these change the places when the
+ * width changes. */
+- (NSUInteger)columns;
 /* The centre of cell index in reading order. */
 - (NSPoint)placeOfCell:(NSUInteger)index;
 /* The cell whose centre is nearest point. */
