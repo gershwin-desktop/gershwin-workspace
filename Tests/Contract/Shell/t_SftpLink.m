@@ -98,20 +98,13 @@ static NSString *FieldText(WTPClient *client, NSNumber *window)
 }
 
 /* The call can wait for the dialog (the old application answers when it is
- * closed), so it is made on a thread of its own with its own connection. */
-@interface LinkSender : NSObject
-+ (void)send:(NSString *)link;
-@end
-
-/* Calls still waiting for an answer.  The next link is handed over only once
- * the last call has returned: the old application stopped answering
- * altogether with several such calls open at once. */
-static volatile int Pending = 0;
-
-@implementation LinkSender
-+ (void)send:(NSString *)link
+ * closed), so it is made by a copy of this program started for it, with
+ * --send-link and the link: made on a thread of this process, beside the
+ * connection the checks use, the old application sometimes stopped
+ * answering both until this process ended (S-NET-206 aborted in CI and
+ * took the files after it along). */
+static int SendLinkAndExit(NSString *link)
 {
-  NSAutoreleasePool *pool = [NSAutoreleasePool new];
   id remote = [NSConnection rootProxyForConnectionWithRegisteredName: @"Workspace" host: @""];
 
   [remote setProtocolForProxy: @protocol(WtpLinkRequests)];
@@ -123,28 +116,38 @@ static volatile int Pending = 0;
     {
     }
   NS_ENDHANDLER
-  Pending--;
-  [pool release];
+  return 0;
 }
-@end
+
+/* The copy still waiting for an answer.  The next link is handed over only
+ * once the last call has returned: the old application stopped answering
+ * altogether with several such calls open at once. */
+static NSTask *Pending = nil;
 
 static void Send(NSString *link)
 {
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 10.0];
 
-  while (Pending > 0 && [deadline timeIntervalSinceNow] > 0)
+  while (Pending != nil && [Pending isRunning] && [deadline timeIntervalSinceNow] > 0)
     {
       [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.1]];
     }
-  Pending++;
-  [NSThread detachNewThreadSelector: @selector(send:) toTarget: [LinkSender class]
-                         withObject: link];
+  [Pending release];
+  Pending = [[NSTask alloc] init];
+  [Pending setLaunchPath: [[[NSProcessInfo processInfo] arguments] objectAtIndex: 0]];
+  [Pending setArguments: [NSArray arrayWithObjects: @"--send-link", link, nil]];
+  [Pending launch];
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
   WTPClient *client;
+
+  if (argc == 3 && strcmp(argv[1], "--send-link") == 0)
+    {
+      return SendLinkAndExit([NSString stringWithUTF8String: argv[2]]);
+    }
 
   START_SET("S-NET-206 sftp links open the Connect to Server dialog")
     NSNumber *window;
@@ -220,6 +223,19 @@ int main(void)
     }
   END_SET("S-NET-206 sftp links open the Connect to Server dialog")
 
+  /* No copy outlives the file to call into the application later. */
+  {
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 10.0];
+
+    while (Pending != nil && [Pending isRunning] && [deadline timeIntervalSinceNow] > 0)
+      {
+        [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.1]];
+      }
+    if (Pending != nil && [Pending isRunning])
+      {
+        [Pending terminate];
+      }
+  }
   [pool release];
   return 0;
 }
