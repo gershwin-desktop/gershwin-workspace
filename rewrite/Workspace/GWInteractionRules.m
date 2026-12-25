@@ -4,6 +4,7 @@
  */
 
 #import "GWInteractionRules.h"
+#import "GWLocalization.h"
 #import <GWCore/GWAdministrator.h>
 #import <GWCore/GWSettings.h>
 #import <GWPlatform/GWImageWrite.h>
@@ -228,16 +229,20 @@ BOOL GWDropWritesImage(NSArray *paths, NSString *destination, NSUInteger modifie
 
 NSString *GWRemovalWarningText(NSString *name)
 {
-  return [NSString stringWithFormat:@"\"%@\" was removed without being ejected first.\n\nAlways "
-                                    @"eject removable volumes before unplugging them to prevent "
-                                    @"data loss and avoid crashes.",
-                                    name];
+  return [NSString
+      stringWithFormat:GWLocalized(@"\"%@\" was removed without being ejected first.\n\nAlways "
+                                   @"eject removable volumes before unplugging them to prevent "
+                                   @"data loss and avoid crashes.",
+                                   @"alert"),
+                       name];
 }
 
 NSString *GWRootEjectRefusalText(NSString *name)
 {
   return [NSString
-      stringWithFormat:@"\"%@\" cannot be ejected, because the system runs from it.", name];
+      stringWithFormat:GWLocalized(@"\"%@\" cannot be ejected, because the system runs from it.",
+                                   @"alert"),
+                       name];
 }
 
 NSUInteger GWDragModifiers(NSDragOperation sourceMask, BOOL commandDown)

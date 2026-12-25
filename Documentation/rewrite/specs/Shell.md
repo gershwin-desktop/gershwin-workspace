@@ -985,3 +985,9 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   names.  Test: unit `rewrite/Tests/Workspace/t_GermanStrings.m`,
   `rewrite/Tests/Workspace/t_PreferencesWindow.m`; contract
   `Tests/Contract/German/t_GermanAlerts.m`.
+- **S-SHELL-408** The Dock's menus (tile, folder stack and divider
+  menus), the label of the Trash tile, the stack's Open in Workspace row
+  and the desktop's menu and volume alerts are localized.  A window's or
+  an application's own name is never looked up.  The stack choices are
+  matched by their translated group title, so the right setting changes
+  in any language.  Test: unit `rewrite/Tests/Workspace/t_GermanStrings.m`.

@@ -6,6 +6,7 @@
 #import "GWDockStack.h"
 #import "GWDragEscape.h"
 #import "GWLayoutHost.h"
+#import "GWLocalization.h"
 #import "GWOperations.h"
 #import <GNUstepGUI/GSDisplayServer.h>
 #import <GWCore/GWCore.h>
@@ -523,8 +524,9 @@ static NSImage *SmallIcon(NSString *path)
 - (NSString *)openTitleShowing:(NSUInteger)count
 {
   return _total > count
-             ? [NSString stringWithFormat:@"%lu More in Workspace", (unsigned long)(_total - count)]
-             : @"Open in Workspace";
+             ? [NSString stringWithFormat:GWLocalized(@"%lu More in Workspace", @"Dock stack item"),
+                                          (unsigned long)(_total - count)]
+             : GWLocalized(@"Open in Workspace", @"Dock stack item");
 }
 
 - (void)showFromView:(NSView *)view
@@ -694,9 +696,10 @@ static NSImage *SmallIcon(NSString *path)
     items = [items subarrayWithRange:NSMakeRange(0, ListLimit)];
   }
   [self fillMenu:menu withItems:items];
-  NSMenuItem *open = [[NSMenuItem alloc] initWithTitle:@"Open in Workspace"
-                                                action:@selector(chooseEntry:)
-                                         keyEquivalent:@""];
+  NSMenuItem *open =
+      [[NSMenuItem alloc] initWithTitle:GWLocalized(@"Open in Workspace", @"Dock stack item")
+                                 action:@selector(chooseEntry:)
+                          keyEquivalent:@""];
   [open setTarget:self];
   [open setRepresentedObject:folder];
   [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
@@ -716,9 +719,10 @@ static NSImage *SmallIcon(NSString *path)
   [menu setAutoenablesItems:NO];
   [self fillMenu:menu withItems:_items];
   [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
-  NSMenuItem *open = [[NSMenuItem alloc] initWithTitle:@"Open in Workspace"
-                                                action:@selector(openFolderItself:)
-                                         keyEquivalent:@""];
+  NSMenuItem *open =
+      [[NSMenuItem alloc] initWithTitle:GWLocalized(@"Open in Workspace", @"Dock stack item")
+                                 action:@selector(openFolderItself:)
+                          keyEquivalent:@""];
   [open setTarget:self];
   [menu addItem:open];
   NSRect local = [view convertRect:[[view window] convertRectFromScreen:_tileRect] fromView:nil];

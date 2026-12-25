@@ -1,6 +1,6 @@
 /***
 English.lproj/Localizable.strings
-updated by make_strings 2026-12-25 21:05:52 +0000
+updated by make_strings 2026-12-25 21:09:57 +0000
 add comments above this one
 ***/
 
@@ -68,6 +68,10 @@ add comments above this one
 "Stop" = "Stop";
 
 /* File: GWConnectToServerPanel.m:275 */
+/* Comment: button */
+/* File: GWDesktopWindowController.m:591 */
+/* Comment: button */
+/* File: GWDesktopWindowController.m:1215 */
 /* Comment: button */
 /* File: GWItemCollectionController.m:840 */
 /* Comment: button */
@@ -187,6 +191,8 @@ add comments above this one
 /* Comment: menu item */
 /* File: GWCommandTable.m:229 */
 /* Comment: menu item */
+/* File: GWDockWindowController.m:3745 */
+/* Comment: Dock menu item */
 /* File: GWListLayout.m:45 */
 /* Comment: list column title */
 /* File: GWViewOptionsPanel.m:34 */
@@ -197,6 +203,8 @@ add comments above this one
 
 /* File: GWCommandTable.m:182 */
 /* Comment: menu item */
+/* File: GWDesktopWindowController.m:1215 */
+/* Comment: alert title */
 /* File: GWViewerChrome.m:145 */
 /* Comment: toolbar item */
 "Eject" = "Eject";
@@ -241,6 +249,8 @@ add comments above this one
 /* Comment: menu item */
 /* File: GWCommandTable.m:227 */
 /* Comment: menu item */
+/* File: GWDockWindowController.m:3746 */
+/* Comment: Dock menu item */
 /* File: GWListLayout.m:48 */
 /* Comment: list column title */
 /* File: GWViewOptionsPanel.m:38 */
@@ -275,6 +285,8 @@ add comments above this one
 /* Comment: menu item */
 /* File: GWCommandTable.m:225 */
 /* Comment: menu item */
+/* File: GWDockWindowController.m:3743 */
+/* Comment: Dock menu item */
 /* File: GWListLayout.m:44 */
 /* Comment: list column title */
 /* File: GWViewOptionsPanel.m:54 */
@@ -385,6 +397,8 @@ add comments above this one
 /* Comment: view options */
 "Date Last Opened" = "Date Last Opened";
 
+/* File: GWDockWindowController.m:2590 */
+/* Comment: Dock tile */
 /* File: GWSidebar.m:111 */
 /* Comment: sidebar row */
 /* File: GWViewerChrome.m:730 */
@@ -438,6 +452,62 @@ add comments above this one
 /* File: GWViewOptionsPanel.m:512 */
 /* Comment: view options */
 "Choose..." = "Choose...";
+
+/* File: GWCommandTable.m:132 */
+/* Comment: menu item */
+/* File: GWDockWindowController.m:3018 */
+/* Comment: Dock menu item */
+"New Workspace Window" = "New Workspace Window";
+
+/* File: GWCommandTable.m:136 */
+/* Comment: menu item */
+/* File: GWDockWindowController.m:3024 */
+/* Comment: Dock menu item */
+/* File: GWDockWindowController.m:3036 */
+/* Comment: Dock menu item */
+/* File: GWDockWindowController.m:3113 */
+/* Comment: Dock menu item */
+"Open" = "Open";
+
+/* File: GWCommandTable.m:23 */
+/* Comment: submenu of View */
+/* File: GWDockWindowController.m:3088 */
+/* Comment: Dock menu item */
+"Show" = "Show";
+
+/* File: GWDockWindowController.m:3028 */
+/* Comment: Dock menu item */
+/* File: GWOperations.m:824 */
+/* Comment: button */
+"Empty Trash" = "Empty Trash";
+
+/* File: GWDesktopWindowController.m:800 */
+/* Comment: desktop menu item */
+/* File: GWPreferencesWindow.m:208 */
+/* Comment: window title */
+/* File: GWPreferencesWindow.m:931 */
+/* Comment: window title */
+/* File: GWPreferencesWindow.m:961 */
+/* Comment: window title */
+"Workspace Preferences" = "Workspace Preferences";
+
+/* File: GWDockWindowController.m:3267 */
+/* Comment: Dock menu item */
+/* File: GWViewOptionsPanel.m:474 */
+/* Comment: view options */
+"Bottom" = "Bottom";
+
+/* File: GWDockWindowController.m:3268 */
+/* Comment: Dock menu item */
+/* File: GWViewOptionsPanel.m:474 */
+/* Comment: view options */
+"Right" = "Right";
+
+/* File: GWDockWindowController.m:3737 */
+/* Comment: Dock menu item */
+/* File: GWViewerChrome.m:166 */
+/* Comment: toolbar segment */
+"List" = "List";
 
 
 /*** Strings from GWColumnLayout.m ***/
@@ -578,12 +648,6 @@ add comments above this one
 /* File: GWCommandTable.m:274 */
 /* Comment: menu item */
 "Network" = "Network";
-/* File: GWCommandTable.m:132 */
-/* Comment: menu item */
-"New Workspace Window" = "New Workspace Window";
-/* File: GWCommandTable.m:136 */
-/* Comment: menu item */
-"Open" = "Open";
 /* File: GWCommandTable.m:20 */
 /* Comment: submenu of File */
 "Open With" = "Open With";
@@ -635,9 +699,6 @@ add comments above this one
 /* File: GWCommandTable.m:160 */
 /* Comment: menu item */
 "Share" = "Share";
-/* File: GWCommandTable.m:23 */
-/* Comment: submenu of View */
-"Show" = "Show";
 /* File: GWCommandTable.m:130 */
 /* Comment: menu item */
 "Show All" = "Show All";
@@ -728,6 +789,119 @@ add comments above this one
 /* File: GWConnectToServerPanel.m:276 */
 /* Comment: alert */
 "The address names no server." = "The address names no server.";
+
+
+/*** Strings from GWDesktopWindowController.m ***/
+/* File: GWDesktopWindowController.m:792 */
+/* Comment: desktop menu item */
+"Change Desktop Background..." = "Change Desktop Background...";
+/* File: GWDesktopWindowController.m:91 */
+/* Comment: kind of a disk */
+"Volume" = "Volume";
+/* File: GWDesktopWindowController.m:590 */
+/* Comment: alert title */
+"Volume Removed Unexpectedly" = "Volume Removed Unexpectedly";
+
+
+/*** Strings from GWDockStack.m ***/
+/* File: GWDockStack.m:527 */
+/* Comment: Dock stack item */
+"%lu More in Workspace" = "%lu More in Workspace";
+/* File: GWDockStack.m:529 */
+/* Comment: Dock stack item */
+/* File: GWDockStack.m:700 */
+/* Comment: Dock stack item */
+/* File: GWDockStack.m:723 */
+/* Comment: Dock stack item */
+"Open in Workspace" = "Open in Workspace";
+
+
+/*** Strings from GWDockWindowController.m ***/
+/* File: GWDockWindowController.m:3290 */
+/* Comment: Dock menu item */
+"3D" = "3D";
+/* File: GWDockWindowController.m:3735 */
+/* Comment: Dock menu item */
+"Automatic" = "Automatic";
+/* File: GWDockWindowController.m:3094 */
+/* Comment: Dock menu item */
+"Bring to Front" = "Bring to Front";
+/* File: GWDockWindowController.m:3289 */
+/* Comment: Dock menu item */
+"Classic" = "Classic";
+/* File: GWDockWindowController.m:3054 */
+/* Comment: Dock menu item */
+"Close" = "Close";
+/* File: GWDockWindowController.m:3744 */
+/* Comment: Dock menu item */
+"Date Added" = "Date Added";
+/* File: GWDockWindowController.m:3750 */
+/* Comment: Dock menu item */
+"Display as" = "Display as";
+/* File: GWDockWindowController.m:3311 */
+/* Comment: Dock menu item */
+"Dock Preferences..." = "Dock Preferences...";
+/* File: GWDockWindowController.m:3736 */
+/* Comment: Dock menu item */
+"Fan" = "Fan";
+/* File: GWDockWindowController.m:3752 */
+/* Comment: Dock menu item */
+"Folder" = "Folder";
+/* File: GWDockWindowController.m:3100 */
+/* Comment: Dock menu item */
+"Force Quit" = "Force Quit";
+/* File: GWDockWindowController.m:3736 */
+/* Comment: Dock menu item */
+"Grid" = "Grid";
+/* File: GWDockWindowController.m:3089 */
+/* Comment: Dock menu item */
+"Hide" = "Hide";
+/* File: GWDockWindowController.m:3126 */
+/* Comment: Dock menu item */
+"Keep in Dock" = "Keep in Dock";
+/* File: GWDockWindowController.m:3267 */
+/* Comment: Dock menu item */
+"Left" = "Left";
+/* File: GWDockWindowController.m:3289 */
+/* Comment: Dock menu item */
+"Modern" = "Modern";
+/* File: GWDockWindowController.m:3264 */
+/* Comment: Dock menu item */
+"Position on Screen" = "Position on Screen";
+/* File: GWDockWindowController.m:3106 */
+/* Comment: Dock menu item */
+"Quit" = "Quit";
+/* File: GWDockWindowController.m:3044 */
+/* Comment: Dock menu item */
+/* File: GWDockWindowController.m:3120 */
+/* Comment: Dock menu item */
+"Remove from Dock" = "Remove from Dock";
+/* File: GWDockWindowController.m:3050 */
+/* Comment: Dock menu item */
+"Restore" = "Restore";
+/* File: GWDockWindowController.m:3040 */
+/* Comment: Dock menu item */
+/* File: GWDockWindowController.m:3080 */
+/* Comment: Dock menu item */
+"Show In File Viewer" = "Show In File Viewer";
+/* File: GWDockWindowController.m:3741 */
+/* Comment: Dock menu item */
+"Sort Content by" = "Sort Content by";
+/* File: GWDockWindowController.m:3753 */
+/* Comment: Dock menu item */
+"Stack" = "Stack";
+/* File: GWDockWindowController.m:3285 */
+/* Comment: Dock menu item */
+"Style" = "Style";
+/* File: GWDockWindowController.m:3305 */
+/* Comment: Dock menu item */
+"Turn Magnification Off" = "Turn Magnification Off";
+/* File: GWDockWindowController.m:3306 */
+/* Comment: Dock menu item */
+"Turn Magnification On" = "Turn Magnification On";
+/* File: GWDockWindowController.m:3733 */
+/* Comment: Dock menu item */
+"View Content as" = "View Content as";
 
 
 /*** Strings from GWInspector.m ***/
@@ -849,6 +1023,15 @@ add comments above this one
 /* File: GWInspectorWindowController.m:488 */
 /* Comment: caption in the Info window */
 "You can:" = "You can:";
+
+
+/*** Strings from GWInteractionRules.m ***/
+/* File: GWInteractionRules.m:244 */
+/* Comment: alert */
+"\"%@\" cannot be ejected, because the system runs from it." = "\"%@\" cannot be ejected, because the system runs from it.";
+/* File: GWInteractionRules.m:236 */
+/* Comment: alert */
+"\"%@\" was removed without being ejected first.\n\nAlways eject removable volumes before unplugging them to prevent data loss and avoid crashes." = "\"%@\" was removed without being ejected first.\n\nAlways eject removable volumes before unplugging them to prevent data loss and avoid crashes.";
 
 
 /*** Strings from GWItemCollectionController.m ***/
@@ -1026,9 +1209,6 @@ add comments above this one
 /* File: GWOperations.m:449 */
 /* Comment: question */
 "Do you also want to move the data of %@ to the Trash?" = "Do you also want to move the data of %@ to the Trash?";
-/* File: GWOperations.m:824 */
-/* Comment: button */
-"Empty Trash" = "Empty Trash";
 /* File: GWOperations.m:979 */
 /* Comment: button */
 "Keep Both" = "Keep Both";
@@ -1322,13 +1502,6 @@ add comments above this one
 /* File: GWPreferencesWindow.m:699 */
 /* Comment: Preferences */
 "Use image" = "Use image";
-/* File: GWPreferencesWindow.m:208 */
-/* Comment: window title */
-/* File: GWPreferencesWindow.m:931 */
-/* Comment: window title */
-/* File: GWPreferencesWindow.m:961 */
-/* Comment: window title */
-"Workspace Preferences" = "Workspace Preferences";
 
 
 /*** Strings from GWSidebar.m ***/
@@ -1373,9 +1546,6 @@ add comments above this one
 /* File: GWViewOptionsPanel.m:570 */
 /* Comment: view options */
 "Arrange by:" = "Arrange by:";
-/* File: GWViewOptionsPanel.m:474 */
-/* Comment: view options */
-"Bottom" = "Bottom";
 /* File: GWViewOptionsPanel.m:549 */
 /* Comment: view options */
 "Calculate all sizes" = "Calculate all sizes";
@@ -1408,9 +1578,6 @@ add comments above this one
 /* File: GWViewOptionsPanel.m:491 */
 /* Comment: view options */
 "Picture" = "Picture";
-/* File: GWViewOptionsPanel.m:474 */
-/* Comment: view options */
-"Right" = "Right";
 /* File: GWViewOptionsPanel.m:533 */
 /* Comment: view options */
 "Show columns:" = "Show columns:";
@@ -1490,9 +1657,6 @@ add comments above this one
 /* File: GWViewerChrome.m:168 */
 /* Comment: toolbar segment */
 "Item Flow" = "Item Flow";
-/* File: GWViewerChrome.m:166 */
-/* Comment: toolbar segment */
-"List" = "List";
 /* File: GWViewerChrome.m:624 */
 /* Comment: status bar */
 "Loading..." = "Loading...";

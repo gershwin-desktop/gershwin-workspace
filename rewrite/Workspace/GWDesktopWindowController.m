@@ -12,6 +12,7 @@
 #import "GWExtensionsManager.h"
 #import "GWInteractionRules.h"
 #import "GWLauncher.h"
+#import "GWLocalization.h"
 #import "GWLookInsidePanel.h"
 #import "GWOpenWith.h"
 #import "GWOperations.h"
@@ -87,7 +88,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (NSString *)kindDescription
 {
-  return @"Volume";
+  return GWLocalized(@"Volume", @"kind of a disk");
 }
 
 - (NSImage *)itemPicture
@@ -553,13 +554,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
  * for itself (S-DESK-016). */
 - (void)takeVolumes:(NSArray *)volumes
 {
-  NSBundle *bundle = [NSBundle mainBundle];
   NSMutableArray *items = [NSMutableArray array];
-  [items addObject:[[GWDesktopVolumeItem alloc]
-                       initWithMountPoint:@"/"
-                                     name:[bundle localizedStringForKey:@"System Disk"
-                                                                  value:@"System Disk"
-                                                                  table:nil]]];
+  [items addObject:[[GWDesktopVolumeItem alloc] initWithMountPoint:@"/" name:GWSystemDiskTitle()]];
   for (GWVolume *volume in volumes) {
     if (volume.userMounted && !volume.hidden) {
       [items addObject:[[GWDesktopVolumeItem alloc] initWithMountPoint:volume.mountPoint
@@ -591,8 +587,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)warnRemoval:(NSString *)name
 {
-  NSRunAlertPanel(@"Volume Removed Unexpectedly", @"%@", @"OK", nil, nil,
-                  GWRemovalWarningText(name));
+  NSRunAlertPanel(GWLocalized(@"Volume Removed Unexpectedly", @"alert title"), @"%@",
+                  GWLocalized(@"OK", @"button"), nil, nil, GWRemovalWarningText(name));
 }
 
 - (BOOL)isDisk:(GWItem *)item
@@ -792,16 +788,18 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   if (items == nil) {
     [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
     if ([self backgroundPreferencesPath] != nil) {
-      NSMenuItem *background = [[NSMenuItem alloc] initWithTitle:@"Change Desktop Background..."
-                                                          action:@selector(changeDesktopBackground:)
-                                                   keyEquivalent:@""];
+      NSMenuItem *background = [[NSMenuItem alloc]
+          initWithTitle:GWLocalized(@"Change Desktop Background...", @"desktop menu item")
+                 action:@selector(changeDesktopBackground:)
+          keyEquivalent:@""];
       [background setTarget:self];
       [menu addItem:background];
     }
     /* The application's own preferences, which the delegate shows. */
-    NSMenuItem *preferences = [[NSMenuItem alloc] initWithTitle:@"Workspace Preferences"
-                                                         action:@selector(showPreferences:)
-                                                  keyEquivalent:@""];
+    NSMenuItem *preferences = [[NSMenuItem alloc]
+        initWithTitle:GWLocalized(@"Workspace Preferences", @"desktop menu item")
+               action:@selector(showPreferences:)
+        keyEquivalent:@""];
     [preferences setTarget:[NSApp delegate]];
     [menu addItem:preferences];
   }
@@ -1214,8 +1212,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 {
   for (NSString *path in paths) {
     if ([path isEqualToString:@"/"]) {
-      NSRunAlertPanel(@"Eject", @"%@", @"OK", nil, nil,
-                      GWRootEjectRefusalText(GWSystemDiskTitle()));
+      NSRunAlertPanel(GWLocalized(@"Eject", @"alert title"), @"%@", GWLocalized(@"OK", @"button"),
+                      nil, nil, GWRootEjectRefusalText(GWSystemDiskTitle()));
       continue;
     }
     GWVolume *volume = [_volumes volumeAtPath:path];

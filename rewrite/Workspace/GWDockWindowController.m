@@ -23,6 +23,7 @@
 #import "GWInteractionRules.h"
 #import "GWLauncher.h"
 #import "GWLinkArrow.h"
+#import "GWLocalization.h"
 #import "GWOpenWith.h"
 #import "GWOperations.h"
 #import "GWPanelMetrics.h"
@@ -2584,7 +2585,10 @@ static BOOL IsPlainFolder(NSString *path)
     _label = [[GWDockLabel alloc] init];
   }
   NSRect cell = [self screenRectForViewRect:[[_frames objectAtIndex:index] rectValue]];
-  [_label showText:tile.name forTile:cell edge:_edge screen:_monitor];
+  /* The Trash goes by its name in the user's language; an application
+   * by its own name. */
+  NSString *text = tile.kind == GWDockTileTrash ? GWLocalized(@"Trash", @"Dock tile") : tile.name;
+  [_label showText:text forTile:cell edge:_edge screen:_monitor];
 }
 
 #pragma mark - Drawing
@@ -3011,26 +3015,46 @@ static BOOL IsPlainFolder(NSString *path)
     case GWDockTileWorkspace:
       /* Its windows and a new one; Workspace is never quit (S-DOCK-032). */
       [self addWindows:[self windowsOfTile:tile] of:tile to:menu];
-      [self addItem:@"New Workspace Window"
+      [self addItem:GWLocalized(@"New Workspace Window", @"Dock menu item")
              action:@selector(newWorkspaceWindow:)
                tile:tile
                  to:menu];
       break;
     case GWDockTileTrash:
-      [self addItem:@"Open" action:@selector(openTile:) tile:tile to:menu];
-      [[self addItem:@"Empty Trash" action:@selector(emptyTrashFromTile:) tile:tile
+      [self addItem:GWLocalized(@"Open", @"Dock menu item")
+             action:@selector(openTile:)
+               tile:tile
+                 to:menu];
+      [[self addItem:GWLocalized(@"Empty Trash", @"Dock menu item")
+              action:@selector(emptyTrashFromTile:)
+                tile:tile
                   to:menu] setEnabled:![[GWTrash defaultTrash] isEmpty]];
       break;
     case GWDockTileFolder:
       [self addStackChoicesFor:tile to:menu];
       [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
-      [self addItem:@"Open" action:@selector(openTile:) tile:tile to:menu];
-      [self addItem:@"Show In File Viewer" action:@selector(revealTile:) tile:tile to:menu];
-      [self addItem:@"Remove from Dock" action:@selector(removeTile:) tile:tile to:menu];
+      [self addItem:GWLocalized(@"Open", @"Dock menu item")
+             action:@selector(openTile:)
+               tile:tile
+                 to:menu];
+      [self addItem:GWLocalized(@"Show In File Viewer", @"Dock menu item")
+             action:@selector(revealTile:)
+               tile:tile
+                 to:menu];
+      [self addItem:GWLocalized(@"Remove from Dock", @"Dock menu item")
+             action:@selector(removeTile:)
+               tile:tile
+                 to:menu];
       break;
     case GWDockTileMiniature:
-      [self addItem:@"Restore" action:@selector(restoreMiniature:) tile:tile to:menu];
-      [self addItem:@"Close" action:@selector(closeMiniature:) tile:tile to:menu];
+      [self addItem:GWLocalized(@"Restore", @"Dock menu item")
+             action:@selector(restoreMiniature:)
+               tile:tile
+                 to:menu];
+      [self addItem:GWLocalized(@"Close", @"Dock menu item")
+             action:@selector(closeMiniature:)
+               tile:tile
+                 to:menu];
       break;
     case GWDockTileProgram:
     case GWDockTileApplication:
@@ -3053,34 +3077,55 @@ static BOOL IsPlainFolder(NSString *path)
   if (tile.running) {
     [self addWindows:[self windowsOfTile:tile] of:tile to:menu];
   }
-  [[self addItem:@"Show In File Viewer" action:@selector(revealTile:) tile:tile
+  [[self addItem:GWLocalized(@"Show In File Viewer", @"Dock menu item")
+          action:@selector(revealTile:)
+            tile:tile
               to:menu] setEnabled:file != nil];
   [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
   if (tile.running) {
     if (tile.pid > 0) {
-      [self addItem:[_hiddenPids containsObject:@(tile.pid)] ? @"Show" : @"Hide"
-             action:@selector(hideTile:)
+      [self
+          addItem:[_hiddenPids containsObject:@(tile.pid)] ? GWLocalized(@"Show", @"Dock menu item")
+                                                           : GWLocalized(@"Hide", @"Dock menu item")
+           action:@selector(hideTile:)
+             tile:tile
+               to:menu];
+    }
+    [self addItem:GWLocalized(@"Bring to Front", @"Dock menu item")
+           action:@selector(bringTileToFront:)
+             tile:tile
+               to:menu];
+    /* Option turns Quit into Force Quit, the classic convention. */
+    if ([[GWWindowServer sharedServer] optionKeyIsDown]) {
+      [self addItem:GWLocalized(@"Force Quit", @"Dock menu item")
+             action:@selector(forceQuitTile:)
                tile:tile
                  to:menu];
     }
-    [self addItem:@"Bring to Front" action:@selector(bringTileToFront:) tile:tile to:menu];
-    /* Option turns Quit into Force Quit, the classic convention. */
-    if ([[GWWindowServer sharedServer] optionKeyIsDown]) {
-      [self addItem:@"Force Quit" action:@selector(forceQuitTile:) tile:tile to:menu];
-    }
     else {
-      [self addItem:@"Quit" action:@selector(quitTile:) tile:tile to:menu];
+      [self addItem:GWLocalized(@"Quit", @"Dock menu item")
+             action:@selector(quitTile:)
+               tile:tile
+                 to:menu];
     }
   }
   else {
-    [self addItem:@"Open" action:@selector(openTile:) tile:tile to:menu];
+    [self addItem:GWLocalized(@"Open", @"Dock menu item")
+           action:@selector(openTile:)
+             tile:tile
+               to:menu];
   }
   [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
   if (tile.pinned) {
-    [self addItem:@"Remove from Dock" action:@selector(removeTile:) tile:tile to:menu];
+    [self addItem:GWLocalized(@"Remove from Dock", @"Dock menu item")
+           action:@selector(removeTile:)
+             tile:tile
+               to:menu];
   }
   else {
-    [[self addItem:@"Keep in Dock" action:@selector(keepTile:) tile:tile
+    [[self addItem:GWLocalized(@"Keep in Dock", @"Dock menu item")
+            action:@selector(keepTile:)
+              tile:tile
                 to:menu] setEnabled:file != nil];
   }
 }
@@ -3215,45 +3260,58 @@ static BOOL IsPlainFolder(NSString *path)
 {
   NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
   [menu setAutoenablesItems:NO];
-  NSMenu *positions = [[NSMenu alloc] initWithTitle:@"Position on Screen"];
+  NSMenu *positions =
+      [[NSMenu alloc] initWithTitle:GWLocalized(@"Position on Screen", @"Dock menu item")];
   [positions setAutoenablesItems:NO];
-  NSArray *titles = @[ @"Left", @"Bottom", @"Right" ];
+  NSArray *titles = @[
+    GWLocalizedNoop(@"Left", @"Dock menu item"), GWLocalizedNoop(@"Bottom", @"Dock menu item"),
+    GWLocalizedNoop(@"Right", @"Dock menu item")
+  ];
   NSArray *codes = @[ @0, @2, @1 ];
   GWScreenEdge edges[] = { GWScreenEdgeLeft, GWScreenEdgeBottom, GWScreenEdgeRight };
   for (NSUInteger i = 0; i < 3; i++) {
-    NSMenuItem *item = [self addItem:[titles objectAtIndex:i]
+    NSMenuItem *item = [self addItem:GWLocalizedKey([titles objectAtIndex:i])
                               action:@selector(choosePosition:)
                                 tile:nil
                                   to:positions];
     [item setTag:[[codes objectAtIndex:i] integerValue]];
     [item setState:_edge == edges[i] ? NSOnState : NSOffState];
   }
-  NSMenuItem *position = [[NSMenuItem alloc] initWithTitle:@"Position on Screen"
+  NSMenuItem *position = [[NSMenuItem alloc] initWithTitle:[positions title]
                                                     action:NULL
                                              keyEquivalent:@""];
   [menu addItem:position];
   [menu setSubmenu:positions forItem:position];
-  NSMenu *styles = [[NSMenu alloc] initWithTitle:@"Style"];
+  NSMenu *styles = [[NSMenu alloc] initWithTitle:GWLocalized(@"Style", @"Dock menu item")];
   [styles setAutoenablesItems:NO];
   NSInteger current = [self style];
-  NSArray *styleTitles = @[ @"Classic", @"Modern", @"3D" ];
+  NSArray *styleTitles = @[
+    GWLocalizedNoop(@"Classic", @"Dock menu item"), GWLocalizedNoop(@"Modern", @"Dock menu item"),
+    GWLocalizedNoop(@"3D", @"Dock menu item")
+  ];
   for (NSUInteger i = 0; i < [styleTitles count]; i++) {
-    NSMenuItem *item = [self addItem:[styleTitles objectAtIndex:i]
+    NSMenuItem *item = [self addItem:GWLocalizedKey([styleTitles objectAtIndex:i])
                               action:@selector(chooseStyle:)
                                 tile:nil
                                   to:styles];
     [item setTag:(NSInteger)i];
     [item setState:current == (NSInteger)i ? NSOnState : NSOffState];
   }
-  NSMenuItem *style = [[NSMenuItem alloc] initWithTitle:@"Style" action:NULL keyEquivalent:@""];
+  NSMenuItem *style = [[NSMenuItem alloc] initWithTitle:[styles title]
+                                                 action:NULL
+                                          keyEquivalent:@""];
   [menu addItem:style];
   [menu setSubmenu:styles forItem:style];
-  [self addItem:_magnify ? @"Turn Magnification Off" : @"Turn Magnification On"
+  [self addItem:_magnify ? GWLocalized(@"Turn Magnification Off", @"Dock menu item")
+                         : GWLocalized(@"Turn Magnification On", @"Dock menu item")
          action:@selector(toggleMagnification:)
            tile:nil
              to:menu];
   [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
-  [self addItem:@"Dock Preferences..." action:@selector(showDockPreferences:) tile:nil to:menu];
+  [self addItem:GWLocalized(@"Dock Preferences...", @"Dock menu item")
+         action:@selector(showDockPreferences:)
+           tile:nil
+             to:menu];
   return menu;
 }
 
@@ -3671,9 +3729,30 @@ static BOOL IsPlainFolder(NSString *path)
 static NSArray *StackChoices(void)
 {
   return @[
-    @[ @"View Content as", @"view", @[ @"Automatic", @"Fan", @"Grid", @"List" ] ],
-    @[ @"Sort Content by", @"sort", @[ @"Name", @"Date Added", @"Date Modified", @"Kind" ] ],
-    @[ @"Display as", @"display", @[ @"Folder", @"Stack" ] ]
+    @[
+      GWLocalizedNoop(@"View Content as", @"Dock menu item"), @"view",
+      @[
+        GWLocalizedNoop(@"Automatic", @"Dock menu item"),
+        GWLocalizedNoop(@"Fan", @"Dock menu item"), GWLocalizedNoop(@"Grid", @"Dock menu item"),
+        GWLocalizedNoop(@"List", @"Dock menu item")
+      ]
+    ],
+    @[
+      GWLocalizedNoop(@"Sort Content by", @"Dock menu item"), @"sort",
+      @[
+        GWLocalizedNoop(@"Name", @"Dock menu item"),
+        GWLocalizedNoop(@"Date Added", @"Dock menu item"),
+        GWLocalizedNoop(@"Date Modified", @"Dock menu item"),
+        GWLocalizedNoop(@"Kind", @"Dock menu item")
+      ]
+    ],
+    @[
+      GWLocalizedNoop(@"Display as", @"Dock menu item"), @"display",
+      @[
+        GWLocalizedNoop(@"Folder", @"Dock menu item"),
+        GWLocalizedNoop(@"Stack", @"Dock menu item")
+      ]
+    ]
   ];
 }
 
@@ -3683,18 +3762,18 @@ static NSArray *StackChoices(void)
   for (NSArray *group in groups) {
     NSString *key = [group objectAtIndex:1];
     NSInteger current = [self stackSetting:key ofTile:tile];
-    NSMenu *choices = [[NSMenu alloc] initWithTitle:[group objectAtIndex:0]];
+    NSMenu *choices = [[NSMenu alloc] initWithTitle:GWLocalizedKey([group objectAtIndex:0])];
     [choices setAutoenablesItems:NO];
     NSArray *titles = [group objectAtIndex:2];
     for (NSUInteger code = 0; code < [titles count]; code++) {
-      NSMenuItem *item = [self addItem:[titles objectAtIndex:code]
+      NSMenuItem *item = [self addItem:GWLocalizedKey([titles objectAtIndex:code])
                                 action:@selector(chooseStackSetting:)
                                   tile:tile
                                     to:choices];
       [item setTag:(NSInteger)code];
       [item setState:(NSInteger)code == current ? NSOnState : NSOffState];
     }
-    NSMenuItem *parent = [[NSMenuItem alloc] initWithTitle:[group objectAtIndex:0]
+    NSMenuItem *parent = [[NSMenuItem alloc] initWithTitle:GWLocalizedKey([group objectAtIndex:0])
                                                     action:NULL
                                              keyEquivalent:@""];
     [menu addItem:parent];
@@ -3709,7 +3788,7 @@ static NSArray *StackChoices(void)
     return;
   }
   for (NSArray *group in StackChoices()) {
-    if ([[[sender menu] title] isEqualToString:[group objectAtIndex:0]]) {
+    if ([[[sender menu] title] isEqualToString:GWLocalizedKey([group objectAtIndex:0])]) {
       [self setStackSetting:[group objectAtIndex:1] value:[sender tag] ofTile:tile];
     }
   }
