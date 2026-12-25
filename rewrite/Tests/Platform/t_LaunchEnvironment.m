@@ -9,6 +9,8 @@
 #import "GWLaunchEnvironment.h"
 #import "Testing.h"
 #include <signal.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 /* A 64-bit little-endian ELF header with the given ABI and machine, plus
  * an optional PT_NOTE program header carrying an ABI tag note. */
@@ -138,6 +140,95 @@ int main(void)
     PASS_EQUAL([GWLaunchEnvironment(@{}, shipped, 0) objectForKey:@"MOZ_DEFAULT_PREFS"],
                @"pref(\"widget.gtk.global-menu.enabled\", true);", "and Mozilla's preference");
     END_SET("the table of the application (S-SHELL-103)")
+
+    START_SET("the menu modules on a given system (S-SHELL-103, S-SHELL-125)")
+    /* The shipped table against a system made up here: only the modules,
+     * the egui preload and the header-bar preload are installed. */
+    NSArray *shipped =
+        [NSArray arrayWithContentsOfFile:@"../../Workspace/Resources/ToolkitEnvironment.plist"];
+    NSString *modules = @"/System/Library/Libraries/appmenu-do";
+    NSString *egui = @"/System/Library/Libraries/appmenu-do/lib/libgad-egui.so";
+    NSString *nocsd = @"/System/Library/Libraries/libgershwin-gtk-nocsd.so";
+    NSSet *installed = [NSSet setWithObjects:modules, egui, nocsd, nil];
+    GWPathExists exists = ^BOOL(NSString *path) {
+      return [installed containsObject:path];
+    };
+    NSDictionary *base = @{ @"DISPLAY" : @":7", @"QT_QPA_PLATFORMTHEME" : @"kde" };
+    NSDictionary *env = GWLaunchEnvironmentFor(base, shipped, 0, NO, exists);
+    NSDictionary *expected = @{
+      @"DISPLAY" : @":7",
+      @"GTK_PATH" : modules,
+      @"GTK_MODULES" : @"gtk-appmenu-do",
+      @"QT_PLUGIN_PATH" : modules,
+      @"QT_QPA_PLATFORMTHEME" : @"gad:kde",
+      @"GIO_EXTRA_MODULES" : @"/System/Library/Libraries/appmenu-do/gio/modules",
+      @"LD_PRELOAD" : [NSString stringWithFormat:@"%@:%@", nocsd, egui],
+      @"MOZ_DEFAULT_PREFS" : @"pref(\"widget.gtk.global-menu.enabled\", true);",
+    };
+    PASS_EQUAL(env, expected,
+               "only what is installed is added, the header-bar preload first, gad before the "
+               "user's theme");
+
+    env = GWLaunchEnvironmentFor(@{ @"LD_PRELOAD" : @"/usr/lib/libmine.so " }, shipped, 0, NO,
+                                 ^BOOL(NSString *path) {
+                                   return NO;
+                                 });
+    PASS_EQUAL(env, (@{
+                 @"LD_PRELOAD" : @"/usr/lib/libmine.so ",
+                 @"MOZ_DEFAULT_PREFS" : @"pref(\"widget.gtk.global-menu.enabled\", true);"
+               }),
+               "on a system without the modules nothing is preloaded and nothing else is set");
+
+    /* The loader takes spaces as well as colons between libraries. */
+    env = GWLaunchEnvironmentFor(
+        @{ @"LD_PRELOAD" : [NSString stringWithFormat:@"/usr/lib/libmine.so %@", egui] }, shipped,
+        0, NO, exists);
+    PASS_EQUAL([env objectForKey:@"LD_PRELOAD"],
+               ([NSString stringWithFormat:@"%@:/usr/lib/libmine.so %@", nocsd, egui]),
+               "a library already in a list separated by spaces is not added again");
+    env = GWLaunchEnvironmentFor(
+        @{ @"LD_PRELOAD" : [NSString stringWithFormat:@"%@::/usr/lib/libmine.so", nocsd] }, shipped,
+        0, NO, exists);
+    PASS_EQUAL([env objectForKey:@"LD_PRELOAD"],
+               ([NSString stringWithFormat:@"%@:%@::/usr/lib/libmine.so", egui, nocsd]),
+               "the caller's list is kept as it is, behind the added libraries");
+    PASS_EQUAL(
+        GWLaunchEnvironmentFor(@{ @"GTK_PATH" : @"/a /b" }, shipped, 0, NO, exists)[@"GTK_PATH"],
+        ([NSString stringWithFormat:@"%@:/a /b", modules]),
+        "a space only separates the items of LD_PRELOAD");
+
+    /* A set-user-ID or set-group-ID program gets no preload: its loader
+     * ignores the variable, and the old app's extra libraries have no
+     * business in a program that runs with other rights. */
+    env = GWLaunchEnvironmentFor(@{ @"LD_PRELOAD" : @"/usr/lib/libmine.so" }, shipped, 0, YES,
+                                 exists);
+    PASS_EQUAL([env objectForKey:@"LD_PRELOAD"], @"/usr/lib/libmine.so",
+               "a set-ID program gets no library preloaded, the caller's own list stays");
+    PASS_EQUAL([env objectForKey:@"GTK_MODULES"], @"gtk-appmenu-do",
+               "but the module settings, which its toolkit checks itself");
+    PASS_EQUAL(GWLaunchEnvironmentFor(@{}, shipped, 0, YES, exists)[@"LD_PRELOAD"], nil,
+               "and none at all when the caller has none");
+
+    PASS_EQUAL(GWLaunchEnvironment(@{}, @[ @{
+                                     @"Lists" : @{ @"LD_PRELOAD" : @"/one.so" }
+                                   } ],
+                                   0),
+               (@{ @"LD_PRELOAD" : @"/one.so" }), "the plain call looks at the real system");
+    END_SET("the menu modules on a given system (S-SHELL-103, S-SHELL-125)")
+
+    START_SET("set-ID programs (S-SHELL-125)")
+    NSString *file = [NSTemporaryDirectory()
+        stringByAppendingPathComponent:[NSString stringWithFormat:@"setid-%d", (int)getpid()]];
+    [@"x" writeToFile:file atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    chmod([file fileSystemRepresentation], 0755);
+    PASS(!GWProgramIsSetID(file), "a plain program is no set-ID program");
+    chmod([file fileSystemRepresentation], 02755);
+    PASS(GWProgramIsSetID(file), "set-group-ID counts");
+    chmod([file fileSystemRepresentation], 04755);
+    PASS(GWProgramIsSetID(file), "set-user-ID counts");
+    [[NSFileManager defaultManager] removeItemAtPath:file error:NULL];
+    PASS(!GWProgramIsSetID(file), "a file that is not there is none");
+    END_SET("set-ID programs (S-SHELL-125)")
 
     START_SET("binary classification (S-SHELL-110 to S-SHELL-114)")
     NSString *what = nil;

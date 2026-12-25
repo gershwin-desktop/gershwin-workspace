@@ -38,6 +38,24 @@ NSDictionary *GWScaleVariables(double scale);
  * when the name is not set yet.  Entries of any other shape are ignored. */
 NSDictionary *GWLaunchEnvironment(NSDictionary *base, NSArray *table, double scale);
 
+/* Answers whether a path of a Requires list exists. */
+typedef BOOL (^GWPathExists)(NSString *path);
+
+/* GWLaunchEnvironment for one program (S-SHELL-125).  exists is asked
+ * whether a required path exists, nil for the real file system, so a test
+ * can pose as a system with or without the modules.  A set-ID program
+ * (setID) gets no variable of the LD_ family added: its loader ignores
+ * them, and libraries of the desktop have no business in a program that
+ * runs with other rights.  In LD_PRELOAD spaces separate the libraries as
+ * well as colons, as the loaders read it.  On Windows the table is not
+ * used at all: none of its modules or preloads exists there. */
+NSDictionary *GWLaunchEnvironmentFor(NSDictionary *base, NSArray *table, double scale, BOOL setID,
+                                     GWPathExists exists);
+
+/* YES for a file with the set-user-ID or set-group-ID bit (never on
+ * Windows). */
+BOOL GWProgramIsSetID(NSString *path);
+
 /* ---- Binaries (S-SHELL-110 to S-SHELL-114) ---- */
 
 typedef NS_ENUM(NSInteger, GWBinaryKind) {

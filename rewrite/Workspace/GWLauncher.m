@@ -383,9 +383,9 @@ static NSDictionary *URLEnvironment = nil;
   NSString *launchID =
       [NSString stringWithFormat:@"%d-%.0f-%lu", (int)getpid(),
                                  [NSDate timeIntervalSinceReferenceDate], ++launches];
-  NSMutableDictionary *environment =
-      [GWLaunchEnvironment([[NSProcessInfo processInfo] environment], [self toolkitTable],
-                           [[GWSettings sharedSettings] scaleFactor]) mutableCopy];
+  NSMutableDictionary *environment = [GWLaunchEnvironmentFor(
+      [[NSProcessInfo processInfo] environment], [self toolkitTable],
+      [[GWSettings sharedSettings] scaleFactor], GWProgramIsSetID(path), nil) mutableCopy];
   [environment setObject:launchID forKey:GWLaunchIDVariable];
   [task setEnvironment:environment];
   NSString *log = [self logPathForProgramNamed:name];

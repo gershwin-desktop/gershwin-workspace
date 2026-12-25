@@ -69,7 +69,8 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   application's own `LD_PRELOAD` in the order header bar, Java, Tk, egui;
   `QT_QPA_PLATFORMTHEME` gets `gad` in front of the user's theme.  Cards:
   Q-B-0082.  Test: Platform/t_LaunchEnvironment.m ("environment", "the table
-  of the application"), Contract Shell/t_LaunchEnvironment.m (each launch
+  of the application", "the menu modules on a given system"), Contract
+  Shell/t_LaunchEnvironment.m (each launch
   path, both applications; the expected values are worked out from the
   files the system has, so a system without the modules checks that
   nothing is preloaded).
@@ -270,6 +271,19 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   not used, since its buttons only end a modal session).  Test:
   Workspace/t_Launcher.m (the text seam); the panel itself by the Shell
   contract suite.
+- **S-SHELL-125** Preloads and the program.  A program with the
+  set-user-ID or set-group-ID bit gets none of the table's variables of the
+  `LD_` family (its loader ignores them, and desktop libraries have no
+  business in a program with other rights); the module variables it still
+  gets.  Decision (differs from the old app, which hands them over, seen
+  Dec 25; the effect is the same, since the loader drops them).  In
+  `LD_PRELOAD` spaces separate libraries as well as colons, as the loaders
+  read it, so a library the caller named either way is not added again; the
+  caller's list is kept as written.  A program of another word size or
+  system is refused before it starts (S-SHELL-111), so no library of the
+  wrong kind is ever preloaded.  On Windows the table is not used.  Test:
+  Platform/t_LaunchEnvironment.m ("the menu modules on a given system",
+  "set-ID programs").
 
 ## 1.4 Out-of-memory score (13x)
 

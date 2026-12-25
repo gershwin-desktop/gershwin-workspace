@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
+#include <sys/stat.h>
 
 const NSTimeInterval GWLaunchWatchSeconds = 10.0;
 
@@ -31,7 +32,7 @@ NSDictionary *GWScaleVariables(double scale)
   };
 }
 
-static BOOL GroupRequirementsMet(NSDictionary *group)
+static BOOL GroupRequirementsMet(NSDictionary *group, GWPathExists exists)
 {
   id
     requires
@@ -42,12 +43,10 @@ static BOOL GroupRequirementsMet(NSDictionary *group)
   if (![requires isKindOfClass:[NSArray class]]) {
     return NO;
   }
-  NSFileManager *files = [NSFileManager defaultManager];
   for (id path in requires) {
     /* A relative path would be tested against whatever folder Workspace
      * runs in, so it can never be a requirement that is met. */
-    if (![path isKindOfClass:[NSString class]] || ![path isAbsolutePath] ||
-        ![files fileExistsAtPath:path]) {
+    if (![path isKindOfClass:[NSString class]] || ![path isAbsolutePath] || !exists(path)) {
       return NO;
     }
   }
@@ -74,17 +73,36 @@ static NSDictionary *GroupTexts(NSDictionary *group, NSString *key)
 static void AddListItem(NSMutableDictionary *env, NSString *name, NSString *item)
 {
   NSString *list = [env objectForKey:name];
-  if ([list length] == 0) {
+  /* The loaders take spaces between preloaded libraries as well as colons,
+   * so a library the caller named either way is not named twice. */
+  NSString *separators = [name isEqualToString:@"LD_PRELOAD"] ? @": " : @":";
+  NSCharacterSet *set = [NSCharacterSet characterSetWithCharactersInString:separators];
+  if ([[list stringByTrimmingCharactersInSet:set] length] == 0) {
     [env setObject:item forKey:name];
   }
-  else if (![[list componentsSeparatedByString:@":"] containsObject:item]) {
+  else if (![[list componentsSeparatedByCharactersInSet:set] containsObject:item]) {
     [env setObject:[NSString stringWithFormat:@"%@:%@", item, list] forKey:name];
   }
 }
 
 NSDictionary *GWLaunchEnvironment(NSDictionary *base, NSArray *table, double scale)
 {
+  return GWLaunchEnvironmentFor(base, table, scale, NO, nil);
+}
+
+NSDictionary *GWLaunchEnvironmentFor(NSDictionary *base, NSArray *table, double scale, BOOL setID,
+                                     GWPathExists exists)
+{
   NSMutableDictionary *env = [NSMutableDictionary dictionaryWithDictionary:base ?: @{}];
+#if defined(_WIN32)
+  /* None of the modules or preloads of the table exists on Windows. */
+  table = nil;
+#endif
+  if (exists == nil) {
+    exists = ^BOOL(NSString *path) {
+      return [[NSFileManager defaultManager] fileExistsAtPath:path];
+    };
+  }
   /* The scale first, then the table. */
   NSDictionary *scaleVariables = GWScaleVariables(scale);
   for (NSString *name in scaleVariables) {
@@ -93,11 +111,16 @@ NSDictionary *GWLaunchEnvironment(NSDictionary *base, NSArray *table, double sca
     }
   }
   for (id group in table) {
-    if (![group isKindOfClass:[NSDictionary class]] || !GroupRequirementsMet(group)) {
+    if (![group isKindOfClass:[NSDictionary class]] || !GroupRequirementsMet(group, exists)) {
       continue;
     }
     NSDictionary *lists = GroupTexts(group, @"Lists");
     for (NSString *name in lists) {
+      /* The loader of a set-ID program ignores these; leaving them out
+       * keeps desktop libraries away from programs with other rights. */
+      if (setID && [name hasPrefix:@"LD_"]) {
+        continue;
+      }
       AddListItem(env, name, [lists objectForKey:name]);
     }
     NSDictionary *variables = GroupTexts(group, @"Variables");
@@ -108,6 +131,20 @@ NSDictionary *GWLaunchEnvironment(NSDictionary *base, NSArray *table, double sca
     }
   }
   return env;
+}
+
+BOOL GWProgramIsSetID(NSString *path)
+{
+#if defined(_WIN32)
+  (void)path;
+  return NO;
+#else
+  struct stat info;
+  if (path == nil || stat([path fileSystemRepresentation], &info) != 0) {
+    return NO;
+  }
+  return (info.st_mode & (S_ISUID | S_ISGID)) != 0;
+#endif
 }
 
 #pragma mark - Binaries
