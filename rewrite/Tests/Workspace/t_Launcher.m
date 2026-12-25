@@ -109,6 +109,15 @@ int main(void)
          "it has the scale variables and the caller's display");
     Spin(0.3);
     PASS([Alerts count] == 0, "a program that ends well raises no alert");
+    /* S-DOCK-070: each launch has an ID of its own in the environment. */
+    NSString *first = [dir stringByAppendingPathComponent:@"launch1.txt"];
+    NSString *second = [dir stringByAppendingPathComponent:@"launch2.txt"];
+    RunSh([NSString stringWithFormat:@"echo \"$GW_LAUNCH_ID\" > %@", first]);
+    RunSh([NSString stringWithFormat:@"echo \"$GW_LAUNCH_ID\" > %@", second]);
+    PASS(WaitForFile(first) && WaitForFile(second), "two programs start");
+    PASS([Slurp(first) length] > 0 && ![Slurp(first) isEqualToString:Slurp(second)],
+         "each launch gives its program a launch ID of its own (%s, %s)", [Slurp(first) UTF8String],
+         [Slurp(second) UTF8String]);
     END_SET("environment (S-SHELL-102)")
 
     START_SET("early failure alert (S-SHELL-120 to S-SHELL-124)")

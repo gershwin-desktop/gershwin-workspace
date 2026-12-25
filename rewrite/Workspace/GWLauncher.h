@@ -41,7 +41,8 @@ typedef NS_ENUM(NSInteger, GWLaunchOutcome) {
  * about to be started (before the fork) and once it was, so the Dock shows
  * the launch at once whoever asked for it (S-DOCK-022, S-SHELL-104).  The
  * user info has NSApplicationName and NSApplicationPath (the bundle), and
- * in the second NSApplicationProcessIdentifier, 0 when the start failed. */
+ * in the second NSApplicationProcessIdentifier, 0 when the start failed,
+ * and GWLaunchID, the launch ID of the process (S-DOCK-070). */
 extern NSString *const GWLauncherWillStartApplicationNotification;
 extern NSString *const GWLauncherDidStartApplicationNotification;
 
@@ -111,6 +112,10 @@ extern NSString *const GWLauncherDidStartApplicationNotification;
 
 /* The table in ToolkitEnvironment.plist of the application, read once. */
 + (NSArray *)toolkitTable;
+
+/* The launch ID (GWLaunchIDVariable) the process pid was started with
+ * here, nil when it was not (S-DOCK-070). */
++ (NSString *)launchIDOfProcess:(int)pid;
 
 /* Where the stderr of a program called name is kept. */
 + (NSString *)logPathForProgramNamed:(NSString *)name;

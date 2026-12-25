@@ -59,6 +59,13 @@ NSDictionary *GWDockWindowIcon(NSArray *cardinals);
 BOOL GWDockKeptFileStartsProgram(NSString *path, NSString *windowClass, NSString *instance,
                                  NSString *entryPath, NSString *executable);
 
+/* The keys of an entry of keptFiles below: the tile's file, the process
+ * its launch started (0 when none) and that launch's ID ("" when none);
+ * a plain path string is an entry with neither (S-DOCK-070). */
+extern NSString *const GWKeptPath;
+extern NSString *const GWKeptPid;
+extern NSString *const GWKeptLaunchID;
+
 /* The programs of windows that no tile covers, for the worker: tilePids
  * maps the path of each application tile to its process (0 when unknown),
  * adoptions is what GWAdoptionsForWindows found, and a program not in known

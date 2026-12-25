@@ -94,6 +94,8 @@ CGFloat GWDockReflectionAlpha(CGFloat depth);
  * looked for at now: half a second after the launch starts, then backing
  * off (S-DOCK-030, S-PLAT-505).  A YES moves the next look on. */
 - (BOOL)windowLookIsDueAt:(NSTimeInterval)now;
+/* The launch ID the launcher gave the process of the launch (S-DOCK-070). */
+@property (nonatomic, copy) NSString *launchID;
 /* The GWDockBounce of the icon while it hops (S-DOCK-022), else nil. */
 @property (nonatomic, strong) id bounce;
 /* The exit watch of pid; replaced when pid changes. */

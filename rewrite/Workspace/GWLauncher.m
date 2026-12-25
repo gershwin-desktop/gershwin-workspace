@@ -4,6 +4,7 @@
  */
 
 #import "GWLauncher.h"
+#import "GWAppIdentity.h"
 #import "GWOpenQueue.h"
 #import "GWStationery.h"
 #import "GWTerminalChoice.h"
@@ -123,6 +124,7 @@ static NSDictionary *URLEnvironment = nil;
 + (NSMutableSet *)watches;
 + (NSMutableDictionary *)starting;
 + (GWOpenQueue *)openQueue;
++ (NSMutableDictionary *)launchIDs;
 @end
 
 @implementation GWLauncher
@@ -146,6 +148,21 @@ static NSDictionary *URLEnvironment = nil;
     table = [[NSMutableDictionary alloc] init];
   }
   return table;
+}
+
+/* Process id to the launch ID it was started with. */
++ (NSMutableDictionary *)launchIDs
+{
+  static NSMutableDictionary *table;
+  if (table == nil) {
+    table = [[NSMutableDictionary alloc] init];
+  }
+  return table;
+}
+
++ (NSString *)launchIDOfProcess:(int)pid
+{
+  return [[self launchIDs] objectForKey:@(pid)];
 }
 
 + (GWOpenQueue *)openQueue
@@ -360,9 +377,17 @@ static NSDictionary *URLEnvironment = nil;
   if (directory != nil) {
     [task setCurrentDirectoryPath:directory];
   }
-  [task setEnvironment:GWLaunchEnvironment([[NSProcessInfo processInfo] environment],
-                                           [self toolkitTable],
-                                           [[GWSettings sharedSettings] scaleFactor])];
+  /* Every launch gets an ID of its own that the processes a wrapper forks
+   * inherit, so the Dock knows them as this launch's (S-DOCK-070). */
+  static unsigned long launches;
+  NSString *launchID =
+      [NSString stringWithFormat:@"%d-%.0f-%lu", (int)getpid(),
+                                 [NSDate timeIntervalSinceReferenceDate], ++launches];
+  NSMutableDictionary *environment =
+      [GWLaunchEnvironment([[NSProcessInfo processInfo] environment], [self toolkitTable],
+                           [[GWSettings sharedSettings] scaleFactor]) mutableCopy];
+  [environment setObject:launchID forKey:GWLaunchIDVariable];
+  [task setEnvironment:environment];
   NSString *log = [self logPathForProgramNamed:name];
   NSFileHandle *handle = [self openLog:log];
   unsigned long long offset = [[[[NSFileManager defaultManager] attributesOfItemAtPath:log
@@ -384,6 +409,7 @@ static NSDictionary *URLEnvironment = nil;
    * inherited, which is harmless: the kernel decides under memory pressure,
    * not at start (S-SHELL-130). */
   GWResetOOMScore([task processIdentifier]);
+  [self noteLaunchID:launchID ofProcess:[task processIdentifier]];
 
   GWLaunchWatch *watch = [[GWLaunchWatch alloc] init];
   watch.task = task;
@@ -403,6 +429,20 @@ static NSDictionary *URLEnvironment = nil;
     *startedTask = task;
   }
   return GWLaunchStarted;
+}
+
+/* The table keeps the launches whose processes still run, once it grows. */
++ (void)noteLaunchID:(NSString *)launchID ofProcess:(int)pid
+{
+  NSMutableDictionary *table = [self launchIDs];
+  if ([table count] >= 64) {
+    for (NSNumber *known in [table allKeys]) {
+      if (![GWProcessTree processIsRunning:[known intValue]]) {
+        [table removeObjectForKey:known];
+      }
+    }
+  }
+  [table setObject:launchID forKey:@(pid)];
 }
 
 + (GWLaunchWatch *)watchOfTask:(NSTask *)task
@@ -689,6 +729,10 @@ static NSSet *LaunchedBundlePaths(void)
   NSMutableDictionary *started = [launch mutableCopy];
   [started setObject:@(outcome == GWLaunchStarted ? [task processIdentifier] : 0)
               forKey:@"NSApplicationProcessIdentifier"];
+  NSString *launchID = [self launchIDOfProcess:[task processIdentifier]];
+  if (outcome == GWLaunchStarted && launchID != nil) {
+    [started setObject:launchID forKey:@"GWLaunchID"];
+  }
   [center postNotificationName:GWLauncherDidStartApplicationNotification
                         object:self
                       userInfo:started];

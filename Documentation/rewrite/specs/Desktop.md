@@ -1422,6 +1422,29 @@ not a separate process.
   Icon; on an application tile they are files like any other (S-DOCK-042).  A
   click runs a kept one and the tile shows it running while its process
   lives.  Test: Contract Shell/t_Opening.m.
+  A running program belongs to a kept tile, whatever the tile points at (an
+  application bundle, a desktop entry, an AppImage or a program file) and
+  however the program was started, by one matcher (`GWAppIdentity`): the
+  first reason that holds, from the strongest, is (1) the launch: a process
+  of its windows carries the launch ID the tile's launch was given
+  (S-SHELL-102) or descends from the process the launch started, so a
+  wrapper script that forks a program of another name and ends is still the
+  tile's; (2) the program file: a process runs the program file the tile
+  starts (a bundle's executable, a desktop entry's Exec program found on
+  PATH, the file itself), links resolved, or comes from the tile's AppImage
+  (its `APPIMAGE` variable); (3) the window class: the class or instance,
+  folded, is one the file declares or is named as (`GWWindowClass`, the
+  bundle name, `StartupWMClass`, the desktop id and its last part, the
+  Exec program's name, an AppImage's name without version and processor).
+  A title never identifies a program.  A matched program shows on its kept
+  tile: the tile bounces while it starts, rests when its window shows and
+  then has its running dot, and no second tile appears, also for a program
+  started outside Workspace while the tile is kept.  The processes are read
+  from /proc on Linux and the process table on FreeBSD; on OpenBSD and
+  Windows, whose systems do not give another process's environment or
+  program file, the launch's processes and the class decide.  Tests: unit
+  `rewrite/Tests/Workspace/t_AppIdentity.m`, Contract
+  Shell/t_DockWrapperLaunch.m.
 
 ### 2.12 Start-up
 

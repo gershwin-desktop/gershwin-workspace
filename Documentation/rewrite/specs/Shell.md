@@ -46,7 +46,10 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   variables of the table (S-SHELL-103) added.  What is set already is never
   lost: a single value stays as it is, and a colon-separated list keeps its
   items behind the added ones.  Cards: Q-B-0055, Q-B-0083.  Test: Platform/t_LaunchEnvironment.m
-  ("environment").
+  ("environment").  Each launch also sets `GW_LAUNCH_ID` to a value of its
+  own, which the processes a wrapper forks inherit, so the Dock knows them
+  as that launch's (S-DOCK-070); the did-start notice (S-SHELL-104) carries
+  it as `GWLaunchID`.  Test: unit `rewrite/Tests/Workspace/t_Launcher.m`.
 - **S-SHELL-103** Toolkit table.  The variables that make other toolkits
   load their GNUstep menu modules, or a header-bar preload, come from one
   table in the application's own resources, `ToolkitEnvironment.plist`.

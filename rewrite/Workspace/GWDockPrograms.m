@@ -4,6 +4,7 @@
  */
 
 #import "GWDockPrograms.h"
+#import "GWAppIdentity.h"
 #import "GWDockWindowMatch.h"
 
 #include <unistd.h>
@@ -19,6 +20,9 @@ NSString *const GWProgramIcon = @"iconfile";
 NSString *const GWProgramImage = @"image";
 NSString *const GWProgramKeepPath = @"keeppath";
 NSString *const GWProgramKeptFile = @"keptfile";
+NSString *const GWKeptPath = @"path";
+NSString *const GWKeptPid = @"pid";
+NSString *const GWKeptLaunchID = @"launch";
 
 /* The largest side a window icon is taken from. */
 static const long LargestIconSide = 1024;
@@ -232,6 +236,7 @@ NSArray *GWDockReadPrograms(GWWindowServer *server, NSArray *windows, NSDictiona
   NSArray *groups =
       GWDockProgramGroups(windows, OwnedProcesses(windows, tilePids, adoptions), classes);
   NSArray *directories = GWXDGDataDirectories([[NSProcessInfo processInfo] environment]);
+  GWProcessTree *tree = nil;
   for (NSMutableDictionary *group in groups) {
     if ([known containsObject:[group objectForKey:GWProgramKey]]) {
       continue;
@@ -267,10 +272,29 @@ NSArray *GWDockReadPrograms(GWWindowServer *server, NSArray *windows, NSDictiona
     if (keep != nil) {
       [group setObject:keep forKey:GWProgramKeepPath];
     }
-    for (NSString *kept in keptFiles) {
+    GWRunningProgram *running = nil;
+    for (id entryOfKept in keptFiles) {
+      BOOL plain = [entryOfKept isKindOfClass:[NSString class]];
+      NSString *kept = plain ? entryOfKept : [entryOfKept objectForKey:GWKeptPath];
       if (GWDockKeptFileStartsProgram(kept, [group objectForKey:GWProgramClass],
                                       [group objectForKey:GWProgramInstance], entry.filePath,
                                       executable)) {
+        [group setObject:kept forKey:GWProgramKeptFile];
+        break;
+      }
+      /* A wrapper's forked program, a program file run from elsewhere, an
+       * AppImage's mounted program (S-DOCK-070). */
+      if (running == nil) {
+        tree = tree ?: [GWProcessTree currentTree];
+        running = [GWRunningProgram programWithClass:[group objectForKey:GWProgramClass]
+                                            instance:[group objectForKey:GWProgramInstance]
+                                                pids:[group objectForKey:GWProgramPids]
+                                                tree:tree];
+      }
+      NSString *launchID = plain ? nil : [entryOfKept objectForKey:GWKeptLaunchID];
+      if (GWAppIdentityMatch([GWAppIdentity identityOfFile:kept], running,
+                             plain ? 0 : [[entryOfKept objectForKey:GWKeptPid] intValue],
+                             [launchID length] > 0 ? launchID : nil) != GWAppMatchNone) {
         [group setObject:kept forKey:GWProgramKeptFile];
         break;
       }

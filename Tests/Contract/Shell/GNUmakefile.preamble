@@ -87,3 +87,5 @@ t_DesktopPointer_OBJC_FILES += ../WTPClient.m
 t_DesktopPointer_TOOL_LIBS += -lXfixes -lX11
 t_LaunchBounce_OBJC_FILES += ../WTPClient.m
 t_LaunchBounce_TOOL_LIBS += -lgnustep-gui -lX11
+t_DockWrapperLaunch_OBJC_FILES += ../WTPClient.m
+t_DockWrapperLaunch_TOOL_LIBS += -lgnustep-gui -lX11

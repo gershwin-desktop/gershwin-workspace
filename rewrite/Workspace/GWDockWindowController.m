@@ -5,6 +5,7 @@
 
 #import "GWDockWindowController.h"
 #import "GWAppDelegate.h"
+#import "GWAppIdentity.h"
 #import "GWDesktopWindowController.h"
 #import "GWDockAdoption.h"
 #import "GWDockAppControl.h"
@@ -470,6 +471,8 @@ static BOOL IsPlainFolder(NSString *path)
   BOOL _showWaiting;
   /* When the windows of the bouncing tiles were last looked for. */
   NSTimeInterval _lastBounceLook;
+  /* GWAppIdentity of each tile's file (S-DOCK-070). */
+  NSMutableDictionary *_identities;
   /* The windows Hide put away, which get no miniature, and those of them
    * the window manager has listed since. */
   NSMutableSet *_hiddenWindows;
@@ -1119,12 +1122,18 @@ static BOOL IsPlainFolder(NSString *path)
   NSSet *started = tile.pid > 0 ? [[self processTree] processesStartedBy:tile.pid] : nil;
   NSDictionary *names =
       age >= GWLaunchGraceInterval ? [GWProcessTree processNamesOfUser:(int)getuid()] : nil;
-  return GWLaunchIsAlive(
-      started,
-      ^BOOL(int pid) {
-        return [GWProcessTree processIsRunning:pid];
-      },
-      age, tile.name, names);
+  if (GWLaunchIsAlive(
+          started,
+          ^BOOL(int pid) {
+            return [GWProcessTree processIsRunning:pid];
+          },
+          age, tile.name, names)) {
+    return YES;
+  }
+  /* A wrapper that forked the real program and ended: the program carries
+   * the launch's ID (S-DOCK-070). */
+  return age >= GWLaunchGraceInterval && tile.launchID != nil &&
+         GWProcessOfLaunch(tile.launchID, (int)getuid()) > 0;
 }
 
 /* Every way an application ends is handled once: the first one moves the
@@ -1224,7 +1233,11 @@ static BOOL IsPlainFolder(NSString *path)
       /* A kept program file that no window class is known for yet: the
        * worker finds the program it starts (S-DOCK-068). */
       if (tile.programKey == nil && !IsApplicationBundleName(tile.path)) {
-        [kept addObject:tile.path];
+        [kept addObject:@{
+          GWKeptPath : tile.path,
+          GWKeptPid : @(tile.pid),
+          GWKeptLaunchID : tile.launchID ?: @""
+        }];
       }
     }
     if (tile.programKey != nil) {
@@ -1615,8 +1628,49 @@ static BOOL IsPlainFolder(NSString *path)
   }
   if (tile.pid == 0) {
     tile.pid = pid;
+    tile.launchID = [info objectForKey:@"GWLaunchID"];
     [self watchProcessOfTile:tile];
   }
+}
+
+/* What the file of tile starts, read once for each file (S-DOCK-070). */
+- (GWAppIdentity *)identityOfTile:(GWDockTile *)tile
+{
+  if (tile.path == nil) {
+    return [[GWAppIdentity alloc] initWithPath:nil
+                                    classNames:[NSSet setWithObject:GWFoldedWindowClass(tile.name)]
+                                   executables:[NSSet set]];
+  }
+  if (_identities == nil) {
+    _identities = [NSMutableDictionary dictionary];
+  }
+  GWAppIdentity *identity = [_identities objectForKey:tile.path];
+  if (identity == nil) {
+    identity = [GWAppIdentity identityOfFile:tile.path];
+    [_identities setObject:identity forKey:tile.path];
+  }
+  return identity;
+}
+
+/* Whether a window of tile's application is on the screen: one of its
+ * launch, or one the shared matcher gives it (S-DOCK-025, S-DOCK-070). */
+- (BOOL)tile:(GWDockTile *)tile showsWindowIn:(NSArray *)clients tree:(GWProcessTree *)tree
+{
+  NSSet *processes = tile.pid > 0 ? [tree processesStartedBy:tile.pid] : nil;
+  NSArray *names = tile.path != nil ? GWWindowClassNamesOfBundle(tile.path)
+                                    : @[ GWFoldedWindowClass(tile.name) ];
+  if (GWDockBounceWindowShown(clients, processes, names)) {
+    return YES;
+  }
+  GWAppIdentity *identity = [self identityOfTile:tile];
+  for (GWClientWindow *window in clients) {
+    if (window.mapped && !window.hidden && !window.skipsTaskbar &&
+        GWAppIdentityMatchWindow(identity, window, tile.pid, tile.launchID, tree) !=
+            GWAppMatchNone) {
+      return YES;
+    }
+  }
+  return NO;
 }
 
 /* The bounce stops at the first window of its application (S-DOCK-022,
@@ -1634,10 +1688,7 @@ static BOOL IsPlainFolder(NSString *path)
     if (clients == nil) {
       clients = [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES];
     }
-    NSSet *processes = tile.pid > 0 ? [[self processTree] processesStartedBy:tile.pid] : nil;
-    NSArray *names = tile.path != nil ? GWWindowClassNamesOfBundle(tile.path)
-                                      : @[ GWFoldedWindowClass(tile.name) ];
-    if (!GWDockBounceWindowShown(clients, processes, names)) {
+    if (![self tile:tile showsWindowIn:clients tree:[self processTree]]) {
       continue;
     }
     [bounce handleEvent:GWDockBounceEventWindowShown at:now];
@@ -1696,10 +1747,17 @@ static BOOL IsPlainFolder(NSString *path)
 - (BOOL)launchApplicationOfTile:(GWDockTile *)tile
 {
   NSString *target = tile.path ?: tile.name;
-  /* A program file sends no notice of its own: its process is watched at once. */
+  /* A program file sends no notice of its own: its process is watched at
+   * once, and the launch is seen when a window of it shows, which may be
+   * one of a process a wrapper forked (S-DOCK-070). */
   if ([GWLauncher isProgramFile:target]) {
     int pid = [GWLauncher runProgramFile:target];
-    if (pid > 0) {
+    if (pid > 0 && tile.launchState == GWLaunchStateLaunching) {
+      tile.pid = pid;
+      tile.launchID = [GWLauncher launchIDOfProcess:pid];
+      [self watchProcessOfTile:tile];
+    }
+    else if (pid > 0) {
       [self noteLaunchOf:tile.name path:target pid:pid];
     }
     return pid > 0;

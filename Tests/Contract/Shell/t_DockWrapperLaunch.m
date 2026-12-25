@@ -1,0 +1,148 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* t_DockWrapperLaunch.m - S-DOCK-070: a program started from its kept
+ * Dock tile through a wrapper is that tile's, and no second tile appears.
+ * The program is made as many packaged programs are: a launcher (desktop
+ * entry) runs a script, the script forks a program file of another name
+ * whose window class names neither and ends at once.  A click on the kept
+ * tile must make that tile bounce, stop once the window shows, and show
+ * its running dot, with the Dock keeping one tile for the program. */
+
+#import <AppKit/AppKit.h>
+#import "Testing.h"
+#import "WTPExpect.h"
+#import "ShellHelpers.h"
+#import "DockSupport.h"
+#import "BounceSupport.h"
+
+/* The tile whose file is path, nil when there is none. */
+static NSDictionary *TileOfPath(WTPClient *c, NSString *path)
+{
+  NSArray *tiles = ShTiles(c);
+  NSUInteger i;
+
+  for (i = 0; i < [tiles count]; i++)
+    {
+      NSDictionary *tile = [tiles objectAtIndex: i];
+
+      if ([[[tile objectForKey: WTPTilePath] stringByResolvingSymlinksInPath]
+            isEqual: [path stringByResolvingSymlinksInPath]])
+        {
+          return tile;
+        }
+    }
+  return nil;
+}
+
+static NSNumber *DesktopNumber(WTPClient *c)
+{
+  return [[ShWindowsOfKind(c, WTPKindDesktop) lastObject] objectForKey: WTPWindowNumber];
+}
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+
+  START_SET("S-DOCK-070 a kept program started through a wrapper keeps one tile")
+    WTPClient *client = [WTPClient connectWithTimeout: 3.0];
+    NSString *home = ShHome();
+    NSString *folder = [home stringByAppendingPathComponent: @"wtp-wrapper"];
+    NSString *program = [folder stringByAppendingPathComponent: @"zebra-bin"];
+    NSString *script = [folder stringByAppendingPathComponent: @"start-zebra.sh"];
+    NSString *name = @"launcher-wtp.desktop";
+    NSString *entry = [[home stringByAppendingPathComponent: @"Desktop"]
+                        stringByAppendingPathComponent: name];
+    NSString *xterm = [ShSh(@"command -v xterm", NULL)
+      stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    NSString *geometry;
+    NSDictionary *tile;
+    NSRect frame;
+    NSUInteger count;
+    LBRegion r;
+    NSData *rest;
+    Display *d;
+    int height, size, during = 0, after = 0;
+    BOOL kept, watched;
+
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    if ([xterm length] == 0)
+      {
+        SKIP("xterm is not installed")
+      }
+    geometry = [ShX(@"getdisplaygeometry")
+      stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    height = [[[geometry componentsSeparatedByString: @" "] lastObject] intValue];
+    d = XOpenDisplay([ShDisplay() UTF8String]);
+    if (d == NULL || height <= 0)
+      {
+        SKIP("the display of the application cannot be read")
+      }
+    XSetErrorHandler(LBIgnoreErrors);
+
+    /* The program file has a name of its own, and its windows a class
+     * that names neither the launcher nor the script. */
+    ShSh([NSString stringWithFormat: @"mkdir -p '%@' && cp '%@' '%@'", folder, xterm, program], NULL);
+    ShWrite(script, [NSString stringWithFormat:
+      @"#!/bin/sh\n'%@' -class Quagga -name quagga -title quagga -e sleep 600 &\nexit 0\n",
+      program]);
+    ShWrite(entry, [NSString stringWithFormat:
+      @"[Desktop Entry]\nType=Application\nName=Wtp Wrapper\nExec=%@\n", script]);
+    ShSh([NSString stringWithFormat: @"chmod 755 '%@' '%@' '%@'", program, script, entry], NULL);
+    [client waitUntilIdle: 10.0];
+
+    DKKeepInDock(client, DesktopNumber(client), name);
+    kept = TileOfPath(client, entry) != nil;
+    WTP_PASS_FIXED(kept, "S-DOCK-070", "the launcher is kept in the Dock");
+    if (kept)
+      {
+        count = [ShTiles(client) count];
+        ShX(@"mousemove 400 300");
+        [NSThread sleepForTimeInterval: 1.5];
+        frame = NSRectFromString([TileOfPath(client, entry) objectForKey: WTPTileFrame]);
+        rest = LBRestOfFrame(d, frame, height, &r, &size);
+        /* The click runs beside the watch, so the first hop, which a fast
+         * program's window may end, is seen from its start. */
+        ShSh([NSString stringWithFormat: @"DISPLAY=%@ xdotool mousemove %d %d click 1 sleep 0.05 "
+                                         @"mousemove 400 300 >/dev/null 2>&1 &",
+                                         ShDisplay(), (int)NSMidX(frame),
+                                         height - (int)NSMidY(frame)], NULL);
+        watched = rest != nil && LBWatch(d, r, size, rest, @"quagga", &during, &after);
+        PASS(watched, "a click on the kept tile starts the program through its wrapper")
+        WTP_PASS_FIXED(watched && during >= size / 4, "S-DOCK-022",
+                       "the kept tile bounced (%d pixels up)", during);
+        PASS(watched && after <= 1,
+             "S-DOCK-022 and it rests once the window has shown (%d pixels up)", after)
+        [client waitUntilIdle: 10.0];
+        [NSThread sleepForTimeInterval: 2.0];
+        tile = TileOfPath(client, entry);
+        WTP_PASS_FIXED([ShTiles(client) count] == count, "S-DOCK-070",
+                       "no second tile appears for the program (%lu tiles, %lu before)",
+                       (unsigned long)[ShTiles(client) count], (unsigned long)count);
+        WTP_PASS_FIXED([[tile objectForKey: WTPTileRunning] boolValue], "S-DOCK-070",
+                       "the kept tile shows the running dot");
+
+        ShSh(@"pkill -u $(id -u) -f 'wtp-wrappe[r]/zebra-bin'", NULL);
+        [NSThread sleepForTimeInterval: 2.0];
+        frame = NSRectFromString([TileOfPath(client, entry) objectForKey: WTPTileFrame]);
+        [client.app performContextMenuItem: @"Remove from Dock"
+                                   atPoint: NSStringFromPoint(NSMakePoint(NSMidX(frame),
+                                                                          NSMidY(frame)))
+                                  inWindow: [[ShWindowsOfKind(client, WTPKindDock) lastObject]
+                                              objectForKey: WTPWindowNumber]];
+        [client waitUntilIdle: 10.0];
+      }
+    ShSh(@"pkill -u $(id -u) -f 'wtp-wrappe[r]/zebra-bin'", NULL);
+    [[NSFileManager defaultManager] removeItemAtPath: entry error: NULL];
+    [[NSFileManager defaultManager] removeItemAtPath: folder error: NULL];
+    XCloseDisplay(d);
+  END_SET("S-DOCK-070 a kept program started through a wrapper keeps one tile")
+
+  [pool release];
+  return 0;
+}
