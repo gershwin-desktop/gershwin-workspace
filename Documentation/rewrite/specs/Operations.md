@@ -1398,8 +1398,15 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   snapshot taken at the request.  Cards: Q-C-0038, Q-C-0039, Q-B-0253.
   Test: unit `rewrite/Tests/Platform/t_WindowServer.m` and `t_Geometry.m`.
 - **S-PLAT-311** Open-item animation.  The icon grows and fades in a
-  transparent overlay in the window that shows it, so it can never leave that
-  window; its picture is fitted to its aspect ratio and never stretched.  No
+  transparent overlay over the whole window that shows it (its toolbar
+  too), so it can never leave that window; its picture is fitted to its
+  aspect ratio and never stretched.  As on the old application, measured on
+  the screen at scale factors 1 and 1.5: it plays for 0.27 s at 60 frames a
+  second, grows to 4.375 times the icon, fast at first and slowing to a stop
+  (scale 1 + 3.375 (1 - (1 - p)^2) at progress p), and fades from fully
+  opaque, slowly at both ends ((1 + cos(pi p)) / 2).  Its clock starts at
+  its first frame, so the open that keeps the main thread busy just after
+  it is asked for does not cut its start.  No
   animation plays without a window, for an empty rectangle, or when the user
   asked for reduced motion.  It starts exactly on the icon: the icon's
   rectangle is converted into the coordinates the overlay draws in, not its

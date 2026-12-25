@@ -11,10 +11,27 @@ BOOL GWOpenAnimationPlays(BOOL folder, BOOL committed)
   return committed && !folder;
 }
 
-static const NSTimeInterval Duration = 0.25;
+/* The size, curves and length match the old application, measured on the
+ * screen at scale factors 1 and 1.5: about 16 frames in 0.27 seconds, to
+ * 4.375 times the icon. */
+const NSTimeInterval GWOpenAnimationDuration = 0.27;
 static const NSTimeInterval Frame = 1.0 / 60;
-static const CGFloat Growth = 1.0;
-static const CGFloat StartAlpha = 0.7;
+static const CGFloat Growth = 3.375;
+
+/* Fast at first and slowing to a stop, so the picture leaps out of the
+ * icon and settles. */
+CGFloat GWOpenAnimationScale(CGFloat progress)
+{
+  CGFloat rest = 1 - progress;
+  return 1 + Growth * (1 - rest * rest);
+}
+
+/* Fully opaque at first, fading slowly at both ends, so the leap is seen
+ * before the picture thins out. */
+CGFloat GWOpenAnimationAlpha(CGFloat progress)
+{
+  return (1 + cos(M_PI * progress)) / 2;
+}
 
 @interface GWOpenAnimationView : NSView
 - (instancetype)initWithFrame:(NSRect)frame icon:(NSImage *)icon;
@@ -33,7 +50,6 @@ static const CGFloat StartAlpha = 0.7;
   self = [super initWithFrame:frame];
   if (self != nil) {
     _icon = icon;
-    _began = [NSDate timeIntervalSinceReferenceDate];
   }
   return self;
 }
@@ -66,13 +82,22 @@ static const CGFloat StartAlpha = 0.7;
   }
 }
 
+/* The clock starts at the first frame, not when the animation is asked
+ * for: the open that follows keeps the main thread busy for a moment, and
+ * the picture would otherwise first be seen already grown. */
 - (CGFloat)progress
 {
-  return MIN(([NSDate timeIntervalSinceReferenceDate] - _began) / Duration, 1);
+  if (_began == 0) {
+    return 0;
+  }
+  return MIN(([NSDate timeIntervalSinceReferenceDate] - _began) / GWOpenAnimationDuration, 1);
 }
 
 - (void)step:(NSTimer *)timer
 {
+  if (_began == 0) {
+    _began = [NSDate timeIntervalSinceReferenceDate];
+  }
   if ([self progress] >= 1) {
     [_timer invalidate];
     _timer = nil;
@@ -85,7 +110,7 @@ static const CGFloat StartAlpha = 0.7;
 - (void)drawRect:(NSRect)dirty
 {
   CGFloat p = [self progress];
-  CGFloat scale = 1 + Growth * p;
+  CGFloat scale = GWOpenAnimationScale(p);
   NSRect grown = NSMakeRect(NSMidX(_start) - NSWidth(_start) * scale / 2,
                             NSMidY(_start) - NSHeight(_start) * scale / 2, NSWidth(_start) * scale,
                             NSHeight(_start) * scale);
@@ -96,7 +121,7 @@ static const CGFloat StartAlpha = 0.7;
     grown = NSMakeRect(NSMidX(grown) - size.width * fit / 2, NSMidY(grown) - size.height * fit / 2,
                        size.width * fit, size.height * fit);
   }
-  GWDrawImageUpright(_icon, grown, StartAlpha * (1 - p));
+  GWDrawImageUpright(_icon, grown, GWOpenAnimationAlpha(p));
 }
 
 @end
@@ -115,10 +140,13 @@ void GWAnimateOpening(NSImage *icon, NSRect rect, NSView *view)
   if (icon == nil || content == nil || NSIsEmptyRect(rect) || GWReducedMotion()) {
     return;
   }
-  GWOpenAnimationView *overlay = [[GWOpenAnimationView alloc] initWithFrame:[content bounds]
+  /* Over the whole window, its toolbar too, as the old application draws
+   * it: the toolbar is a sibling of the content view, not inside it. */
+  NSView *frame = [content superview] != nil ? [content superview] : content;
+  GWOpenAnimationView *overlay = [[GWOpenAnimationView alloc] initWithFrame:[frame bounds]
                                                                        icon:icon];
   [overlay setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
-  [content addSubview:overlay];
+  [frame addSubview:overlay];
   /* Into the coordinates the overlay draws in, not its superview's: a
    * flipped content view (the Desktop's) has its y the other way up, and
    * the icon then grew from the mirror of its place. */

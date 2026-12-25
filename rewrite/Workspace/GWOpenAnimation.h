@@ -15,5 +15,11 @@ void GWAnimateOpening(NSImage *icon, NSRect rect, NSView *view);
  * cancelled, failed or still being asked about), and folders have the birth
  * animation of their own windows (S-VIEW-339). */
 BOOL GWOpenAnimationPlays(BOOL folder, BOOL committed);
+/* How long the animation plays, in seconds. */
+extern const NSTimeInterval GWOpenAnimationDuration;
+/* The size of the picture against the icon's, and its opacity, at a
+ * progress from 0 (the start) to 1 (the end). */
+CGFloat GWOpenAnimationScale(CGFloat progress);
+CGFloat GWOpenAnimationAlpha(CGFloat progress);
 /* GSReduceMotion on, or GSWindowAnimationEnabled off (Core.md 5). */
 BOOL GWReducedMotion(void);

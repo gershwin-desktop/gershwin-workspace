@@ -11,7 +11,10 @@
  * pixels around the icon that turned magenta since the open began.  Their
  * bounding box is a square that grows about the centre of the icon it
  * started from; a part of it the window cuts off is not square, and is not
- * used.  The icon is where the screen showed it before the open, so the
+ * used.  It grows to about 4.4 times the icon, as on the old application;
+ * that size is read from the extent, across or up, that is even about the
+ * centre of the icon, where the window cuts the picture off on one side
+ * only.  The icon is where the screen showed it before the open, so the
  * test also holds where the protocol names no icon rectangle (the old
  * application's list).  Tried in an icon view by a double click, by
  * File > Open and by Command-Down, with two items selected, with a label
@@ -38,11 +41,22 @@ static int SW, SH;
 /* The top of the Dock: a launch bounces a magenta tile there. */
 static CGFloat DockTop;
 
-static BOOL Magenta(unsigned long p)
+static BOOL MagentaAbove(unsigned long p, int least)
 {
   int r = (p >> 16) & 0xff, g = (p >> 8) & 0xff, b = p & 0xff;
 
-  return r - g > 25 && b - g > 25;
+  return r - g > least && b - g > least;
+}
+
+static BOOL Magenta(unsigned long p)
+{
+  return MagentaAbove(p, 25);
+}
+
+/* Faded to a tenth of its strength, as the animation is near its end. */
+static BOOL FaintMagenta(unsigned long p)
+{
+  return MagentaAbove(p, 10);
 }
 
 static XImage *Grab(void)
@@ -63,7 +77,7 @@ static XImage *GrabArea(NSRect r)
 
 /* Bounding box (top left origin) of the pixels of img inside r that are
  * magenta, and when base is given, were not so in base. */
-static NSRect MagentaBox(XImage *base, XImage *img, NSRect r)
+static NSRect MagentaBoxOf(XImage *base, XImage *img, NSRect r, BOOL (*magenta)(unsigned long))
 {
   int x, y, x0 = 100000, y0 = 100000, x1 = -1, y1 = -1;
   int xa = MAX(0, (int)NSMinX(r)), ya = MAX(0, (int)NSMinY(r));
@@ -75,7 +89,7 @@ static NSRect MagentaBox(XImage *base, XImage *img, NSRect r)
         {
           unsigned long p = XGetPixel(img, x, y);
 
-          if (Magenta(p) && (base == NULL || p != XGetPixel(base, x, y)))
+          if (magenta(p) && (base == NULL || p != XGetPixel(base, x, y)))
             {
               x0 = MIN(x0, x);
               y0 = MIN(y0, y);
@@ -89,6 +103,11 @@ static NSRect MagentaBox(XImage *base, XImage *img, NSRect r)
       return NSZeroRect;
     }
   return NSMakeRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+}
+
+static NSRect MagentaBox(XImage *base, XImage *img, NSRect r)
+{
+  return MagentaBoxOf(base, img, r, Magenta);
 }
 
 static NSRect TopLeft(NSRect r)
@@ -118,9 +137,19 @@ static NSRect ShownIcon(NSDictionary *item)
   return box;
 }
 
+/* How far the picture grew, against the icon, in the last Watch of one
+ * icon: 0 where nothing was seen. */
+static CGFloat Growth;
+
+/* The old application grows the picture to about 4.4 times the icon. */
+static BOOL GrewEnough(void)
+{
+  return Growth >= 4.0 && Growth <= 4.8;
+}
+
 /* Opens with trigger and watches each icon (top left origin): whether a
  * square grew about its centre, and none about another; what was seen in
- * *why. */
+ * *why.  With one icon, also how far it grew, in Growth. */
 static NSArray *Watch(NSArray *icons, void (^trigger)(void), NSString **why)
 {
   NSUInteger n = [icons count], k;
@@ -131,6 +160,8 @@ static NSArray *Watch(NSArray *icons, void (^trigger)(void), NSString **why)
   NSDate *start;
   NSRect areas[8];
   NSRect all = NSZeroRect;
+  NSRect wide = NSZeroRect;
+  CGFloat reach = 0;
 
   /* Only what is watched is grabbed, so the frames come quickly enough to
    * see an animation that grows fast. */
@@ -150,6 +181,20 @@ static NSArray *Watch(NSArray *icons, void (^trigger)(void), NSString **why)
       [squares addObject: [NSMutableArray array]];
     }
   n = MIN(n, 8);
+  /* Room for the picture at its largest, about 4.4 times the icon. */
+  if (n == 1)
+    {
+      NSRect icon = [[icons objectAtIndex: 0] rectValue];
+
+      wide = NSIntersectionRect(NSInsetRect(icon, -2.5 * NSWidth(icon), -2.5 * NSHeight(icon)),
+                                NSMakeRect(0, 0, SW, SH));
+      if (NSMaxY(wide) > DockTop)
+        {
+          wide.size.height = MAX(0, DockTop - NSMinY(wide));
+        }
+      all = NSUnionRect(all, wide);
+    }
+  Growth = 0;
   base = GrabArea(all);
   trigger();
   start = [NSDate date];
@@ -182,7 +227,32 @@ static NSArray *Watch(NSArray *icons, void (^trigger)(void), NSString **why)
               [seen addObject: [NSValue valueWithRect: box]];
             }
         }
+      /* The window may cut the picture off on some sides, and something
+       * else may change colour nearby (a preview of the item opened):
+       * only an extent even on both sides of the centre of the icon tells
+       * the size of the picture.  Faint, as it is near its end. */
+      if (n == 1 && !NSIsEmptyRect(wide))
+        {
+          NSRect icon = [[icons objectAtIndex: 0] rectValue];
+          NSRect box = NSOffsetRect(MagentaBoxOf(base, img, NSOffsetRect(wide, -NSMinX(all),
+                                                                        -NSMinY(all)),
+                                                 FaintMagenta),
+                                    NSMinX(all), NSMinY(all));
+
+          if (!NSIsEmptyRect(box) && fabs(NSMidX(box) - NSMidX(icon)) <= 1)
+            {
+              reach = MAX(reach, NSWidth(box) / 2);
+            }
+          if (!NSIsEmptyRect(box) && fabs(NSMidY(box) - NSMidY(icon)) <= 1)
+            {
+              reach = MAX(reach, NSHeight(box) / 2);
+            }
+        }
       XDestroyImage(img);
+    }
+  if (n == 1 && NSWidth([[icons objectAtIndex: 0] rectValue]) > 0)
+    {
+      Growth = 2 * reach / NSWidth([[icons objectAtIndex: 0] rectValue]);
     }
   if (base != NULL)
     {
@@ -220,20 +290,42 @@ static NSArray *Watch(NSArray *icons, void (^trigger)(void), NSString **why)
                 [NSStringFromRect([[seen objectAtIndex: 0] rectValue]) UTF8String]];
         }
     }
+  if (n == 1)
+    {
+      [line appendFormat: @", grew to %.2f times the icon", (double)Growth];
+    }
   *why = line;
   return ok;
 }
 
-static BOOL WatchOne(NSRect icon, void (^trigger)(void), NSString **why)
+/* Whether the item grew from its icon. */
+static BOOL WatchFrom(NSRect icon, void (^trigger)(void), NSString **why)
 {
   return [[Watch([NSArray arrayWithObject: [NSValue valueWithRect: icon]], trigger, why)
             objectAtIndex: 0] boolValue];
 }
 
+/* Whether the item grew from its icon to the size the old application
+ * gives it. */
+static BOOL WatchOne(NSRect icon, void (^trigger)(void), NSString **why)
+{
+  return WatchFrom(icon, trigger, why) && GrewEnough();
+}
+
+/* xdotool, without waiting for it: the animation begins on the second
+ * click, and on a busy machine xdotool may take longer to exit than the
+ * picture takes to grow past what is watched. */
+static void XSoon(NSString *args)
+{
+  ShSpawn([NSArray arrayWithObjects: @"/bin/sh", @"-c",
+                   [NSString stringWithFormat: @"DISPLAY=%@ xdotool %@", ShDisplay(), args],
+                   nil]);
+}
+
 static void DoubleClick(NSRect icon)
 {
-  ShX([NSString stringWithFormat: @"mousemove %d %d click --repeat 2 --delay 80 1",
-                                  (int)NSMidX(icon), (int)NSMidY(icon)]);
+  XSoon([NSString stringWithFormat: @"mousemove %d %d click --repeat 2 --delay 80 1",
+                                    (int)NSMidX(icon), (int)NSMidY(icon)]);
 }
 
 /* An application bundle whose icon is solid magenta and whose program
@@ -404,7 +496,7 @@ int main(void)
     }
     /* The first has long finished starting. */
     icon = Ready(client, win, [NSArray arrayWithObject: @"Sq1.app"]);
-    PASS(WatchOne(icon, ^{ ShX(@"key alt+Down"); }, &why),
+    PASS(WatchOne(icon, ^{ XSoon(@"key alt+Down"); }, &why),
          "S-PLAT-311 Command-Down grows the selected item from its icon (%s)", WTPStr(why))
     ShCloseViewersUnder(client, root);
 
@@ -430,7 +522,9 @@ int main(void)
     /* The window moved since it opened, then partly off the screen. */
     MoveWindow(client, second, 60, 50);
     icon = Ready(client, win, [NSArray arrayWithObject: @"Sq6.app"]);
-    PASS(WatchOne(icon, ^{ DoubleClick(icon); }, &why),
+    /* The window cuts the picture off both across and up, with a scale
+     * factor: how far it grows is not seen whole here. */
+    PASS(WatchFrom(icon, ^{ DoubleClick(icon); }, &why),
          "S-PLAT-311 in a window that was moved, the item grows from its icon (%s)", WTPStr(why))
     MoveWindow(client, second, -210, 0);
     icon = Ready(client, win, [NSArray arrayWithObject: @"Sq7.app"]);

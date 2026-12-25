@@ -22,10 +22,11 @@
 }
 @end
 
-/* The overlay the animation put on the window of view. */
+/* The overlay the animation put on the window of view: over the whole
+ * window, beside the content view. */
 static NSView *Overlay(NSView *view)
 {
-  for (NSView *each in [[[view window] contentView] subviews]) {
+  for (NSView *each in [[[[view window] contentView] superview] subviews]) {
     if ([each isKindOfClass:[GWOpenAnimationView class]]) {
       return each;
     }
@@ -66,6 +67,33 @@ static void SetArguments(NSDictionary *values)
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
+
+  START_SET("S-PLAT-311 size, fade and length")
+  /* As measured on the old application at scale factors 1 and 1.5: the
+   * picture grows to about 4.4 times the icon, fast at first and slowing
+   * to a stop, while it fades from fully opaque, slowly at first and at
+   * the end, in about 0.27 seconds. */
+  PASS(fabs(GWOpenAnimationScale(0) - 1) < 0.01, "it starts at the icon's size");
+  PASS(fabs(GWOpenAnimationScale(1) - 4.375) < 0.05, "it ends at about 4.4 times the icon (%g)",
+       GWOpenAnimationScale(1));
+  PASS(fabs(GWOpenAnimationScale(0.25) - 2.48) < 0.1, "a quarter in, it is about 2.5 times (%g)",
+       GWOpenAnimationScale(0.25));
+  PASS(fabs(GWOpenAnimationScale(0.5) - 3.53) < 0.1, "half way, it is about 3.5 times (%g)",
+       GWOpenAnimationScale(0.5));
+  PASS(fabs(GWOpenAnimationScale(0.75) - 4.16) < 0.1,
+       "three quarters in, it is about 4.2 times (%g)", GWOpenAnimationScale(0.75));
+  PASS(fabs(GWOpenAnimationAlpha(0) - 1) < 0.01, "it starts fully opaque (%g)",
+       GWOpenAnimationAlpha(0));
+  PASS(fabs(GWOpenAnimationAlpha(0.25) - 0.85) < 0.05, "a quarter in, it is still 0.85 (%g)",
+       GWOpenAnimationAlpha(0.25));
+  PASS(fabs(GWOpenAnimationAlpha(0.5) - 0.5) < 0.05, "half way, half faded (%g)",
+       GWOpenAnimationAlpha(0.5));
+  PASS(fabs(GWOpenAnimationAlpha(0.75) - 0.15) < 0.05, "three quarters in, nearly gone (%g)",
+       GWOpenAnimationAlpha(0.75));
+  PASS(GWOpenAnimationAlpha(1) < 0.01, "it ends invisible (%g)", GWOpenAnimationAlpha(1));
+  PASS(fabs(GWOpenAnimationDuration - 0.27) < 0.02, "it plays for about 0.27 seconds (%g)",
+       GWOpenAnimationDuration);
+  END_SET("S-PLAT-311 size, fade and length")
 
   START_SET("S-PLAT-311 reduced motion")
   SetArguments(@{});
@@ -128,6 +156,26 @@ int main(void)
   PASS(StartsOnIcon(NSMakeRect(4, 12, 16, 16), plain, &seen),
        "on a small icon in an unflipped view (%s)", [seen UTF8String]);
   END_SET("S-PLAT-311 the animation starts on the icon")
+
+  START_SET("S-PLAT-311 a busy start does not cut the animation short")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  /* The open itself keeps the main thread busy for a moment once the
+   * animation is asked for: it then plays from its start all the same. */
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 300)
+                                                 styleMask:NSTitledWindowMask
+                                                   backing:NSBackingStoreBuffered
+                                                     defer:NO];
+  NSImage *icon = [[[NSImage alloc] initWithSize:NSMakeSize(48, 48)] autorelease];
+  GWAnimateOpening(icon, NSMakeRect(100, 100, 48, 48), [window contentView]);
+  [NSThread sleepForTimeInterval:GWOpenAnimationDuration * 2];
+  [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+  PASS(Overlay([window contentView]) != nil, "it still plays after the open kept the thread busy");
+  [[NSRunLoop currentRunLoop]
+      runUntilDate:[NSDate dateWithTimeIntervalSinceNow:GWOpenAnimationDuration + 0.2]];
+  PASS(Overlay([window contentView]) == nil, "and it ends once it has played");
+  END_SET("S-PLAT-311 a busy start does not cut the animation short")
 
   [pool release];
   return 0;
