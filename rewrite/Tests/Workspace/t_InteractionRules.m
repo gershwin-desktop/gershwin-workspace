@@ -5,7 +5,8 @@
 
 /* The decisions of T-034 that need no window: rename questions
  * (S-CORE-081), spring-loading settings and targets (S-CORE-093,
- * S-CORE-094), the drag picture (S-CORE-085), the Dock's name label
+ * S-CORE-094), moving icons inside a view (S-CORE-087), the drag picture
+ * (S-CORE-085), the Dock's name label
  * (S-DOCK-056) and Open With (S-PREF-401). */
 
 #include "GWInteractionRules.m"
@@ -63,6 +64,19 @@ int main(void)
   PASS(GWSpringPathIsDragged(@"/tmp/a/sub", dragged), "a folder inside a dragged one does not");
   PASS(!GWSpringPathIsDragged(@"/tmp/ab", dragged), "a sibling with a longer name does");
   END_SET("spring-loading")
+
+  START_SET("moving icons inside a view")
+  NSArray *own = [NSArray arrayWithObjects:@"/tmp/a/x.txt", @"/tmp/a/y.txt", nil];
+  PASS(GWDragStaysInFolder(own, @"/tmp/a"),
+       "S-CORE-087 icons dropped on the background of their own folder only move there");
+  PASS(GWDragStaysInFolder(own, @"/tmp/a/"), "a trailing slash names the same folder");
+  PASS(!GWDragStaysInFolder(own, @"/tmp/a/sub"),
+       "S-CORE-096 a folder their window sprang open to takes them in");
+  PASS(!GWDragStaysInFolder([NSArray arrayWithObjects:@"/tmp/a/x.txt", @"/tmp/b/y.txt", nil],
+                            @"/tmp/a"),
+       "items from another folder are no move inside");
+  PASS(!GWDragStaysInFolder([NSArray array], @"/tmp/a"), "nothing dragged is no move inside");
+  END_SET("moving icons inside a view")
 
   START_SET("drag picture")
   NSArray *rects =

@@ -42,6 +42,10 @@ NSTimeInterval GWSpringDelayFromValue(id value);
 BOOL GWSpringFlashHighlighted(NSUInteger step);
 /* YES when folder is one of the dragged paths or lies inside one. */
 BOOL GWSpringPathIsDragged(NSString *folder, NSArray *dragged);
+/* S-CORE-087: YES when every dragged path is in folder, so a drop on the
+ * background of a view showing folder only moves the icons.  NO once the
+ * drag's own window sprang open another folder (S-CORE-096). */
+BOOL GWDragStaysInFolder(NSArray *paths, NSString *folder);
 
 /* S-DESK-039: YES when path is the mount point of one of the mount table
  * entries (GWMountEntry); a disk is dragged as a whole, never moved. */

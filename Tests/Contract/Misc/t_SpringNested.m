@@ -7,7 +7,9 @@
  * folders that spring open, one inside the other, dropped into the
  * innermost one: the windows sprung for the drag stay open while the
  * pointer works its way down (S-CORE-095), and the file arrives where it
- * was released (S-CORE-096).  Space springs a folder at once (S-CORE-093). */
+ * was released (S-CORE-096).  Space springs a folder at once (S-CORE-093).
+ * A folder that springs open in the window the drag started from takes the
+ * file dropped on its background (S-CORE-096). */
 
 #import "../DragSupport.h"
 #import "MiscSupport.h"
@@ -255,6 +257,60 @@ int main(void)
   PASS([fm fileExistsAtPath:file] && [Listing(inner) length] == 0,
        "S-CORE-096 and a cancelled drag moves nothing")
   END_SET("S-CORE-095 a drag works its way down through folders that spring open")
+
+  START_SET("S-CORE-096 a folder that springs open in the drag's own window takes the drop")
+  NEEDS_APP;
+  {
+    NSString *moved = [outer stringByAppendingPathComponent:@"sn-in.txt"];
+    NSNumber *w;
+    NSPoint grab, onSub;
+
+    [fm removeItemAtPath:outer error:NULL];
+    [fm createDirectoryAtPath:inner withIntermediateDirectories:YES attributes:nil error:NULL];
+    /* The pointer rests on the second place: in the folder that springs
+     * open a file sits there, not a folder that would spring on. */
+    MSWriteFile(middle, @"a-pad.txt", @"x");
+    MSWriteFile(middle, @"b-pad.txt", @"x");
+    MSWriteFile(outer, @"sn-in.txt", @"x");
+    [client waitUntilIdle:20.0];
+    w = [[client.app openFolder:outer newBrowser:NO] objectForKey:WTPKeyWindow];
+    [client waitUntilIdle:20.0];
+    [client.app setViewType:WTPViewTypeIcon ofWindow:w];
+    [client.app setFrame:NSStringFromRect(NSMakeRect(120, 130, 460, 330)) ofWindow:w];
+    [client waitUntilIdle:20.0];
+    usleep(600000);
+    grab = DGItemPoint(client, w, @"sn-in.txt");
+    onSub = DGItemPoint(client, w, @"sn-middle");
+    DGPressAndMove(grab, onSub);
+    PASS(Poll(
+             ^BOOL {
+               return Shown(@"sn-middle");
+             },
+             4.0),
+         "S-CORE-093 the folder under the drag springs open")
+    usleep(300000);
+    drop = EmptyAt(@"sn-middle");
+    DGMoveTo(onSub, drop);
+    usleep(800000);
+    DGRelease();
+    [client waitUntilIdle:20.0];
+    WTP_PASS_FIXED(Poll(
+                       ^BOOL {
+                         return [[Listing(middle) componentsSeparatedByString:@","]
+                                    containsObject:@"sn-in.txt"] &&
+                                ![fm fileExistsAtPath:moved];
+                       },
+                       8.0),
+                   "Q-A-0306",
+                   "S-CORE-096 the file dropped on the background of the folder that sprang "
+                   "open moves into it (middle: %s)",
+                   SNSTR(Listing(middle)));
+    PASS(Shown(@"sn-middle"), "S-CORE-096 the window the file was dropped in stays at that folder")
+    [client.app closeWindow:[[client windowForPath:middle] objectForKey:WTPWindowNumber]];
+    [client.app closeWindow:[[client windowForPath:outer] objectForKey:WTPWindowNumber]];
+    [client waitUntilIdle:10.0];
+  }
+  END_SET("S-CORE-096 a folder that springs open in the drag's own window takes the drop")
 
   [fm removeItemAtPath:outer error:NULL];
   [fm removeItemAtPath:file error:NULL];

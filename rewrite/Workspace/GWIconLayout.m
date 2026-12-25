@@ -9,6 +9,7 @@
 #import "GWCustomIcons.h"
 #import "GWExtensionsManager.h"
 #import "GWImageDrawing.h"
+#import "GWInteractionRules.h"
 #import "GWItemCollectionController.h"
 #import "GWLabelDot.h"
 #import "GWThumbnails.h"
@@ -1204,12 +1205,16 @@ static int CompareIndexes(const void *a, const void *b)
 }
 
 /* A drag of icons onto the background of their own window moves them
- * there and runs no file operation (S-CORE-087). */
+ * there and runs no file operation (S-CORE-087).  Once the window sprang
+ * open another folder for the drag, the view shows that folder and a drop
+ * there moves the items into it (S-CORE-096). */
 - (BOOL)isMoveInside:(id<NSDraggingInfo>)info point:(NSPoint)point
 {
+  NSString *folder = [_collection.owner collectionFolderPath];
   return [info draggingSource] == self &&
-         [[_collection destinationAtPoint:point]
-             isEqualToString:[_collection.owner collectionFolderPath]];
+         [[_collection destinationAtPoint:point] isEqualToString:folder] &&
+         GWDragStaysInFolder(
+             [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType], folder);
 }
 
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info

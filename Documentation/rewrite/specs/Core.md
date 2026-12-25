@@ -700,8 +700,12 @@ repositions them and starts no file operation, and records the new positions in 
 folder's store.  The icons stay inside the view: a move that would take them past
 an edge stops there, by one offset for the whole selection, so a group meets the
 edge in formation (a group larger than the view keeps to its left or top edge).
+It is a move inside the view only while the view shows the folder the icons are
+in: once a folder sprang open in the same window, a drop there moves the items
+into that folder (S-CORE-096).
 Cards: Q-A-0158, Q-A-0165, Q-A-0171.  Test: Items/t_StoreLayout.m (positions);
-unit `rewrite/Tests/Workspace/t_GroupMove.m` (the edges).
+unit `rewrite/Tests/Workspace/t_GroupMove.m` (the edges),
+`rewrite/Tests/Workspace/t_InteractionRules.m` (only in their own folder).
 
 ### 2.7 Drop target
 
@@ -793,10 +797,15 @@ drag elsewhere closes.  If the drag ends without a drop (refused, dropped on ano
 application, cancelled) all windows opened for it close, and a browsing window
 that a folder sprang open in shows its folder again.  A drop ends the rest
 time too: the folder dropped on does not spring open afterwards.  Escape cancels
-a drag at once: nothing is dropped anywhere, also not on release.
+a drag at once: nothing is dropped anywhere, also not on release.  A folder that
+sprang open in the window the drag started from takes a drop on its background
+like any other folder: the items move into it and the window stays there.  Decided
+against the old application, which moved nothing there (it took the drop for a
+move inside the view, S-CORE-087).
 Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m`; contract
 `Shell/t_DesktopLook.m` (a drop on a desktop folder opens no window),
-`Misc/t_DragGestures.m` (Escape).
+`Misc/t_DragGestures.m` (Escape), `Misc/t_SpringNested.m` (a file dragged onto a
+folder in its own window, dropped on the background once it sprang open).
 
 **S-CORE-112** One rule decides a package: a folder whose name ends in a package
 extension (app, bundle, framework, plugin, service, prefpane), or that carries the

@@ -71,6 +71,12 @@ static NSUInteger OverCount;
 {
   return self.location;
 }
+/* Only the paths of the drag are read from it; the stubbed rule takes the
+ * drag for one inside the folder the view shows. */
+- (NSPasteboard *)draggingPasteboard
+{
+  return nil;
+}
 @end
 
 int main(void)

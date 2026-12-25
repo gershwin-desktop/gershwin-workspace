@@ -102,6 +102,21 @@ BOOL GWSpringPathIsDragged(NSString *folder, NSArray *dragged)
   return NO;
 }
 
+BOOL GWDragStaysInFolder(NSArray *paths, NSString *folder)
+{
+  if ([paths count] == 0) {
+    return NO;
+  }
+  NSString *standard = [folder stringByStandardizingPath];
+  for (NSString *path in paths) {
+    if (![[[path stringByDeletingLastPathComponent] stringByStandardizingPath]
+            isEqualToString:standard]) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
 #pragma mark - Drops
 
 BOOL GWPathIsWritable(NSString *folder)

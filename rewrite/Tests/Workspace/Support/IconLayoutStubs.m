@@ -13,6 +13,7 @@
 #import "GWAppImageIcons.h"
 #import "GWCustomIcons.h"
 #import "GWExtensionsManager.h"
+#import "GWInteractionRules.h"
 #import "GWItemCollectionController.h"
 #import "GWLabelDot.h"
 #import "GWLookInsidePreview.h"
@@ -74,6 +75,13 @@ NSMutableArray *GWStubBadgeDraws(void)
 }
 
 NSString *const GWExtensionBadgesDidChangeNotification = @"GWStubBadgesDidChange";
+
+/* The views tested here are dragged inside the folder they show; the rule
+ * itself is tested in t_InteractionRules. */
+BOOL GWDragStaysInFolder(NSArray *paths, NSString *folder)
+{
+  return YES;
+}
 
 NSUInteger GWStubThumbnailRequests = 0;
 NSArray *GWStubSelectedItems = nil;
