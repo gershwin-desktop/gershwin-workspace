@@ -246,7 +246,7 @@ typedef NS_ENUM(NSInteger, GWMountResult) {
 typedef id<GWNetworkProcess> (^GWNetworkStarter)(NSString *tool, NSArray *arguments,
                                                  NSDictionary *environment, NSString *outputFile);
 
-/* S-NET-301 to S-NET-308, S-NET-401, S-NET-402. */
+/* S-NET-301 to S-NET-308, S-NET-401, S-NET-402, S-NET-404. */
 @interface GWNetworkMounter : NSObject
 - (instancetype)initWithSystem:(GWSystem)system;
 @property (nonatomic, copy) GWNetworkRunner runner;
@@ -287,7 +287,9 @@ typedef id<GWNetworkProcess> (^GWNetworkStarter)(NSString *tool, NSArray *argume
 /* S-NET-305: unmounts a share this mounter would have made. */
 - (BOOL)unmountPath:(NSString *)path error:(NSString **)message;
 
-/* The commands, for tests and for the unmount route. */
+/* The commands, for tests and for the unmount route.  The first sshfs
+ * command asks the ssh client which legacy algorithms it has (S-NET-404),
+ * which blocks: off the main thread. */
 - (NSArray *)sshfsArgumentsFor:(GWServerAddress *)address
                     mountPoint:(NSString *)mountPoint
                   withPassword:(BOOL)password;

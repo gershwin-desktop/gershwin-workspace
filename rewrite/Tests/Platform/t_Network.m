@@ -66,7 +66,10 @@ static GWNetworkMounter *Mounter(GWSystem system, NSString *root, NSArray *table
   GWNetworkMounter *mounter = [[[GWNetworkMounter alloc] initWithSystem:system] autorelease];
   mounter.runner = Runner();
   mounter.toolLocator = [[^NSString *(NSString *name) {
-    if ([name isEqual:@"smbclient"] && [answers objectForKey:@"smbclient"] == nil) {
+    /* The ssh client is only there for the tests that answer for it
+     * (S-NET-404), so the others see the sshfs runs alone. */
+    if (([name isEqual:@"smbclient"] || [name isEqual:@"ssh"]) &&
+        [answers objectForKey:name] == nil) {
       return nil;
     }
     return [@"/usr/bin" stringByAppendingPathComponent:name];
@@ -205,6 +208,58 @@ static void ResetSMB(NSUInteger upAfter, BOOL runs, NSString *says)
 static BOOL Gone(NSString *path)
 {
   return ![[NSFileManager defaultManager] fileExistsAtPath:path];
+}
+
+/* A fake ssh client for S-NET-404: what each -Q query lists, whether -G
+ * takes PubkeyAcceptedAlgorithms (OpenSSH 8.5 and later) and whether -G
+ * takes the options at all; every call is counted. */
+static NSDictionary *sshLists;
+static BOOL sshKnowsAlgorithmsName;
+static BOOL sshTakesOptions;
+static NSUInteger sshCalls;
+
+static GWNetworkRunner FakeSSH(void)
+{
+  return [[^int(NSString *tool, NSArray *arguments, NSString *input, NSTimeInterval deadline,
+                NSString **output) {
+    if (![[tool lastPathComponent] isEqual:@"ssh"]) {
+      return 1;
+    }
+    sshCalls++;
+    if (output != NULL) {
+      *output = @"";
+    }
+    if ([arguments count] == 2 && [[arguments objectAtIndex:0] isEqual:@"-Q"]) {
+      NSString *list = [sshLists objectForKey:[arguments objectAtIndex:1]];
+      if (list == nil) {
+        return 255;
+      }
+      if (output != NULL) {
+        *output = list;
+      }
+      return 0;
+    }
+    if ([arguments containsObject:@"-G"]) {
+      for (NSString *argument in arguments) {
+        if ([argument hasPrefix:@"PubkeyAcceptedAlgorithms="] && !sshKnowsAlgorithmsName) {
+          return 255;
+        }
+      }
+      return sshTakesOptions ? 0 : 255;
+    }
+    return 255;
+  } copy] autorelease];
+}
+
+/* The ssh_command option sshfs is given, nil when none. */
+static NSString *SSHCommand(NSArray *arguments)
+{
+  for (NSString *argument in arguments) {
+    if ([argument hasPrefix:@"ssh_command="]) {
+      return [argument substringFromIndex:[@"ssh_command=" length]];
+    }
+  }
+  return nil;
 }
 
 int main(void)
@@ -637,6 +692,73 @@ int main(void)
     PASS([[mounter sharesOfServer:bare] isEqual:(@[ @"Music", @"Photos" ])],
          "the share list keeps disk shares, not the hidden ones");
     END_SET("S-NET-301 to S-NET-304, S-NET-401 mounting")
+
+    START_SET("S-NET-404 legacy algorithms are appended to the defaults")
+    GWServerAddress *old = [GWServerAddress addressWithString:@"sftp://ada@192.168.178.24/srv"
+                                                        error:NULL];
+    Answer(@"ssh", @[]);
+    GWNetworkMounter *modern = Mounter(GWSystemLinux, root, @[]);
+    modern.runner = FakeSSH();
+    sshLists = @{
+      @"kex" : @"curve25519-sha256\ndiffie-hellman-group1-sha1\ndiffie-hellman-group14-sha1\n",
+      @"key" : @"ssh-ed25519\nssh-rsa\n",
+      @"cipher" : @"aes128-ctr\n3des-cbc\naes128-cbc\n",
+      @"mac" : @"hmac-sha2-256\nhmac-sha1\n"
+    };
+    sshKnowsAlgorithmsName = YES;
+    sshTakesOptions = YES;
+    sshCalls = 0;
+    NSArray *arguments = [modern sshfsArgumentsFor:old mountPoint:@"/m" withPassword:NO];
+    PASS_EQUAL(SSHCommand(arguments),
+               @"/usr/bin/ssh -o KexAlgorithms=+diffie-hellman-group14-sha1\\,"
+               @"diffie-hellman-group1-sha1 -o HostKeyAlgorithms=+ssh-rsa -o "
+               @"PubkeyAcceptedAlgorithms=+ssh-rsa -o Ciphers=+aes128-cbc\\,3des-cbc -o "
+               @"MACs=+hmac-sha1",
+               "the legacy algorithms the client has are appended with +, in order of strength, "
+               "the ones it lacks left out, the commas escaped for sshfs");
+    PASS([arguments containsObject:@"StrictHostKeyChecking=accept-new"] &&
+             [arguments containsObject:@"BatchMode=yes"],
+         "the host key checking stays as it was (S-NET-401)");
+    NSUInteger probed = sshCalls;
+    arguments = [modern sshfsArgumentsFor:old mountPoint:@"/m" withPassword:YES];
+    PASS(probed > 0 && sshCalls == probed && SSHCommand(arguments) != nil &&
+             [arguments containsObject:@"StrictHostKeyChecking=yes"],
+         "the client is asked once, not at every mount");
+
+    GWNetworkMounter *older = Mounter(GWSystemFreeBSD, root, @[]);
+    older.runner = FakeSSH();
+    sshLists = @{
+      @"kex" : @"diffie-hellman-group-exchange-sha1\ndiffie-hellman-group14-sha1\n",
+      @"key" : @"ssh-rsa\nssh-dss\n",
+      @"cipher" : @"aes256-cbc\n",
+      @"mac" : @"hmac-sha2-256\n"
+    };
+    sshKnowsAlgorithmsName = NO;
+    PASS_EQUAL(SSHCommand([older sshfsArgumentsFor:old mountPoint:@"/m" withPassword:NO]),
+               @"/usr/bin/ssh -o KexAlgorithms=+diffie-hellman-group14-sha1\\,"
+               @"diffie-hellman-group-exchange-sha1 -o HostKeyAlgorithms=+ssh-rsa\\,ssh-dss -o "
+               @"PubkeyAcceptedKeyTypes=+ssh-rsa\\,ssh-dss -o Ciphers=+aes256-cbc",
+               "a client before OpenSSH 8.5 gets the older option name, and no MACs it lacks");
+
+    GWNetworkMounter *ancient = Mounter(GWSystemOpenBSD, root, @[]);
+    ancient.runner = FakeSSH();
+    sshTakesOptions = NO;
+    arguments = [ancient sshfsArgumentsFor:old mountPoint:@"/m" withPassword:NO];
+    PASS(SSHCommand(arguments) == nil && [arguments containsObject:@"BatchMode=yes"],
+         "a client that does not take the options gets none");
+
+    GWNetworkMounter *none = Mounter(GWSystemLinux, root, @[]);
+    none.runner = FakeSSH();
+    none.toolLocator = [[^NSString *(NSString *name) {
+      return [name isEqual:@"ssh"] ? nil : [@"/usr/bin" stringByAppendingPathComponent:name];
+    } copy] autorelease];
+    sshTakesOptions = YES;
+    sshCalls = 0;
+    PASS(SSHCommand([none sshfsArgumentsFor:old mountPoint:@"/m" withPassword:NO]) == nil &&
+             sshCalls == 0,
+         "without an ssh client nothing is asked or added");
+    [answers removeObjectForKey:@"ssh"];
+    END_SET("S-NET-404 legacy algorithms are appended to the defaults")
 
     START_SET("S-NET-305 unmounting")
     NSString *made = [root stringByAppendingPathComponent:@"Volumes/share on h"];

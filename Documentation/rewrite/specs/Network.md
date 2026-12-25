@@ -328,9 +328,9 @@ for discovery: the window opens at once and fills as servers are found.
   changed.  A password is sent only to a server whose key was already
   known: the first attempt runs without a password (so public key login
   works, and the key gets recorded); only if it is refused is the password
-  asked for, and the second attempt demands the recorded key.  Only the
-  algorithms the SSH configuration deems safe are offered (no option weakens
-  them).  Cards: Q-C-0230.  Test: unit `rewrite/Tests/Platform/t_Network.m`.
+  asked for, and the second attempt demands the recorded key.  The
+  legacy algorithms of S-NET-404 are added after the client's defaults;
+  nothing else changes what the SSH configuration offers.  Cards: Q-C-0230.  Test: unit `rewrite/Tests/Platform/t_Network.m`.
 - **S-NET-402** SMB tries without credentials first (as guest); when
   refused, a panel asks for name and password with a "Guest" choice.  A
   password never appears on a command line, where other users could read
@@ -342,6 +342,28 @@ for discovery: the window opens at once and fills as servers are found.
   no desktop keyring service (GNOME Keyring, libsecret, KWallet) is used.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_Network.m`.
 - **S-NET-403** Cancel in the credentials panel ends the attempt quietly.
   Cards: none.  Test: unit `rewrite/Tests/Workspace/t_NetworkConnect.m`.
+- **S-NET-404** An SFTP server that offers only legacy algorithms, as old
+  embedded servers (Dropbear on routers, NAS boxes and printers) do, is
+  reached: the ssh client run by sshfs gets the key exchanges
+  diffie-hellman-group14-sha1, diffie-hellman-group1-sha1 and
+  diffie-hellman-group-exchange-sha1, the host key and public key algorithms
+  ssh-rsa and ssh-dss, the ciphers aes128-cbc, aes256-cbc and 3des-cbc and
+  the MAC hmac-sha1, each appended to its defaults with the "+" form, so
+  they rank last and a server that speaks a modern algorithm still gets it.
+  Only the names the installed client lists (`ssh -Q kex`, `key`, `cipher`,
+  `mac`) are given, since ssh refuses to run on a name it does not know; the
+  public key option is PubkeyAcceptedAlgorithms where the client takes it
+  (OpenSSH 8.5 and later), else PubkeyAcceptedKeyTypes; and the options are
+  given only when `ssh -G` takes them all (a client before OpenSSH 7.0, which
+  offers these by default, gets none).  The client is asked once per
+  session.  The options go into sshfs's `ssh_command` (the same client
+  that was asked), since sshfs passes on only the ssh options it knows.
+  Without an ssh client (Windows) nothing is added.  Host key checking
+  (S-NET-401) is unchanged.  Cards: none.  Test: unit
+  `rewrite/Tests/Platform/t_Network.m`; contract
+  `Tests/Contract/Shell/t_SftpLegacyServer.m` (runs its own sshd restricted
+  to those algorithms; dashes without sshd, sshfs or a usable FUSE
+  device).
 
 ## 1.6 Failures (5xx)
 

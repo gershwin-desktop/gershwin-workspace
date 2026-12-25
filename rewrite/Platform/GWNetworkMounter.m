@@ -4,8 +4,8 @@
  */
 
 /* Mounting and unmounting shares (S-NET-301 to S-NET-308, S-NET-401,
- * S-NET-402), written from the sshfs(1), ssh_config(5), smbnetfs(1),
- * smbnetfs's sample configuration and smbclient(1).  Every tool runs
+ * S-NET-402, S-NET-404), written from the sshfs(1), ssh(1), ssh_config(5),
+ * smbnetfs(1), smbnetfs's sample configuration and smbclient(1).  Every tool runs
  * without a shell, through the injectable runner with a deadline, or the
  * injectable starter for smbnetfs, whose process is the mount. */
 
@@ -181,6 +181,9 @@ static NSString *SMBServer(GWServerAddress *address)
 
 @implementation GWNetworkMounter {
   GWSystem _system;
+  /* S-NET-404: what the ssh client is given on top of its defaults, found
+   * once; nil until then. */
+  NSArray *_sshAlgorithmOptions;
 }
 
 + (void)initialize
@@ -243,6 +246,127 @@ static NSString *SMBServer(GWServerAddress *address)
   return address.user != nil ? [NSString stringWithFormat:@"%@@%@", address.user, remote] : remote;
 }
 
+#pragma mark Legacy algorithms (S-NET-404)
+
+/* The algorithms old embedded servers (Dropbear on routers, NAS boxes and
+ * printers) may offer as their only choice, which current OpenSSH clients no
+ * longer offer by default, each list strongest first.  They are appended to
+ * the client's defaults with "+", so they rank last: a server that speaks any
+ * modern algorithm still gets that one, and these come into play only with a
+ * server that offers nothing else. */
+static NSArray *LegacyAlgorithms(void)
+{
+  return @[
+    @[
+      @"KexAlgorithms", @"kex",
+      @[
+        @"diffie-hellman-group14-sha1", @"diffie-hellman-group1-sha1",
+        @"diffie-hellman-group-exchange-sha1"
+      ]
+    ],
+    @[ @"HostKeyAlgorithms", @"key", @[ @"ssh-rsa", @"ssh-dss" ] ],
+    /* The name changed in OpenSSH 8.5; the older one is tried second. */
+    @[ @"PubkeyAcceptedAlgorithms", @"key", @[ @"ssh-rsa", @"ssh-dss" ] ],
+    @[ @"Ciphers", @"cipher", @[ @"aes128-cbc", @"aes256-cbc", @"3des-cbc" ] ],
+    @[ @"MACs", @"mac", @[ @"hmac-sha1" ] ]
+  ];
+}
+
+/* The ssh options appending the legacy algorithms the client lists for each
+ * query (ssh -Q), pubkeyName naming the option for the client's own key
+ * algorithms.  An ssh that meets a name it does not know refuses to run, so
+ * only the names it listed are used. */
+static NSArray *LegacyAlgorithmOptions(NSDictionary *lists, NSString *pubkeyName)
+{
+  NSMutableArray *options = [NSMutableArray array];
+
+  for (NSArray *entry in LegacyAlgorithms()) {
+    NSArray *known = [lists objectForKey:[entry objectAtIndex:1]];
+    NSMutableArray *names = [NSMutableArray array];
+    NSString *option = [entry objectAtIndex:0];
+
+    for (NSString *name in [entry objectAtIndex:2]) {
+      if ([known containsObject:name]) {
+        [names addObject:name];
+      }
+    }
+    if ([option isEqual:@"PubkeyAcceptedAlgorithms"]) {
+      option = pubkeyName;
+    }
+    if ([names count] > 0) {
+      [options addObjectsFromArray:@[
+        @"-o", [NSString stringWithFormat:@"%@=+%@", option, [names componentsJoinedByString:@","]]
+      ]];
+    }
+  }
+  return options;
+}
+
+/* Whether ssh takes options: ssh -G only prints the configuration they make
+ * and fails on an option or a "+" (OpenSSH 7.0) it does not know. */
+- (BOOL)ssh:(NSString *)ssh takesOptions:(NSArray *)options
+{
+  NSMutableArray *arguments = [NSMutableArray arrayWithObject:@"-G"];
+
+  [arguments addObjectsFromArray:options];
+  [arguments addObject:@"localhost"];
+  return _runner(ssh, arguments, nil, AliveDeadline, NULL) == 0;
+}
+
+/* The ssh options for the legacy algorithms the installed client supports,
+ * asked once.  Empty without an ssh client (Windows has none we run) or with
+ * one that takes none of them, which then still has these by default. */
+- (NSArray *)sshAlgorithmOptionsOf:(NSString *)ssh
+{
+  @synchronized(self) {
+    if (_sshAlgorithmOptions == nil) {
+      NSMutableDictionary *lists = [NSMutableDictionary dictionary];
+      NSArray *options = @[];
+
+      for (NSString *query in @[ @"kex", @"key", @"cipher", @"mac" ]) {
+        NSString *output = nil;
+
+        if (_runner(ssh, @[ @"-Q", query ], nil, AliveDeadline, &output) == 0) {
+          [lists setObject:[output componentsSeparatedByCharactersInSet:
+                                       [NSCharacterSet whitespaceAndNewlineCharacterSet]]
+                    forKey:query];
+        }
+      }
+      for (NSString *pubkeyName in @[ @"PubkeyAcceptedAlgorithms", @"PubkeyAcceptedKeyTypes" ]) {
+        NSArray *candidate = LegacyAlgorithmOptions(lists, pubkeyName);
+
+        if ([candidate count] > 0 && [self ssh:ssh takesOptions:candidate]) {
+          options = candidate;
+          break;
+        }
+      }
+      _sshAlgorithmOptions = options;
+    }
+    return _sshAlgorithmOptions;
+  }
+}
+
+/* sshfs passes only the ssh options it knows itself (not
+ * PubkeyAcceptedAlgorithms), so they go into the ssh command it runs, which
+ * also makes it the client that was asked.  sshfs splits that command at
+ * spaces and its option parser at commas, so commas are escaped. */
+- (NSArray *)sshCommandArguments
+{
+  NSString *ssh = _toolLocator(@"ssh");
+  NSArray *options = ssh != nil ? [self sshAlgorithmOptionsOf:ssh] : @[];
+  NSString *command;
+
+  if ([options count] == 0) {
+    return @[];
+  }
+  command = [[@[ ssh ] arrayByAddingObjectsFromArray:options] componentsJoinedByString:@" "];
+  return @[
+    @"-o", [@"ssh_command="
+               stringByAppendingString:[command stringByReplacingOccurrencesOfString:@","
+                                                                          withString:@"\\,"]]
+  ];
+}
+
 - (NSArray *)sshfsArgumentsFor:(GWServerAddress *)address
                     mountPoint:(NSString *)mountPoint
                   withPassword:(BOOL)password
@@ -274,6 +398,7 @@ static NSString *SMBServer(GWServerAddress *address)
       @"-o", @"BatchMode=yes", @"-o", @"StrictHostKeyChecking=accept-new"
     ]];
   }
+  [arguments addObjectsFromArray:[self sshCommandArguments]];
   return arguments;
 }
 
