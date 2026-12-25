@@ -250,6 +250,28 @@ static BOOL WaitFor(BOOL (^condition)(void), NSTimeInterval timeout)
  * started it, handing the new process to the script.  The new client, nil
  * when the script gave no way to do so or the application did not come
  * back. */
+/* The process of the application under test: the one of its name with
+ * windows on this display (another session of the same user may run one
+ * too). */
+static int AppPid(NSString *name)
+{
+  NSArray *pids = ShLivePids(name);
+  NSUInteger i;
+
+  for (i = 0; i < [pids count]; i++)
+    {
+      NSString *shown = ShX([NSString stringWithFormat: @"search --onlyvisible --pid %@",
+                                                        [pids objectAtIndex: i]]);
+
+      if ([[shown stringByTrimmingCharactersInSet:
+                    [NSCharacterSet whitespaceAndNewlineCharacterSet]] length] > 0)
+        {
+          return [[pids objectAtIndex: i] intValue];
+        }
+    }
+  return 0;
+}
+
 static WTPClient *Restart(WTPClient *client)
 {
   NSDictionary *env = [[NSProcessInfo processInfo] environment];
@@ -259,19 +281,21 @@ static WTPClient *Restart(WTPClient *client)
   NSMutableArray *words = [NSMutableArray array];
   NSArray *parts;
   NSTask *task;
-  int pid = [ShAppPid() intValue], i;
+  int pid = AppPid([path lastPathComponent]), i;
 
   if ([path length] == 0 || [pidfile length] == 0 || pid <= 0)
     {
       return nil;
     }
   kill(pid, SIGTERM);
-  for (i = 0; i < 50 && kill(pid, 0) == 0 && [ShLivePids([path lastPathComponent]) count] > 0;
-       i++)
+  /* It is the script's child, which leaves it a zombie until the end. */
+  for (i = 0; i < 50 && [ShLivePids([path lastPathComponent])
+                           containsObject: [NSString stringWithFormat: @"%d", pid]]; i++)
     {
       [NSThread sleepForTimeInterval: 0.2];
     }
-  if ([ShLivePids([path lastPathComponent]) count] > 0)
+  if ([ShLivePids([path lastPathComponent])
+        containsObject: [NSString stringWithFormat: @"%d", pid]])
     {
       kill(pid, SIGKILL);
       [NSThread sleepForTimeInterval: 1.0];
