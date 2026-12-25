@@ -1450,6 +1450,12 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   depending on when the window manager made the shadow.  Test: contract
   `Tests/Contract/Shell/t_DockLabelShadow.m` (on first show, on a move to the
   next tile and on a later show, grabbed at once and once settled).
+- **S-PLAT-314** Whether the keyboard focus is in a window: the focus is the
+  window, a window inside it, or a window around it below the root (the
+  frame the window manager made: a request to activate a window addressed
+  to its frame focuses the frame).  No focus and the pointer root are in no
+  window.  Used by S-SHELL-340.  Test: unit
+  `rewrite/Tests/Workspace/t_KeyFocus.m`.
 
 ## 3.5 Pointer (4xx)
 

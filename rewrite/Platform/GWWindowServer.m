@@ -856,6 +856,49 @@ static const long sourceApplication = 1;
   return [self sendMessage:@"_NET_ACTIVE_WINDOW" forWindow:window values:values count:3 toRoot:YES];
 }
 
+/* The parent of window, 0 at the root or when window is gone. */
+- (Window)parentOfWindow:(Window)window
+{
+  Window root = 0, parent = 0, *children = NULL;
+  unsigned int count = 0;
+
+  [self beginTrap];
+  Status status = XQueryTree(_display, window, &root, &parent, &children, &count);
+  [self endTrap];
+  if (children != NULL) {
+    XFree(children);
+  }
+  return status != 0 && parent != root ? parent : 0;
+}
+
+- (BOOL)inputFocusIsInWindow:(GWWindowID)window
+{
+  Window focus = 0;
+  int revert = 0;
+
+  if (_display == NULL || window == 0) {
+    return NO;
+  }
+  XGetInputFocus(_display, &focus, &revert);
+  if (focus == None || focus == PointerRoot) {
+    return NO;
+  }
+  /* The focus on a window inside it, or on a frame around it: the window
+   * manager may focus the frame of a window it was asked to activate. */
+  for (Window inner = focus; inner != 0; inner = [self parentOfWindow:inner]) {
+    if (inner == window) {
+      return YES;
+    }
+  }
+  for (Window outer = [self parentOfWindow:window]; outer != 0;
+       outer = [self parentOfWindow:outer]) {
+    if (outer == focus) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
 - (BOOL)activateApplicationWithPid:(int)pid
 {
   long values[2] = { pid, sourceApplication };
@@ -1623,6 +1666,11 @@ static const long sourceApplication = 1;
 }
 
 - (BOOL)activateWindow:(GWWindowID)window
+{
+  return NO;
+}
+
+- (BOOL)inputFocusIsInWindow:(GWWindowID)window
 {
   return NO;
 }

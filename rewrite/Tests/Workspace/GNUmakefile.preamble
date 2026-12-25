@@ -701,3 +701,8 @@ t_ServerStore_OBJC_FILES += GWServerStore.m GWNetworkPictures.m GWVolumePictures
 ../../Workspace/GWServerStore.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWNetworkPictures.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWConnectToServerPanel.m_FILE_FLAGS += -fobjc-arc
+
+# (S-SHELL-340) The window the window manager focuses becomes key; the
+# test plays the window manager on a private X server.
+t_KeyFocus_OBJC_FILES += GWKeyFocus.m
+../../Workspace/GWKeyFocus.m_FILE_FLAGS += -fobjc-arc

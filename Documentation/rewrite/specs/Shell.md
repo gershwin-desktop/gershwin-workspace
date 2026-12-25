@@ -844,3 +844,33 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   from its handler).  Test: unit `rewrite/Tests/Workspace/t_TerminationSignal.m`
   (the action runs on the run loop and not in the handler, both signals,
   armed again, default restored on stop).
+
+# Part 6: the key window follows the window manager's focus (34x)
+
+- **S-SHELL-340** A window of the application that the window manager gives
+  the keyboard becomes the key window (and the main window where it can be
+  one), and the application becomes active, without a click: on a request
+  to activate the window, on a request addressed to the frame the window
+  manager put around it (a pager, or a search by name, finds the frame
+  first), and when the focus is set on the window without a request to
+  take it.  The toolkit's X11 back end makes a window key only on the
+  window manager's WM_TAKE_FOCUS, and drops the first one after a window
+  was shown again while another window is key; the window then held the
+  keyboard but was not key, so File > Open did nothing after the window
+  manager brought a viewer forward (seen on Debian).  So the application
+  watches the window manager's active window (_NET_ACTIVE_WINDOW on the
+  root) on a connection of its own, and when it names a window of the
+  application that holds the keyboard (S-PLAT-314), is visible, not
+  minimized, can become key and is not key, makes it key as the toolkit does
+  on a request it acts on.  A window named active without the keyboard is
+  left alone (the window manager has not focused it, or the application
+  has made another window key since), so are a window that is never key
+  (the Dock) and, while a modal panel is
+  up, every window that does not work when modal.  A hidden application is
+  left alone.  The old application has the same back end and so the same
+  bug.  Test: unit `rewrite/Tests/Workspace/t_KeyFocus.m` (playing the
+  window manager on a private X server: focus and active window, a frame
+  focused, active without the keyboard, a window that is never key);
+  contract `Tests/Contract/Shell/t_KeyFocus.m` (an X11 clock has the focus,
+  then the viewer is activated on request, through its frame and by a
+  plain focus, and is key each time).

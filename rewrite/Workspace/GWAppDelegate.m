@@ -12,6 +12,7 @@
 #import "GWExtensionsManager.h"
 #import "GWFontWatcher.h"
 #import "GWGlobalShortcuts.h"
+#import "GWKeyFocus.h"
 #import "GWKeyHandover.h"
 #import "GWLauncher.h"
 #import "GWLookInsidePanel.h"
@@ -56,6 +57,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   GWTestProtocolServer *_server;
   GWFontWatcher *_fontWatcher;
   GWGlobalShortcuts *_shortcuts;
+  GWKeyFocus *_keyFocus;
   GWTerminationSignal *_termination;
   /* The windows that answer a click in context help mode while it lasts. */
   NSMutableArray *_helpWindows;
@@ -181,6 +183,9 @@ static void CreateStandardFolders(void)
   [_fontWatcher start];
   /* Key combinations that run the user's commands (S-SHELL-221). */
   _shortcuts = [GWGlobalShortcuts startShared];
+  /* A window the window manager focuses becomes key, also when the
+   * toolkit missed or dropped the request (S-SHELL-340). */
+  _keyFocus = [GWKeyFocus startShared];
   /* SIGTERM and SIGINT quit like the Quit command, so the window state is
    * saved; taken after the toolkit has set up its own handlers
    * (S-SHELL-330). */

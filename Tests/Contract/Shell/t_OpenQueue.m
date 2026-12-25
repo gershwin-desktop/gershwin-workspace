@@ -216,8 +216,10 @@ static BOOL WaitKey(WTPClient *client, NSString *root, NSTimeInterval timeout)
 }
 
 /* A real click on the icon of name in window n: it selects the item and
- * makes the window key where the window manager's focus alone did not
- * (WorkspaceNext on Debian kept no key window after it). */
+ * makes the window key where the window manager's focus alone did not.
+ * Only the old application needs it for that: a search by name can find
+ * the frame the window manager put around the viewer first, and its
+ * toolkit makes no window key when the frame is activated (S-SHELL-340). */
 static void ClickItem(WTPClient *client, NSNumber *n, NSString *name)
 {
   NSRect r = NSRectFromString([ShItemNamed(client, n, name) objectForKey: WTPItemIconFrame]);
@@ -426,7 +428,7 @@ int main(void)
     [client.app selectItems: [NSArray arrayWithObject: @"two.wtpx11"] inWindow: n];
     [client waitUntilIdle: 10.0];
     key = WaitKey(client, root, 3.0);
-    if (!key)
+    if (!key && WTPTargetIsOldApp())
       {
         ClickItem(client, n, @"two.wtpx11");
         key = WaitKey(client, root, 3.0);
@@ -446,7 +448,7 @@ int main(void)
          "the viewer takes the focus from the X11 program again");
     [client.app selectItems: [NSArray arrayWithObject: @"three.wtpx11"] inWindow: n];
     [client waitUntilIdle: 10.0];
-    if (!WaitKey(client, root, 3.0))
+    if (!WaitKey(client, root, 3.0) && WTPTargetIsOldApp())
       {
         ClickItem(client, n, @"three.wtpx11");
         WaitKey(client, root, 3.0);

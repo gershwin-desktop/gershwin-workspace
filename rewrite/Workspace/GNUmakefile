@@ -75,6 +75,8 @@ WorkspaceNext_OBJC_FILES += GWFontWatcher.m
 WorkspaceNext_OBJC_FILES += GWGlobalShortcuts.m
 # SIGTERM and SIGINT quit through the run loop (S-SHELL-330).
 WorkspaceNext_OBJC_FILES += GWTerminationSignal.m
+# A window the window manager focuses becomes key (S-SHELL-340).
+WorkspaceNext_OBJC_FILES += GWKeyFocus.m
 # Menu commands that stay enabled in a modal dialog (S-VIEW-364).
 WorkspaceNext_OBJC_FILES += GWModalEditMenu.m
 # The key window handover when a viewer closes (S-VIEW-337).

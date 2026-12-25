@@ -101,3 +101,6 @@ t_OpenAnimation_TOOL_LIBS += -lX11 -lz -lgnustep-gui
 t_RunningMark_OBJC_FILES += ../WTPClient.m
 t_RunningMark_TOOL_LIBS += -lgnustep-gui -lX11
 t_DockHide_OBJC_FILES += ../WTPClient.m
+
+# (S-SHELL-340) A window the window manager focuses becomes key.
+t_KeyFocus_OBJC_FILES += ../WTPClient.m

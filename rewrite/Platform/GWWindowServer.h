@@ -172,6 +172,9 @@ typedef struct {
 
 /* S-PLAT-301 */
 - (BOOL)activateWindow:(GWWindowID)window;
+/* S-PLAT-314: whether the keyboard focus is on window, on a window inside
+ * it, or on the frame the window manager put around it. */
+- (BOOL)inputFocusIsInWindow:(GWWindowID)window;
 /* S-PLAT-302: makes the application of pid frontmost without focusing a
  * window, with the message named by applicationActivationMessage. */
 - (BOOL)activateApplicationWithPid:(int)pid;
