@@ -36,7 +36,8 @@
 # A test may restart the application (to see what a new one finds): it is
 # given the executable and its arguments in WTP_APP_PATH and WTP_APP_ARGS,
 # and writes the process id of the copy it started to the file named by
-# WTP_APP_PIDFILE, which the script then checks and stops as its own.
+# WTP_APP_PIDFILE, which the script then checks and stops as its own; the
+# new copy writes on in the log named by WTP_APP_LOG.
 #
 # A suite whose directory holds a script BeforeApp has it run with sh in
 # that directory, after the home is emptied and before the application
@@ -341,6 +342,7 @@ for suite in $suites; do
   (cd "$work/Tests" &&
     WTP_APP=$app WTP_APP_NAME=$(basename "$ws") WTP_DISPLAY=$DISPLAY WTP_USER=$user WTP_HOME=$home \
       WTP_APP_PATH=$ws WTP_APP_ARGS="-d $appargs" WTP_APP_PIDFILE=$pidfile \
+      WTP_APP_LOG="$logs/$name-app.log" \
       gnustep-tests --sequential "$suite") >"$logs/$name.out" 2>&1 || status=$?
   # A test restarted the application: the copy it started is the one to
   # check and to stop.

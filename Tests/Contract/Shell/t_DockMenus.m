@@ -281,6 +281,7 @@ static WTPClient *Restart(WTPClient *client)
   NSMutableArray *words = [NSMutableArray array];
   NSArray *parts;
   NSTask *task;
+  NSFileHandle *log;
   int pid = AppPid([path lastPathComponent]), i;
 
   if ([path length] == 0 || [pidfile length] == 0 || pid <= 0)
@@ -311,8 +312,16 @@ static WTPClient *Restart(WTPClient *client)
   task = [[[NSTask alloc] init] autorelease];
   [task setLaunchPath: path];
   [task setArguments: words];
-  [task setStandardOutput: [NSFileHandle fileHandleWithNullDevice]];
-  [task setStandardError: [NSFileHandle fileHandleWithNullDevice]];
+  /* Its output goes on in the log of the first copy, which later tests
+   * read. */
+  log = [NSFileHandle fileHandleForWritingAtPath: [env objectForKey: @"WTP_APP_LOG"]];
+  if (log == nil)
+    {
+      log = [NSFileHandle fileHandleWithNullDevice];
+    }
+  [log seekToEndOfFile];
+  [task setStandardOutput: log];
+  [task setStandardError: log];
   [task launch];
   [[NSString stringWithFormat: @"%d\n", [task processIdentifier]] writeToFile: pidfile
                                                                      atomically: YES
@@ -400,8 +409,9 @@ int main(void)
            && [titles containsObject: @"Quit"] && [titles containsObject: @"Remove from Dock"],
          "S-DOCK-032 a running kept program: Hide, Bring to Front, Quit and Remove from Dock (%s)",
          WTPStr(titles));
-    WTP_PASS_FIXED([titles containsObject: @"UNTITLED"], "S-DOCK-032",
-                   "its windows head the menu (%s)", WTPStr(titles));
+    WTP_PASS_FIXED([titles count] > 0
+                     && [[[titles objectAtIndex: 0] lowercaseString] isEqual: @"untitled"],
+                   "S-DOCK-032", "its windows head the menu (%s)", WTPStr(titles));
 
     /* Remove from Dock and Keep in Dock through the real menu. */
     was = TileRect(client, @"TextEdit");
