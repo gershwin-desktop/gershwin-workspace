@@ -156,6 +156,83 @@ int main(void)
        "coming back to a column restores the direction it last had");
   END_SET("S-CORE-021 a list remembers a sort direction per column")
 
+  START_SET("S-VIEW-109 the first click on a column sorts in its natural direction")
+  /* A folder's store keeps every column's direction, but a window that
+   * shows the folder anew starts each column the natural way: newest or
+   * largest first, text from A, as the old application does. */
+  list = ListOf(@[]);
+  list.columns = @{
+    @"dateModified" : @{ @"ascending" : @YES },
+    @"dateCreated" : @{ @"ascending" : @YES },
+    @"dateLastOpened" : @{ @"ascending" : @YES },
+    @"size" : @{ @"ascending" : @YES },
+    @"kind" : @{ @"ascending" : @NO },
+    @"label" : @{ @"ascending" : @NO },
+    @"version" : @{ @"ascending" : @NO },
+    @"comments" : @{ @"ascending" : @NO },
+    @"name" : @{ @"ascending" : @NO }
+  };
+  list.sortColumn = @"description";
+  for (NSString *column in @[ @"dateModified", @"dateCreated", @"dateLastOpened", @"size" ]) {
+    [list sortByColumn:column];
+    PASS(![list ascendingOf:column], "one click on %s puts the newest or largest first",
+         [column UTF8String]);
+  }
+  for (NSString *column in @[ @"kind", @"label", @"version", @"comments", @"name" ]) {
+    [list sortByColumn:column];
+    PASS([list ascendingOf:column], "one click on %s sorts from A", [column UTF8String]);
+  }
+  [list sortByColumn:@"name"];
+  PASS(![list ascendingOf:@"name"], "a second click turns the direction round");
+  [list sortByColumn:@"size"];
+  [list sortByColumn:@"size"];
+  [list sortByColumn:@"name"];
+  [list sortByColumn:@"size"];
+  PASS([list ascendingOf:@"size"], "a column clicked before in this window keeps its direction");
+  [list forgetSortDirections];
+  list.columns = @{@"size" : @{ @"ascending" : @YES }};
+  list.sortColumn = @"size";
+  [list sortByColumn:@"size"];
+  PASS(![list ascendingOf:@"size"], "a click on the stored sort column turns its direction");
+  [list forgetSortDirections];
+  list.columns = @{@"size" : @{ @"ascending" : @YES }};
+  list.sortColumn = @"size";
+  [list sortByColumn:@"name"];
+  [list sortByColumn:@"size"];
+  PASS([list ascendingOf:@"size"], "the column the folder came sorted by keeps its direction");
+  [list forgetSortDirections];
+  list.columns = @{@"dateModified" : @{ @"ascending" : @YES }};
+  list.sortColumn = @"name";
+  [list sortByColumn:@"dateModified"];
+  PASS(![list ascendingOf:@"dateModified"],
+       "another folder in the window starts each column the natural way again");
+  END_SET("S-VIEW-109 the first click on a column sorts in its natural direction")
+
+  START_SET("S-VIEW-109 a click on a column title shows the top of the list")
+  NSMutableArray *many = [NSMutableArray array];
+  for (int i = 0; i < 200; i++) {
+    NSString *name = [NSString stringWithFormat:@"row%03d.txt", i];
+    [[NSData data] writeToFile:[root stringByAppendingPathComponent:name] atomically:NO];
+    [many addObject:[GWItem itemAtPath:[root stringByAppendingPathComponent:name]]];
+  }
+  list = ListOf(many);
+  NSScrollView *scroll =
+      [[[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 600, 300)] autorelease];
+  [scroll setDocumentView:list];
+  [list reloadItems];
+  [list scrollPoint:NSMakePoint(0, 1000)];
+  PASS(NSMinY([list visibleRect]) > 500, "the list is scrolled down");
+  [list sortByColumn:@"size"];
+  PASS(NSMinY([list visibleRect]) == 0, "a sort by a click scrolls back to the first row");
+  for (int i = 0; i < 200; i++) {
+    [files
+        removeItemAtPath:[root
+                             stringByAppendingPathComponent:[NSString
+                                                                stringWithFormat:@"row%03d.txt", i]]
+                   error:NULL];
+  }
+  END_SET("S-VIEW-109 a click on a column title shows the top of the list")
+
   START_SET("S-VIEW-114 row height follows the text and icon size")
   list = ListOf(@[]);
   BOOL small = YES;

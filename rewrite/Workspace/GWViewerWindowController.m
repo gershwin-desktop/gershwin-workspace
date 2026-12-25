@@ -684,6 +684,7 @@ static NSDictionary *SortKeyNames(void)
   [[self window] setTitle:[self titleForPath:path]];
   [[GWRecentFolders sharedRecentFolders] noteFolder:path];
   [_listLayout collapseAll];
+  [_listLayout forgetSortDirections];
   [self forgetFolderSizes];
   _collection.items = [self filteredItems];
   [self applyIconOptions];

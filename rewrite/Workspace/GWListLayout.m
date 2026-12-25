@@ -183,6 +183,9 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   /* The row a press outside the Name column began on: a drag from it selects
    * rows rather than moving the file. */
   GWItem *_sweepAnchor;
+  /* column -> NSNumber ascending: the direction each column was last sorted
+   * in by a click while this window shows the folder (S-VIEW-109). */
+  NSMutableDictionary *_clickedDirections;
 }
 
 @synthesize collection = _collection;
@@ -364,18 +367,45 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   NSMutableDictionary *columns = [_columns mutableCopy];
   NSMutableDictionary *settings =
       [[self settingsOf:name] mutableCopy] ?: [NSMutableDictionary dictionary];
-  /* A further click turns the direction; the first keeps the column's own
-   * (S-VIEW-109). */
-  BOOL ascending = [self ascendingOf:name];
-  if ([_sortColumn isEqualToString:name]) {
-    ascending = !ascending;
+  /* A further click turns the direction.  The first click on a column
+   * takes the direction it last had in this window (the folder's own sort
+   * column counts as sorted already), else its natural one
+   * (newest or largest first, text from A), whatever the folder's store
+   * says: a folder shown anew starts every column the natural way, as the
+   * old application does (S-VIEW-109). */
+  if (_clickedDirections == nil) {
+    _clickedDirections = [NSMutableDictionary dictionary];
   }
+  /* The column the folder came sorted by counts as sorted in this window. */
+  if (_sortColumn != nil && [_clickedDirections objectForKey:_sortColumn] == nil) {
+    [_clickedDirections setObject:@([self ascendingOf:_sortColumn]) forKey:_sortColumn];
+  }
+  BOOL ascending;
+  NSNumber *clicked = [_clickedDirections objectForKey:name];
+  if ([_sortColumn isEqualToString:name]) {
+    ascending = ![self ascendingOf:name];
+  }
+  else if (clicked != nil) {
+    ascending = [clicked boolValue];
+  }
+  else {
+    ascending = [[ColumnRow(name) objectAtIndex:3] boolValue];
+  }
+  [_clickedDirections setObject:@(ascending) forKey:name];
   [settings setObject:@(ascending) forKey:@"ascending"];
   [columns setObject:settings forKey:name];
   _columns = [columns copy];
   _sortColumn = [name copy];
   [self reloadItems];
+  /* The new order is read from its start; the selection stays where it is
+   * and is not scrolled to (S-VIEW-109). */
+  [self scrollPoint:NSMakePoint(NSMinX([self visibleRect]), 0)];
   [_delegate listLayoutDidChangeSort:self];
+}
+
+- (void)forgetSortDirections
+{
+  _clickedDirections = nil;
 }
 
 - (NSDictionary *)effectiveColumns

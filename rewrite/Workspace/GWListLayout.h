@@ -41,8 +41,12 @@ static inline CGFloat GWListTextSize(CGFloat size)
  * and direction as shown, numbered as one order (E21), for storing a
  * user's change of a folder that had no columns of its own. */
 - (NSDictionary *)effectiveColumns;
-/* Clicks the header of a column as the user would (S-VIEW-109). */
+/* Clicks the header of a column as the user would (S-VIEW-109): sorts by
+ * it and shows the top of the list. */
 - (void)sortByColumn:(NSString *)name;
+/* The window shows another folder: the next first click on each column
+ * sorts in its natural direction again (S-VIEW-109). */
+- (void)forgetSortDirections;
 
 /* Disclosure (S-VIEW-124): expands or folds the folder row at path;
  * recursive expands below it as an option-click does, at most
