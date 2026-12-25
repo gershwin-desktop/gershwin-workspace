@@ -4,6 +4,7 @@
  */
 
 #import "GWOperationsProgress.h"
+#import "GWLocalization.h"
 #import "GWWindowPlace.h"
 
 static NSString *const TopLeftKey = @"GWProgressPanelTopLeft";
@@ -25,28 +26,28 @@ static NSString *PreparingTitle(GWOperationKind kind)
 {
   switch (kind) {
     case GWOperationKindCopy:
-      return @"Preparing to copy...";
+      return GWLocalized(@"Preparing to copy...", @"progress");
     case GWOperationKindMove:
     case GWOperationKindPutBack:
-      return @"Preparing to move...";
+      return GWLocalized(@"Preparing to move...", @"progress");
     case GWOperationKindDuplicate:
-      return @"Preparing to duplicate...";
+      return GWLocalized(@"Preparing to duplicate...", @"progress");
     case GWOperationKindLink:
-      return @"Preparing to link...";
+      return GWLocalized(@"Preparing to link...", @"progress");
     case GWOperationKindAlias:
-      return @"Preparing to make aliases...";
+      return GWLocalized(@"Preparing to make aliases...", @"progress");
     case GWOperationKindDelete:
-      return @"Preparing to delete...";
+      return GWLocalized(@"Preparing to delete...", @"progress");
     case GWOperationKindTrash:
-      return @"Preparing to move to the Trash...";
+      return GWLocalized(@"Preparing to move to the Trash...", @"progress");
     case GWOperationKindEmptyTrash:
-      return @"Preparing to empty the Trash...";
+      return GWLocalized(@"Preparing to empty the Trash...", @"progress");
     case GWOperationKindCompress:
-      return @"Preparing to compress...";
+      return GWLocalized(@"Preparing to compress...", @"progress");
     case GWOperationKindExtract:
-      return @"Preparing to extract...";
+      return GWLocalized(@"Preparing to extract...", @"progress");
     default:
-      return @"Preparing...";
+      return GWLocalized(@"Preparing...", @"progress");
   }
 }
 
@@ -66,26 +67,28 @@ NSString *GWProgressTitle(GWOperationKind kind, NSArray *names, NSString *destin
   if ([names count] == 1 && total <= 1) {
     switch (kind) {
       case GWOperationKindCopy:
-        return [NSString stringWithFormat:@"Copying %@ to %@", item, to];
+        return [NSString stringWithFormat:GWLocalized(@"Copying %@ to %@", @"progress"), item, to];
       case GWOperationKindMove:
       case GWOperationKindPutBack:
-        return [NSString stringWithFormat:@"Moving %@ to %@", item, to];
+        return [NSString stringWithFormat:GWLocalized(@"Moving %@ to %@", @"progress"), item, to];
       case GWOperationKindTrash:
-        return [NSString stringWithFormat:@"Moving %@ to the Trash", item];
+        return
+            [NSString stringWithFormat:GWLocalized(@"Moving %@ to the Trash", @"progress"), item];
       case GWOperationKindDuplicate:
-        return [NSString stringWithFormat:@"Duplicating %@", item];
+        return [NSString stringWithFormat:GWLocalized(@"Duplicating %@", @"progress"), item];
       case GWOperationKindLink:
-        return [NSString stringWithFormat:@"Linking %@ into %@", item, to];
+        return
+            [NSString stringWithFormat:GWLocalized(@"Linking %@ into %@", @"progress"), item, to];
       case GWOperationKindAlias:
-        return [NSString stringWithFormat:@"Making an alias of %@", item];
+        return [NSString stringWithFormat:GWLocalized(@"Making an alias of %@", @"progress"), item];
       case GWOperationKindDelete:
-        return [NSString stringWithFormat:@"Deleting %@", item];
+        return [NSString stringWithFormat:GWLocalized(@"Deleting %@", @"progress"), item];
       case GWOperationKindEmptyTrash:
-        return @"Emptying the Trash";
+        return GWLocalized(@"Emptying the Trash", @"progress");
       case GWOperationKindCompress:
-        return [NSString stringWithFormat:@"Compressing %@", item];
+        return [NSString stringWithFormat:GWLocalized(@"Compressing %@", @"progress"), item];
       case GWOperationKindExtract:
-        return [NSString stringWithFormat:@"Extracting %@", item];
+        return [NSString stringWithFormat:GWLocalized(@"Extracting %@", @"progress"), item];
       default:
         break;
     }
@@ -100,36 +103,41 @@ NSString *GWProgressTitle(GWOperationKind kind, NSArray *names, NSString *destin
   NSUInteger all = MAX(total, current);
   switch (kind) {
     case GWOperationKindCopy:
-      return [NSString stringWithFormat:@"Copying %lu of %lu items to %@", (unsigned long)current,
-                                        (unsigned long)all, to];
+      return [NSString stringWithFormat:GWLocalized(@"Copying %lu of %lu items to %@", @"progress"),
+                                        (unsigned long)current, (unsigned long)all, to];
     case GWOperationKindMove:
     case GWOperationKindPutBack:
-      return [NSString stringWithFormat:@"Moving %lu of %lu items to %@", (unsigned long)current,
-                                        (unsigned long)all, to];
+      return [NSString stringWithFormat:GWLocalized(@"Moving %lu of %lu items to %@", @"progress"),
+                                        (unsigned long)current, (unsigned long)all, to];
     case GWOperationKindTrash:
-      return [NSString stringWithFormat:@"Moving %lu of %lu items to the Trash",
-                                        (unsigned long)current, (unsigned long)all];
+      return [NSString
+          stringWithFormat:GWLocalized(@"Moving %lu of %lu items to the Trash", @"progress"),
+                           (unsigned long)current, (unsigned long)all];
     case GWOperationKindDuplicate:
-      return [NSString stringWithFormat:@"Duplicating %lu of %lu items", (unsigned long)current,
-                                        (unsigned long)all];
+      return [NSString stringWithFormat:GWLocalized(@"Duplicating %lu of %lu items", @"progress"),
+                                        (unsigned long)current, (unsigned long)all];
     case GWOperationKindLink:
-      return [NSString stringWithFormat:@"Linking %lu of %lu items into %@", (unsigned long)current,
-                                        (unsigned long)all, to];
+      return
+          [NSString stringWithFormat:GWLocalized(@"Linking %lu of %lu items into %@", @"progress"),
+                                     (unsigned long)current, (unsigned long)all, to];
     case GWOperationKindAlias:
-      return [NSString stringWithFormat:@"Making aliases of %lu of %lu items",
-                                        (unsigned long)current, (unsigned long)all];
+      return [NSString
+          stringWithFormat:GWLocalized(@"Making aliases of %lu of %lu items", @"progress"),
+                           (unsigned long)current, (unsigned long)all];
     case GWOperationKindDelete:
-      return [NSString stringWithFormat:@"Deleting %lu of %lu items", (unsigned long)current,
-                                        (unsigned long)all];
-    case GWOperationKindEmptyTrash:
-      return [NSString stringWithFormat:@"Emptying the Trash: %lu of %lu items",
+      return [NSString stringWithFormat:GWLocalized(@"Deleting %lu of %lu items", @"progress"),
                                         (unsigned long)current, (unsigned long)all];
+    case GWOperationKindEmptyTrash:
+      return [NSString
+          stringWithFormat:GWLocalized(@"Emptying the Trash: %lu of %lu items", @"progress"),
+                           (unsigned long)current, (unsigned long)all];
     case GWOperationKindCompress:
-      return [NSString stringWithFormat:@"Compressing %lu of %lu items", (unsigned long)current,
-                                        (unsigned long)all];
+      return [NSString stringWithFormat:GWLocalized(@"Compressing %lu of %lu items", @"progress"),
+                                        (unsigned long)current, (unsigned long)all];
     case GWOperationKindExtract:
-      return [NSString stringWithFormat:@"Extracting %lu of %lu items from %@",
-                                        (unsigned long)current, (unsigned long)all, item];
+      return [NSString
+          stringWithFormat:GWLocalized(@"Extracting %lu of %lu items from %@", @"progress"),
+                           (unsigned long)current, (unsigned long)all, item];
     default:
       return @"";
   }
@@ -141,18 +149,20 @@ NSString *GWRemainingTimeText(NSTimeInterval seconds)
    * precision the estimate lacks (S-OPS-207). */
   if (seconds <= 55) {
     long rounded = (long)(ceil(MAX(seconds, 1) / 5.0) * 5);
-    return [NSString stringWithFormat:@"About %ld seconds", rounded];
+    return [NSString stringWithFormat:GWLocalized(@"About %ld seconds", @"time left"), rounded];
   }
   if (seconds <= 90) {
-    return @"About a minute";
+    return GWLocalized(@"About a minute", @"time left");
   }
   if (seconds < 59.5 * 60) {
-    return [NSString stringWithFormat:@"About %ld minutes", (long)MAX(2, lround(seconds / 60))];
+    return [NSString stringWithFormat:GWLocalized(@"About %ld minutes", @"time left"),
+                                      (long)MAX(2, lround(seconds / 60))];
   }
   if (seconds <= 90 * 60) {
-    return @"About an hour";
+    return GWLocalized(@"About an hour", @"time left");
   }
-  return [NSString stringWithFormat:@"About %ld hours", (long)MAX(2, lround(seconds / 3600))];
+  return [NSString stringWithFormat:GWLocalized(@"About %ld hours", @"time left"),
+                                    (long)MAX(2, lround(seconds / 3600))];
 }
 
 @implementation GWProgressEstimate {
@@ -282,7 +292,7 @@ static NSImage *IconFor(GWOperation *operation)
     _stop = [[NSButton alloc] initWithFrame:NSMakeRect(PanelWidth - 22, 24, 14, 14)];
     [_stop setTitle:@"x"];
     [_stop setFont:[NSFont systemFontOfSize:9]];
-    [_stop setToolTip:@"Stop"];
+    [_stop setToolTip:GWLocalized(@"Stop", @"button")];
     [_stop setTarget:self];
     [_stop setAction:@selector(stopOperation:)];
     [_stop setAutoresizingMask:NSViewMinXMargin];
@@ -322,7 +332,7 @@ static NSImage *IconFor(GWOperation *operation)
   }
 
   if (_stopping) {
-    [_status setStringValue:@"Stopping..."];
+    [_status setStringValue:GWLocalized(@"Stopping...", @"progress")];
     return;
   }
   unsigned long long totalBytes =
@@ -345,8 +355,9 @@ static NSImage *IconFor(GWOperation *operation)
     text = operation.statusNote;
   }
   else if (totalBytes > 0 && !counting) {
-    text = [NSString stringWithFormat:@"%@ of %@", GWSizeText(MIN(doneBytes, totalBytes)),
-                                      GWSizeText(totalBytes)];
+    text =
+        [NSString stringWithFormat:GWLocalized(@"%@ of %@", @"progress: size done of total"),
+                                   GWSizeText(MIN(doneBytes, totalBytes)), GWSizeText(totalBytes)];
     if (time != nil) {
       text = [text stringByAppendingFormat:@" - %@", time];
     }
@@ -429,7 +440,7 @@ static NSImage *IconFor(GWOperation *operation)
                 styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask
                   backing:NSBackingStoreBuffered
                     defer:NO];
-  [_window setTitle:@"Progress"];
+  [_window setTitle:GWLocalized(@"Progress", @"window title")];
   [_window setReleasedWhenClosed:NO];
   [_window setFloatingPanel:NO];
   [_window setHidesOnDeactivate:NO];

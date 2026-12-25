@@ -11,6 +11,7 @@
  * under its real name only when complete, never replacing anything. */
 
 #import "GWArchiving.h"
+#import "GWLocalization.h"
 #import "GWOperationPrivate.h"
 
 #include <errno.h>
@@ -305,12 +306,15 @@ static NSString *PlaceFolder(NSString *source, NSString *folder, NSString *name)
 {
   NSString *tool = GWArchiveToolPath(name, nil);
   if (tool == nil) {
-    [self failArchive:GWOperationErrorArchiveToolMissing
-                 path:path
-                title:title
-                 text:[NSString stringWithFormat:@"The program %@ is needed for this, but it is "
-                                                 @"not installed.",
-                                                 name]];
+    [self
+        failArchive:GWOperationErrorArchiveToolMissing
+               path:path
+              title:title
+               text:[NSString stringWithFormat:GWLocalized(
+                                                   @"The program %@ is needed for this, but it is "
+                                                   @"not installed.",
+                                                   @"alert"),
+                                               name]];
   }
   return tool;
 }
@@ -321,7 +325,8 @@ static NSString *PlaceFolder(NSString *source, NSString *folder, NSString *name)
   NSString *folder = request.destination ?: request.source;
   NSString *name = GWArchiveNameForItems(request.names);
   NSString *title =
-      [NSString stringWithFormat:@"The archive %@ could not be created.", Quoted(name)];
+      [NSString stringWithFormat:GWLocalized(@"The archive %@ could not be created.", @"alert"),
+                                 Quoted(name)];
   NSString *tool = [self toolNamed:@"bsdtar" forTitle:title path:folder];
   if (tool == nil) {
     return;
@@ -427,10 +432,12 @@ static NSString *PlaceFolder(NSString *source, NSString *folder, NSString *name)
       [self failArchive:GWOperationErrorArchiveUnsafeMember
                    path:archive
                   title:title
-                   text:[NSString stringWithFormat:@"It holds the item %@, which would be "
-                                                   @"placed outside the folder it is "
-                                                   @"extracted to.",
-                                                   Quoted(member)]];
+                   text:[NSString
+                            stringWithFormat:GWLocalized(@"It holds the item %@, which would be "
+                                                         @"placed outside the folder it is "
+                                                         @"extracted to.",
+                                                         @"alert"),
+                                             Quoted(member)]];
       return NO;
     }
     objects++;
@@ -445,8 +452,8 @@ static NSString *PlaceFolder(NSString *source, NSString *folder, NSString *name)
   GWOperationRequest *request = self.request;
   NSString *archive = [request.source stringByAppendingPathComponent:[request.names firstObject]];
   NSString *folder = request.destination ?: request.source;
-  NSString *title = [NSString
-      stringWithFormat:@"%@ could not be extracted.", Quoted([archive lastPathComponent])];
+  NSString *title = [NSString stringWithFormat:GWLocalized(@"%@ could not be extracted.", @"alert"),
+                                               Quoted([archive lastPathComponent])];
   [self setCurrentPath:archive];
   BOOL single = GWArchiveKindOfPath(archive) == GWArchiveKindCompressedFile;
   NSString *tool = [self toolNamed:single ? GWArchiveDecompressorName(archive) : @"bsdtar"

@@ -4,6 +4,7 @@
  */
 
 #import "GWArchiving.h"
+#import "GWLocalization.h"
 
 /* Extensions of archives that hold items.  The compressed forms of tar
  * are named whole below, since "gz" alone is one compressed file. */
@@ -70,7 +71,9 @@ NSString *GWArchiveFolderName(NSString *path)
 
 NSString *GWArchiveNameForItems(NSArray *names)
 {
-  NSString *base = [names count] == 1 ? [[names firstObject] lastPathComponent] : @"Archive";
+  NSString *base = [names count] == 1
+                       ? [[names firstObject] lastPathComponent]
+                       : GWLocalized(@"Archive", @"name of an archive of several items");
   return [base stringByAppendingString:@".zip"];
 }
 
@@ -241,7 +244,8 @@ NSString *GWArchiveFailureReason(NSString *toolOutput)
   NSString *lower = [toolOutput lowercaseString];
   if ([lower rangeOfString:@"passphrase"].location != NSNotFound ||
       [lower rangeOfString:@"encrypt"].location != NSNotFound) {
-    return @"The archive is protected by a password, which is not supported.";
+    return GWLocalized(@"The archive is protected by a password, which is not supported.",
+                       @"alert");
   }
   /* The tool's first words of its own, without its name. */
   for (NSString *raw in [toolOutput componentsSeparatedByString:@"\n"]) {
@@ -254,5 +258,5 @@ NSString *GWArchiveFailureReason(NSString *toolOutput)
     }
     return line;
   }
-  return @"The archive may be damaged, or in a format that cannot be read.";
+  return GWLocalized(@"The archive may be damaged, or in a format that cannot be read.", @"alert");
 }

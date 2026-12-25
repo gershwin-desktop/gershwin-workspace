@@ -1,477 +1,795 @@
 /***
 English.lproj/Localizable.strings
-updated by make_strings 2026-12-25 20:31:59 +0000
+updated by make_strings 2026-12-25 20:44:31 +0000
 add comments above this one
 ***/
 
 
 /*** Keys found in multiple places ***/
 
-/* File: GWCommandTable.m:17 */
-/* Comment: submenu of File */
-/* File: GWCommandTable.m:194 */
-/* Comment: menu item */
-/* File: GWCommandTable.m:202 */
-/* Comment: menu item */
-"Label" = "Label";
-
-/* File: GWCommandTable.m:136 */
-/* Comment: menu item */
-/* File: GWCommandTable.m:408 */
-/* Comment: menu item */
-"Compress" = "Compress";
-
-/* File: GWCommandTable.m:153 */
-/* Comment: menu item */
-/* File: GWCommandTable.m:188 */
-/* Comment: menu item */
-"None" = "None";
-
-/* File: GWCommandTable.m:189 */
-/* Comment: menu item */
-/* File: GWCommandTable.m:197 */
-/* Comment: menu item */
-"Name" = "Name";
-
-/* File: GWCommandTable.m:190 */
-/* Comment: menu item */
-/* File: GWCommandTable.m:198 */
-/* Comment: menu item */
-"Kind" = "Kind";
-
-/* File: GWCommandTable.m:191 */
-/* Comment: menu item */
-/* File: GWCommandTable.m:199 */
-/* Comment: menu item */
-"Date Modified" = "Date Modified";
-
-/* File: GWCommandTable.m:192 */
-/* Comment: menu item */
-/* File: GWCommandTable.m:200 */
-/* Comment: menu item */
-"Date Created" = "Date Created";
-
-/* File: GWCommandTable.m:193 */
-/* Comment: menu item */
-/* File: GWCommandTable.m:201 */
-/* Comment: menu item */
-"Size" = "Size";
-
-
-/*** Unmatched/untranslated keys ***/
-
-/* File: GWCommandTable.m:13 */
-/* Comment: menu */
-"Edit" = "Edit";
-
-/* File: GWCommandTable.m:13 */
-/* Comment: menu */
-"File" = "File";
-
-/* File: GWCommandTable.m:14 */
-/* Comment: menu */
-"View" = "View";
-
-/* File: GWCommandTable.m:14 */
-/* Comment: menu */
-"Go" = "Go";
-
-/* File: GWCommandTable.m:15 */
-/* Comment: menu */
-"Tools" = "Tools";
-
-/* File: GWCommandTable.m:15 */
-/* Comment: menu */
-"Window" = "Window";
-
-/* File: GWCommandTable.m:16 */
-/* Comment: menu */
-"Help" = "Help";
-
-/* File: GWCommandTable.m:16 */
-/* Comment: submenu of File */
-"Open With" = "Open With";
-
-/* File: GWCommandTable.m:17 */
-/* Comment: submenu of View */
-"View Behavior" = "View Behavior";
-
-/* File: GWCommandTable.m:18 */
-/* Comment: submenu of View */
-"Show" = "Show";
-
-/* File: GWCommandTable.m:18 */
-/* Comment: submenu of View */
-"Sort By" = "Sort By";
-
-/* File: GWCommandTable.m:19 */
-/* Comment: submenu of View */
-"Clean Up By" = "Clean Up By";
-
-/* File: GWCommandTable.m:20 */
-/* Comment: submenu of Go */
-"Recent Folders" = "Recent Folders";
-
-/* File: GWCommandTable.m:110 */
-/* Comment: menu item */
-"About Workspace" = "About Workspace";
-
-/* File: GWCommandTable.m:112 */
-/* Comment: menu item */
-"Preferences..." = "Preferences...";
-
-/* File: GWCommandTable.m:114 */
-/* Comment: menu item */
-"Empty Trash..." = "Empty Trash...";
-
-/* File: GWCommandTable.m:117 */
-/* Comment: menu item */
-"Services" = "Services";
-
-/* File: GWCommandTable.m:119 */
-/* Comment: menu item */
-"Hide Workspace" = "Hide Workspace";
-
-/* File: GWCommandTable.m:120 */
-/* Comment: menu item */
-"Hide Others" = "Hide Others";
-
-/* File: GWCommandTable.m:121 */
-/* Comment: menu item */
-"Show All" = "Show All";
-
-/* File: GWCommandTable.m:122 */
-/* Comment: menu item */
-"New Workspace Window" = "New Workspace Window";
-
-/* File: GWCommandTable.m:123 */
-/* Comment: menu item */
-"New Folder" = "New Folder";
-
-/* File: GWCommandTable.m:125 */
-/* Comment: menu item */
-"Open" = "Open";
-
-/* File: GWCommandTable.m:127 */
-/* Comment: menu item */
-"Other..." = "Other...";
-
-/* File: GWCommandTable.m:128 */
-/* Comment: menu item */
-"Open as Folder" = "Open as Folder";
-
-/* File: GWCommandTable.m:129 */
-/* Comment: menu item */
-"Open in Terminal" = "Open in Terminal";
-
-/* File: GWCommandTable.m:130 */
-/* Comment: menu item */
-"Print" = "Print";
-
-/* File: GWCommandTable.m:131 */
-/* Comment: menu item */
-"Close Window" = "Close Window";
-
-/* File: GWCommandTable.m:133 */
-/* Comment: menu item */
-"Get Info" = "Get Info";
-
 /* File: GWCommandTable.m:134 */
 /* Comment: menu item */
-"Get Summary Info" = "Get Summary Info";
-
-/* File: GWCommandTable.m:138 */
-/* Comment: menu item */
-"Extract" = "Extract";
-
-/* File: GWCommandTable.m:139 */
-/* Comment: menu item */
-"Mount" = "Mount";
-
-/* File: GWCommandTable.m:140 */
-/* Comment: menu item */
-"Duplicate" = "Duplicate";
-
-/* File: GWCommandTable.m:141 */
-/* Comment: menu item */
-"Make Alias" = "Make Alias";
-
-/* File: GWCommandTable.m:142 */
-/* Comment: menu item */
-"Show Original" = "Show Original";
-
-/* File: GWCommandTable.m:143 */
-/* Comment: menu item */
-"Look Inside" = "Look Inside";
-
-/* File: GWCommandTable.m:145 */
-/* Comment: menu item */
-"Share" = "Share";
-
-/* File: GWCommandTable.m:147 */
-/* Comment: menu item */
-"Move to Trash" = "Move to Trash";
-
-/* File: GWCommandTable.m:150 */
-/* Comment: menu item */
-"Delete Immediately..." = "Delete Immediately...";
-
-/* File: GWCommandTable.m:152 */
-/* Comment: menu item */
-"Find" = "Find";
-
-/* File: GWCommandTable.m:154 */
-/* Comment: menu item */
-"Red" = "Red";
+/* File: GWOperations.m:482 */
+/* Comment: name of a new folder */
+"New Folder" = "New Folder";
 
 /* File: GWCommandTable.m:155 */
 /* Comment: menu item */
-"Orange" = "Orange";
+/* File: GWOperations.m:909 */
+/* Comment: button */
+"Duplicate" = "Duplicate";
 
 /* File: GWCommandTable.m:156 */
 /* Comment: menu item */
-"Yellow" = "Yellow";
+/* File: GWOperations.m:893 */
+/* Comment: button */
+"Make Alias" = "Make Alias";
 
-/* File: GWCommandTable.m:157 */
+/* File: GWCommandTable.m:162 */
 /* Comment: menu item */
-"Green" = "Green";
+/* File: GWOperations.m:454 */
+/* Comment: button */
+/* File: GWOperations.m:837 */
+/* Comment: button */
+"Move to Trash" = "Move to Trash";
 
-/* File: GWCommandTable.m:158 */
+/* File: GWCommandTable.m:185 */
 /* Comment: menu item */
-"Blue" = "Blue";
-
-/* File: GWCommandTable.m:159 */
-/* Comment: menu item */
-"Purple" = "Purple";
-
-/* File: GWCommandTable.m:160 */
-/* Comment: menu item */
-"Gray" = "Gray";
-
-/* File: GWCommandTable.m:163 */
-/* Comment: menu item */
-"Eject" = "Eject";
-
-/* File: GWCommandTable.m:164 */
-/* Comment: menu item */
-"Write Image to Disk..." = "Write Image to Disk...";
-
-/* File: GWCommandTable.m:165 */
-/* Comment: menu item */
+/* File: GWOperations.m:125 */
+/* Comment: Edit menu */
+/* File: GWOperations.m:132 */
+/* Comment: Edit menu */
 "Undo" = "Undo";
-
-/* File: GWCommandTable.m:166 */
-/* Comment: menu item */
-"Redo" = "Redo";
-
-/* File: GWCommandTable.m:168 */
-/* Comment: menu item */
-"Cut" = "Cut";
-
-/* File: GWCommandTable.m:169 */
-/* Comment: menu item */
-"Copy" = "Copy";
-
-/* File: GWCommandTable.m:170 */
-/* Comment: menu item */
-"Paste" = "Paste";
-
-/* File: GWCommandTable.m:171 */
-/* Comment: menu item */
-"Select All" = "Select All";
-
-/* File: GWCommandTable.m:172 */
-/* Comment: menu item */
-"as Icons" = "as Icons";
-
-/* File: GWCommandTable.m:173 */
-/* Comment: menu item */
-"as List" = "as List";
-
-/* File: GWCommandTable.m:174 */
-/* Comment: menu item */
-"as Columns" = "as Columns";
-
-/* File: GWCommandTable.m:175 */
-/* Comment: menu item */
-"as Item Flow" = "as Item Flow";
-
-/* File: GWCommandTable.m:177 */
-/* Comment: menu item */
-"Show Preview" = "Show Preview";
-
-/* File: GWCommandTable.m:179 */
-/* Comment: menu item */
-"Browsing" = "Browsing";
-
-/* File: GWCommandTable.m:180 */
-/* Comment: menu item */
-"Spatial" = "Spatial";
-
-/* File: GWCommandTable.m:182 */
-/* Comment: menu item */
-"Set Browsing as Default" = "Set Browsing as Default";
-
-/* File: GWCommandTable.m:183 */
-/* Comment: menu item */
-"Set Spatial as Default" = "Set Spatial as Default";
 
 /* File: GWCommandTable.m:186 */
 /* Comment: menu item */
-"Role" = "Role";
+/* File: GWOperations.m:125 */
+/* Comment: Edit menu */
+/* File: GWOperations.m:132 */
+/* Comment: Edit menu */
+"Redo" = "Redo";
 
-/* File: GWCommandTable.m:196 */
+/* File: GWCommandTable.m:189 */
 /* Comment: menu item */
-"Clean Up" = "Clean Up";
+/* File: GWOperations.m:861 */
+/* Comment: button */
+"Copy" = "Copy";
 
-/* File: GWCommandTable.m:204 */
+/* File: GWOperations.m:982 */
+/* Comment: button */
+/* File: GWOperations.m:1046 */
+/* Comment: button */
+/* File: GWOperationsProgress.m:295 */
+/* Comment: button */
+"Stop" = "Stop";
+
+/* File: GWOperations.m:1027 */
+/* Comment: button */
+/* File: GWOperationsQuestion.m:121 */
+/* Comment: button */
+/* File: GWOperationsQuestion.m:177 */
+/* Comment: button */
+/* File: GWOperationsQuestion.m:187 */
+/* Comment: button */
+"OK" = "OK";
+
+
+/*** Strings from GWCommandTable.m ***/
+/* File: GWCommandTable.m:115 */
 /* Comment: menu item */
-"Arrange Logically" = "Arrange Logically";
-
-/* File: GWCommandTable.m:206 */
-/* Comment: menu item */
-"Show Sidebar" = "Show Sidebar";
-
-/* File: GWCommandTable.m:207 */
-/* Comment: menu item */
-"Show Path Bar" = "Show Path Bar";
-
-/* File: GWCommandTable.m:208 */
-/* Comment: menu item */
-"Show Status Bar" = "Show Status Bar";
-
-/* File: GWCommandTable.m:210 */
-/* Comment: menu item */
-"Hide Toolbar" = "Hide Toolbar";
-
-/* File: GWCommandTable.m:212 */
-/* Comment: menu item */
-"Customize Toolbar..." = "Customize Toolbar...";
-
-/* File: GWCommandTable.m:214 */
-/* Comment: menu item */
-"Show View Options" = "Show View Options";
-
-/* File: GWCommandTable.m:216 */
-/* Comment: menu item */
-"Enter Full Screen" = "Enter Full Screen";
-
-/* File: GWCommandTable.m:217 */
-/* Comment: menu item */
-"Back" = "Back";
-
-/* File: GWCommandTable.m:218 */
-/* Comment: menu item */
-"Forward" = "Forward";
-
-/* File: GWCommandTable.m:221 */
-/* Comment: menu item */
-"Enclosing Folder" = "Enclosing Folder";
-
-/* File: GWCommandTable.m:223 */
-/* Comment: menu item */
-"Recents" = "Recents";
-
-/* File: GWCommandTable.m:224 */
-/* Comment: menu item */
-"Documents" = "Documents";
-
-/* File: GWCommandTable.m:225 */
-/* Comment: menu item */
-"Desktop" = "Desktop";
-
-/* File: GWCommandTable.m:226 */
-/* Comment: menu item */
-"Downloads" = "Downloads";
-
-/* File: GWCommandTable.m:227 */
-/* Comment: menu item */
-"Music" = "Music";
-
-/* File: GWCommandTable.m:228 */
-/* Comment: menu item */
-"Pictures" = "Pictures";
-
-/* File: GWCommandTable.m:229 */
-/* Comment: menu item */
-"Videos" = "Videos";
-
-/* File: GWCommandTable.m:230 */
-/* Comment: menu item */
-"Home" = "Home";
-
-/* File: GWCommandTable.m:231 */
-/* Comment: menu item */
-"Computer" = "Computer";
-
-/* File: GWCommandTable.m:233 */
-/* Comment: menu item */
-"Transfer" = "Transfer";
-
-/* File: GWCommandTable.m:234 */
-/* Comment: menu item */
-"Network" = "Network";
-
-/* File: GWCommandTable.m:235 */
+"About Workspace" = "About Workspace";
+/* File: GWCommandTable.m:275 */
 /* Comment: menu item */
 "Applications" = "Applications";
-
-/* File: GWCommandTable.m:236 */
+/* File: GWCommandTable.m:238 */
 /* Comment: menu item */
-"Utilities" = "Utilities";
-
-/* File: GWCommandTable.m:239 */
+"Arrange Logically" = "Arrange Logically";
+/* File: GWCommandTable.m:256 */
 /* Comment: menu item */
-"Clear Menu" = "Clear Menu";
-
-/* File: GWCommandTable.m:240 */
+"Back" = "Back";
+/* File: GWCommandTable.m:176 */
 /* Comment: menu item */
-"Go to Folder..." = "Go to Folder...";
-
-/* File: GWCommandTable.m:241 */
-/* Comment: menu item */
-"Connect to Server..." = "Connect to Server...";
-
-/* File: GWCommandTable.m:243 */
-/* Comment: menu item */
-"Run..." = "Run...";
-
-/* File: GWCommandTable.m:244 */
-/* Comment: menu item */
-"Minimize" = "Minimize";
-
-/* File: GWCommandTable.m:245 */
-/* Comment: menu item */
-"Zoom" = "Zoom";
-
-/* File: GWCommandTable.m:247 */
-/* Comment: menu item */
-"Cycle Through Windows" = "Cycle Through Windows";
-
-/* File: GWCommandTable.m:249 */
+"Blue" = "Blue";
+/* File: GWCommandTable.m:294 */
 /* Comment: menu item */
 "Bring All to Front" = "Bring All to Front";
-
-/* File: GWCommandTable.m:250 */
+/* File: GWCommandTable.m:199 */
 /* Comment: menu item */
-"Workspace Help" = "Workspace Help";
-
-/* File: GWCommandTable.m:251 */
+"Browsing" = "Browsing";
+/* File: GWCommandTable.m:224 */
 /* Comment: menu item */
-"Gershwin Help" = "Gershwin Help";
-
-/* File: GWCommandTable.m:253 */
+"Clean Up" = "Clean Up";
+/* File: GWCommandTable.m:25 */
+/* Comment: submenu of View */
+"Clean Up By" = "Clean Up By";
+/* File: GWCommandTable.m:280 */
 /* Comment: menu item */
-"Feedback" = "Feedback";
-
-/* File: GWCommandTable.m:254 */
+"Clear Menu" = "Clear Menu";
+/* File: GWCommandTable.m:145 */
 /* Comment: menu item */
-"Legal & Regulatory" = "Legal & Regulatory";
-
-/* File: GWCommandTable.m:411 */
+"Close Window" = "Close Window";
+/* File: GWCommandTable.m:151 */
+/* Comment: menu item */
+/* File: GWCommandTable.m:456 */
+/* Comment: menu item */
+"Compress" = "Compress";
+/* File: GWCommandTable.m:459 */
 /* Comment: menu item for one item */
 "Compress %C%@%C" = "Compress %C%@%C";
-
-/* File: GWCommandTable.m:414 */
+/* File: GWCommandTable.m:462 */
 /* Comment: menu item for items */
 "Compress %lu Items" = "Compress %lu Items";
+/* File: GWCommandTable.m:271 */
+/* Comment: menu item */
+"Computer" = "Computer";
+/* File: GWCommandTable.m:284 */
+/* Comment: menu item */
+"Connect to Server..." = "Connect to Server...";
+/* File: GWCommandTable.m:248 */
+/* Comment: menu item */
+"Customize Toolbar..." = "Customize Toolbar...";
+/* File: GWCommandTable.m:188 */
+/* Comment: menu item */
+"Cut" = "Cut";
+/* File: GWCommandTable.m:291 */
+/* Comment: menu item */
+"Cycle Through Windows" = "Cycle Through Windows";
+/* File: GWCommandTable.m:218 */
+/* Comment: menu item */
+/* File: GWCommandTable.m:231 */
+/* Comment: menu item */
+"Date Created" = "Date Created";
+/* File: GWCommandTable.m:216 */
+/* Comment: menu item */
+/* File: GWCommandTable.m:229 */
+/* Comment: menu item */
+"Date Modified" = "Date Modified";
+/* File: GWCommandTable.m:165 */
+/* Comment: menu item */
+"Delete Immediately..." = "Delete Immediately...";
+/* File: GWCommandTable.m:265 */
+/* Comment: menu item */
+"Desktop" = "Desktop";
+/* File: GWCommandTable.m:264 */
+/* Comment: menu item */
+"Documents" = "Documents";
+/* File: GWCommandTable.m:266 */
+/* Comment: menu item */
+"Downloads" = "Downloads";
+/* File: GWCommandTable.m:14 */
+/* Comment: menu */
+"Edit" = "Edit";
+/* File: GWCommandTable.m:182 */
+/* Comment: menu item */
+"Eject" = "Eject";
+/* File: GWCommandTable.m:121 */
+/* Comment: menu item */
+"Empty Trash..." = "Empty Trash...";
+/* File: GWCommandTable.m:260 */
+/* Comment: menu item */
+"Enclosing Folder" = "Enclosing Folder";
+/* File: GWCommandTable.m:254 */
+/* Comment: menu item */
+"Enter Full Screen" = "Enter Full Screen";
+/* File: GWCommandTable.m:153 */
+/* Comment: menu item */
+"Extract" = "Extract";
+/* File: GWCommandTable.m:300 */
+/* Comment: menu item */
+"Feedback" = "Feedback";
+/* File: GWCommandTable.m:13 */
+/* Comment: menu */
+"File" = "File";
+/* File: GWCommandTable.m:168 */
+/* Comment: menu item */
+"Find" = "Find";
+/* File: GWCommandTable.m:257 */
+/* Comment: menu item */
+"Forward" = "Forward";
+/* File: GWCommandTable.m:297 */
+/* Comment: menu item */
+"Gershwin Help" = "Gershwin Help";
+/* File: GWCommandTable.m:147 */
+/* Comment: menu item */
+"Get Info" = "Get Info";
+/* File: GWCommandTable.m:148 */
+/* Comment: menu item */
+"Get Summary Info" = "Get Summary Info";
+/* File: GWCommandTable.m:16 */
+/* Comment: menu */
+"Go" = "Go";
+/* File: GWCommandTable.m:282 */
+/* Comment: menu item */
+"Go to Folder..." = "Go to Folder...";
+/* File: GWCommandTable.m:179 */
+/* Comment: menu item */
+"Gray" = "Gray";
+/* File: GWCommandTable.m:175 */
+/* Comment: menu item */
+"Green" = "Green";
+/* File: GWCommandTable.m:19 */
+/* Comment: menu */
+"Help" = "Help";
+/* File: GWCommandTable.m:128 */
+/* Comment: menu item */
+"Hide Others" = "Hide Others";
+/* File: GWCommandTable.m:245 */
+/* Comment: menu item */
+"Hide Toolbar" = "Hide Toolbar";
+/* File: GWCommandTable.m:127 */
+/* Comment: menu item */
+"Hide Workspace" = "Hide Workspace";
+/* File: GWCommandTable.m:270 */
+/* Comment: menu item */
+"Home" = "Home";
+/* File: GWCommandTable.m:215 */
+/* Comment: menu item */
+/* File: GWCommandTable.m:227 */
+/* Comment: menu item */
+"Kind" = "Kind";
+/* File: GWCommandTable.m:221 */
+/* Comment: menu item */
+/* File: GWCommandTable.m:235 */
+/* Comment: menu item */
+/* File: GWCommandTable.m:21 */
+/* Comment: submenu of File */
+"Label" = "Label";
+/* File: GWCommandTable.m:302 */
+/* Comment: menu item */
+"Legal & Regulatory" = "Legal & Regulatory";
+/* File: GWCommandTable.m:158 */
+/* Comment: menu item */
+"Look Inside" = "Look Inside";
+/* File: GWCommandTable.m:288 */
+/* Comment: menu item */
+"Minimize" = "Minimize";
+/* File: GWCommandTable.m:154 */
+/* Comment: menu item */
+"Mount" = "Mount";
+/* File: GWCommandTable.m:267 */
+/* Comment: menu item */
+"Music" = "Music";
+/* File: GWCommandTable.m:214 */
+/* Comment: menu item */
+/* File: GWCommandTable.m:225 */
+/* Comment: menu item */
+"Name" = "Name";
+/* File: GWCommandTable.m:274 */
+/* Comment: menu item */
+"Network" = "Network";
+/* File: GWCommandTable.m:132 */
+/* Comment: menu item */
+"New Workspace Window" = "New Workspace Window";
+/* File: GWCommandTable.m:169 */
+/* Comment: menu item */
+/* File: GWCommandTable.m:212 */
+/* Comment: menu item */
+"None" = "None";
+/* File: GWCommandTable.m:136 */
+/* Comment: menu item */
+"Open" = "Open";
+/* File: GWCommandTable.m:20 */
+/* Comment: submenu of File */
+"Open With" = "Open With";
+/* File: GWCommandTable.m:140 */
+/* Comment: menu item */
+"Open as Folder" = "Open as Folder";
+/* File: GWCommandTable.m:142 */
+/* Comment: menu item */
+"Open in Terminal" = "Open in Terminal";
+/* File: GWCommandTable.m:171 */
+/* Comment: menu item */
+"Orange" = "Orange";
+/* File: GWCommandTable.m:138 */
+/* Comment: menu item */
+"Other..." = "Other...";
+/* File: GWCommandTable.m:190 */
+/* Comment: menu item */
+"Paste" = "Paste";
+/* File: GWCommandTable.m:268 */
+/* Comment: menu item */
+"Pictures" = "Pictures";
+/* File: GWCommandTable.m:118 */
+/* Comment: menu item */
+"Preferences..." = "Preferences...";
+/* File: GWCommandTable.m:144 */
+/* Comment: menu item */
+"Print" = "Print";
+/* File: GWCommandTable.m:177 */
+/* Comment: menu item */
+"Purple" = "Purple";
+/* File: GWCommandTable.m:26 */
+/* Comment: submenu of Go */
+"Recent Folders" = "Recent Folders";
+/* File: GWCommandTable.m:263 */
+/* Comment: menu item */
+"Recents" = "Recents";
+/* File: GWCommandTable.m:170 */
+/* Comment: menu item */
+"Red" = "Red";
+/* File: GWCommandTable.m:210 */
+/* Comment: menu item */
+"Role" = "Role";
+/* File: GWCommandTable.m:287 */
+/* Comment: menu item */
+"Run..." = "Run...";
+/* File: GWCommandTable.m:191 */
+/* Comment: menu item */
+"Select All" = "Select All";
+/* File: GWCommandTable.m:125 */
+/* Comment: menu item */
+"Services" = "Services";
+/* File: GWCommandTable.m:204 */
+/* Comment: menu item */
+"Set Browsing as Default" = "Set Browsing as Default";
+/* File: GWCommandTable.m:206 */
+/* Comment: menu item */
+"Set Spatial as Default" = "Set Spatial as Default";
+/* File: GWCommandTable.m:160 */
+/* Comment: menu item */
+"Share" = "Share";
+/* File: GWCommandTable.m:23 */
+/* Comment: submenu of View */
+"Show" = "Show";
+/* File: GWCommandTable.m:130 */
+/* Comment: menu item */
+"Show All" = "Show All";
+/* File: GWCommandTable.m:157 */
+/* Comment: menu item */
+"Show Original" = "Show Original";
+/* File: GWCommandTable.m:242 */
+/* Comment: menu item */
+"Show Path Bar" = "Show Path Bar";
+/* File: GWCommandTable.m:197 */
+/* Comment: menu item */
+"Show Preview" = "Show Preview";
+/* File: GWCommandTable.m:241 */
+/* Comment: menu item */
+"Show Sidebar" = "Show Sidebar";
+/* File: GWCommandTable.m:243 */
+/* Comment: menu item */
+"Show Status Bar" = "Show Status Bar";
+/* File: GWCommandTable.m:251 */
+/* Comment: menu item */
+"Show View Options" = "Show View Options";
+/* File: GWCommandTable.m:220 */
+/* Comment: menu item */
+/* File: GWCommandTable.m:233 */
+/* Comment: menu item */
+"Size" = "Size";
+/* File: GWCommandTable.m:24 */
+/* Comment: submenu of View */
+"Sort By" = "Sort By";
+/* File: GWCommandTable.m:201 */
+/* Comment: menu item */
+"Spatial" = "Spatial";
+/* File: GWCommandTable.m:17 */
+/* Comment: menu */
+"Tools" = "Tools";
+/* File: GWCommandTable.m:273 */
+/* Comment: menu item */
+"Transfer" = "Transfer";
+/* File: GWCommandTable.m:277 */
+/* Comment: menu item */
+"Utilities" = "Utilities";
+/* File: GWCommandTable.m:269 */
+/* Comment: menu item */
+"Videos" = "Videos";
+/* File: GWCommandTable.m:15 */
+/* Comment: menu */
+"View" = "View";
+/* File: GWCommandTable.m:22 */
+/* Comment: submenu of View */
+"View Behavior" = "View Behavior";
+/* File: GWCommandTable.m:18 */
+/* Comment: menu */
+"Window" = "Window";
+/* File: GWCommandTable.m:296 */
+/* Comment: menu item */
+"Workspace Help" = "Workspace Help";
+/* File: GWCommandTable.m:183 */
+/* Comment: menu item */
+"Write Image to Disk..." = "Write Image to Disk...";
+/* File: GWCommandTable.m:173 */
+/* Comment: menu item */
+"Yellow" = "Yellow";
+/* File: GWCommandTable.m:289 */
+/* Comment: menu item */
+"Zoom" = "Zoom";
+/* File: GWCommandTable.m:194 */
+/* Comment: menu item */
+"as Columns" = "as Columns";
+/* File: GWCommandTable.m:192 */
+/* Comment: menu item */
+"as Icons" = "as Icons";
+/* File: GWCommandTable.m:195 */
+/* Comment: menu item */
+"as Item Flow" = "as Item Flow";
+/* File: GWCommandTable.m:193 */
+/* Comment: menu item */
+"as List" = "as List";
+
+
+/*** Strings from GWLowDiskWarning.m ***/
+/* File: GWLowDiskWarning.m:22 */
+/* Comment: alert */
+"The startup disk has less than %d%% free space.\n\nOnly %.1f%% (%llu MB) available." = "The startup disk has less than %d%% free space.\n\nOnly %.1f%% (%llu MB) available.";
+
+
+/*** Strings from GWOperations.m ***/
+/* File: GWOperations.m:78 */
+/* Comment: refusal */
+"%@ cannot be put into itself." = "%@ cannot be put into itself.";
+/* File: GWOperations.m:64 */
+/* Comment: refusal */
+"%@ does not exist." = "%@ does not exist.";
+/* File: GWOperations.m:68 */
+/* Comment: refusal */
+"%@ is a protected folder and cannot be changed." = "%@ is a protected folder and cannot be changed.";
+/* File: GWOperations.m:84 */
+/* Comment: refusal */
+"%@ is a volume and cannot be moved to the Trash." = "%@ is a volume and cannot be moved to the Trash.";
+/* File: GWOperations.m:137 */
+/* Comment: Edit menu */
+"%lu Items" = "%lu Items";
+/* File: GWOperations.m:949 */
+/* Comment: conflict question */
+"A folder named %@ already exists in this location. Do you want to merge it with the one you\u2019re copying?" = "A folder named %@ already exists in this location. Do you want to merge it with the one you\u2019re copying?";
+/* File: GWOperations.m:952 */
+/* Comment: conflict question */
+"A folder named %@ already exists in this location. Do you want to merge it with the one you\u2019re moving?" = "A folder named %@ already exists in this location. Do you want to merge it with the one you\u2019re moving?";
+/* File: GWOperations.m:963 */
+/* Comment: conflict question */
+"An item named %@ already exists in this location. Do you want to replace it with the one you\u2019re copying?" = "An item named %@ already exists in this location. Do you want to replace it with the one you\u2019re copying?";
+/* File: GWOperations.m:966 */
+/* Comment: conflict question */
+"An item named %@ already exists in this location. Do you want to replace it with the one you\u2019re moving?" = "An item named %@ already exists in this location. Do you want to replace it with the one you\u2019re moving?";
+/* File: GWOperations.m:999 */
+/* Comment: checkbox */
+"Apply to All" = "Apply to All";
+/* File: GWOperations.m:855 */
+/* Comment: question */
+"Are you sure you want to copy %@ to %@?" = "Are you sure you want to copy %@ to %@?";
+/* File: GWOperations.m:859 */
+/* Comment: question */
+"Are you sure you want to copy these %lu items to %@?" = "Are you sure you want to copy these %lu items to %@?";
+/* File: GWOperations.m:803 */
+/* Comment: question */
+"Are you sure you want to delete %@?" = "Are you sure you want to delete %@?";
+/* File: GWOperations.m:812 */
+/* Comment: question */
+"Are you sure you want to delete these %lu items?" = "Are you sure you want to delete these %lu items?";
+/* File: GWOperations.m:902 */
+/* Comment: question */
+"Are you sure you want to duplicate %@?" = "Are you sure you want to duplicate %@?";
+/* File: GWOperations.m:907 */
+/* Comment: question */
+"Are you sure you want to duplicate these %lu items?" = "Are you sure you want to duplicate these %lu items?";
+/* File: GWOperations.m:868 */
+/* Comment: question */
+"Are you sure you want to make a link to %@ in %@?" = "Are you sure you want to make a link to %@ in %@?";
+/* File: GWOperations.m:890 */
+/* Comment: question */
+"Are you sure you want to make aliases of these %lu items?" = "Are you sure you want to make aliases of these %lu items?";
+/* File: GWOperations.m:885 */
+/* Comment: question */
+"Are you sure you want to make an alias of %@?" = "Are you sure you want to make an alias of %@?";
+/* File: GWOperations.m:873 */
+/* Comment: question */
+"Are you sure you want to make links to these %lu items in %@?" = "Are you sure you want to make links to these %lu items in %@?";
+/* File: GWOperations.m:843 */
+/* Comment: question */
+"Are you sure you want to move %@ to %@?" = "Are you sure you want to move %@ to %@?";
+/* File: GWOperations.m:831 */
+/* Comment: question */
+"Are you sure you want to move %@ to the Trash?" = "Are you sure you want to move %@ to the Trash?";
+/* File: GWOperations.m:847 */
+/* Comment: question */
+"Are you sure you want to move these %lu items to %@?" = "Are you sure you want to move these %lu items to %@?";
+/* File: GWOperations.m:835 */
+/* Comment: question */
+"Are you sure you want to move these %lu items to the Trash?" = "Are you sure you want to move these %lu items to the Trash?";
+/* File: GWOperations.m:822 */
+/* Comment: question */
+"Are you sure you want to permanently erase the items in the Trash?" = "Are you sure you want to permanently erase the items in the Trash?";
+/* File: GWOperations.m:914 */
+/* Comment: question */
+"Are you sure you want to put back %@?" = "Are you sure you want to put back %@?";
+/* File: GWOperations.m:919 */
+/* Comment: question */
+"Are you sure you want to put back these %lu items?" = "Are you sure you want to put back these %lu items?";
+/* File: GWOperations.m:1068 */
+/* Comment: button */
+"Authenticate" = "Authenticate";
+/* File: GWOperations.m:454 */
+/* Comment: button */
+/* File: GWOperations.m:818 */
+/* Comment: button */
+/* File: GWOperations.m:824 */
+/* Comment: button */
+/* File: GWOperations.m:837 */
+/* Comment: button */
+/* File: GWOperations.m:849 */
+/* Comment: button */
+/* File: GWOperations.m:861 */
+/* Comment: button */
+/* File: GWOperations.m:877 */
+/* Comment: button */
+/* File: GWOperations.m:895 */
+/* Comment: button */
+/* File: GWOperations.m:909 */
+/* Comment: button */
+/* File: GWOperations.m:921 */
+/* Comment: button */
+/* File: GWOperations.m:1068 */
+/* Comment: button */
+"Cancel" = "Cancel";
+/* File: GWOperations.m:818 */
+/* Comment: button */
+"Delete" = "Delete";
+/* File: GWOperations.m:449 */
+/* Comment: question */
+"Do you also want to move the data of %@ to the Trash?" = "Do you also want to move the data of %@ to the Trash?";
+/* File: GWOperations.m:824 */
+/* Comment: button */
+"Empty Trash" = "Empty Trash";
+/* File: GWOperations.m:979 */
+/* Comment: button */
+"Keep Both" = "Keep Both";
+/* File: GWOperations.m:975 */
+/* Comment: conflict question */
+"Keep Both keeps the existing item and gives the new one another name." = "Keep Both keeps the existing item and gives the new one another name.";
+/* File: GWOperations.m:973 */
+/* Comment: conflict question */
+"Keep Both keeps the existing item and gives the new one another name. Replace deletes the existing item and, if it is a folder, everything in it." = "Keep Both keeps the existing item and gives the new one another name. Replace deletes the existing item and, if it is a folder, everything in it.";
+/* File: GWOperations.m:763 */
+/* Comment: alert */
+"Low Disk Space" = "Low Disk Space";
+/* File: GWOperations.m:894 */
+/* Comment: button */
+"Make Aliases" = "Make Aliases";
+/* File: GWOperations.m:876 */
+/* Comment: button */
+"Make Link" = "Make Link";
+/* File: GWOperations.m:876 */
+/* Comment: button */
+"Make Links" = "Make Links";
+/* File: GWOperations.m:978 */
+/* Comment: button */
+"Merge" = "Merge";
+/* File: GWOperations.m:957 */
+/* Comment: conflict question */
+"Merge keeps the items in the existing folder and adds the new ones. Replace deletes the existing folder and everything in it." = "Merge keeps the items in the existing folder and adds the new ones. Replace deletes the existing folder and everything in it.";
+/* File: GWOperations.m:849 */
+/* Comment: button */
+"Move" = "Move";
+/* File: GWOperations.m:485 */
+/* Comment: name of a new folder when the first is taken */
+"New Folder %lu" = "New Folder %lu";
+/* File: GWOperations.m:921 */
+/* Comment: button */
+"Put Back" = "Put Back";
+/* File: GWOperations.m:100 */
+/* Comment: Edit menu */
+"Redo Copy of %@" = "Redo Copy of %@";
+/* File: GWOperations.m:107 */
+/* Comment: Edit menu */
+"Redo Duplicate of %@" = "Redo Duplicate of %@";
+/* File: GWOperations.m:114 */
+/* Comment: Edit menu */
+"Redo Make Alias of %@" = "Redo Make Alias of %@";
+/* File: GWOperations.m:104 */
+/* Comment: Edit menu */
+"Redo Move of %@" = "Redo Move of %@";
+/* File: GWOperations.m:110 */
+/* Comment: Edit menu */
+"Redo Move of %@ to Trash" = "Redo Move of %@ to Trash";
+/* File: GWOperations.m:123 */
+/* Comment: Edit menu */
+"Redo New File" = "Redo New File";
+/* File: GWOperations.m:120 */
+/* Comment: Edit menu */
+"Redo New Folder" = "Redo New Folder";
+/* File: GWOperations.m:117 */
+/* Comment: Edit menu */
+"Redo Rename of %@" = "Redo Rename of %@";
+/* File: GWOperations.m:981 */
+/* Comment: button */
+"Replace" = "Replace";
+/* File: GWOperations.m:980 */
+/* Comment: button */
+/* File: GWOperations.m:1045 */
+/* Comment: button */
+"Skip" = "Skip";
+/* File: GWOperations.m:1045 */
+/* Comment: button */
+"Skip All" = "Skip All";
+/* File: GWOperations.m:80 */
+/* Comment: refusal */
+"Some files are in use by another operation!" = "Some files are in use by another operation!";
+/* File: GWOperations.m:75 */
+/* Comment: refusal */
+"The items are already in this folder." = "The items are already in this folder.";
+/* File: GWOperations.m:525 */
+/* Comment: refusal of a name */
+"The name %@ can\u2019t be used.\nTry using a name with fewer characters or no punctuation marks." = "The name %@ can\u2019t be used.\nTry using a name with fewer characters or no punctuation marks.";
+/* File: GWOperations.m:541 */
+/* Comment: refusal of a name */
+"The name %@ is already taken. Please choose a different name." = "The name %@ is already taken. Please choose a different name.";
+/* File: GWOperations.m:1039 */
+/* Comment: alert */
+"The operation can\u2019t be completed because of a problem with %@." = "The operation can\u2019t be completed because of a problem with %@.";
+/* File: GWOperations.m:1181 */
+/* Comment: alert */
+"The operation can\u2019t be completed." = "The operation can\u2019t be completed.";
+/* File: GWOperations.m:593 */
+/* Comment: alert */
+"The operation can\u2019t be redone." = "The operation can\u2019t be redone.";
+/* File: GWOperations.m:584 */
+/* Comment: alert */
+"The operation can\u2019t be undone." = "The operation can\u2019t be undone.";
+/* File: GWOperations.m:453 */
+/* Comment: question */
+"These items belong to the application. Keeping or removing them is harmless." = "These items belong to the application. Keeping or removing them is harmless.";
+/* File: GWOperations.m:816 */
+/* Comment: question */
+"These items will be deleted immediately. You can\u2019t undo this action." = "These items will be deleted immediately. You can\u2019t undo this action.";
+/* File: GWOperations.m:807 */
+/* Comment: question */
+"This item will be deleted immediately. You can\u2019t undo this action." = "This item will be deleted immediately. You can\u2019t undo this action.";
+/* File: GWOperations.m:1067 */
+/* Comment: question */
+"To go on, authenticate as an administrator." = "To go on, authenticate as an administrator.";
+/* File: GWOperations.m:99 */
+/* Comment: Edit menu */
+"Undo Copy of %@" = "Undo Copy of %@";
+/* File: GWOperations.m:106 */
+/* Comment: Edit menu */
+"Undo Duplicate of %@" = "Undo Duplicate of %@";
+/* File: GWOperations.m:113 */
+/* Comment: Edit menu */
+"Undo Make Alias of %@" = "Undo Make Alias of %@";
+/* File: GWOperations.m:103 */
+/* Comment: Edit menu */
+"Undo Move of %@" = "Undo Move of %@";
+/* File: GWOperations.m:109 */
+/* Comment: Edit menu */
+"Undo Move of %@ to Trash" = "Undo Move of %@ to Trash";
+/* File: GWOperations.m:122 */
+/* Comment: Edit menu */
+"Undo New File" = "Undo New File";
+/* File: GWOperations.m:119 */
+/* Comment: Edit menu */
+"Undo New Folder" = "Undo New Folder";
+/* File: GWOperations.m:116 */
+/* Comment: Edit menu */
+"Undo Rename of %@" = "Undo Rename of %@";
+/* File: GWOperations.m:823 */
+/* Comment: question */
+"You can\u2019t undo this action." = "You can\u2019t undo this action.";
+/* File: GWOperations.m:72 */
+/* Comment: refusal */
+"You do not have write permission for %@." = "You do not have write permission for %@.";
+/* File: GWOperations.m:1065 */
+/* Comment: question */
+"You don\u2019t have permission to change %@." = "You don\u2019t have permission to change %@.";
+
+
+/*** Strings from GWOperationsProgress.m ***/
+/* File: GWOperationsProgress.m:359 */
+/* Comment: progress: size done of total */
+"%@ of %@" = "%@ of %@";
+/* File: GWOperationsProgress.m:164 */
+/* Comment: time left */
+"About %ld hours" = "About %ld hours";
+/* File: GWOperationsProgress.m:158 */
+/* Comment: time left */
+"About %ld minutes" = "About %ld minutes";
+/* File: GWOperationsProgress.m:152 */
+/* Comment: time left */
+"About %ld seconds" = "About %ld seconds";
+/* File: GWOperationsProgress.m:155 */
+/* Comment: time left */
+"About a minute" = "About a minute";
+/* File: GWOperationsProgress.m:162 */
+/* Comment: time left */
+"About an hour" = "About an hour";
+/* File: GWOperationsProgress.m:89 */
+/* Comment: progress */
+"Compressing %@" = "Compressing %@";
+/* File: GWOperationsProgress.m:135 */
+/* Comment: progress */
+"Compressing %lu of %lu items" = "Compressing %lu of %lu items";
+/* File: GWOperationsProgress.m:70 */
+/* Comment: progress */
+"Copying %@ to %@" = "Copying %@ to %@";
+/* File: GWOperationsProgress.m:106 */
+/* Comment: progress */
+"Copying %lu of %lu items to %@" = "Copying %lu of %lu items to %@";
+/* File: GWOperationsProgress.m:85 */
+/* Comment: progress */
+"Deleting %@" = "Deleting %@";
+/* File: GWOperationsProgress.m:128 */
+/* Comment: progress */
+"Deleting %lu of %lu items" = "Deleting %lu of %lu items";
+/* File: GWOperationsProgress.m:78 */
+/* Comment: progress */
+"Duplicating %@" = "Duplicating %@";
+/* File: GWOperationsProgress.m:117 */
+/* Comment: progress */
+"Duplicating %lu of %lu items" = "Duplicating %lu of %lu items";
+/* File: GWOperationsProgress.m:87 */
+/* Comment: progress */
+"Emptying the Trash" = "Emptying the Trash";
+/* File: GWOperationsProgress.m:132 */
+/* Comment: progress */
+"Emptying the Trash: %lu of %lu items" = "Emptying the Trash: %lu of %lu items";
+/* File: GWOperationsProgress.m:91 */
+/* Comment: progress */
+"Extracting %@" = "Extracting %@";
+/* File: GWOperationsProgress.m:139 */
+/* Comment: progress */
+"Extracting %lu of %lu items from %@" = "Extracting %lu of %lu items from %@";
+/* File: GWOperationsProgress.m:81 */
+/* Comment: progress */
+"Linking %@ into %@" = "Linking %@ into %@";
+/* File: GWOperationsProgress.m:121 */
+/* Comment: progress */
+"Linking %lu of %lu items into %@" = "Linking %lu of %lu items into %@";
+/* File: GWOperationsProgress.m:125 */
+/* Comment: progress */
+"Making aliases of %lu of %lu items" = "Making aliases of %lu of %lu items";
+/* File: GWOperationsProgress.m:83 */
+/* Comment: progress */
+"Making an alias of %@" = "Making an alias of %@";
+/* File: GWOperationsProgress.m:73 */
+/* Comment: progress */
+"Moving %@ to %@" = "Moving %@ to %@";
+/* File: GWOperationsProgress.m:76 */
+/* Comment: progress */
+"Moving %@ to the Trash" = "Moving %@ to the Trash";
+/* File: GWOperationsProgress.m:110 */
+/* Comment: progress */
+"Moving %lu of %lu items to %@" = "Moving %lu of %lu items to %@";
+/* File: GWOperationsProgress.m:114 */
+/* Comment: progress */
+"Moving %lu of %lu items to the Trash" = "Moving %lu of %lu items to the Trash";
+/* File: GWOperationsProgress.m:46 */
+/* Comment: progress */
+"Preparing to compress..." = "Preparing to compress...";
+/* File: GWOperationsProgress.m:29 */
+/* Comment: progress */
+"Preparing to copy..." = "Preparing to copy...";
+/* File: GWOperationsProgress.m:40 */
+/* Comment: progress */
+"Preparing to delete..." = "Preparing to delete...";
+/* File: GWOperationsProgress.m:34 */
+/* Comment: progress */
+"Preparing to duplicate..." = "Preparing to duplicate...";
+/* File: GWOperationsProgress.m:44 */
+/* Comment: progress */
+"Preparing to empty the Trash..." = "Preparing to empty the Trash...";
+/* File: GWOperationsProgress.m:48 */
+/* Comment: progress */
+"Preparing to extract..." = "Preparing to extract...";
+/* File: GWOperationsProgress.m:36 */
+/* Comment: progress */
+"Preparing to link..." = "Preparing to link...";
+/* File: GWOperationsProgress.m:38 */
+/* Comment: progress */
+"Preparing to make aliases..." = "Preparing to make aliases...";
+/* File: GWOperationsProgress.m:42 */
+/* Comment: progress */
+"Preparing to move to the Trash..." = "Preparing to move to the Trash...";
+/* File: GWOperationsProgress.m:32 */
+/* Comment: progress */
+"Preparing to move..." = "Preparing to move...";
+/* File: GWOperationsProgress.m:50 */
+/* Comment: progress */
+"Preparing..." = "Preparing...";
+/* File: GWOperationsProgress.m:443 */
+/* Comment: window title */
+"Progress" = "Progress";
+/* File: GWOperationsProgress.m:335 */
+/* Comment: progress */
+"Stopping..." = "Stopping...";

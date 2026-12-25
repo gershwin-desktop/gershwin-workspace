@@ -5,6 +5,7 @@
 
 #import "GWTrash.h"
 #import "GWDSStore.h"
+#import "GWLocalization.h"
 #import "GWOperation.h"
 
 #include <dirent.h>
@@ -60,7 +61,9 @@ static NSString *const GWOriginFolderCode = @"ptbL";
 
 - (NSString *)renameRefusalForPath:(NSString *)path
 {
-  return [self containsPath:path] ? @"An item in the Trash cannot be renamed." : nil;
+  return [self containsPath:path]
+             ? GWLocalized(@"An item in the Trash cannot be renamed.", @"refusal of a name")
+             : nil;
 }
 
 - (NSString *)freeNameForName:(NSString *)name

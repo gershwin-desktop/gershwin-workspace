@@ -4,6 +4,7 @@
  */
 
 #import "GWOperationsQuestion.h"
+#import "GWLocalization.h"
 #import "GWPanelMetrics.h"
 #import "GWQuestionRules.h"
 
@@ -117,7 +118,7 @@ static BOOL Showing;
   question.atTop = atTop;
   question.title = title;
   question.text = text;
-  question.buttons = [buttons count] > 0 ? buttons : @[ @"OK" ];
+  question.buttons = [buttons count] > 0 ? buttons : @[ GWLocalized(@"OK", @"button") ];
   question.cancelIndex = cancelIndex;
   question.checkboxes = checkboxes;
   question.states = states;
@@ -171,7 +172,11 @@ static BOOL Showing;
 
 + (void)tellTitle:(NSString *)title text:(NSString *)text
 {
-  [self askTitle:title text:text buttons:@[ @"OK" ] cancelIndex:0 reply:nil];
+  [self askTitle:title
+             text:text
+          buttons:@[ GWLocalized(@"OK", @"button") ]
+      cancelIndex:0
+            reply:nil];
 }
 
 + (void)noteTitle:(NSString *)title text:(NSString *)text
@@ -179,7 +184,7 @@ static BOOL Showing;
   GWQuestion *notice = [[GWQuestion alloc] init];
   notice.title = title;
   notice.text = text;
-  notice.buttons = @[ @"OK" ];
+  notice.buttons = @[ GWLocalized(@"OK", @"button") ];
   notice.cancelIndex = 0;
   /* A notice warns; the system's caution sign says so. */
   notice.picture = [NSImage imageNamed:@"NSCaution"];

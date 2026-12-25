@@ -25,7 +25,7 @@ NSString *ShimProtocolType(GWOperationKind kind)
 
 NSString *ShimRecordTitle(NSString *prefix, GWUndoRecord *record)
 {
-  return RecordTitle(prefix, record);
+  return RecordTitle([prefix isEqual:@"Undo"], record);
 }
 
 /* The request services are not part of this test. */

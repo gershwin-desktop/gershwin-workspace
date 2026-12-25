@@ -9,6 +9,7 @@
 #import "GWDestination.h"
 #import "GWFileCopier.h"
 #import "GWItem.h"
+#import "GWLocalization.h"
 #import "GWOperationPrivate.h"
 #import "GWThumbnailStore.h"
 #import "GWTrash.h"
@@ -114,7 +115,10 @@ NSString *GWOperationNameForKind(GWOperationKind kind)
 
 NSString *GWCopyName(NSString *name, BOOL (^isTaken)(NSString *candidate))
 {
-  return GWNumberedName(name, @" copy", @" copy %lu", isTaken);
+  return GWNumberedName(
+      name, GWLocalized(@" copy", @"suffix of the name of a copy, as in a copy.txt"),
+      GWLocalized(@" copy %lu", @"suffix of the name of a further copy, as in a copy 2.txt"),
+      isTaken);
 }
 
 NSString *GWNumberedName(NSString *name, NSString *suffix, NSString *numberedSuffix,
@@ -1171,7 +1175,8 @@ static int OpenFolderNoFollow(NSString *path)
       }
       NSString *path = [snapshot objectForKey:@"path"];
       NSString *name = [path lastPathComponent];
-      [self setNote:[@"Deleting " stringByAppendingString:name] flushing:NO];
+      [self setNote:[NSString stringWithFormat:GWLocalized(@"Deleting %@", @"progress"), name]
+           flushing:NO];
       int fd = OpenFolderNoFollow([path stringByDeletingLastPathComponent]);
       if (fd < 0) {
         [self reportNotDeleted:path code:errno];
@@ -1210,9 +1215,11 @@ static int OpenFolderNoFollow(NSString *path)
     }
   }
   if ([changed count] > 0) {
-    [self tellFinalError:OperationError(GWOperationErrorSourceChanged, _request.source,
-                                        @"These originals changed after they were copied and were "
-                                        @"kept:")
+    [self tellFinalError:OperationError(
+                             GWOperationErrorSourceChanged, _request.source,
+                             GWLocalized(@"These originals changed after they were copied and were "
+                                         @"kept:",
+                                         @"alert"))
                     text:[changed componentsJoinedByString:@"\n"]];
   }
 }
@@ -1230,10 +1237,11 @@ static int OpenFolderNoFollow(NSString *path)
 
 - (void)reportNotDeleted:(NSString *)path code:(int)code
 {
-  NSString *title = [NSString stringWithFormat:@"%@ could not be deleted: %s",
-                                               [path lastPathComponent], strerror(code)];
+  NSString *title =
+      [NSString stringWithFormat:GWLocalized(@"%@ could not be deleted: %s", @"alert"),
+                                 [path lastPathComponent], strerror(code)];
   [self tellFinalError:OperationError(GWOperationErrorSourceNotDeleted, path, title)
-                  text:@"The originals not deleted yet were kept."];
+                  text:GWLocalized(@"The originals not deleted yet were kept.", @"alert")];
 }
 
 /* Called on the worker before the first item. */
@@ -1266,16 +1274,18 @@ static int OpenFolderNoFollow(NSString *path)
    * the operation for the user while this thread waits for it. */
   BOOL device = _writeThrough != nil && !_writeThrough.network;
   if (device) {
-    [self setNote:@"Writing the copied data to the device..." flushing:YES];
+    [self setNote:GWLocalized(@"Writing the copied data to the device...", @"progress")
+         flushing:YES];
   }
   int failure = [_writeThrough flushAll];
   [self setNote:nil flushing:NO];
   if (failure != 0 && !self.isStopped) {
-    NSString *title = [NSString stringWithFormat:
-                                    @"The copied data could not be written to the device: %s",
-                                    strerror(failure)];
+    NSString *title = [NSString
+        stringWithFormat:GWLocalized(@"The copied data could not be written to the device: %s",
+                                     @"alert"),
+                         strerror(failure)];
     [self tellFinalError:OperationError(GWOperationErrorDeviceFlush, _request.destination, title)
-                    text:_defersRemoval ? @"The originals were kept." : nil];
+                    text:_defersRemoval ? GWLocalized(@"The originals were kept.", @"alert") : nil];
   }
   if (_defersRemoval && failure == 0 && !self.isStopped) {
     [self removeDeferredSources];
@@ -1368,7 +1378,8 @@ static int OpenFolderNoFollow(NSString *path)
     }
     if (_request.options & GWOperationOptionDoNotMoveAcrossVolumes) {
       return [self itemError:OperationError(GWOperationErrorCrossVolume, source,
-                                            @"the item is on another volume")
+                                            GWLocalized(@"the item is on another volume",
+                                                        @"reason, made a sentence"))
                         path:source];
     }
   }
@@ -1507,7 +1518,8 @@ static int OpenFolderNoFollow(NSString *path)
    * (S-OPS-107). */
   if (sst.st_dev == dst.st_dev && sst.st_ino == dst.st_ino) {
     return [self itemError:OperationError(GWOperationErrorSameItem, source,
-                                          @"the item is already at its destination")
+                                          GWLocalized(@"the item is already at its destination",
+                                                      @"reason, made a sentence"))
                       path:source];
   }
   BOOL sourceDir = S_ISDIR(sst.st_mode);
@@ -1625,7 +1637,8 @@ static int OpenFolderNoFollow(NSString *path)
     GWStep step;
     if (original == nil) {
       step = [self itemError:OperationError(GWOperationErrorNoOrigin, source,
-                                            @"where the item came from is not known")
+                                            GWLocalized(@"where the item came from is not known",
+                                                        @"reason, made a sentence"))
                         path:source];
     }
     else if (![[NSFileManager defaultManager]
@@ -1633,12 +1646,14 @@ static int OpenFolderNoFollow(NSString *path)
                       isDirectory:&isDir] ||
              !isDir) {
       step = [self itemError:OperationError(GWOperationErrorMissingItem, source,
-                                            @"the original folder no longer exists")
+                                            GWLocalized(@"the original folder no longer exists",
+                                                        @"reason, made a sentence"))
                         path:source];
     }
     else if (PathExists(original)) {
       step = [self itemError:OperationError(GWOperationErrorExists, original,
-                                            @"an item with the original name exists")
+                                            GWLocalized(@"an item with the original name exists",
+                                                        @"reason, made a sentence"))
                         path:source];
     }
     else {
@@ -2083,7 +2098,8 @@ static int OpenFolderNoFollow(NSString *path)
   }
   _ended = YES;
   if (_stopFlag && _error == nil) {
-    _error = OperationError(GWOperationErrorUserCancelled, nil, @"the operation was stopped");
+    _error = OperationError(GWOperationErrorUserCancelled, nil,
+                            GWLocalized(@"the operation was stopped", @"reason, made a sentence"));
   }
   _state = (_error != nil && !_stopFlag) ? GWOperationStateFailed : GWOperationStateDone;
   _stage = GWOperationStageComplete;

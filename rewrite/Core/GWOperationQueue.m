@@ -7,6 +7,7 @@
 #import "GWAdministrator.h"
 #import "GWAskWithin.h"
 #import "GWFileCopier.h"
+#import "GWLocalization.h"
 #import "GWOperationPrivate.h"
 #import "GWPreferencesDescriptions.h"
 #import "GWTrash.h"
@@ -309,16 +310,18 @@ static BOOL IsFolder(NSString *path)
     return YES;
   }
   if (source == nil || [request.names count] == 0) {
-    return Refuse(error, GWOperationErrorMissingItem, source, @"the request names no items");
+    return Refuse(error, GWOperationErrorMissingItem, source,
+                  GWLocalized(@"the request names no items", @"reason, made a sentence"));
   }
   if (!facts.sourceIsFolder) {
-    return Refuse(error, GWOperationErrorMissingItem, source, @"the folder does not exist");
+    return Refuse(error, GWOperationErrorMissingItem, source,
+                  GWLocalized(@"the folder does not exist", @"reason, made a sentence"));
   }
   if ([facts.missing count] > 0) {
     [self announceMissing:facts.missing inFolder:source];
     return Refuse(error, GWOperationErrorMissingItem,
                   [source stringByAppendingPathComponent:[facts.missing firstObject]],
-                  @"the item does not exist");
+                  GWLocalized(@"the item does not exist", @"reason, made a sentence"));
   }
 
   BOOL takesAway = kind == GWOperationKindMove || kind == GWOperationKindTrash ||
@@ -326,12 +329,14 @@ static BOOL IsFolder(NSString *path)
   /* Nobody can change a read-only volume: one refusal up front, rather than
    * a progress row and an error for every item (S-OPS-012). */
   if (takesAway && _readOnlyVolume(source)) {
-    return Refuse(error, GWOperationErrorReadOnlyVolume, source, @"the volume is read-only");
+    return Refuse(error, GWOperationErrorReadOnlyVolume, source,
+                  GWLocalized(@"the volume is read-only", @"reason, made a sentence"));
   }
   for (NSString *name in request.names) {
     NSString *path = [source stringByAppendingPathComponent:name];
     if (takesAway && [self isProtected:path]) {
-      return Refuse(error, GWOperationErrorProtectedFolder, path, @"the folder is protected");
+      return Refuse(error, GWOperationErrorProtectedFolder, path,
+                    GWLocalized(@"the folder is protected", @"reason, made a sentence"));
     }
     /* Every client of the queue is refused, not only the window that
      * keeps the name field closed (S-CORE-079). */
@@ -341,7 +346,8 @@ static BOOL IsFolder(NSString *path)
     }
     /* Volumes are ejected, not trashed (S-OPS-407). */
     if ([facts.volumes containsObject:path]) {
-      return Refuse(error, GWOperationErrorIsVolume, path, @"the item is a volume");
+      return Refuse(error, GWOperationErrorIsVolume, path,
+                    GWLocalized(@"the item is a volume", @"reason, made a sentence"));
     }
   }
 
@@ -349,36 +355,42 @@ static BOOL IsFolder(NSString *path)
       kind == GWOperationKindCopy || kind == GWOperationKindMove || kind == GWOperationKindLink;
   if (transfers) {
     if (!facts.destinationIsFolder) {
-      return Refuse(error, GWOperationErrorMissingItem, request.destination,
-                    @"the destination folder does not exist");
+      return Refuse(
+          error, GWOperationErrorMissingItem, request.destination,
+          GWLocalized(@"the destination folder does not exist", @"reason, made a sentence"));
     }
     NSString *from = facts.resolvedSource;
     NSString *to = facts.resolvedDestination;
     if ([from isEqual:to] && !(kind == GWOperationKindCopy && request.duplicatesInPlace) &&
         [request.targetNames count] == 0) {
-      return Refuse(error, GWOperationErrorAlreadyInFolder, request.destination,
-                    @"the items are already in this folder");
+      return Refuse(
+          error, GWOperationErrorAlreadyInFolder, request.destination,
+          GWLocalized(@"the items are already in this folder", @"reason, made a sentence"));
     }
     for (NSString *name in request.names) {
       NSString *item = [from stringByAppendingPathComponent:name];
       if ([to isEqual:item] || [to hasPrefix:[item stringByAppendingString:@"/"]]) {
-        return Refuse(error, GWOperationErrorIntoItself, item,
-                      @"the item cannot be put into itself");
+        return Refuse(
+            error, GWOperationErrorIntoItself, item,
+            GWLocalized(@"the item cannot be put into itself", @"reason, made a sentence"));
       }
     }
   }
   if (kind == GWOperationKindAlias && request.destination != nil && !facts.destinationIsFolder) {
-    return Refuse(error, GWOperationErrorMissingItem, request.destination,
-                  @"the destination folder does not exist");
+    return Refuse(
+        error, GWOperationErrorMissingItem, request.destination,
+        GWLocalized(@"the destination folder does not exist", @"reason, made a sentence"));
   }
   if ((kind == GWOperationKindCompress || kind == GWOperationKindExtract) &&
       !facts.destinationIsFolder) {
-    return Refuse(error, GWOperationErrorMissingItem, request.destination,
-                  @"the destination folder does not exist");
+    return Refuse(
+        error, GWOperationErrorMissingItem, request.destination,
+        GWLocalized(@"the destination folder does not exist", @"reason, made a sentence"));
   }
   if (kind == GWOperationKindRename && !facts.destinationIsFolder) {
-    return Refuse(error, GWOperationErrorMissingItem, request.destination,
-                  @"the destination folder does not exist");
+    return Refuse(
+        error, GWOperationErrorMissingItem, request.destination,
+        GWLocalized(@"the destination folder does not exist", @"reason, made a sentence"));
   }
   return YES;
 }
@@ -503,7 +515,7 @@ static BOOL IsFolder(NSString *path)
   [self assignLocks:op facts:facts];
   if ([self operationIsBlocked:op]) {
     Refuse(error, GWOperationErrorInUse, request.source,
-           @"some files are in use by another operation");
+           GWLocalized(@"some files are in use by another operation", @"reason, made a sentence"));
     return nil;
   }
   [_operations addObject:op];
@@ -733,8 +745,9 @@ static BOOL IsFolder(NSString *path)
                                                         trash:_trash];
     [self assignLocks:probe facts:[self factsForRequest:request asksAdministrator:NO]];
     if ([self operationIsBlocked:probe]) {
-      return Refuse(error, GWOperationErrorInUse, request.source,
-                    @"some files are in use by another operation");
+      return Refuse(
+          error, GWOperationErrorInUse, request.source,
+          GWLocalized(@"some files are in use by another operation", @"reason, made a sentence"));
     }
   }
   return YES;
@@ -744,7 +757,8 @@ static BOOL IsFolder(NSString *path)
 {
   GWUndoRecord *record = _undoStack.undoRecord;
   if (record == nil) {
-    Refuse(error, GWOperationErrorNothingToUndo, nil, @"there is nothing to undo");
+    Refuse(error, GWOperationErrorNothingToUndo, nil,
+           GWLocalized(@"there is nothing to undo", @"reason, made a sentence"));
     return nil;
   }
   NSArray *requests = [record undoRequests:error];
@@ -765,7 +779,8 @@ static BOOL IsFolder(NSString *path)
 {
   GWUndoRecord *record = _undoStack.redoRecord;
   if (record == nil) {
-    Refuse(error, GWOperationErrorNothingToUndo, nil, @"there is nothing to redo");
+    Refuse(error, GWOperationErrorNothingToUndo, nil,
+           GWLocalized(@"there is nothing to redo", @"reason, made a sentence"));
     return nil;
   }
   NSArray *requests = [record redoRequests:error];

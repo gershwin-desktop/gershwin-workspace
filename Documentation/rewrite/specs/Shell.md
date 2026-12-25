@@ -939,3 +939,12 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   Items").  The old application reports its paths in the user's language.
   Test: unit `rewrite/Tests/Workspace/t_GermanStrings.m`; contract
   `Tests/Contract/German/t_GermanMenus.m`.
+- **S-SHELL-403** The questions, alerts, progress and refusals of file
+  operations, the Edit menu's Undo and Redo titles (one format per action,
+  "Undo Copy of %@", with the item or "%lu Items" in it) and the reasons
+  of GWCore are localized; a reason is translated before it is made a
+  sentence.  The names an operation gives follow the language too: a new
+  folder is "Neuer Ordner" and a copy "a Kopie.txt" in German (the old
+  application keeps the English names in any language).  Test: unit
+  `rewrite/Tests/Workspace/t_GermanStrings.m`; contract
+  `Tests/Contract/German/t_GermanAlerts.m`.

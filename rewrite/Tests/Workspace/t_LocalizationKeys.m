@@ -15,7 +15,7 @@
 
 /* The text of the string literal that starts at index (at its "@"), with
  * its escapes resolved, and the index after it; nil if none starts there. */
-static NSString *Literal(NSString *text, NSUInteger *index)
+static NSString *OneLiteral(NSString *text, NSUInteger *index)
 {
   NSUInteger i = *index;
   NSUInteger length = [text length];
@@ -38,6 +38,18 @@ static NSString *Literal(NSString *text, NSUInteger *index)
         case 't':
           c = '\t';
           break;
+        case 'u':
+        case 'U': {
+          /* A universal character name, as the compiler reads it. */
+          unsigned code = 0;
+          NSScanner *scanner = [NSScanner
+              scannerWithString:[text
+                                    substringWithRange:NSMakeRange(i + 1, MIN(4, length - i - 1))]];
+          [scanner scanHexInt:&code];
+          c = (unichar)code;
+          i += 4;
+          break;
+        }
         default:
           c = next;
           break;
@@ -46,6 +58,25 @@ static NSString *Literal(NSString *text, NSUInteger *index)
     [value appendFormat:@"%C", c];
   }
   return nil;
+}
+
+static NSUInteger SkipSpace(NSString *text, NSUInteger i);
+
+/* A run of adjacent literals, which the compiler joins into one. */
+static NSString *Literal(NSString *text, NSUInteger *index)
+{
+  NSString *first = OneLiteral(text, index);
+  NSMutableString *value = first != nil ? [NSMutableString stringWithString:first] : nil;
+  while (value != nil) {
+    NSUInteger next = SkipSpace(text, *index);
+    NSString *more = OneLiteral(text, &next);
+    if (more == nil) {
+      break;
+    }
+    [value appendString:more];
+    *index = next;
+  }
+  return value;
 }
 
 static NSUInteger SkipSpace(NSString *text, NSUInteger i)

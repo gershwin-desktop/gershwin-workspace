@@ -4,6 +4,7 @@
  */
 
 #import "GWLowDiskWarning.h"
+#import "GWLocalization.h"
 #import <GWPlatform/GWPlatform.h>
 
 #include <sys/statvfs.h>
@@ -15,10 +16,11 @@ NSString *GWLowDiskText(unsigned long long size, unsigned long long free)
   if (size == 0 || (double)free >= LowShare * (double)size) {
     return nil;
   }
-  return [NSString stringWithFormat:@"The startup disk has less than %d%% free space.\n\n"
-                                    @"Only %.1f%% (%llu MB) available.",
-                                    (int)(LowShare * 100), 100.0 * free / size,
-                                    free / (1024 * 1024)];
+  return
+      [NSString stringWithFormat:GWLocalized(@"The startup disk has less than %d%% free space.\n\n"
+                                             @"Only %.1f%% (%llu MB) available.",
+                                             @"alert"),
+                                 (int)(LowShare * 100), 100.0 * free / size, free / (1024 * 1024)];
 }
 
 BOOL GWStartupDiskIsWatched(NSString *type, BOOL readOnly)

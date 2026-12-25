@@ -50,6 +50,11 @@ int main(void)
   PASS_EQUAL([[GWItem itemAtPath:folder] kindDescription], @"Ordner",
              "GWCore: a folder is a Ordner");
   [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
+  PASS_EQUAL(GWCopyName(@"a.txt",
+                        ^BOOL(NSString *candidate) {
+                          return NO;
+                        }),
+             @"a Kopie.txt", "GWCore: the copy of a.txt is a Kopie.txt");
 
   PASS(app != nil, "the built application bundle is found");
   PASS_EQUAL([app localizedStringForKey:@"Move to Trash" value:@"" table:nil],
@@ -58,6 +63,11 @@ int main(void)
              "the application: File > Get Info");
   PASS_EQUAL([app localizedStringForKey:@"File" value:@"" table:nil], @"Ablage",
              "the application: the File menu");
+  PASS_EQUAL([app localizedStringForKey:@"Cancel" value:@"" table:nil], @"Abbrechen",
+             "the application: the Cancel button of a question");
+  PASS_EQUAL([app localizedStringForKey:@"Are you sure you want to delete %@?" value:@"" table:nil],
+             @"M\u00f6chten Sie %@ wirklich l\u00f6schen?",
+             "the application: the question of Delete");
   END_SET("the strings resolve to German")
 
   [pool release];

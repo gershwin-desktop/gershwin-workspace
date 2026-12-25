@@ -6,6 +6,7 @@
 #import "GWUndoStack.h"
 #import "GWFileCopier.h"
 #import "GWItem.h"
+#import "GWLocalization.h"
 
 #include <errno.h>
 #include <sys/stat.h>
@@ -141,18 +142,22 @@ static GWItemIdentity *IdentityOf(NSString *path)
    * every name it goes back to must be free (S-OPS-505). */
   for (GWOperationItem *item in _items) {
     if (!Exists(item.toPath)) {
-      return Fail(error, GWOperationErrorItemGone, item.toPath, @"the item is gone");
+      return Fail(error, GWOperationErrorItemGone, item.toPath,
+                  GWLocalized(@"the item is gone", @"reason, made a sentence"));
     }
     if (item.identity != nil && ![IdentityOf(item.toPath) isEqual:item.identity]) {
-      return Fail(error, GWOperationErrorItemReplaced, item.toPath, @"the item was replaced");
+      return Fail(error, GWOperationErrorItemReplaced, item.toPath,
+                  GWLocalized(@"the item was replaced", @"reason, made a sentence"));
     }
     if ([self takesItemsAway]) {
       if (Exists(item.fromPath)) {
-        return Fail(error, GWOperationErrorNameTaken, item.fromPath, @"the name is taken");
+        return Fail(error, GWOperationErrorNameTaken, item.fromPath,
+                    GWLocalized(@"the name is taken", @"reason, made a sentence"));
       }
       if (![self folderWillExist:[item.fromPath stringByDeletingLastPathComponent]]) {
         return Fail(error, GWOperationErrorItemGone,
-                    [item.fromPath stringByDeletingLastPathComponent], @"the folder is gone");
+                    [item.fromPath stringByDeletingLastPathComponent],
+                    GWLocalized(@"the folder is gone", @"reason, made a sentence"));
       }
     }
   }
@@ -205,10 +210,12 @@ static GWItemIdentity *IdentityOf(NSString *path)
 {
   for (GWOperationItem *item in _items) {
     if (item.fromPath != nil && !Exists(item.fromPath)) {
-      return Fail(error, GWOperationErrorItemGone, item.fromPath, @"the item is gone");
+      return Fail(error, GWOperationErrorItemGone, item.fromPath,
+                  GWLocalized(@"the item is gone", @"reason, made a sentence"));
     }
     if (_kind != GWOperationKindTrash && Exists(item.toPath)) {
-      return Fail(error, GWOperationErrorNameTaken, item.toPath, @"the name is taken");
+      return Fail(error, GWOperationErrorNameTaken, item.toPath,
+                  GWLocalized(@"the name is taken", @"reason, made a sentence"));
     }
   }
   NSMutableArray *requests = [NSMutableArray array];

@@ -9,6 +9,7 @@
 
 #import "GWAdministrator.h"
 #import "GWFileCopier.h"
+#import "GWLocalization.h"
 #import "GWOperationQueue.h"
 #import "GWPrivilegedChannel.h"
 #import "GWTrash.h"
@@ -471,7 +472,8 @@ static NSString *Resolved(NSString *path)
     NSDictionary *reason = error != nil ? ErrorPlist(error) : @{
       @"domain" : GWOperationErrorDomain,
       @"code" : @(GWOperationErrorMissingItem),
-      @"reason" : @"the request names items that cannot be changed safely"
+      @"reason" : GWLocalized(@"the request names items that cannot be changed safely",
+                              @"reason, made a sentence")
     };
     [self finishWithStatus:1 end:@{ GWAdministratorErrorKey : reason }];
   }
@@ -894,14 +896,16 @@ NSDictionary *GWRunAsAdministrator(NSArray *command, GWOperationRequest *request
                    ((WIFEXITED(status) &&
                      GWElevatedEndForExitStatus(WEXITSTATUS(status)) == GWElevatedEndRefused) ||
                     [relay isStopped]);
-    *failure = [NSError errorWithDomain:GWOperationErrorDomain
-                                   code:refused ? GWOperationErrorAdministratorRefused
-                                                : GWOperationErrorAdministratorEnded
-                               userInfo:@{
-                                 NSLocalizedDescriptionKey : [text length] > 0
-                                     ? text
-                                     : @"The operation as administrator ended unexpectedly."
-                               }];
+    *failure =
+        [NSError errorWithDomain:GWOperationErrorDomain
+                            code:refused ? GWOperationErrorAdministratorRefused
+                                         : GWOperationErrorAdministratorEnded
+                        userInfo:@{
+                          NSLocalizedDescriptionKey : [text length] > 0
+                              ? text
+                              : GWLocalized(@"The operation as administrator ended unexpectedly.",
+                                            @"alert")
+                        }];
   }
   return nil;
 }

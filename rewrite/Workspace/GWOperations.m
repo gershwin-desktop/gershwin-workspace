@@ -4,6 +4,7 @@
  */
 
 #import "GWOperations.h"
+#import "GWLocalization.h"
 #import "GWLowDiskWarning.h"
 #import "GWOperationsProgress.h"
 #import "GWOperationsQuestion.h"
@@ -59,72 +60,86 @@ static NSString *RefusalText(NSError *error)
   }
   switch ((GWOperationErrorCode)[error code]) {
     case GWOperationErrorMissingItem:
-      return [NSString stringWithFormat:@"%@ does not exist.", Quoted(path)];
+      return
+          [NSString stringWithFormat:GWLocalized(@"%@ does not exist.", @"refusal"), Quoted(path)];
     case GWOperationErrorProtectedFolder:
-      return [NSString
-          stringWithFormat:@"%@ is a protected folder and cannot be changed.", Quoted(name)];
+      return
+          [NSString stringWithFormat:GWLocalized(@"%@ is a protected folder and cannot be changed.",
+                                                 @"refusal"),
+                                     Quoted(name)];
     case GWOperationErrorReadOnlyVolume:
-      return [NSString stringWithFormat:@"You do not have write permission for %@.", Quoted(name)];
+      return [NSString
+          stringWithFormat:GWLocalized(@"You do not have write permission for %@.", @"refusal"),
+                           Quoted(name)];
     case GWOperationErrorAlreadyInFolder:
-      return @"The items are already in this folder.";
+      return GWLocalized(@"The items are already in this folder.", @"refusal");
     case GWOperationErrorIntoItself:
-      return [NSString stringWithFormat:@"%@ cannot be put into itself.", Quoted(name)];
+      return [NSString
+          stringWithFormat:GWLocalized(@"%@ cannot be put into itself.", @"refusal"), Quoted(name)];
     case GWOperationErrorInUse:
-      return @"Some files are in use by another operation!";
+      return GWLocalized(@"Some files are in use by another operation!", @"refusal");
     case GWOperationErrorIsVolume:
       return [NSString
-          stringWithFormat:@"%@ is a volume and cannot be moved to the Trash.", Quoted(name)];
+          stringWithFormat:GWLocalized(@"%@ is a volume and cannot be moved to the Trash.",
+                                       @"refusal"),
+                           Quoted(name)];
     default:
       /* The engine's own reason, as a sentence (undo checks, S-OPS-505). */
       return GWErrorSentence([error localizedDescription]);
   }
 }
 
-/* The menu words of an undo record (S-OPS-501). */
-static NSString *ActionWord(GWOperationKind kind)
+/* The menu title of an undo record (S-OPS-501): one format per action,
+ * with the item or "%lu Items" in it, so that a language may order the
+ * words its own way. */
+static NSString *RecordFormat(BOOL undo, GWOperationKind kind)
 {
   switch (kind) {
     case GWOperationKindCopy:
-      return @"Copy";
+      return undo ? GWLocalized(@"Undo Copy of %@", @"Edit menu")
+                  : GWLocalized(@"Redo Copy of %@", @"Edit menu");
     case GWOperationKindMove:
     case GWOperationKindPutBack:
-      return @"Move";
+      return undo ? GWLocalized(@"Undo Move of %@", @"Edit menu")
+                  : GWLocalized(@"Redo Move of %@", @"Edit menu");
     case GWOperationKindDuplicate:
-      return @"Duplicate";
+      return undo ? GWLocalized(@"Undo Duplicate of %@", @"Edit menu")
+                  : GWLocalized(@"Redo Duplicate of %@", @"Edit menu");
     case GWOperationKindTrash:
-      return @"Move";
+      return undo ? GWLocalized(@"Undo Move of %@ to Trash", @"Edit menu")
+                  : GWLocalized(@"Redo Move of %@ to Trash", @"Edit menu");
     case GWOperationKindLink:
-      return @"Make Alias";
-    case GWOperationKindRename:
-      return @"Rename";
-    case GWOperationKindNewFolder:
-      return @"New Folder";
-    case GWOperationKindNewFile:
-      return @"New File";
     case GWOperationKindAlias:
-      return @"Make Alias";
+      return undo ? GWLocalized(@"Undo Make Alias of %@", @"Edit menu")
+                  : GWLocalized(@"Redo Make Alias of %@", @"Edit menu");
+    case GWOperationKindRename:
+      return undo ? GWLocalized(@"Undo Rename of %@", @"Edit menu")
+                  : GWLocalized(@"Redo Rename of %@", @"Edit menu");
+    case GWOperationKindNewFolder:
+      return undo ? GWLocalized(@"Undo New Folder", @"Edit menu")
+                  : GWLocalized(@"Redo New Folder", @"Edit menu");
+    case GWOperationKindNewFile:
+      return undo ? GWLocalized(@"Undo New File", @"Edit menu")
+                  : GWLocalized(@"Redo New File", @"Edit menu");
     default:
-      return @"";
+      return undo ? GWLocalized(@"Undo", @"Edit menu") : GWLocalized(@"Redo", @"Edit menu");
   }
 }
 
-static NSString *RecordTitle(NSString *prefix, GWUndoRecord *record)
+static NSString *RecordTitle(BOOL undo, GWUndoRecord *record)
 {
   if (record == nil) {
-    return prefix;
+    return undo ? GWLocalized(@"Undo", @"Edit menu") : GWLocalized(@"Redo", @"Edit menu");
   }
   GWOperationKind kind = record.titleKind;
-  if (kind == GWOperationKindNewFolder || kind == GWOperationKindNewFile) {
-    return [NSString stringWithFormat:@"%@ %@", prefix, ActionWord(kind)];
-  }
   NSString *what = record.itemCount == 1
                        ? Quoted(record.firstName)
-                       : [NSString stringWithFormat:@"%lu Items", (unsigned long)record.itemCount];
-  NSString *title = [NSString stringWithFormat:@"%@ %@ of %@", prefix, ActionWord(kind), what];
-  if (kind == GWOperationKindTrash) {
-    title = [title stringByAppendingString:@" to Trash"];
+                       : [NSString stringWithFormat:GWLocalized(@"%lu Items", @"Edit menu"),
+                                                    (unsigned long)record.itemCount];
+  if (kind == GWOperationKindNewFolder || kind == GWOperationKindNewFile) {
+    return RecordFormat(undo, kind);
   }
-  return title;
+  return [NSString stringWithFormat:RecordFormat(undo, kind), what];
 }
 
 NSString *const GWOperationsActivityNotification = @"GWOperationsActivity";
@@ -429,10 +444,14 @@ static BOOL IsPreferenceFile(NSString *path)
   NSBeep();
   [GWOperationsQuestion
          askTitle:[NSString
-                      stringWithFormat:@"Do you also want to move the data of %@ to the Trash?",
+                      stringWithFormat:GWLocalized(
+                                           @"Do you also want to move the data of %@ to the Trash?",
+                                           @"question"),
                                        Quoted(name)]
-             text:@"These items belong to the application. Keeping or removing them is harmless."
-          buttons:@[ @"Move to Trash", @"Cancel" ]
+             text:GWLocalized(@"These items belong to the application. Keeping or removing them is "
+                              @"harmless.",
+                              @"question")
+          buttons:@[ GWLocalized(@"Move to Trash", @"button"), GWLocalized(@"Cancel", @"button") ]
       cancelIndex:1
        checkboxes:data
            states:states
@@ -460,9 +479,11 @@ static BOOL IsPreferenceFile(NSString *path)
 
 + (NSString *)freeNewFolderNameIn:(NSString *)folder
 {
-  NSString *name = @"New Folder";
+  NSString *name = GWLocalized(@"New Folder", @"name of a new folder");
   for (NSUInteger n = 2; Exists([folder stringByAppendingPathComponent:name]); n++) {
-    name = [NSString stringWithFormat:@"New Folder %lu", (unsigned long)n];
+    name = [NSString stringWithFormat:GWLocalized(@"New Folder %lu",
+                                                  @"name of a new folder when the first is taken"),
+                                      (unsigned long)n];
   }
   return name;
 }
@@ -498,9 +519,11 @@ static BOOL IsPreferenceFile(NSString *path)
   }
   if (!GWNameIsUsable(name)) {
     if (error != NULL) {
-      *error = [NSString stringWithFormat:@"The name %@ can\u2019t be used.\nTry using a name with "
-                                          @"fewer characters or no punctuation marks.",
-                                          Quoted(name)];
+      *error = [NSString
+          stringWithFormat:GWLocalized(@"The name %@ can\u2019t be used.\nTry using a name with "
+                                       @"fewer characters or no punctuation marks.",
+                                       @"refusal of a name"),
+                           Quoted(name)];
     }
     return NO;
   }
@@ -513,7 +536,9 @@ static BOOL IsPreferenceFile(NSString *path)
   if (Exists(target) && [[path lowercaseString] isEqual:[target lowercaseString]] == NO) {
     if (error != NULL) {
       *error = [NSString
-          stringWithFormat:@"The name %@ is already taken. Please choose a different name.",
+          stringWithFormat:GWLocalized(
+                               @"The name %@ is already taken. Please choose a different name.",
+                               @"refusal of a name"),
                            Quoted(name)];
     }
     return NO;
@@ -534,12 +559,12 @@ static BOOL IsPreferenceFile(NSString *path)
 
 - (NSString *)undoTitle
 {
-  return RecordTitle(@"Undo", _queue.undoStack.undoRecord);
+  return RecordTitle(YES, _queue.undoStack.undoRecord);
 }
 
 - (NSString *)redoTitle
 {
-  return RecordTitle(@"Redo", _queue.undoStack.redoRecord);
+  return RecordTitle(NO, _queue.undoStack.redoRecord);
 }
 
 - (BOOL)canUndo
@@ -556,7 +581,7 @@ static BOOL IsPreferenceFile(NSString *path)
 {
   NSError *failure = nil;
   if ([_queue undoWithDelegate:self error:&failure] == nil && failure != nil) {
-    [GWOperationsQuestion tellTitle:@"The operation can\u2019t be undone."
+    [GWOperationsQuestion tellTitle:GWLocalized(@"The operation can\u2019t be undone.", @"alert")
                                text:RefusalText(failure)];
   }
 }
@@ -565,7 +590,7 @@ static BOOL IsPreferenceFile(NSString *path)
 {
   NSError *failure = nil;
   if ([_queue redoWithDelegate:self error:&failure] == nil && failure != nil) {
-    [GWOperationsQuestion tellTitle:@"The operation can\u2019t be redone."
+    [GWOperationsQuestion tellTitle:GWLocalized(@"The operation can\u2019t be redone.", @"alert")
                                text:RefusalText(failure)];
   }
 }
@@ -735,7 +760,7 @@ static NSString *ProtocolState(GWOperationState state)
 {
   NSString *text = GWStartupDiskLowText();
   if (text != nil) {
-    [GWOperationsQuestion noteTitle:@"Low Disk Space" text:text];
+    [GWOperationsQuestion noteTitle:GWLocalized(@"Low Disk Space", @"alert") text:text];
   }
 }
 
@@ -774,80 +799,126 @@ static NSString *ProtocolState(GWOperationState state)
   switch (request.kind) {
     case GWOperationKindDelete:
       if (count == 1) {
-        title = [NSString stringWithFormat:@"Are you sure you want to delete %@?",
-                                           Quoted([request.names firstObject])];
-        text = @"This item will be deleted immediately. You can\u2019t undo this action.";
+        title = [NSString
+            stringWithFormat:GWLocalized(@"Are you sure you want to delete %@?", @"question"),
+                             Quoted([request.names firstObject])];
+        text =
+            GWLocalized(@"This item will be deleted immediately. You can\u2019t undo this action.",
+                        @"question");
       }
       else {
-        title = [NSString stringWithFormat:@"Are you sure you want to delete these %lu items?",
-                                           (unsigned long)count];
-        text = @"These items will be deleted immediately. You can\u2019t undo this action.";
+        title = [NSString
+            stringWithFormat:GWLocalized(@"Are you sure you want to delete these %lu items?",
+                                         @"question"),
+                             (unsigned long)count];
+        text = GWLocalized(
+            @"These items will be deleted immediately. You can\u2019t undo this action.",
+            @"question");
       }
-      buttons = @[ @"Delete", @"Cancel" ];
+      buttons = @[ GWLocalized(@"Delete", @"button"), GWLocalized(@"Cancel", @"button") ];
       break;
     case GWOperationKindEmptyTrash:
-      title = @"Are you sure you want to permanently erase the items in the Trash?";
-      text = @"You can\u2019t undo this action.";
-      buttons = @[ @"Empty Trash", @"Cancel" ];
+      title = GWLocalized(@"Are you sure you want to permanently erase the items in the Trash?",
+                          @"question");
+      text = GWLocalized(@"You can\u2019t undo this action.", @"question");
+      buttons = @[ GWLocalized(@"Empty Trash", @"button"), GWLocalized(@"Cancel", @"button") ];
       break;
     case GWOperationKindTrash:
-      title = count == 1
-                  ? [NSString stringWithFormat:@"Are you sure you want to move %@ to the Trash?",
-                                               Quoted(first)]
-                  : [NSString stringWithFormat:@"Are you sure you want to move these %lu "
-                                               @"items to the Trash?",
-                                               (unsigned long)count];
-      buttons = @[ @"Move to Trash", @"Cancel" ];
+      title =
+          count == 1
+              ? [NSString
+                    stringWithFormat:GWLocalized(@"Are you sure you want to move %@ to the Trash?",
+                                                 @"question"),
+                                     Quoted(first)]
+              : [NSString stringWithFormat:GWLocalized(@"Are you sure you want to move these %lu "
+                                                       @"items to the Trash?",
+                                                       @"question"),
+                                           (unsigned long)count];
+      buttons = @[ GWLocalized(@"Move to Trash", @"button"), GWLocalized(@"Cancel", @"button") ];
       break;
     case GWOperationKindMove:
-      title = count == 1 ? [NSString stringWithFormat:@"Are you sure you want to move %@ to %@?",
-                                                      Quoted(first), Quoted(destination)]
-                         : [NSString stringWithFormat:@"Are you sure you want to move these %lu "
-                                                      @"items to %@?",
-                                                      (unsigned long)count, Quoted(destination)];
-      buttons = @[ @"Move", @"Cancel" ];
+      title =
+          count == 1
+              ? [NSString stringWithFormat:GWLocalized(@"Are you sure you want to move %@ to %@?",
+                                                       @"question"),
+                                           Quoted(first), Quoted(destination)]
+              : [NSString stringWithFormat:GWLocalized(@"Are you sure you want to move these %lu "
+                                                       @"items to %@?",
+                                                       @"question"),
+                                           (unsigned long)count, Quoted(destination)];
+      buttons = @[ GWLocalized(@"Move", @"button"), GWLocalized(@"Cancel", @"button") ];
       break;
     case GWOperationKindCopy:
-      title = count == 1 ? [NSString stringWithFormat:@"Are you sure you want to copy %@ to %@?",
-                                                      Quoted(first), Quoted(destination)]
-                         : [NSString stringWithFormat:@"Are you sure you want to copy these %lu "
-                                                      @"items to %@?",
-                                                      (unsigned long)count, Quoted(destination)];
-      buttons = @[ @"Copy", @"Cancel" ];
+      title =
+          count == 1
+              ? [NSString stringWithFormat:GWLocalized(@"Are you sure you want to copy %@ to %@?",
+                                                       @"question"),
+                                           Quoted(first), Quoted(destination)]
+              : [NSString stringWithFormat:GWLocalized(@"Are you sure you want to copy these %lu "
+                                                       @"items to %@?",
+                                                       @"question"),
+                                           (unsigned long)count, Quoted(destination)];
+      buttons = @[ GWLocalized(@"Copy", @"button"), GWLocalized(@"Cancel", @"button") ];
       break;
     case GWOperationKindLink:
-      title = count == 1
-                  ? [NSString stringWithFormat:@"Are you sure you want to make a link to %@ in %@?",
-                                               Quoted(first), Quoted(destination)]
-                  : [NSString stringWithFormat:@"Are you sure you want to make links to these %lu "
+      title =
+          count == 1
+              ? [NSString stringWithFormat:GWLocalized(
+                                               @"Are you sure you want to make a link to %@ in %@?",
+                                               @"question"),
+                                           Quoted(first), Quoted(destination)]
+              : [NSString stringWithFormat:GWLocalized(
+                                               @"Are you sure you want to make links to these %lu "
                                                @"items in %@?",
-                                               (unsigned long)count, Quoted(destination)];
-      buttons = @[ count == 1 ? @"Make Link" : @"Make Links", @"Cancel" ];
+                                               @"question"),
+                                           (unsigned long)count, Quoted(destination)];
+      buttons = @[
+        count == 1 ? GWLocalized(@"Make Link", @"button") : GWLocalized(@"Make Links", @"button"),
+        GWLocalized(@"Cancel", @"button")
+      ];
       break;
     case GWOperationKindAlias:
-      title = count == 1
-                  ? [NSString stringWithFormat:@"Are you sure you want to make an alias of %@?",
-                                               Quoted(first)]
-                  : [NSString stringWithFormat:@"Are you sure you want to make aliases of these "
-                                               @"%lu items?",
-                                               (unsigned long)count];
-      buttons = @[ count == 1 ? @"Make Alias" : @"Make Aliases", @"Cancel" ];
+      title =
+          count == 1
+              ? [NSString
+                    stringWithFormat:GWLocalized(@"Are you sure you want to make an alias of %@?",
+                                                 @"question"),
+                                     Quoted(first)]
+              : [NSString
+                    stringWithFormat:GWLocalized(@"Are you sure you want to make aliases of these "
+                                                 @"%lu items?",
+                                                 @"question"),
+                                     (unsigned long)count];
+      buttons = @[
+        count == 1 ? GWLocalized(@"Make Alias", @"button")
+                   : GWLocalized(@"Make Aliases", @"button"),
+        GWLocalized(@"Cancel", @"button")
+      ];
       break;
     case GWOperationKindDuplicate:
       title =
           count == 1
-              ? [NSString stringWithFormat:@"Are you sure you want to duplicate %@?", Quoted(first)]
-              : [NSString stringWithFormat:@"Are you sure you want to duplicate these %lu items?",
-                                           (unsigned long)count];
-      buttons = @[ @"Duplicate", @"Cancel" ];
+              ? [NSString stringWithFormat:GWLocalized(@"Are you sure you want to duplicate %@?",
+                                                       @"question"),
+                                           Quoted(first)]
+              : [NSString
+                    stringWithFormat:GWLocalized(
+                                         @"Are you sure you want to duplicate these %lu items?",
+                                         @"question"),
+                                     (unsigned long)count];
+      buttons = @[ GWLocalized(@"Duplicate", @"button"), GWLocalized(@"Cancel", @"button") ];
       break;
     case GWOperationKindPutBack:
-      title =
-          count == 1
-              ? [NSString stringWithFormat:@"Are you sure you want to put back %@?", Quoted(first)]
-              : [NSString stringWithFormat:@"Are you sure you want to put back these %lu items?",
-                                           (unsigned long)count];
-      buttons = @[ @"Put Back", @"Cancel" ];
+      title = count == 1
+                  ? [NSString stringWithFormat:GWLocalized(@"Are you sure you want to put back %@?",
+                                                           @"question"),
+                                               Quoted(first)]
+                  : [NSString
+                        stringWithFormat:GWLocalized(
+                                             @"Are you sure you want to put back these %lu items?",
+                                             @"question"),
+                                         (unsigned long)count];
+      buttons = @[ GWLocalized(@"Put Back", @"button"), GWLocalized(@"Cancel", @"button") ];
       break;
     default:
       /* No other operation has a Confirmation box (S-PREF-108). */
@@ -869,32 +940,46 @@ static NSString *ProtocolState(GWOperationState state)
               reply:(void (^)(GWConflictChoice choice, BOOL applyToAll))reply
 {
   NSString *name = Quoted([conflict.destinationPath lastPathComponent]);
-  NSString *verb = conflict.isCopy ? @"copying" : @"moving";
   NSString *title = nil;
   NSString *text = nil;
   /* S-OPS-102, whole sentences per case. */
   if (conflict.type == GWConflictTypeFolders) {
-    title = [NSString stringWithFormat:@"A folder named %@ already exists in this location. Do "
-                                       @"you want to merge it with the one you\u2019re %@?",
-                                       name, verb];
-    text = @"Merge keeps the items in the existing folder and adds the new ones. Replace deletes "
-           @"the existing folder and everything in it.";
+    title = conflict.isCopy ? GWLocalized(@"A folder named %@ already exists in this location. Do "
+                                          @"you want to merge it with the one you\u2019re copying?",
+                                          @"conflict question")
+                            : GWLocalized(@"A folder named %@ already exists in this location. Do "
+                                          @"you want to merge it with the one you\u2019re moving?",
+                                          @"conflict question");
+    title = [NSString stringWithFormat:title, name];
+    text = GWLocalized(
+        @"Merge keeps the items in the existing folder and adds the new ones. Replace deletes "
+        @"the existing folder and everything in it.",
+        @"conflict question");
   }
   else {
-    title = [NSString stringWithFormat:@"An item named %@ already exists in this location. Do "
-                                       @"you want to replace it with the one you\u2019re %@?",
-                                       name, verb];
-    text = conflict.type == GWConflictTypeMixed
-               ? @"Keep Both keeps the existing item and gives the new one another name. Replace "
-                 @"deletes the existing item and, if it is a folder, everything in it."
-               : @"Keep Both keeps the existing item and gives the new one another name.";
+    title = conflict.isCopy
+                ? GWLocalized(@"An item named %@ already exists in this location. Do "
+                              @"you want to replace it with the one you\u2019re copying?",
+                              @"conflict question")
+                : GWLocalized(@"An item named %@ already exists in this location. Do "
+                              @"you want to replace it with the one you\u2019re moving?",
+                              @"conflict question");
+    title = [NSString stringWithFormat:title, name];
+    text =
+        conflict.type == GWConflictTypeMixed
+            ? GWLocalized(
+                  @"Keep Both keeps the existing item and gives the new one another name. Replace "
+                  @"deletes the existing item and, if it is a folder, everything in it.",
+                  @"conflict question")
+            : GWLocalized(@"Keep Both keeps the existing item and gives the new one another name.",
+                          @"conflict question");
   }
   NSDictionary *words = @{
-    @(GWConflictChoiceMerge) : @"Merge",
-    @(GWConflictChoiceKeepBoth) : @"Keep Both",
-    @(GWConflictChoiceSkip) : @"Skip",
-    @(GWConflictChoiceReplace) : @"Replace",
-    @(GWConflictChoiceStop) : @"Stop"
+    @(GWConflictChoiceMerge) : GWLocalized(@"Merge", @"button"),
+    @(GWConflictChoiceKeepBoth) : GWLocalized(@"Keep Both", @"button"),
+    @(GWConflictChoiceSkip) : GWLocalized(@"Skip", @"button"),
+    @(GWConflictChoiceReplace) : GWLocalized(@"Replace", @"button"),
+    @(GWConflictChoiceStop) : GWLocalized(@"Stop", @"button")
   };
   NSMutableArray *buttons = [NSMutableArray array];
   NSArray *choices = conflict.choices;
@@ -911,7 +996,7 @@ static NSString *ProtocolState(GWOperationState state)
              text:text
           buttons:buttons
       cancelIndex:stopIndex
-       checkboxes:@[ @"Apply to All" ]
+       checkboxes:@[ GWLocalized(@"Apply to All", @"checkbox") ]
            states:nil
             reply:^(NSUInteger index, NSArray *checked) {
               GWConflictChoice choice =
@@ -939,7 +1024,7 @@ static NSString *ProtocolState(GWOperationState state)
     NSString *text = [[error userInfo] objectForKey:NSLocalizedRecoverySuggestionErrorKey];
     [GWOperationsQuestion askTitle:[error localizedDescription]
                               text:text ?: @""
-                           buttons:@[ @"OK" ]
+                           buttons:@[ GWLocalized(@"OK", @"button") ]
                        cancelIndex:0
                              reply:^(NSUInteger index) {
                                done(GWErrorChoiceSkip);
@@ -949,12 +1034,17 @@ static NSString *ProtocolState(GWOperationState state)
   NSString *path = [[error userInfo] objectForKey:GWOperationErrorPathKey]
                        ?: [[error userInfo] objectForKey:NSFilePathErrorKey];
   NSString *title = [NSString
-      stringWithFormat:@"The operation can\u2019t be completed because of a problem with %@.",
+      stringWithFormat:GWLocalized(
+                           @"The operation can\u2019t be completed because of a problem with %@.",
+                           @"alert"),
                        Quoted([path lastPathComponent])];
   void (^answer)(GWErrorChoice) = [reply copy];
   [GWOperationsQuestion askTitle:title
                             text:GWErrorSentence([error localizedDescription])
-                         buttons:@[ @"Skip", @"Skip All", @"Stop" ]
+                         buttons:@[
+                           GWLocalized(@"Skip", @"button"), GWLocalized(@"Skip All", @"button"),
+                           GWLocalized(@"Stop", @"button")
+                         ]
                      cancelIndex:2
                            reply:^(NSUInteger index) {
                              answer(index == 1   ? GWErrorChoiceSkipAll
@@ -970,10 +1060,12 @@ static NSString *ProtocolState(GWOperationState state)
 {
   void (^answer)(BOOL) = [reply copy];
   [GWOperationsQuestion
-         askTitle:[NSString stringWithFormat:@"You don\u2019t have permission to change %@.",
-                                             Quoted([path lastPathComponent])]
-             text:@"To go on, authenticate as an administrator."
-          buttons:@[ @"Authenticate", @"Cancel" ]
+         askTitle:[NSString
+                      stringWithFormat:GWLocalized(@"You don\u2019t have permission to change %@.",
+                                                   @"question"),
+                                       Quoted([path lastPathComponent])]
+             text:GWLocalized(@"To go on, authenticate as an administrator.", @"question")
+          buttons:@[ GWLocalized(@"Authenticate", @"button"), GWLocalized(@"Cancel", @"button") ]
       cancelIndex:1
             reply:^(NSUInteger index) {
               answer(index == 0);
@@ -1086,7 +1178,7 @@ static BOOL ShowsProgress(GWOperationKind kind)
                           ?: @"")];
   }
   else if (operation.state == GWOperationStateFailed && error != nil && !said) {
-    [GWOperationsQuestion tellTitle:@"The operation can\u2019t be completed."
+    [GWOperationsQuestion tellTitle:GWLocalized(@"The operation can\u2019t be completed.", @"alert")
                                text:GWErrorSentence([error localizedDescription])];
   }
   [self announceResultsOf:operation];

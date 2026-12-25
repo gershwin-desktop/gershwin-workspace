@@ -15,8 +15,9 @@
  * language is the first of the user's NSLanguages that the bundle has, as
  * everywhere in GNUstep.
  *
- * The key and the comment are each one string literal, so that
- * update-strings.sh and the tests find every key in the sources. */
+ * The key and the comment are each a string literal (adjacent literals
+ * join, as clang-format splits long ones), so that update-strings.sh and
+ * the tests find every key in the sources. */
 
 #ifndef GW_LOCALIZATION_H
 #define GW_LOCALIZATION_H
