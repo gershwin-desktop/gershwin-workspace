@@ -45,24 +45,34 @@ int main(void)
   PASS([GWPreferencesWindow sharedWindow] == prefs, "a second request finds the same window");
   PASS_EQUAL([window title], @"Workspace Preferences", "the title");
   baseWidth = NSWidth([[window contentView] frame]);
-  [prefs showPane:@"Editor"];
-  CGFloat editor = NSHeight([window frame]);
-  PASS(NSHeight([window contentRectForFrameRect:[window frame]]) == 303,
-       "the Editor pane is as tall as the old application's (303 inside, %g)",
-       NSHeight([window contentRectForFrameRect:[window frame]]));
-  /* A pane shorter than the Editor's keeps that height; a taller one
-   * grows the window. */
-  CGFloat tallest = 0;
-  NSString *tallestPane = nil;
+  /* Each pane makes the window as tall as its rows and the margin under
+   * the lowest; only the height changes between panes, and the top edge
+   * stays where it is. */
+  [window setFrameTopLeftPoint:NSMakePoint(100, NSMaxY([[NSScreen mainScreen] visibleFrame]) - 10)];
+  CGFloat top = NSMaxY([window frame]);
+  BOOL fitted = YES, sameWidth = YES, sameTop = YES;
+  NSMutableSet *heights = [NSMutableSet set];
   for (NSString *pane in [GWPreferencesDescriptions paneNames]) {
     [prefs showPane:pane];
-    if (NSHeight([window frame]) > tallest) {
-      tallest = NSHeight([window frame]);
-      tallestPane = pane;
+    NSView *shown = FieldOf(prefs, "_pane");
+    CGFloat lowest = 0;
+    for (NSView *view in [shown subviews]) {
+      lowest = MAX(lowest, NSMaxY([view frame]));
     }
+    NSSize content = [[window contentView] frame].size;
+    if (fabs(content.height - (lowest + 20)) > 0.5 || NSHeight([shown frame]) != content.height) {
+      fitted = NO;
+      printf("pane %s: rows end at %g, content %g tall\n", [pane UTF8String], lowest,
+             content.height);
+    }
+    sameWidth = sameWidth && content.width == baseWidth;
+    sameTop = sameTop && fabs(NSMaxY([window frame]) - top) < 0.5;
+    [heights addObject:@(content.height)];
   }
-  PASS(tallest > editor, "the window is resized to a taller pane that shows (%s, %g)",
-       [tallestPane UTF8String], tallest);
+  PASS(fitted, "every pane is as tall as its rows and the bottom margin of 20");
+  PASS([heights count] > 1, "so the window takes each pane's height");
+  PASS(sameWidth, "every pane is as wide");
+  PASS(sameTop, "and the window keeps its top edge from pane to pane");
   NSRect usable = [[NSScreen mainScreen] visibleFrame];
   PASS(NSMinY([window frame]) >= NSMinY(usable) || NSMaxY([window frame]) >= NSMaxY(usable) - 1,
        "and stays clear of the bottom of the screen's usable area");

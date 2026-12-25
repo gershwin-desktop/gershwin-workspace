@@ -961,9 +961,11 @@ Options panel, 4xx history and default applications.
   system's defaults may give one), centered on the screen when none is
   kept, as Mail's preferences window, with the size of the pane it shows,
   keeping the top edge; each time it is moved up where it would reach
-  under the Dock at the bottom of the screen.  A taller pane grows it from
-  its top, a shorter one keeps a height of 303 inside its title bar and
-  toolbar.  Cards: none.  Test: unit
+  under the Dock at the bottom of the screen.  Each pane makes the window
+  as tall as its rows and a margin of 20 under the lowest, as Mail's panes
+  do: only the height changes between panes, the top edge stays, and while
+  the window is on screen it gets there in an animation.  Decided: the old
+  application's fixed height of 303 for short panes is not kept.  Cards: none.  Test: unit
   `rewrite/Tests/Workspace/t_PreferencesWindow.m`,
   `rewrite/Tests/Workspace/t_WindowPlace.m` (clear of the Dock); contract
   `Tests/Contract/Shell/t_PreferencesFront.m` and

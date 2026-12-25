@@ -12,9 +12,8 @@ static const CGFloat Margin = 16;
 static const CGFloat Indent = 20;
 static const CGFloat LineGap = 8;
 static const CGFloat PaneWidth = 396;
-/* The old application's window inside its title bar, with the Editor pane
- * that opens first; a shorter pane keeps this height (S-PREF-001). */
-static const CGFloat MinPaneHeight = 303;
+/* Under the lowest row of every pane, so all panes end alike (S-PREF-001). */
+static const CGFloat BottomMargin = 20;
 
 /* The toolkit lays out a pictured toolbar item this wide at least, and
  * wider by its label's width and this inset on each side. */
@@ -317,12 +316,19 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
     width = MAX(width, NSMaxX([control frame]) + Margin);
   }
   [_pane setFrameSize:NSMakeSize(width, 100)];
-  /* The window is resized to the pane that shows (S-PREF-001). */
-  CGFloat height = MAX(y + Margin, MinPaneHeight);
+  /* The window takes the height of the pane that shows, its rows and the
+   * margin under the lowest, keeping its top edge; while it is on screen it
+   * gets there in an animation (S-PREF-001). */
+  CGFloat lowest = 0;
+  for (NSView *control in [_pane subviews]) {
+    lowest = MAX(lowest, NSMaxY([control frame]));
+  }
+  CGFloat height = lowest + BottomMargin;
   /* Grown from its top, it must not reach under the Dock (S-PREF-001). */
   [window setFrame:GWFrameClearOfBottom([self frameForContentSize:NSMakeSize(width, height)],
                                         [[NSScreen mainScreen] visibleFrame])
-           display:YES];
+           display:YES
+           animate:[window isVisible]];
   [_pane setFrame:NSMakeRect(0, 0, width, height)];
   [[window contentView] addSubview:_pane];
 }

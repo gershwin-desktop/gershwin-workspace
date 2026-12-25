@@ -149,7 +149,7 @@ static void PWRun(WTPClient *client, const char *where)
   NSMutableArray *labels = [NSMutableArray array];
   NSDictionary *w;
   NSArray *items;
-  NSRect frame;
+  NSRect frame, before;
   BOOL inside = YES;
   NSUInteger i;
 
@@ -184,9 +184,23 @@ static void PWRun(WTPClient *client, const char *where)
 
   if ([items count] > 0)
     {
-      w = PWChoose(client, w, @"History");
-      PASS([PWSelected(PWItems(client, w)) isEqual: @"History"],
+      /* The window starts under the menu bar (22 points, 33 pixels at 1.5),
+       * so a taller pane has room to grow down from its top edge. */
+      frame = NSRectFromString([w objectForKey: WTPWindowFrame]);
+      frame.origin.y = PWScreenSize().height - 40 - NSHeight(frame);
+      [client.app setFrame: NSStringFromRect(frame) ofWindow: [w objectForKey: WTPWindowNumber]];
+      [client waitUntilIdle: 5.0];
+      /* Two panes whose items show even on the narrowest screen. */
+      w = PWChoose(client, w, @"Editor");
+      before = NSRectFromString([w objectForKey: WTPWindowFrame]);
+      w = PWChoose(client, w, @"Hidden Files");
+      frame = NSRectFromString([w objectForKey: WTPWindowFrame]);
+      PASS([PWSelected(PWItems(client, w)) isEqual: @"Hidden Files"],
            "S-PREF-002 %s: a click on an item shows its pane and selects it", where)
+      PASS(fabs(NSMaxY(frame) - NSMaxY(before)) <= 1 && NSHeight(frame) > NSHeight(before),
+           "S-PREF-001 %s: the window takes the pane's height and keeps its top edge (%s, "
+           "then %s)", where, WTPStr(NSStringFromRect(before)),
+           WTPStr(NSStringFromRect(frame)))
     }
 
   /* Command-W closes it as any window, and the menu brings it back. */
@@ -198,7 +212,7 @@ static void PWRun(WTPClient *client, const char *where)
        "S-PREF-001 %s: Workspace > Preferences... opens it again, key", where)
   if (w != nil && [items count] > 0)
     {
-      PASS([PWSelected(PWItems(client, w)) isEqual: @"History"],
+      PASS([PWSelected(PWItems(client, w)) isEqual: @"Hidden Files"],
            "S-PREF-002 %s: it opens on the pane shown last", where)
     }
   if (w != nil)
