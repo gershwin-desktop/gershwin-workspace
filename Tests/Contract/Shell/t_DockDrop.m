@@ -245,7 +245,7 @@ int main(void)
      * no art is. */
     {
       NSRect tile;
-      int up[3], down[3], x, y;
+      int up[3], down[3], x, y, round;
 
       tile = TileFrame(client, @"Trash");
       Move((int)NSMidX(tile), 600 - 20);
@@ -254,8 +254,17 @@ int main(void)
       y = 600 - (int)NSMaxY(tile) + 3;
       Pixel(x, y, up);
       ShX(@"mousedown 1");
-      [NSThread sleepForTimeInterval: 0.5];
-      Pixel(x, y, down);
+      /* A loaded machine can draw the shade late (Arch at 175b3f44, Debian
+       * at 0016ec25): the corner is read again for up to 3 s. */
+      for (round = 0; round < 15; round++)
+        {
+          [NSThread sleepForTimeInterval: 0.2];
+          Pixel(x, y, down);
+          if (abs(down[0] - up[0]) + abs(down[1] - up[1]) + abs(down[2] - up[2]) > 30)
+            {
+              break;
+            }
+        }
       Move(300, 200);
       ShX(@"mouseup 1");
       [NSThread sleepForTimeInterval: 0.8];
@@ -324,7 +333,15 @@ int main(void)
       Move(300, 200);
       Pixel(x, y, plain);
       Move(x, y);
-      Pixel(x, y, lit);
+      for (round = 0; round < 15; round++)
+        {
+          Pixel(x, y, lit);
+          if (lit[2] > lit[0] + 100)
+            {
+              break;
+            }
+          [NSThread sleepForTimeInterval: 0.2];
+        }
       PASS(abs(plain[0] - 51) < 6 && abs(plain[1] - 51) < 6 && abs(plain[2] - 51) < 6,
            "S-DOCK-045 a fan's names stand on dark plates beside icons of 48 points (%d %d %d)",
            plain[0], plain[1], plain[2])
