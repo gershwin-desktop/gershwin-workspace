@@ -114,7 +114,10 @@ int main(void)
                                          height - (int)NSMidY(frame)], NULL);
         watched = rest != nil && LBWatch(d, r, size, rest, @"quagga", &during, &after);
         PASS(watched, "a click on the kept tile starts the program through its wrapper")
-        WTP_PASS_FIXED(watched && during >= size / 5, "S-DOCK-022",
+        /* Only that the tile bounces at all: the wrapper's window shows
+         * so soon that a loaded machine drew the one hop as low as 12 of
+         * 17 points (Debian at 0016ec25); its height is t_LaunchBounce's. */
+        WTP_PASS_FIXED(watched && during >= size / 8, "S-DOCK-022",
                        "the kept tile bounced (%d pixels up)", during);
         PASS(watched && after <= 1,
              "S-DOCK-022 and it rests once the window has shown (%d pixels up)", after)
