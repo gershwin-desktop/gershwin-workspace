@@ -9,6 +9,9 @@
 #import <Foundation/Foundation.h>
 
 NSMutableArray *GWStubRenameRequests(void);
+/* The rectangles (in the layout's view) the open animation was asked to
+ * start from, in order (S-PLAT-311). */
+NSMutableArray *GWStubOpenAnimations(void);
 /* Paths starting with this are "in the Trash" for the stand-in; nil for none. */
 extern NSString *GWStubTrashedPrefix;
 

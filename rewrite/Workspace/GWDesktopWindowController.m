@@ -1035,7 +1035,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)openSelection:(id)sender
 {
-  [self collectionOpenItems:[_collection selectedItems]];
+  [_collection openItems:[_collection selectedItems]];
 }
 
 - (void)openAsFolder:(id)sender

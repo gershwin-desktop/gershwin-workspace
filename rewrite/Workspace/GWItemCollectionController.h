@@ -52,6 +52,10 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
 - (NSArray *)allShownItems;
 
 - (NSArray *)selectedItems;
+/* Opens items through the owner, the one way every open of shown items
+ * goes (a double click, Command-Down, File > Open), so each grows from its
+ * icon once the open is committed (S-PLAT-311).  Whether it was. */
+- (BOOL)openItems:(NSArray *)items;
 /* The first selected items in display order, at most limit of them. */
 - (NSArray *)selectedItemsUpTo:(NSUInteger)limit;
 - (BOOL)hasSelectedItems;

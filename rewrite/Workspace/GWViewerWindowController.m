@@ -1938,17 +1938,23 @@ static BOOL ItemFlowBuiltIn(void)
   /* Open puts a folder in a window of its own; a double click and
    * Command-Down go into it in place (S-CORE-070). */
   NSMutableArray *others = [NSMutableArray array];
-  for (GWItem *item in GWItemsOpeningAliases([_collection selectedItems])) {
+  for (GWItem *selected in [_collection selectedItems]) {
+    GWItem *item = [GWItemsOpeningAliases(@[ selected ]) firstObject];
+    if (item == nil) {
+      continue;
+    }
     if (!_spatial && item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path] &&
         !GWHasPackageLayout(item.path)) {
       [_viewerOwner viewer:self openFolder:item.path];
     }
     else {
-      [others addObject:item];
+      /* The item shown, an alias as it is: the open grows from its icon,
+       * and the alias is followed again where the items are opened. */
+      [others addObject:selected];
     }
   }
   if ([others count] > 0) {
-    [self collectionOpenItems:others];
+    [_collection openItems:others];
   }
 }
 

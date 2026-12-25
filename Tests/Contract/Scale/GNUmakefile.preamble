@@ -27,3 +27,7 @@ t_ScaledLookInsideZoom_TOOL_LIBS += -lX11 -lXtst
 # (S-VIEW-381) The Item Flow test of the Viewers suite, scaled.
 t_ScaledItemFlow_OBJC_FILES += ../WTPClient.m
 t_ScaledItemFlow_INCLUDE_DIRS += -I../Viewers
+
+# (S-PLAT-311) The open animation test of the Shell suite, scaled.
+t_ScaledOpenAnimation_OBJC_FILES += ../WTPClient.m
+t_ScaledOpenAnimation_TOOL_LIBS += -lX11 -lz -lgnustep-gui

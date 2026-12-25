@@ -1351,8 +1351,17 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   rectangle is converted into the coordinates the overlay draws in, not its
   superview's, so a flipped content view (the Desktop's) and a scrolled
   folder window place it alike, at any scale factor and wherever the window
-  is.  Cards: Q-B-0044.  Test: unit
-  `rewrite/Tests/Workspace/t_OpenAnimation.m`.
+  is.  Every open of shown items plays it (a double click, File > Open,
+  Command-Down, on the Desktop and in every view), and each item opened
+  grows from its own icon, several at once when several are opened; an
+  application or other package is opened like a document and plays it too.
+  The pictures and rectangles are taken before the open, which can change
+  what the window shows; the animation plays only once the open is
+  committed.  Opening from a Dock tile bounces the tile instead,
+  as the old application does.  Cards: Q-B-0044.  Test: unit
+  `rewrite/Tests/Workspace/t_OpenAnimation.m`, `t_ItemCollection.m`;
+  contract `Tests/Contract/Shell/t_OpenAnimation.m`,
+  `Tests/Contract/Scale/t_ScaledOpenAnimation.m`.
 - **S-PLAT-312** The Trash flight overlay (S-OPS-409) is a borderless window
   above all windows that is never a click target and is reshaped on every frame
   to the current icon rectangles, because the icons shrink; the shape is

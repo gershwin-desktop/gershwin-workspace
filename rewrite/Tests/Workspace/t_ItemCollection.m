@@ -412,6 +412,59 @@ int main(void)
   PASS(owner.opened == 1, "Command-Down opens the selection like a double click");
   END_SET("S-CORE-070 Command-Down opens")
 
+  START_SET("S-PLAT-311 every open grows from the icon of the item opened")
+  NSMutableArray *animations = GWStubOpenAnimations();
+  NSValue * (^iconOf)(NSUInteger) = ^(NSUInteger i) {
+    return [NSValue valueWithRect:[layout rectOfPart:GWItemPartIcon
+                                             forItem:[items objectAtIndex:i]]];
+  };
+  [animations removeAllObjects];
+  [collection pressAt:[layout pointInItemAtIndex:3] clickCount:1 modifiers:0];
+  [collection releaseAt:[layout pointInItemAtIndex:3]];
+  [collection pressAt:[layout pointInItemAtIndex:3] clickCount:2 modifiers:0];
+  [collection releaseAt:[layout pointInItemAtIndex:3]];
+  PASS_EQUAL(animations, (@[ iconOf(3) ]), "a double click grows the item from its own icon");
+  [animations removeAllObjects];
+  [collection selectItems:@[ [items objectAtIndex:1], [items objectAtIndex:4] ]];
+  [collection pressAt:[layout pointInItemAtIndex:4] clickCount:1 modifiers:0];
+  [collection releaseAt:[layout pointInItemAtIndex:4]];
+  [collection pressAt:[layout pointInItemAtIndex:4] clickCount:2 modifiers:0];
+  [collection releaseAt:[layout pointInItemAtIndex:4]];
+  PASS([animations count] == 2 && [animations containsObject:iconOf(1)] &&
+           [animations containsObject:iconOf(4)],
+       "a double click on one of several selected items grows each from its own icon");
+  [animations removeAllObjects];
+  [collection selectItems:@[ [items objectAtIndex:2] ]];
+  [collection
+      handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey],
+                             NSCommandKeyMask)];
+  PASS_EQUAL(animations, (@[ iconOf(2) ]), "Command-Down grows the selected item from its icon");
+  [animations removeAllObjects];
+  [collection selectItems:@[ [items objectAtIndex:0] ]];
+  [collection openItems:[collection selectedItems]];
+  PASS_EQUAL(animations, (@[ iconOf(0) ]),
+             "so does File > Open, which opens the selection the same way");
+  {
+    GWItem *folder = [[[GWItem alloc] initWithFolder:root
+                                                name:@"plain"
+                                                kind:GWItemKindFolder
+                                            identity:[GWItemIdentity identityWithDevice:1 inode:70]]
+        autorelease];
+    GWItem *app = [[[GWItem alloc] initWithFolder:root
+                                             name:@"Tool.app"
+                                             kind:GWItemKindFolder
+                                         identity:[GWItemIdentity identityWithDevice:1 inode:71]]
+        autorelease];
+    GWFakeLayout *mixedLayout = nil;
+    GWItemCollectionController *mixed = Collection(@[ folder, app ], NO, &mixedLayout, owner);
+    [animations removeAllObjects];
+    [mixed openItems:@[ folder, app ]];
+    PASS_EQUAL(animations,
+               (@[ [NSValue valueWithRect:[mixedLayout rectOfPart:GWItemPartIcon forItem:app]] ]),
+               "an application grows from its icon; a plain folder has its window's own birth");
+  }
+  END_SET("S-PLAT-311 every open grows from the icon of the item opened")
+
   START_SET("S-CORE-066 Option with Up and Down")
   [list selectItems:@[ [items objectAtIndex:2] ]];
   [list handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey],

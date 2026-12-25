@@ -201,13 +201,25 @@ NSMutableArray *GWStubRenameRequests(void)
 }
 @end
 
+NSMutableArray *GWStubOpenAnimations(void)
+{
+  static NSMutableArray *animations;
+  if (animations == nil) {
+    animations = [NSMutableArray array];
+  }
+  return animations;
+}
+
 void GWAnimateOpening(NSImage *icon, NSRect rect, NSView *view)
 {
+  if (icon != nil) {
+    [GWStubOpenAnimations() addObject:[NSValue valueWithRect:rect]];
+  }
 }
 
 BOOL GWOpenAnimationPlays(BOOL folder, BOOL committed)
 {
-  return NO;
+  return committed && !folder;
 }
 
 BOOL GWReducedMotion(void)
@@ -222,7 +234,7 @@ NSImage *GWDragPictureOfItems(NSArray *items, id<GWLayoutView> layout, NSPoint *
 
 NSImage *GWIconForItem(GWItem *item, CGFloat size)
 {
-  return nil;
+  return [[NSImage alloc] initWithSize:NSMakeSize(size, size)];
 }
 
 NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)

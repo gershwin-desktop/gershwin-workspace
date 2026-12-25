@@ -1,0 +1,516 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* t_OpenAnimation.m - S-PLAT-311: an item that is opened grows and fades
+ * from its own icon, however the open was asked for and wherever the icon
+ * is shown.  The items are applications whose icon is a square of solid
+ * magenta, and in list and columns documents of such an application (an
+ * application selected there shows what it holds), so the animation is found on the screen: in each grab, the
+ * pixels around the icon that turned magenta since the open began.  Their
+ * bounding box is a square that grows about the centre of the icon it
+ * started from; a part of it the window cuts off is not square, and is not
+ * used.  The icon is where the screen showed it before the open, so the
+ * test also holds where the protocol names no icon rectangle (the old
+ * application's list).  Tried in an icon view by a double click, by
+ * File > Open and by Command-Down, with two items selected, with a label
+ * that wraps, in a window that was moved and one partly off the screen, in
+ * a scrolled window, in the list and column views and on the Desktop.  The
+ * Scale suite runs the same test with a scale factor set. */
+
+#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
+#import <X11/Xlib.h>
+#import <X11/Xutil.h>
+#import "Testing.h"
+#import "WTPExpect.h"
+#import "ShellHelpers.h"
+#import "AppImageFixture.h"
+
+static int IgnoreErrors(Display *d, XErrorEvent *e)
+{
+  return 0;
+}
+
+static Display *X;
+static int SW, SH;
+/* The top of the Dock: a launch bounces a magenta tile there. */
+static CGFloat DockTop;
+
+static BOOL Magenta(unsigned long p)
+{
+  int r = (p >> 16) & 0xff, g = (p >> 8) & 0xff, b = p & 0xff;
+
+  return r - g > 25 && b - g > 25;
+}
+
+static XImage *Grab(void)
+{
+  return XGetImage(X, DefaultRootWindow(X), 0, 0, SW, SH, AllPlanes, ZPixmap);
+}
+
+/* The part r (top left origin) of the screen. */
+static XImage *GrabArea(NSRect r)
+{
+  if (NSIsEmptyRect(r))
+    {
+      return NULL;
+    }
+  return XGetImage(X, DefaultRootWindow(X), (int)NSMinX(r), (int)NSMinY(r),
+                   (unsigned)NSWidth(r), (unsigned)NSHeight(r), AllPlanes, ZPixmap);
+}
+
+/* Bounding box (top left origin) of the pixels of img inside r that are
+ * magenta, and when base is given, were not so in base. */
+static NSRect MagentaBox(XImage *base, XImage *img, NSRect r)
+{
+  int x, y, x0 = 100000, y0 = 100000, x1 = -1, y1 = -1;
+  int xa = MAX(0, (int)NSMinX(r)), ya = MAX(0, (int)NSMinY(r));
+  int xb = MIN(img->width, (int)ceil(NSMaxX(r))), yb = MIN(img->height, (int)ceil(NSMaxY(r)));
+
+  for (y = ya; y < yb; y++)
+    {
+      for (x = xa; x < xb; x++)
+        {
+          unsigned long p = XGetPixel(img, x, y);
+
+          if (Magenta(p) && (base == NULL || p != XGetPixel(base, x, y)))
+            {
+              x0 = MIN(x0, x);
+              y0 = MIN(y0, y);
+              x1 = MAX(x1, x);
+              y1 = MAX(y1, y);
+            }
+        }
+    }
+  if (x1 < 0)
+    {
+      return NSZeroRect;
+    }
+  return NSMakeRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+}
+
+static NSRect TopLeft(NSRect r)
+{
+  return NSMakeRect(NSMinX(r), SH - NSMaxY(r), NSWidth(r), NSHeight(r));
+}
+
+/* The icon of an item as the screen shows it (top left origin): the
+ * magenta inside the rectangle the protocol gives for its icon, or for the
+ * whole item where it names no icon. */
+static NSRect ShownIcon(NSDictionary *item)
+{
+  NSRect r = NSRectFromString([item objectForKey: WTPItemIconFrame]);
+  XImage *img;
+  NSRect box;
+
+  if (NSIsEmptyRect(r))
+    {
+      r = NSRectFromString([item objectForKey: WTPItemFrame]);
+    }
+  if (NSIsEmptyRect(r) || (img = Grab()) == NULL)
+    {
+      return NSZeroRect;
+    }
+  box = MagentaBox(NULL, img, NSInsetRect(TopLeft(r), -1, -1));
+  XDestroyImage(img);
+  return box;
+}
+
+/* Opens with trigger and watches each icon (top left origin): whether a
+ * square grew about its centre, and none about another; what was seen in
+ * *why. */
+static NSArray *Watch(NSArray *icons, void (^trigger)(void), NSString **why)
+{
+  NSUInteger n = [icons count], k;
+  NSMutableArray *squares = [NSMutableArray array];
+  NSMutableArray *ok = [NSMutableArray array];
+  NSMutableString *line = [NSMutableString string];
+  XImage *base;
+  NSDate *start;
+  NSRect areas[8];
+  NSRect all = NSZeroRect;
+
+  /* Only what is watched is grabbed, so the frames come quickly enough to
+   * see an animation that grows fast. */
+  for (k = 0; k < n && k < 8; k++)
+    {
+      NSRect icon = [[icons objectAtIndex: k] rectValue];
+
+      /* Wide enough for the first frames, narrow enough that the
+       * animation of an item next to it does not reach in. */
+      areas[k] = NSIntersectionRect(NSInsetRect(icon, -NSWidth(icon), -NSHeight(icon)),
+                                    NSMakeRect(0, 0, SW, SH));
+      if (NSMaxY(areas[k]) > DockTop)
+        {
+          areas[k].size.height = MAX(0, DockTop - NSMinY(areas[k]));
+        }
+      all = NSUnionRect(all, areas[k]);
+      [squares addObject: [NSMutableArray array]];
+    }
+  n = MIN(n, 8);
+  base = GrabArea(all);
+  trigger();
+  start = [NSDate date];
+  /* Long enough for the second of two items where one grows after the
+   * other: the old application does so, slowly with a scale factor. */
+  while (base != NULL && [start timeIntervalSinceNow] > -4.0)
+    {
+      XImage *img = GrabArea(all);
+
+      if (img == NULL)
+        {
+          continue;
+        }
+      for (k = 0; k < n; k++)
+        {
+          NSRect icon = [[icons objectAtIndex: k] rectValue];
+          NSRect area = areas[k];
+          NSRect box;
+          NSMutableArray *seen = [squares objectAtIndex: k];
+
+          box = NSOffsetRect(MagentaBox(base, img, NSOffsetRect(area, -NSMinX(all), -NSMinY(all))),
+                             NSMinX(all), NSMinY(all));
+          /* Grown past the icon on every side, square, and not cut off
+           * by the edge of what is watched. */
+          if (NSWidth(box) >= NSWidth(icon) + 4 && fabs(NSWidth(box) - NSHeight(box)) <= 1
+              && NSMinX(box) > NSMinX(area) && NSMinY(box) > NSMinY(area)
+              && NSMaxX(box) < NSMaxX(area) && NSMaxY(box) < NSMaxY(area)
+              && ![seen containsObject: [NSValue valueWithRect: box]])
+            {
+              [seen addObject: [NSValue valueWithRect: box]];
+            }
+        }
+      XDestroyImage(img);
+    }
+  if (base != NULL)
+    {
+      XDestroyImage(base);
+    }
+  for (k = 0; k < n; k++)
+    {
+      NSRect icon = [[icons objectAtIndex: k] rectValue];
+      NSArray *seen = [squares objectAtIndex: k];
+      NSUInteger s, off = 0;
+      NSRect worst = NSZeroRect;
+
+      for (s = 0; s < [seen count]; s++)
+        {
+          NSRect box = [[seen objectAtIndex: s] rectValue];
+
+          /* Within a pixel: the centre of the icon may lie on half a one. */
+          if (fabs(NSMidX(box) - NSMidX(icon)) > 1 || fabs(NSMidY(box) - NSMidY(icon)) > 1)
+            {
+              off++;
+              worst = box;
+            }
+        }
+      [ok addObject: [NSNumber numberWithBool: [seen count] > 0 && off == 0]];
+      [line appendFormat: @"%sicon %s: %lu growing squares", k > 0 ? "; " : "",
+            [NSStringFromRect(icon) UTF8String], (unsigned long)[seen count]];
+      if (off > 0)
+        {
+          [line appendFormat: @", %lu off its centre, e.g. %s", (unsigned long)off,
+                [NSStringFromRect(worst) UTF8String]];
+        }
+      if ([seen count] > 0)
+        {
+          [line appendFormat: @", first %s",
+                [NSStringFromRect([[seen objectAtIndex: 0] rectValue]) UTF8String]];
+        }
+    }
+  *why = line;
+  return ok;
+}
+
+static BOOL WatchOne(NSRect icon, void (^trigger)(void), NSString **why)
+{
+  return [[Watch([NSArray arrayWithObject: [NSValue valueWithRect: icon]], trigger, why)
+            objectAtIndex: 0] boolValue];
+}
+
+static void DoubleClick(NSRect icon)
+{
+  ShX([NSString stringWithFormat: @"mousemove %d %d click --repeat 2 --delay 80 1",
+                                  (int)NSMidX(icon), (int)NSMidY(icon)]);
+}
+
+/* An application bundle whose icon is solid magenta and whose program
+ * only waits a moment.  Each has a program name of its own: one that is
+ * still starting is not started again.  With an extension, its documents
+ * of that extension have the same icon. */
+static void MakeApp(NSString *dir, NSString *name, NSString *extension)
+{
+  NSString *app = [dir stringByAppendingPathComponent:
+                         [name stringByAppendingPathExtension: @"app"]];
+  NSString *exe = [[name componentsSeparatedByString: @" "] componentsJoinedByString: @""];
+  NSString *program = [app stringByAppendingPathComponent: exe];
+  NSString *types = extension == nil
+    ? @""
+    : [NSString stringWithFormat: @"NSTypes = ( { NSName = %@Document; NSRole = Viewer;"
+                                  @" NSIcon = square.png; NSUnixExtensions = ( %@ ); } );",
+                                  exe, extension];
+
+  ShWrite([app stringByAppendingPathComponent: @"Resources/Info-gnustep.plist"],
+          [NSString stringWithFormat: @"{ NSExecutable = %@; ApplicationName = %@;"
+                                      @" NSIcon = square.png; %@ }", exe, exe, types]);
+  [AIFSolidPNG(64, 255, 0, 255, 255)
+    writeToFile: [app stringByAppendingPathComponent: @"Resources/square.png"]
+     atomically: YES];
+  ShWrite(program, @"#!/bin/sh\nexec sleep 2\n");
+  ShSh([NSString stringWithFormat: @"chmod +x '%@'", program], NULL);
+}
+
+static NSDictionary *WaitItem(WTPClient *client, NSNumber *win, NSString *name)
+{
+  int i;
+
+  for (i = 0; i < 50 && ShItemNamed(client, win, name) == nil; i++)
+    {
+      [NSThread sleepForTimeInterval: 0.2];
+    }
+  return ShItemNamed(client, win, name);
+}
+
+/* Selects the items, so the selection is as it will be once the open
+ * begins (a window may scroll to show it), and answers the first one's
+ * icon as shown. */
+static NSRect Ready(WTPClient *client, NSNumber *win, NSArray *names)
+{
+  [client.app selectItems: names inWindow: win];
+  [client waitUntilIdle: 20.0];
+  ShX(@"mousemove 400 10");
+  [NSThread sleepForTimeInterval: 0.6];
+  return ShownIcon(WaitItem(client, win, [names objectAtIndex: 0]));
+}
+
+static NSString *Bundle(NSString *name)
+{
+  return [name stringByAppendingPathExtension: @"app"];
+}
+
+/* Moves the window titled like the last part of path. */
+/* Drags the window of path by its title bar by dx, dy, as a user moves
+ * a window, and waits until the application knows where it is. */
+static void MoveWindow(WTPClient *client, NSString *path, int dx, int dy)
+{
+  NSString *before = [ShViewerFor(client, path, 1) objectForKey: WTPWindowFrame];
+  NSRect frame = TopLeft(NSRectFromString(before));
+  int x = (int)NSMidX(frame), y = (int)NSMinY(frame) + 8, i;
+
+  ShX([NSString stringWithFormat: @"mousemove %d %d mousedown 1", x, y]);
+  for (i = 1; i <= 10; i++)
+    {
+      ShX([NSString stringWithFormat: @"mousemove %d %d", x + dx * i / 10, y + dy * i / 10]);
+      [NSThread sleepForTimeInterval: 0.05];
+    }
+  ShX(@"mouseup 1");
+  for (i = 0; i < 50; i++)
+    {
+      NSString *now = [ShViewerFor(client, path, 1) objectForKey: WTPWindowFrame];
+      if (![now isEqual: before])
+        {
+          break;
+        }
+      [NSThread sleepForTimeInterval: 0.1];
+    }
+}
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  WTPClient *client;
+
+  START_SET("the open grows from the icon opened")
+    NSString *root, *first, *second, *many, *desktop, *why = nil;
+    NSString *wrap = @"A square with a long name that wraps";
+    NSArray *tiles;
+    NSNumber *win, *mwin, *desk;
+    NSUInteger t;
+    int i;
+    __block NSRect icon;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    X = XOpenDisplay([ShDisplay() UTF8String]);
+    if (X == NULL)
+      {
+        SKIP("the display of the application cannot be opened")
+      }
+    XSetErrorHandler(IgnoreErrors);
+    SW = DisplayWidth(X, DefaultScreen(X));
+    SH = DisplayHeight(X, DefaultScreen(X));
+    DockTop = SH;
+    tiles = ShTiles(client);
+    for (t = 0; t < [tiles count]; t++)
+      {
+        NSRect r = NSRectFromString([[tiles objectAtIndex: t] objectForKey: WTPTileFrame]);
+
+        DockTop = MIN(DockTop, NSMinY(TopLeft(r)));
+      }
+
+    /* Documents of an application that gives them its icon, registered
+     * first so the application under test knows them when it shows them.
+     * In columns an application would show what it holds when selected. */
+    MakeApp([ShHome() stringByAppendingPathComponent: @"Applications"], @"SquareDoc", @"sqd");
+    ShSh(@"make_services >/dev/null 2>&1", NULL);
+    [[NSWorkspace sharedWorkspace] findApplications];
+    [[NSWorkspace sharedWorkspace] setBestApp: @"SquareDoc.app" inRole: nil forExtension: @"sqd"];
+
+    /* Few items in each folder, so all show in two rows even with a scale
+     * factor, whether a window scrolls to its selection or not. */
+    root = ShFixture(@"openanim");
+    first = [root stringByAppendingPathComponent: @"icons"];
+    for (i = 1; i <= 4; i++)
+      {
+        MakeApp(first, [NSString stringWithFormat: @"Sq%d", i], nil);
+      }
+    [client.app openFolder: first newBrowser: NO];
+    win = [ShViewerFor(client, first, 20.0) objectForKey: WTPWindowNumber];
+    PASS(win != nil, "a viewer of the folder opens")
+    [client waitUntilIdle: 20.0];
+    WaitItem(client, win, @"Sq4.app");
+    [NSThread sleepForTimeInterval: 1.0];
+
+    /* A double click in an icon view. */
+    icon = Ready(client, win, [NSArray arrayWithObject: @"Sq1.app"]);
+    PASS(WatchOne(icon, ^{ DoubleClick(icon); }, &why),
+         "S-PLAT-311 a double click grows the item from its icon (%s)", WTPStr(why))
+
+    /* File > Open, the command Command-O gives. */
+    icon = Ready(client, win, [NSArray arrayWithObject: @"Sq2.app"]);
+    PASS(WatchOne(icon, ^{ [client.app performMenuItem: @"File > Open"]; }, &why),
+         "S-PLAT-311 File > Open grows the selected item from its icon (%s)", WTPStr(why))
+
+    /* Two items selected: both are opened, each from its own icon. */
+    {
+      NSArray *names = [NSArray arrayWithObjects: @"Sq3.app", @"Sq4.app", nil];
+      NSRect other;
+      NSArray *ok;
+
+      icon = Ready(client, win, names);
+      other = ShownIcon(WaitItem(client, win, @"Sq4.app"));
+      ok = Watch([NSArray arrayWithObjects: [NSValue valueWithRect: icon],
+                          [NSValue valueWithRect: other], nil],
+                 ^{ DoubleClick(icon); }, &why);
+      /* The old application grows only the item clicked. */
+      WTP_PASS_FIXED([[ok objectAtIndex: 0] boolValue] && [[ok objectAtIndex: 1] boolValue],
+                     "S-PLAT-311", "a double click on one of two selected items grows each"
+                     " from its own icon (%s)", WTPStr(why));
+    }
+    /* The first has long finished starting. */
+    icon = Ready(client, win, [NSArray arrayWithObject: @"Sq1.app"]);
+    PASS(WatchOne(icon, ^{ ShX(@"key alt+Down"); }, &why),
+         "S-PLAT-311 Command-Down grows the selected item from its icon (%s)", WTPStr(why))
+    ShCloseViewersUnder(client, root);
+
+    second = [root stringByAppendingPathComponent: @"places"];
+    for (i = 6; i <= 7; i++)
+      {
+        MakeApp(second, [NSString stringWithFormat: @"Sq%d", i], nil);
+      }
+    MakeApp(second, wrap, nil);
+    ShWrite([second stringByAppendingPathComponent: @"Zd8.sqd"], @"8");
+    ShWrite([second stringByAppendingPathComponent: @"Zd9.sqd"], @"9");
+    [client.app openFolder: second newBrowser: NO];
+    win = [ShViewerFor(client, second, 20.0) objectForKey: WTPWindowNumber];
+    [client waitUntilIdle: 20.0];
+    WaitItem(client, win, Bundle(wrap));
+    [NSThread sleepForTimeInterval: 1.0];
+
+    /* A name long enough to wrap leaves the icon where it is. */
+    icon = Ready(client, win, [NSArray arrayWithObject: Bundle(wrap)]);
+    PASS(WatchOne(icon, ^{ DoubleClick(icon); }, &why),
+         "S-PLAT-311 an item whose name wraps grows from its icon (%s)", WTPStr(why))
+
+    /* The window moved since it opened, then partly off the screen. */
+    MoveWindow(client, second, 60, 50);
+    icon = Ready(client, win, [NSArray arrayWithObject: @"Sq6.app"]);
+    PASS(WatchOne(icon, ^{ DoubleClick(icon); }, &why),
+         "S-PLAT-311 in a window that was moved, the item grows from its icon (%s)", WTPStr(why))
+    MoveWindow(client, second, -210, 0);
+    icon = Ready(client, win, [NSArray arrayWithObject: @"Sq7.app"]);
+    PASS(NSMinX(icon) > 0 && WatchOne(icon, ^{ DoubleClick(icon); }, &why),
+         "S-PLAT-311 in a window partly off the screen, the item grows from its icon (%s)",
+         WTPStr(why))
+    MoveWindow(client, second, 150, -50);
+
+    /* The small icon of a list row and of a column cell. */
+    [client.app setViewType: WTPViewTypeList ofWindow: win];
+    [client waitUntilIdle: 20.0];
+    icon = Ready(client, win, [NSArray arrayWithObject: @"Zd8.sqd"]);
+    PASS(WatchOne(icon, ^{ DoubleClick(icon); }, &why),
+         "S-PLAT-311 in a list the item grows from the icon of its row (%s)", WTPStr(why))
+    [client.app setViewType: WTPViewTypeColumn ofWindow: win];
+    [client waitUntilIdle: 20.0];
+    icon = Ready(client, win, [NSArray arrayWithObject: @"Zd9.sqd"]);
+    if (NSIsEmptyRect(icon))
+      {
+        /* The old application scrolls a narrow window to the preview of
+         * the file selected, and the cell is no longer seen: nothing can
+         * be double-clicked there. */
+        WTP_PASS_FIXED(NO, "Q-A-0213", "in columns the cell selected stays in view, so the"
+                       " item can grow from the icon of its cell");
+      }
+    else
+      {
+        PASS(WatchOne(icon, ^{ DoubleClick(icon); }, &why),
+             "S-PLAT-311 in columns the item grows from the icon of its cell (%s)",
+             WTPStr(why))
+      }
+    [client.app setViewType: WTPViewTypeIcon ofWindow: win];
+    ShCloseViewersUnder(client, root);
+
+    /* A window scrolled to its end. */
+    many = [root stringByAppendingPathComponent: @"many"];
+    for (i = 0; i < 40; i++)
+      {
+        ShWrite([many stringByAppendingPathComponent:
+                        [NSString stringWithFormat: @"f%02d.txt", i]], @"x");
+      }
+    MakeApp(many, @"zz", nil);
+    [client.app openFolder: many newBrowser: NO];
+    mwin = [ShViewerFor(client, many, 20.0) objectForKey: WTPWindowNumber];
+    [client waitUntilIdle: 20.0];
+    WaitItem(client, mwin, @"zz.app");
+    [client.app scrollWindow: mwin toOffset: @"{0, 10000}"];
+    [client waitUntilIdle: 20.0];
+    icon = Ready(client, mwin, [NSArray arrayWithObject: @"zz.app"]);
+    PASS(WatchOne(icon, ^{ DoubleClick(icon); }, &why),
+         "S-PLAT-311 in a scrolled window the item grows from its icon (%s)", WTPStr(why))
+    ShCloseViewersUnder(client, root);
+
+    /* The Desktop, whose icon view is flipped. */
+    desktop = [[ShHome() stringByAppendingPathComponent: @"Desktop"]
+                stringByAppendingPathComponent: @"DeskSquare.app"];
+    MakeApp([desktop stringByDeletingLastPathComponent], @"DeskSquare", nil);
+    desk = [[ShWindowsOfKind(client, WTPKindDesktop) objectAtIndex: 0]
+             objectForKey: WTPWindowNumber];
+    WaitItem(client, desk, @"DeskSquare.app");
+    icon = Ready(client, desk, [NSArray arrayWithObject: @"DeskSquare.app"]);
+    /* The first click on the Desktop, after a folder window had the
+     * focus, may only bring it forward. */
+    ShX([NSString stringWithFormat: @"mousemove %d %d click 1", (int)NSMidX(icon),
+                                    (int)NSMidY(icon)]);
+    [NSThread sleepForTimeInterval: 1.0];
+    ShX(@"mousemove 400 10");
+    [NSThread sleepForTimeInterval: 0.6];
+    PASS(WatchOne(icon, ^{ DoubleClick(icon); }, &why),
+         "S-PLAT-311 on the Desktop the item grows from its icon (%s)", WTPStr(why))
+
+    XCloseDisplay(X);
+    [[NSFileManager defaultManager] removeItemAtPath: desktop error: NULL];
+    [[NSFileManager defaultManager] removeItemAtPath: root error: NULL];
+    [[NSFileManager defaultManager]
+      removeItemAtPath: [ShHome() stringByAppendingPathComponent: @"Applications/SquareDoc.app"]
+                 error: NULL];
+  END_SET("the open grows from the icon opened")
+
+  [pool release];
+  return 0;
+}
+

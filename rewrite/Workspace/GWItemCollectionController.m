@@ -404,15 +404,7 @@ static __weak GWItemCollectionController *Highlighting;
     return;
   }
   if (_pressClicks >= 2 && [_layout itemAtPoint:point] == item) {
-    /* A document grows from its icon as it opens (T-034, S-PLAT-311);
-     * folders have their windows' own birth animation. */
-    /* The icon is taken now, but plays only once the open is committed. */
-    NSImage *icon = GWIconForItem(item, 64);
-    NSRect rect = [_layout rectOfPart:GWItemPartIcon forItem:item];
-    BOOL committed = [_owner collectionOpenItems:[self selectedItems]];
-    if (GWOpenAnimationPlays(item.kind == GWItemKindFolder, committed)) {
-      GWAnimateOpening(icon, rect, [_layout documentView]);
-    }
+    [self openItems:[self selectedItems]];
     return;
   }
   /* A list shrinks a multiple selection to the item clicked once the
@@ -421,6 +413,33 @@ static __weak GWItemCollectionController *Highlighting;
       [[self selectedItems] count] > 1) {
     [_selection selectOnly:item.identity];
   }
+}
+
+- (BOOL)openItems:(NSArray *)items
+{
+  /* Each item opened grows from its own icon (T-034, S-PLAT-311), however
+   * the open was asked for.  The pictures and places are taken now, before
+   * the open can change what the window shows, and play only once the open
+   * is committed.  An application or other package opens like a document,
+   * not in a window of ours, so it is no folder here. */
+  NSMutableArray *plays = [NSMutableArray array];
+  for (GWItem *item in items) {
+    BOOL folder = item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path];
+    NSRect rect = [_layout rectOfPart:GWItemPartIcon forItem:item];
+    NSImage *icon = NSIsEmptyRect(rect) ? nil : GWIconForItem(item, 64);
+    if (icon != nil) {
+      [plays addObject:@[ @(folder), icon, [NSValue valueWithRect:rect] ]];
+    }
+  }
+  id<GWCollectionOwner> owner = _owner;
+  BOOL committed = [owner collectionOpenItems:items];
+  for (NSArray *play in plays) {
+    if (GWOpenAnimationPlays([[play objectAtIndex:0] boolValue], committed)) {
+      GWAnimateOpening([play objectAtIndex:1], [[play objectAtIndex:2] rectValue],
+                       [_layout documentView]);
+    }
+  }
+  return committed;
 }
 
 - (NSMenu *)contextMenuAt:(NSPoint)point
@@ -589,8 +608,7 @@ static __weak GWItemCollectionController *Highlighting;
       [NSApp sendAction:@selector(openSelection:) to:nil from:self];
     }
     else if ([[self selectedItems] count] > 0) {
-      id<GWCollectionOwner> owner = _owner;
-      [owner collectionOpenItems:[self selectedItems]];
+      [self openItems:[self selectedItems]];
     }
     return YES;
   }

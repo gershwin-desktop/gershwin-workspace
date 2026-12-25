@@ -89,3 +89,8 @@ t_LaunchBounce_OBJC_FILES += ../WTPClient.m
 t_LaunchBounce_TOOL_LIBS += -lgnustep-gui -lX11
 t_DockWrapperLaunch_OBJC_FILES += ../WTPClient.m
 t_DockWrapperLaunch_TOOL_LIBS += -lgnustep-gui -lX11
+
+# (S-PLAT-311) The open animation is watched on the screen; its icon is a
+# solid PNG written with ../AppImageFixture.h.
+t_OpenAnimation_OBJC_FILES += ../WTPClient.m
+t_OpenAnimation_TOOL_LIBS += -lX11 -lz -lgnustep-gui
