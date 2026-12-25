@@ -21,6 +21,13 @@ on:
   pull_request:
   workflow_dispatch:
 
+# One run per branch at a time for pushes: a newer push cancels the run of
+# the older one, which would only report on superseded code.  Pull requests
+# and manual runs each get a group of their own and are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 env:
   # gershwin-developer branch to build with. Its stale "windows" branch still
   # builds in the deprecated MSYS2 MINGW64 environment; dev carries the
