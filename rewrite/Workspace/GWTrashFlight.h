@@ -55,3 +55,9 @@ void GWTrashFlightPlace(NSRect icon, NSRect frame, CGFloat scale, NSRect *shape,
  * icon hidden is shown again at the end. */
 + (void)flyPaths:(NSArray *)paths fromSources:(NSArray *)sources toRect:(NSRect)target;
 @end
+
+/* The flight's progress, 0 on the icon to 1 on the Trash, at now.  began
+ * is 0 until the first frame drawn once the overlay is shown, which starts
+ * the clock: a slow start (the window shown late, the run loop held by the
+ * move itself) skips no part of the path, the icon leaves from its place. */
+CGFloat GWTrashFlightProgress(NSTimeInterval *began, NSTimeInterval now, BOOL shown);

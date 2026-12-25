@@ -612,7 +612,9 @@ history.
   also hides the shared name label; list rows and browser cells keep showing
   their item until the change notice removes it; everything hidden is shown
   again after the flight whatever the outcome.  The flight's position comes
-  from elapsed time, never a frame count, follows a curve bowed upward that
+  from elapsed time, never a frame count, counted from the first frame drawn
+  once the overlay is on the screen (a slow start skips no part of the path:
+  the icon leaves from its place), follows a curve bowed upward that
   ends exactly on the target, and never waits on a cancelled operation.  No
   flight plays when there is nothing visible to animate from.  Cards:
   Q-B-0101 to Q-B-0103, Q-B-0248.  Test: unit `rewrite/Tests/Workspace/t_TrashFlightPath.m`, `rewrite/Tests/Workspace/t_TrashFlight.m`.  The overlay window is

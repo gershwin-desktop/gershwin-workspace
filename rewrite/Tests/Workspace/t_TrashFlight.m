@@ -123,6 +123,21 @@ int main(void)
   }
   END_SET("S-PLAT-206 the icon's place in the overlay")
 
+  START_SET("S-OPS-409 the flight's clock starts at its first frame on screen")
+  {
+    NSTimeInterval began = 0;
+    PASS(GWTrashFlightProgress(&began, 100.0, NO) == 0 && began == 0,
+         "the frame drawn before the overlay shows is the icon's place and starts no clock");
+    /* A slow start: the overlay was shown, then the move itself held the
+     * run loop before the first frame. */
+    PASS(GWTrashFlightProgress(&began, 100.25, YES) == 0 && began == 100.25,
+         "the first frame on screen is still the icon's place, and starts the clock");
+    PASS(fabs(GWTrashFlightProgress(&began, 100.55, YES) - 0.5) < 0.001,
+         "then the flight goes on from there");
+    PASS(GWTrashFlightProgress(&began, 100.9, YES) >= 1, "and lands after its full duration");
+  }
+  END_SET("S-OPS-409 the flight's clock starts at its first frame on screen")
+
   [pool release];
   return 0;
 }

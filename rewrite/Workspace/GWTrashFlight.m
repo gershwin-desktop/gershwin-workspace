@@ -92,6 +92,18 @@ void GWTrashFlightPlace(NSRect icon, NSRect frame, CGFloat scale, NSRect *shape,
   *drawn = GWScaledRect(local, 1 / scale);
 }
 
+CGFloat GWTrashFlightProgress(NSTimeInterval *began, NSTimeInterval now, BOOL shown)
+{
+  if (!shown) {
+    return 0;
+  }
+  if (*began <= 0) {
+    *began = now;
+    return 0;
+  }
+  return (CGFloat)((now - *began) / FlightDuration);
+}
+
 @interface GWTrashFlightView : NSView
 @property (nonatomic, copy) NSArray *images;
 @property (nonatomic, copy) NSArray *rects; /* NSValue, view points */
@@ -178,11 +190,13 @@ void GWTrashFlightPlace(NSRect icon, NSRect frame, CGFloat scale, NSRect *shape,
   _view.images = images;
   [_overlay setContentView:_view];
   _keepAlive = self;
-  _began = [NSDate timeIntervalSinceReferenceDate];
+  _began = 0;
   /* Shaped before the first display: unshaped, the whole window would
    * show for a moment. */
   [self step:nil];
   [_overlay orderFront:nil];
+  /* The window is on the server before the first frame starts the clock. */
+  [server synchronize];
   _timer = [NSTimer timerWithTimeInterval:FrameInterval
                                    target:self
                                  selector:@selector(step:)
@@ -198,7 +212,7 @@ void GWTrashFlightPlace(NSRect icon, NSRect frame, CGFloat scale, NSRect *shape,
 {
   /* The position comes from the time elapsed, so a slow frame never
    * slows the flight down. */
-  CGFloat t = (CGFloat)(([NSDate timeIntervalSinceReferenceDate] - _began) / FlightDuration);
+  CGFloat t = GWTrashFlightProgress(&_began, [NSDate timeIntervalSinceReferenceDate], timer != nil);
   if (t >= 1) {
     [self land];
     return;
