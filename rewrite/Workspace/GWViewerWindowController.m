@@ -20,6 +20,7 @@
 #import "GWListLayout.h"
 #import "GWLookInsidePanel.h"
 #import "GWNetworkCommands.h"
+#import "GWNetworkHeader.h"
 #import "GWOpenWith.h"
 #import "GWOperations.h"
 #import "GWRecentFolders.h"
@@ -122,6 +123,8 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   GWStatusBar *_statusBar;
   GWTrashHeader *_trashHeader;
   GWSidebar *_sidebar;
+  /* S-NET-113: whom a server's window is connected as. */
+  GWNetworkHeader *_networkHeader;
   GWPreviewPane *_preview;
   GWFlowPane *_flowPane; /* only while the window shows Item Flow */
   CGFloat _flowArea;     /* the height the pane and the list share */
@@ -461,6 +464,9 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   [content addSubview:_statusBar];
   _trashHeader = [[GWTrashHeader alloc] initWithFrame:NSMakeRect(0, 0, 100, GWTrashHeaderHeight)];
   [content addSubview:_trashHeader];
+  _networkHeader =
+      [[GWNetworkHeader alloc] initWithFrame:NSMakeRect(0, 0, 100, GWNetworkHeaderHeight)];
+  [content addSubview:_networkHeader];
   if (!_spatial) {
     _pathBar = [[GWPathBar alloc] initWithFrame:NSMakeRect(0, 0, 100, PathBarHeight)];
     _pathBar.target = self;
@@ -525,6 +531,14 @@ static NSString *MainThreadStoreStamp(NSString *folder)
     [_trashHeader setFrame:NSMakeRect(NSMinX(area), NSMaxY(area) - GWTrashHeaderHeight,
                                       NSWidth(area), GWTrashHeaderHeight)];
     area.size.height -= GWTrashHeaderHeight;
+  }
+  BOOL server = [GWNetworkCommands isServerFolder:_path];
+  [_networkHeader setHidden:!server];
+  if (server) {
+    [_networkHeader setHost:_path];
+    [_networkHeader setFrame:NSMakeRect(NSMinX(area), NSMaxY(area) - GWNetworkHeaderHeight,
+                                        NSWidth(area), GWNetworkHeaderHeight)];
+    area.size.height -= GWNetworkHeaderHeight;
   }
   [_preview setHidden:![self previewShown]];
   if ([self previewShown]) {
@@ -671,6 +685,8 @@ static NSDictionary *SortKeyNames(void)
   [self applyListOptions];
   _columnLayout.folderPath = path;
   [self publishPath];
+  /* S-NET-112: a server's window lists its shares. */
+  [GWNetworkCommands folderShown:path];
   _storeStamp = MainThreadStoreStamp(_path);
   _wantedNames = _model.listing && [_model.items count] == 0 ? [names copy] : nil;
   NSMutableArray *chosen = [NSMutableArray array];
@@ -1405,6 +1421,11 @@ static BOOL ItemFlowBuiltIn(void)
   return [[[self layout] documentView] convertPoint:inWindow fromView:nil];
 }
 
+- (NSArray *)sidebarRowDescriptions
+{
+  return [_sidebar isHidden] || [_sidebar superview] == nil ? @[] : [_sidebar rowDescriptions];
+}
+
 - (NSArray *)columnDescriptions
 {
   if (![_viewType isEqualToString:GWViewTypeColumn]) {
@@ -1487,7 +1508,7 @@ static BOOL ItemFlowBuiltIn(void)
       continue;
     }
     /* A server of the Network folder is connected to (S-NET-103). */
-    if ([GWNetworkCommands openNetworkEntry:item.path]) {
+    if ([GWNetworkCommands openNetworkEntry:item.path fromWindow:[self window]]) {
       continue;
     }
     /* A document package goes to the application that claims it; one

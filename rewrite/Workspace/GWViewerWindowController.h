@@ -92,6 +92,8 @@ extern NSString *const GWViewTypeFlow;
 - (NSPoint)documentPointForScreenPoint:(NSPoint)point;
 - (NSArray *)columnDescriptions;
 - (NSArray *)toolbarItemDescriptions;
+/* The sidebar's rows (GWSidebar -rowDescriptions), empty when hidden. */
+- (NSArray *)sidebarRowDescriptions;
 - (void)typeIntoSearchField:(NSString *)text;
 
 /* View options, as the panel and the test protocol set them. */

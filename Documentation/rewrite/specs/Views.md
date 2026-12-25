@@ -1040,9 +1040,9 @@ is persisted; everything else is shared.
   also one mounted through FUSE, which has no device (a double-clicked
   `.iso`, S-PLAT-609), and it leaves the list when it is unmounted by any
   route.  This is a deliberate difference: the old application lists such
-  an image on the desktop only.  A share mounted through FUSE is on the
-  desktop only, as is a mount outside the volume folders such as one under
-  `/mnt`.  An ejectable disk or image has a small eject
+  an image on the desktop only.  A share mounted through FUSE is not in
+  this section but in SHARED (S-NET-114); a mount outside the volume folders
+  such as one under `/mnt` is on the desktop only.  An ejectable disk or image has a small eject
   glyph (`GWToolbarEject.tiff`) at the right end of its row; pressing it
   ejects the disk exactly as Eject on the disk's desktop icon does
   (S-DESK-035).  Cards: none (old application's A/B shots).  Test: unit
@@ -1117,7 +1117,8 @@ is persisted; everything else is shared.
   folder under the user's name, then Applications, Documents, Downloads,
   Music, Pictures and Videos that exist), DOMAINS (/Local, /Network,
   /System that exist), VOLUMES (the System Disk, then the volumes a user
-  mounted), NETWORK and SEARCH FOR.  Rows are 20 points, icons 16 points
+  mounted), SHARED (the servers of the network and the shares mounted,
+  S-NET-114) and SEARCH FOR.  Rows are 20 points, icons 16 points
   at 17 with the theme's picture of the folder's role or the hard disk,
   names from 40; a section title has its fold triangle at 3 and its bold
   title from 16.5.  Folding is shared by every window of the session.

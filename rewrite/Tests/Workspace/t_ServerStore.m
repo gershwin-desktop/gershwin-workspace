@@ -5,11 +5,13 @@
 
 /* Go > Connect to Server's addresses and the servers it remembers
  * (Network.md 1.4): an address read the way Connect reads it (S-NET-202),
- * the recent servers (S-NET-201) and the favorite servers (S-NET-207). */
+ * the recent servers (S-NET-201) and the favorite servers (S-NET-207), and
+ * what picture each kind of Network entry wears (S-NET-111). */
 
 #import "Testing.h"
 #import <Foundation/Foundation.h>
 
+#import "../../Workspace/GWNetworkPictures.h"
 #import "../../Workspace/GWServerStore.h"
 
 int main(void)
@@ -77,6 +79,18 @@ int main(void)
   [store removeFavorites:[store favoriteServers]];
   END_SET("S-NET-207 the favorite servers")
 
+  START_SET("S-NET-111 each kind of entry wears a device picture, never a document")
+  PASS_EQUAL(GWNetworkPictureKind(GWNetworkEntryHost, GWNetworkDeviceComputer), @"computer",
+             "a computer wears a computer");
+  PASS_EQUAL(GWNetworkPictureKind(GWNetworkEntryHost, GWNetworkDeviceFileServer), @"fileServer",
+             "a file server wears a file server");
+  PASS_EQUAL(GWNetworkPictureKind(GWNetworkEntryHost, GWNetworkDevicePrinter), @"printer",
+             "a printer wears a printer");
+  PASS_EQUAL(GWNetworkPictureKind(GWNetworkEntryWorkgroup, GWNetworkDeviceComputer),
+             @"networkFolder", "a workgroup wears the network folder");
+  PASS_EQUAL(GWNetworkPictureKind(GWNetworkEntryShare, GWNetworkDeviceComputer), @"sharePoint",
+             "a share wears a share point");
+  END_SET("S-NET-111 each kind of entry wears a device picture, never a document")
 
   [[NSFileManager defaultManager] removeItemAtPath:home error:NULL];
   [pool release];

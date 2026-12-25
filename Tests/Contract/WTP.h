@@ -101,6 +101,11 @@
 #define WTPItemCells @"cells"         /* NSDictionary: list column name (as -setViewOption:
                                          names it, plus "name") -> the text shown */
 
+/* Network window items only (an addition): the picture an entry wears,
+ * "computer", "fileServer", "printer", "networkFolder" (a workgroup) or
+ * "sharePoint" (a share). */
+#define WTPItemIconKind @"iconKind"
+
 /* Control description keys (-controlsInWindow:, an addition). */
 #define WTPControlKind @"kind"        /* "content" (one entry, the content view itself),
                                          "button", "popUpButton", "radioButton",
@@ -111,6 +116,12 @@
                                          view, origin at its top left, y down */
 #define WTPControlDefault @"default"  /* BOOL: Return presses it */
 #define WTPControlEnabled @"enabled"  /* BOOL */
+
+/* Sidebar row description keys (-sidebarRowsInWindow:, an addition). */
+#define WTPSidebarSection @"section"  /* title of the section the row is in, as shown */
+#define WTPSidebarTitle @"title"      /* as shown */
+#define WTPSidebarPath @"path"        /* the place it shows, absent for a search */
+#define WTPSidebarEject @"eject"      /* BOOL: has an eject button */
 
 /* Column description keys (-columnsInWindow:). */
 #define WTPColumnPath @"path"         /* folder listed, or the item previewed */
@@ -284,5 +295,16 @@
  * WTPControl* dictionaries, first the content view, then its controls in
  * view order; the controls of a table's rows and of a toolbar are left out. */
 - (NSArray *)controlsInWindow:(NSNumber *)window;
+
+/* An addition: the rows of a viewer's sidebar, unfolded sections only, as
+ * WTPSidebar* dictionaries; empty without a sidebar. */
+- (NSArray *)sidebarRowsInWindow:(NSNumber *)window;
+
+/* An addition: servers the Network window and the sidebar show beside the
+ * ones the application discovers, as if they had answered on the network.
+ * Each a dictionary of "name", "address" (IPv4), "protocols" (array of
+ * "smb", "sftp", "printing"), and optionally "model" (what the server says
+ * it is) and "workgroup". */
+- (NSDictionary *)addNetworkHosts:(bycopy NSArray *)hosts;
 
 @end

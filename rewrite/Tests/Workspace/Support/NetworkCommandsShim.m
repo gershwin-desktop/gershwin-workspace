@@ -6,7 +6,7 @@
 /* The network commands' own source, built with ARC like the application, so
  * a test reaches the class that holds the Connect to Server panel and the
  * hand-over of a mount.  The application delegate is a stand-in: only the
- * class must exist for the commands' category. */
+ * class must exist for the commands' category; so are the sidebar's hooks. */
 
 #include "GWNetworkCommands.m"
 
@@ -18,6 +18,11 @@
 @implementation GWAppDelegate
 @end
 #pragma clang diagnostic pop
+
+/* The sidebar's hooks: no sidebar is built in. */
+NSString *const GWSidebarServerEjectRequestNotification = @"GWSidebarServerEjectRequest";
+NSString *const GWSidebarEjectPathKey = @"GWSidebarEjectPath";
+void GWSidebarSetServerMountsSource(NSArray * (^mountsOfServer)(NSString *server)) {}
 
 Class ShimCommands(void)
 {

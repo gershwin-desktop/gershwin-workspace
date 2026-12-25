@@ -35,6 +35,22 @@ extern NSString *const GWSidebarVolumesGoneKey;
 extern NSString *const GWSidebarEjectRequestNotification;
 extern NSString *const GWSidebarEjectPathKey;
 
+/* Posted when the eject button of a server in the SHARED section is
+ * pressed; the network commands unmount its shares (S-NET-114).  The
+ * userInfo has the server's entry under GWSidebarEjectPathKey. */
+extern NSString *const GWSidebarServerEjectRequestNotification;
+
+/* S-NET-114: the network commands answer which mount points of shares
+ * belong to a server (an entry of the Network folder); a server with any
+ * gets an eject button.  Without an answer no server has any. */
+void GWSidebarSetServerMountsSource(NSArray * (^mountsOfServer)(NSString *server));
+
+/* S-NET-114: the rows of the SHARED section: the servers found, each with
+ * "eject" when one of its shares is mounted, past the first few an "All..."
+ * row that leads to the Network window, then the shares mounted from
+ * servers not found (typed into Connect to Server), with their eject. */
+NSArray *GWSidebarSharedRows(NSArray *servers, NSArray *volumes);
+
 /* The root's name, "System Disk" in the user's language. */
 NSString *GWSystemDiskTitle(void);
 /* Whether path is the user's Trash folder itself. */
@@ -67,11 +83,14 @@ GWVolume *GWUserVolumeOfPath(NSString *path, NSArray *volumes);
  * which takes the place the old /Network had. */
 BOOL GWSidebarRowShows(NSString *rowPath, NSString *shownPath);
 
-/* Places, then domains, volumes, network and searches (S-VIEW-312,
- * S-VIEW-345, S-SRCH-505). */
+/* Places, then domains, volumes, shared servers and searches (S-VIEW-312,
+ * S-VIEW-345, S-SRCH-505, S-NET-114). */
 @interface GWSidebar : NSView
 @property (nonatomic, weak) id<GWPathTarget> target;
 @property (nonatomic, copy) NSString *highlightedPath;
+/* The rows shown, top down, without the section titles: "section" (its
+ * title), "title", "path" (none for a search) and "eject" (YES or NO). */
+- (NSArray *)rowDescriptions;
 @end
 
 /* Path components at their natural width, with separators (S-VIEW-314,

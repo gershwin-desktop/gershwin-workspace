@@ -119,19 +119,17 @@ for discovery: the window opens at once and fills as servers are found.
 - **S-NET-102** An entry is named after the host (a slash in the name becomes
   a hyphen; not a colon, which GNUstep takes for a drive letter at the start
   of a name).  It is a folder, so every view opens it as one; what discovery
-  knows of the server (its services, address, model, workgroup from the
-  NetBIOS node status) the application keeps in memory.  Discovery tells a
-  file server (its name or the model it announces over mDNS says NAS,
-  server, storage and the like), a printer (it announces printing only) and
-  a computer apart.  An entry is made again only when its kind or its device
+  knows of the server (its services, address, model) the application keeps
+  in memory.  An entry is made again only when its kind or its device
   changed, so the window does not flicker on every round.  A host that
   offers neither file sharing nor printing is not listed.  Cards: none.
   Test: unit `rewrite/Tests/Platform/t_Network.m`.
-- **S-NET-103** Opening an entry connects instead of opening a file: only the
-  Network folder's direct children are entries; anything deeper (a folder
+- **S-NET-103** Opening a server or a workgroup opens it as the folder it is,
+  in the same browsing window; opening a share connects to it (S-NET-112).
+  Only the Network folder's own entries are such; anything else (a folder
   inside a mounted share, a file there that looks like an entry) is handled
   as an ordinary item.  Cards: Q-B-0242, Q-C-0145.  Test: Viewers/t_NeedsWTP.m
-  (Q-C-0145).
+  (Q-C-0145), Shell/t_NetworkDevices.m.
 - **S-NET-104** A host with several services connects with the first of SMB,
   SFTP, WebDAV over TLS, WebDAV.  Decision: Finder asks nothing here either;
   the other services stay reachable through Connect to Server.  Cards: none.
@@ -140,8 +138,48 @@ for discovery: the window opens at once and fills as servers are found.
 - **S-NET-110** The Network window wears the globe `Network.icns` (S-DESK-050)
   wherever its place is drawn, and its path bar shows that one place, named
   Network, not the folders the application keeps it in.  It is the only
-  place that wears the globe: a mounted share is a disk (S-DESK-050).  Cards: none (old application's A/B shots).  Test: unit
-  `rewrite/Tests/Workspace/t_VolumePictures.m`.
+  place that wears the globe: a mounted share is a disk (S-DESK-050).  A
+  server's window shows the path from Network on (Network, then the
+  server).  Cards: none (old application's A/B shots).  Test: unit
+  `rewrite/Tests/Workspace/t_VolumePictures.m`, `t_SidebarLook.m`.
+- **S-NET-111** The servers of the network are devices, never documents, as
+  the classic convention draws them: a server wears the picture of what it
+  is, a file server (its name or the model it announces says NAS, server,
+  storage and the like), a printer (it offers printing only) or else a
+  computer; a workgroup wears the network globe, a share the share point
+  folder.  Each entry folder holds its picture as its own icon
+  (`.dir.tiff`, hidden as every dot file), so every view, the path bar and
+  the sidebar draw it, and the icon cache keys these folders by path, not
+  by the folder kind.  The old application lists one globe per service
+  ("Storage NAS (smb)", "Storage NAS (sftp)").  Cards: none.  Test: unit
+  `rewrite/Tests/Platform/t_Network.m`, `rewrite/Tests/Workspace/t_ServerStore.m`,
+  Shell/t_NetworkDevices.m.
+- **S-NET-112** A server's folder holds its shares, asked for on a worker
+  thread each time its window shows it (again after 30 s): the shares SMB
+  lists (`smbclient -L`, as the guest or as the user connected as) and, for
+  SFTP, one share "Home" for the user's home folder, shown at once while SMB
+  is still asked.  Opening a share mounts it (S-NET-3xx) and shows it in the
+  same browsing window; a spatial window or one closed meanwhile opens a
+  window of its own.  The attempt never holds the window: the main thread
+  keeps which window asked, by number, and the worker only the request.
+  Cards: none.  Test: Shell/t_NetworkDevices.m.
+- **S-NET-113** A server's window shows a bar over its shares, as tall as the
+  Trash's (S-VIEW-306): "Connected as: Guest" (or the name connected as) at
+  the left, the Connect As... button at the right.  Connect As... asks in a
+  sheet (S-NET-402's panel) for a name and a password, with Guest and
+  Registered User for SMB; the shares are listed again as that user, and
+  shares opened afterwards are mounted as that user.  Name and password are
+  kept in memory for the session only (S-NET-402).  Cards: none.  Test:
+  Shell/t_NetworkDevices.m.
+- **S-NET-114** The sidebar's SHARED section lists the servers found, with
+  their device pictures, by name; past eight an "All..." row leads to the
+  Network window.  A server with a share mounted gets an eject button,
+  which unmounts its shares on a worker thread.  A share mounted from a
+  server that was not found (typed into Connect to Server) is listed after
+  the servers, under its volume name, with its eject button.  The section
+  follows discovery and mounts by notification, never by polling.  Cards:
+  none.  Test: Shell/t_NetworkDevices.m, unit
+  `rewrite/Tests/Workspace/t_SidebarLook.m`.
 
 ## 1.3 Connect to Server (2xx)
 
@@ -297,8 +335,11 @@ for discovery: the window opens at once and fills as servers are found.
   refused, a panel asks for name and password with a "Guest" choice.  A
   password never appears on a command line, where other users could read
   it: sshfs reads it on its standard input, smbnetfs from its private
-  configuration (S-NET-308).  Decision: passwords are not stored, and no
-  desktop keyring service (GNOME Keyring, libsecret, KWallet) is used.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_Network.m`.
+  configuration (S-NET-308).  The panel is laid out by the classic metrics
+  (S-NET-207), the server's picture at its top left.  Decision: passwords
+  are not stored: a name and password given for a server found on the
+  network are kept in memory until the application quits (S-NET-113), and
+  no desktop keyring service (GNOME Keyring, libsecret, KWallet) is used.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_Network.m`.
 - **S-NET-403** Cancel in the credentials panel ends the attempt quietly.
   Cards: none.  Test: unit `rewrite/Tests/Workspace/t_NetworkConnect.m`.
 

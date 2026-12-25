@@ -380,10 +380,10 @@ t_LookInsidePlugIn_OBJC_FILES += GWLookInsidePreview.m \
 
 # (S-NET-201, S-NET-207, S-NET-306, S-NET-403) The network commands are built
 # in as they are, with ARC like the application, with the Connect to Server
-# window and the image writer they name; the application delegate is a
-# stand-in of the shim.
+# window and the image writer they name; the application delegate and the
+# sidebar's hooks are stand-ins of the shim.
 t_NetworkConnect_OBJC_FILES += Support/NetworkCommandsShim.m \
-  GWConnectToServerPanel.m GWServerStore.m \
+  GWConnectToServerPanel.m GWServerStore.m GWNetworkPictures.m GWVolumePictures.m \
   GWImageWriteOperation.m GWOperationsProgress.m \
   GWOperationsQuestion.m GWQuestionRules.m
 Support/NetworkCommandsShim.m_FILE_FLAGS += -fobjc-arc
@@ -683,8 +683,9 @@ t_BulkRows_OBJC_FILES += GWListLayout.m GWColumnLayout.m \
 # (S-PREF-004) Every control of the preferences window takes effect at once.
 t_PrefsImmediate_OBJC_FILES += GWPreferencesWindow.m GWDesktopBackground.m
 
-# (S-NET-201, S-NET-202, S-NET-207) The server store is built in as it is,
-# with ARC like the application.
-t_ServerStore_OBJC_FILES += GWServerStore.m
+# (S-NET-111, S-NET-201, S-NET-202, S-NET-207) The server store and the
+# network pictures are built in as they are, with ARC like the application.
+t_ServerStore_OBJC_FILES += GWServerStore.m GWNetworkPictures.m GWVolumePictures.m
 ../../Workspace/GWServerStore.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWNetworkPictures.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWConnectToServerPanel.m_FILE_FLAGS += -fobjc-arc

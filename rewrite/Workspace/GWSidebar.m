@@ -12,6 +12,7 @@
 #import "GWVolumePictures.h"
 #import <GNUstepGUI/GSTheme.h>
 #import <GWCore/GWStallGuard.h>
+#import <GWPlatform/GWNetwork.h>
 #import <GWPlatform/GWVolumes.h>
 
 /* Measured on the old app's window (S-VIEW-345, S-VIEW-346). */
@@ -35,6 +36,58 @@ NSString *const GWSidebarVolumesDidChangeNotification = @"GWSidebarVolumesDidCha
 NSString *const GWSidebarVolumesGoneKey = @"GWSidebarVolumesGone";
 NSString *const GWSidebarEjectRequestNotification = @"GWSidebarEjectRequest";
 NSString *const GWSidebarEjectPathKey = @"GWSidebarEjectPath";
+NSString *const GWSidebarServerEjectRequestNotification = @"GWSidebarServerEjectRequest";
+
+/* S-NET-114: so many servers are listed; the rest are behind "All...". */
+static const NSUInteger SharedRowsShown = 8;
+
+static NSArray * (^MountsOfServer)(NSString *server);
+
+void GWSidebarSetServerMountsSource(NSArray * (^mountsOfServer)(NSString *server))
+{
+  MountsOfServer = [mountsOfServer copy];
+}
+
+NSArray *GWSidebarSharedRows(NSArray *servers, NSArray *volumes)
+{
+  NSMutableArray *rows = [NSMutableArray array];
+  NSMutableSet *claimed = [NSMutableSet set];
+  for (NSString *server in servers) {
+    NSArray *mounts = MountsOfServer != nil ? MountsOfServer(server) : nil;
+    [claimed addObjectsFromArray:mounts ?: @[]];
+    if ([rows count] == SharedRowsShown) {
+      [rows addObject:@{
+        @"title" : @"All...",
+        @"path" : [[GWNetworkFolder sharedFolder] path],
+        @"all" : @YES
+      }];
+      continue;
+    }
+    if ([rows count] > SharedRowsShown) {
+      continue;
+    }
+    [rows addObject:@{
+      @"title" : [server lastPathComponent],
+      @"path" : server,
+      @"server" : @YES,
+      @"eject" : @([mounts count] > 0)
+    }];
+  }
+  for (GWVolume *volume in volumes) {
+    BOOL own = [claimed containsObject:volume.mountPoint];
+    for (NSString *point in claimed) {
+      /* An smbnetfs share is a folder inside the mount of its server. */
+      own = own || [point hasPrefix:[volume.mountPoint stringByAppendingString:@"/"]];
+    }
+    if (volume.kind == GWVolumeKindNetwork && volume.userMounted && !volume.ofAnotherUser &&
+        !volume.hidden && !own) {
+      /* A share is always disconnected by its eject button, though it is
+       * no medium the system ejects. */
+      [rows addObject:@{@"title" : volume.name, @"path" : volume.mountPoint, @"eject" : @YES}];
+    }
+  }
+  return rows;
+}
 
 static NSFont *PlaceFont(void)
 {
@@ -186,9 +239,11 @@ NSArray *GWSidebarSections(void)
   }
   return @[
     @{ @"title" : @"LOCAL USER", @"rows" : user }, @{ @"title" : @"DOMAINS", @"rows" : domains },
-    @{ @"title" : @"VOLUMES", @"rows" : volumes },
-    @{@"title" : @"NETWORK",
-      @"rows" : @[]},
+    @{ @"title" : @"VOLUMES", @"rows" : volumes }, @{
+      @"title" : @"SHARED",
+      @"rows" : GWSidebarSharedRows([[GWNetworkFolder sharedFolder] hostEntries],
+                                    [[GWVolumes systemVolumes] currentVolumes])
+    },
     @{ @"title" : @"SEARCH FOR", @"rows" : searches }
   ];
 }
@@ -259,6 +314,11 @@ static NSMutableSet *FoldedSections(void)
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(rebuildFromNotification:)
                                                  name:GWSidebarVolumesDidChangeNotification
+                                               object:nil];
+    /* S-NET-114: servers come and go as discovery finds them. */
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(rebuildFromNotification:)
+                                                 name:GWNetworkHostsDidChangeNotification
                                                object:nil];
   }
   return self;
@@ -355,7 +415,9 @@ static NSMutableSet *FoldedSections(void)
            NSPointInRect([self convertPoint:[event locationInWindow] fromView:nil],
                          [self ejectRectInRow:[self rowIndex:row]])) {
     [[NSNotificationCenter defaultCenter]
-        postNotificationName:GWSidebarEjectRequestNotification
+        postNotificationName:[row objectForKey:@"server"] != nil
+                                 ? GWSidebarServerEjectRequestNotification
+                                 : GWSidebarEjectRequestNotification
                       object:self
                     userInfo:@{ GWSidebarEjectPathKey : [row objectForKey:@"path"] }];
   }
@@ -432,6 +494,27 @@ static NSMutableSet *FoldedSections(void)
   [remove setRepresentedObject:[row objectForKey:@"path"]];
   [menu addItem:remove];
   return menu;
+}
+
+- (NSArray *)rowDescriptions
+{
+  NSMutableArray *descriptions = [NSMutableArray array];
+  NSString *section = nil;
+  for (NSDictionary *row in _rows) {
+    if ([row objectForKey:@"section"] != nil) {
+      section = [row objectForKey:@"title"];
+      continue;
+    }
+    NSMutableDictionary *d = [NSMutableDictionary dictionary];
+    [d setObject:section ?: @"" forKey:@"section"];
+    [d setObject:[row objectForKey:@"title"] forKey:@"title"];
+    if ([row objectForKey:@"path"] != nil) {
+      [d setObject:[row objectForKey:@"path"] forKey:@"path"];
+    }
+    [d setObject:@([[row objectForKey:@"eject"] boolValue]) forKey:@"eject"];
+    [descriptions addObject:d];
+  }
+  return descriptions;
 }
 
 - (void)removeSavedSearch:(NSMenuItem *)sender
@@ -552,17 +635,15 @@ static NSString *const ExtensionBadgesNotice = @"GWExtensionBadgesDidChangeNotif
   NSMutableArray *chain = [NSMutableArray array];
   /* On a mounted volume the path starts at the volume (S-VIEW-346). */
   GWVolume *volume = GWUserVolumeOfPath(path, [[GWVolumes systemVolumes] currentVolumes]);
+  /* The Network window and its servers start at Network, not where its
+   * folder lives (S-NET-110). */
   for (NSString *p = path;[p length] > 0;) {
     [chain insertObject:p atIndex:0];
-    if ([p isEqualToString:@"/"] || [p isEqualToString:volume.mountPoint]) {
+    if ([p isEqualToString:@"/"] || [p isEqualToString:volume.mountPoint] ||
+        GWPathIsNetworkPlace(p)) {
       break;
     }
     p = [p stringByDeletingLastPathComponent];
-  }
-  if (GWPathIsNetworkPlace(path)) {
-    /* The Network window shows the one place, not where its folder lives
-     * (S-NET-110). */
-    chain = [NSMutableArray arrayWithObject:path];
   }
   NSDictionary *attributes = @{ NSFontAttributeName : PlaceFont() };
   NSMutableArray *components = [NSMutableArray array];

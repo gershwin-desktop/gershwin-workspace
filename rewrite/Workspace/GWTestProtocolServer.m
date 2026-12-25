@@ -8,6 +8,8 @@
 #import "GWCommandTable.h"
 #import "GWDesktopWindowController.h"
 #import "GWDockWindowController.h"
+#import "GWNetworkCommands.h"
+#import "GWNetworkPictures.h"
 #import <GWCore/GWStallGuard.h>
 #import <GWPlatform/GWPlatform.h>
 
@@ -289,6 +291,13 @@ static NSNumber *NumberOf(NSWindow *window)
       WTPItemEditing : @([collection isRenaming] && [collection isSelected:item]),
       WTPItemVisible : @([viewer itemIsVisible:item])
     }];
+    GWNetworkEntryKind entry = [[GWNetworkFolder sharedFolder] kindOfEntry:item.path];
+    if (entry != GWNetworkEntryNone) {
+      /* Servers, workgroups and shares wear device pictures (S-NET-111). */
+      [description setObject:GWNetworkPictureKind(entry, [[GWNetworkFolder sharedFolder]
+                                                             deviceKindOfEntry:item.path])
+                      forKey:WTPItemIconKind];
+    }
     if (list) {
       /* The rows of expanded folders and the text of the cells (T-033). */
       [description setObject:@([viewer listLevelOfItem:item]) forKey:WTPItemLevel];
@@ -453,6 +462,17 @@ static void CollectControls(NSView *view, NSView *content, NSMutableArray *found
   }];
   CollectControls(content, content, controls);
   return controls;
+}
+
+- (NSArray *)sidebarRowsInWindow:(NSNumber *)window
+{
+  return [[self viewerNumbered:Plain(window)] sidebarRowDescriptions] ?: @[];
+}
+
+- (NSDictionary *)addNetworkHosts:(bycopy NSArray *)hosts
+{
+  [GWNetworkCommands addTestHosts:Plain(hosts)];
+  return WTPOK();
 }
 
 #pragma mark - Menus

@@ -11,6 +11,7 @@
 #import "GWImageDrawing.h"
 #import <AppKit/AppKit.h>
 #import <GWCore/GWDecorationQueue.h>
+#import <GWPlatform/GWNetwork.h>
 
 @class GWItem, GWItemCollectionController;
 
@@ -145,6 +146,15 @@ static inline NSString *GWIconCacheToken(NSString *path, BOOL folder)
   }
   if ([places containsObject:path] ||
       [places containsObject:[path stringByDeletingLastPathComponent]]) {
+    return path;
+  }
+  /* The servers, workgroups and shares of the Network folder wear pictures
+   * of their own, which their folders hold (S-NET-111). */
+  static NSString *network;
+  if (network == nil) {
+    network = [[[GWNetworkFolder defaultPath] stringByAppendingString:@"/"] copy];
+  }
+  if ([path hasPrefix:network]) {
     return path;
   }
   return extension;

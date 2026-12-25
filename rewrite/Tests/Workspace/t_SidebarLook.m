@@ -126,7 +126,7 @@ int main(void)
   NSArray *sections = GWSidebarSections();
   NSArray *titles = [sections valueForKey:@"title"];
   NSArray *want = [NSArray
-      arrayWithObjects:@"LOCAL USER", @"DOMAINS", @"VOLUMES", @"NETWORK", @"SEARCH FOR", nil];
+      arrayWithObjects:@"LOCAL USER", @"DOMAINS", @"VOLUMES", @"SHARED", @"SEARCH FOR", nil];
   BOOL sameTitles = [titles isEqual:want];
   PASS(sameTitles, "S-VIEW-345 the sections in order");
 
@@ -279,6 +279,43 @@ int main(void)
        "they can be ejected; none under a dot folder (%s)",
        [[rows description] UTF8String]);
   END_SET("S-VIEW-312, S-VIEW-372 volume rows with an eject button")
+
+  START_SET("S-NET-114 the SHARED section")
+  GWVolumeClassifier *ada = [[[GWVolumeClassifier alloc] initWithSystem:GWSystemLinux
+                                                                   user:@"ada"
+                                                       labelDirectories:@[]] autorelease];
+  NSArray *mounts =
+      [ada volumesFromEntries:[GWMountEntry entriesFromTable:@"a@nas:/ /media/ada/Home fuse.sshfs "
+                                                             @"rw 0 0\n"
+                                                             @"b@pi:/ /media/ada/Pi fuse.sshfs rw "
+                                                             @"0 0\n"
+                                                             @"/dev/sdb1 /media/ada/Disk ext4 rw "
+                                                             @"0 0\n"]];
+  GWSidebarSetServerMountsSource(^NSArray *(NSString *server) {
+    return [server hasSuffix:@"/NAS"] ? [NSArray arrayWithObject:@"/media/ada/Home"]
+                                      : [NSArray array];
+  });
+  NSArray *shared =
+      GWSidebarSharedRows([NSArray arrayWithObjects:@"/n/NAS", @"/n/PC", nil], mounts);
+  NSArray *sharedTitles = [NSArray arrayWithObjects:@"NAS", @"PC", @"Pi", nil];
+  PASS([[shared valueForKey:@"title"] isEqual:sharedTitles],
+       "the servers are listed, then the shares of servers not found, no disk (%s)",
+       [[[shared valueForKey:@"title"] description] UTF8String]);
+  PASS([[[shared objectAtIndex:0] objectForKey:@"eject"] boolValue] &&
+           ![[[shared objectAtIndex:1] objectForKey:@"eject"] boolValue] &&
+           [[[shared objectAtIndex:2] objectForKey:@"eject"] boolValue],
+       "a server with a share mounted and a share mounted alone have an eject button");
+  NSMutableArray *many = [NSMutableArray array];
+  for (int i = 0; i < 10; i++) {
+    [many addObject:[NSString stringWithFormat:@"/n/S%d", i]];
+  }
+  shared = GWSidebarSharedRows(many, [NSArray array]);
+  PASS([shared count] == 9 && [[[shared lastObject] objectForKey:@"title"] isEqual:@"All..."] &&
+           [[[shared lastObject] objectForKey:@"path"]
+               isEqual:[[GWNetworkFolder sharedFolder] path]],
+       "past eight servers an All... row leads to the Network window");
+  GWSidebarSetServerMountsSource(nil);
+  END_SET("S-NET-114 the SHARED section")
 
   START_SET("S-VIEW-346 the volume a path is on")
   NSArray *entries =
