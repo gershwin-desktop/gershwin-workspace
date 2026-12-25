@@ -348,8 +348,9 @@ int main(void)
     /* Type-ahead selects the one row it finds. */
     ClickRow(client, w, @"f2.txt", nil);
     ClickRow(client, w, @"f4.txt", @"shift");
-    Key(client, @"f");
-    Key(client, @"7");
+    /* Both keys within the typing interval, however busy the machine. */
+    ShX(@"type --delay 50 f7");
+    Pause(client);
     [NSThread sleepForTimeInterval: 1.5];
     SEL_IS(@"f7", "type-ahead selects only the row it finds");
     ClickRow(client, w, @"f8.txt", @"shift");
