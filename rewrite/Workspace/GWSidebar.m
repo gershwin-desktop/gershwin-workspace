@@ -227,7 +227,7 @@ NSArray *GWSidebarSections(void)
   [volumes addObjectsFromArray:GWSidebarVolumeRows([[GWVolumes systemVolumes] currentVolumes])];
   NSMutableArray *searches = [NSMutableArray array];
   for (NSString *title in GWSidebarBuiltInSearchTitles()) {
-    [searches addObject:@{ @"title" : title, @"search" : title }];
+    [searches addObject:@{ @"title" : GWLocalizedKey(title), @"search" : title }];
   }
   for (NSString *path in GWSidebarSavedSearchPaths()) {
     [searches addObject:@{
@@ -406,7 +406,9 @@ static NSMutableSet *FoldedSections(void)
     [self rebuild];
   }
   else if ([row objectForKey:@"search"] != nil) {
-    [_target showSearchFromChrome:GWSidebarBuiltInSearch(title, [NSDate date]) title:title];
+    [_target
+        showSearchFromChrome:GWSidebarBuiltInSearch([row objectForKey:@"search"], [NSDate date])
+                       title:title];
   }
   else if ([row objectForKey:@"saved"] != nil) {
     GWOpenSavedSearchItem([GWItem itemAtPath:[row objectForKey:@"path"]]);

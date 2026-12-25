@@ -991,3 +991,10 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   an application's own name is never looked up.  The stack choices are
   matched by their translated group title, so the right setting changes
   in any language.  Test: unit `rewrite/Tests/Workspace/t_GermanStrings.m`.
+- **S-SHELL-409** Search is localized: the search bar's label, scope
+  and match segments, criteria, operators, choices and spans, its
+  buttons, the window title, the built-in sidebar searches and the saved
+  search messages.  GWCore names the criteria and the saved search
+  refusals; the bar shows them through GWCoreLocalizedString, and the
+  sidebar keeps a built-in search's English name to find its query.
+  Test: unit `rewrite/Tests/Workspace/t_GermanStrings.m`.

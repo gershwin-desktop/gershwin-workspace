@@ -1,6 +1,6 @@
 /***
 English.lproj/Localizable.strings
-updated by make_strings 2026-12-25 21:09:57 +0000
+updated by make_strings 2026-12-25 21:13:05 +0000
 add comments above this one
 ***/
 
@@ -65,6 +65,8 @@ add comments above this one
 /* Comment: button */
 /* File: GWOperationsProgress.m:295 */
 /* Comment: button */
+/* File: GWSearchController.m:364 */
+/* Comment: search bar button */
 "Stop" = "Stop";
 
 /* File: GWConnectToServerPanel.m:275 */
@@ -1504,6 +1506,47 @@ add comments above this one
 "Use image" = "Use image";
 
 
+/*** Strings from GWSavedSearchCommands.m ***/
+/* File: GWSavedSearchCommands.m:47 */
+/* Comment: checkbox */
+"Add to sidebar" = "Add to sidebar";
+/* File: GWSavedSearchCommands.m:41 */
+/* Comment: window title */
+"Save Search" = "Save Search";
+/* File: GWSavedSearchCommands.m:91 */
+/* Comment: alert title */
+"The saved search %@ cannot be shown." = "The saved search %@ cannot be shown.";
+/* File: GWSavedSearchCommands.m:31 */
+/* Comment: alert title */
+/* File: GWSavedSearchCommands.m:61 */
+/* Comment: alert title */
+"The search cannot be saved." = "The search cannot be saved.";
+/* File: GWSavedSearchCommands.m:52 */
+/* Comment: name of a new saved search */
+"Untitled" = "Untitled";
+
+
+/*** Strings from GWSearchController.m ***/
+/* File: GWSearchController.m:507 */
+/* Comment: unit of a size */
+"KB" = "KB";
+/* File: GWSearchController.m:366 */
+/* Comment: search bar button */
+"Save" = "Save";
+/* File: GWSearchController.m:343 */
+/* Comment: search bar */
+"Search:" = "Search:";
+/* File: GWSearchController.m:299 */
+/* Comment: window title */
+"Searching %@" = "Searching %@";
+/* File: GWSearchController.m:294 */
+/* Comment: window title */
+"Searching This Computer" = "Searching This Computer";
+/* File: GWSearchController.m:347 */
+/* Comment: search scope */
+"This Computer" = "This Computer";
+
+
 /*** Strings from GWSidebar.m ***/
 /* File: GWSidebar.m:61 */
 /* Comment: sidebar row: all shared servers */
@@ -1514,7 +1557,7 @@ add comments above this one
 /* File: GWSidebar.m:240 */
 /* Comment: sidebar section */
 "LOCAL USER" = "LOCAL USER";
-/* File: GWSidebar.m:491 */
+/* File: GWSidebar.m:493 */
 /* Comment: context menu item */
 "Remove from Sidebar" = "Remove from Sidebar";
 /* File: GWSidebar.m:247 */
@@ -1529,6 +1572,27 @@ add comments above this one
 /* File: GWSidebar.m:242 */
 /* Comment: sidebar section */
 "VOLUMES" = "VOLUMES";
+
+
+/*** Strings from GWSidebarSearches.m ***/
+/* File: GWSidebarSearches.m:96 */
+/* Comment: sidebar search */
+"All Documents" = "All Documents";
+/* File: GWSidebarSearches.m:94 */
+/* Comment: sidebar search */
+"All Images" = "All Images";
+/* File: GWSidebarSearches.m:95 */
+/* Comment: sidebar search */
+"All Movies" = "All Movies";
+/* File: GWSidebarSearches.m:93 */
+/* Comment: sidebar search */
+"Past Week" = "Past Week";
+/* File: GWSidebarSearches.m:92 */
+/* Comment: sidebar search */
+"Today" = "Today";
+/* File: GWSidebarSearches.m:92 */
+/* Comment: sidebar search */
+"Yesterday" = "Yesterday";
 
 
 /*** Strings from GWViewOptionsPanel.m ***/

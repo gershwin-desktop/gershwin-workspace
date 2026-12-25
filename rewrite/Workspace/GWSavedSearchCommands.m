@@ -5,6 +5,7 @@
 
 #import "GWSavedSearchCommands.h"
 #import "GWAppDelegate.h"
+#import "GWLocalization.h"
 #import "GWOperationsQuestion.h"
 #import "GWSidebarSearches.h"
 
@@ -27,7 +28,8 @@ void GWSaveSearchSpec(GWSearchSpec *spec, NSString *suggestedName)
 {
   NSString *reason = nil;
   if ([GWSavedSearch rawQueryOfSpec:spec error:&reason] == nil) {
-    [GWOperationsQuestion tellTitle:@"The search cannot be saved." text:reason];
+    [GWOperationsQuestion tellTitle:GWLocalized(@"The search cannot be saved.", @"alert title")
+                               text:reason];
     return;
   }
   NSString *folder = GWSavedSearchesFolder();
@@ -36,16 +38,18 @@ void GWSaveSearchSpec(GWSearchSpec *spec, NSString *suggestedName)
                                              attributes:nil
                                                   error:NULL];
   NSSavePanel *panel = [NSSavePanel savePanel];
-  [panel setTitle:@"Save Search"];
+  [panel setTitle:GWLocalized(@"Save Search", @"window title")];
   [panel setRequiredFileType:Extension];
   /* (T-036) The panel offers listing the search in the sidebar
    * (S-SRCH-500, S-SRCH-505). */
   NSButton *addToSidebar = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 200, 24)];
   [addToSidebar setButtonType:NSSwitchButton];
-  [addToSidebar setTitle:@"Add to sidebar"];
+  [addToSidebar setTitle:GWLocalized(@"Add to sidebar", @"checkbox")];
   [addToSidebar sizeToFit];
   [panel setAccessoryView:addToSidebar];
-  NSString *name = [suggestedName length] > 0 ? suggestedName : @"Untitled";
+  NSString *name = [suggestedName length] > 0
+                       ? suggestedName
+                       : GWLocalized(@"Untitled", @"name of a new saved search");
   if ([panel runModalForDirectory:folder file:name] != NSOKButton) {
     return;
   }
@@ -54,7 +58,8 @@ void GWSaveSearchSpec(GWSearchSpec *spec, NSString *suggestedName)
     path = [path stringByAppendingPathExtension:Extension];
   }
   if (![GWSavedSearch writeSpec:spec toFile:path error:&reason]) {
-    [GWOperationsQuestion tellTitle:@"The search cannot be saved." text:reason];
+    [GWOperationsQuestion tellTitle:GWLocalized(@"The search cannot be saved.", @"alert title")
+                               text:reason];
     return;
   }
   if ([addToSidebar state] == NSOnState) {
@@ -82,7 +87,8 @@ BOOL GWOpenSavedSearchItem(GWItem *item)
     /* Never run with a term left out: it would find other files than the
      * file says (S-SRCH-503). */
     [GWOperationsQuestion
-        tellTitle:[NSString stringWithFormat:@"The saved search %@ cannot be shown.",
+        tellTitle:[NSString stringWithFormat:GWLocalized(@"The saved search %@ cannot be shown.",
+                                                         @"alert title"),
                                              Quoted([GWSavedSearch titleOfFile:item.path])]
              text:reason];
     return YES;

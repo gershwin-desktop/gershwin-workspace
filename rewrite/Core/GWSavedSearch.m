@@ -8,6 +8,7 @@
  */
 
 #import "GWSavedSearch.h"
+#import "GWLocalization.h"
 
 static NSString *const VersionKey = @"CompatibleVersion";
 static NSString *const RawQueryKey = @"RawQuery";
@@ -30,7 +31,8 @@ static id Fail(NSString **error, NSString *reason)
 
 static NSString *TitleOf(NSString *criterion)
 {
-  return [GWSearchCriterion criterionWithIdentifier:criterion].title ?: criterion;
+  NSString *title = [GWSearchCriterion criterionWithIdentifier:criterion].title;
+  return title != nil ? GWLocalizedKey(title) : criterion;
 }
 
 /* A string value in quotes, with the quote and the backslash escaped. */
@@ -69,8 +71,9 @@ static NSArray *TermsOfRow(GWSearchRow *row, NSString **error)
     /* A wildcard in the text would become one of the query's own. */
     if ([t rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"*?"]]
             .location != NSNotFound) {
-      Fail(error,
-           [NSString stringWithFormat:@"The %@ text holds a wildcard character.", TitleOf(c)]);
+      Fail(error, [NSString stringWithFormat:GWLocalized(@"The %@ text holds a wildcard character.",
+                                                         @"saved search refusal: criterion"),
+                                             TitleOf(c)]);
       return nil;
     }
     NSString *pattern = nil;
@@ -92,7 +95,9 @@ static NSArray *TermsOfRow(GWSearchRow *row, NSString **error)
       pattern = t;
     }
     if (pattern == nil) {
-      Fail(error, [NSString stringWithFormat:@"The %@ condition cannot be saved.", TitleOf(c)]);
+      Fail(error, [NSString stringWithFormat:GWLocalized(@"The %@ condition cannot be saved.",
+                                                         @"saved search refusal: criterion"),
+                                             TitleOf(c)]);
       return nil;
     }
     return @[ [NSString stringWithFormat:@"%@ %@ %@cd", a, how, Quoted(pattern)] ];
@@ -111,8 +116,10 @@ static NSArray *TermsOfRow(GWSearchRow *row, NSString **error)
     NSString *type =
         [value isKindOfClass:[NSString class]] ? [GWSearchKindContentTypes() objectForKey:value] : nil;
     if (type == nil) {
-      Fail(error, @"This Kind cannot be saved: only folders, applications, images, movies, "
-                  @"music and documents can.");
+      Fail(error,
+           GWLocalized(@"This Kind cannot be saved: only folders, applications, images, movies, "
+                       @"music and documents can.",
+                       @"saved search refusal"));
       return nil;
     }
     NSString *how = [op isEqualToString:GWSearchIsNot] ? @"!=" : @"==";
@@ -149,7 +156,9 @@ static NSArray *TermsOfRow(GWSearchRow *row, NSString **error)
     }
     return terms;
   }
-  Fail(error, [NSString stringWithFormat:@"The %@ condition cannot be saved.", TitleOf(c)]);
+  Fail(error, [NSString stringWithFormat:GWLocalized(@"The %@ condition cannot be saved.",
+                                                     @"saved search refusal: criterion"),
+                                         TitleOf(c)]);
   return nil;
 }
 
@@ -371,16 +380,18 @@ static NSString *CriterionOfAttribute(NSString *attribute)
 {
   NSArray *rows = [spec effectiveRows];
   if ([rows count] == 0) {
-    return Fail(error, @"There is nothing to search for.");
+    return Fail(error, GWLocalized(@"There is nothing to search for.", @"saved search refusal"));
   }
   NSMutableArray *terms = [NSMutableArray array];
   for (GWSearchRow *row in rows) {
     NSString *reason = nil;
     NSArray *rowTerms = TermsOfRow(row, &reason);
     if (rowTerms == nil) {
-      return Fail(error, reason
-                             ?: [NSString stringWithFormat:@"The %@ condition cannot be saved.",
-                                                           TitleOf(row.criterion)]);
+      return Fail(
+          error, reason
+                     ?: [NSString stringWithFormat:GWLocalized(@"The %@ condition cannot be saved.",
+                                                               @"saved search refusal: criterion"),
+                                                   TitleOf(row.criterion)]);
     }
     for (NSString *term in rowTerms) {
       [terms addObject:[NSString stringWithFormat:@"(%@)", term]];
@@ -439,7 +450,7 @@ static NSString *CriterionOfAttribute(NSString *attribute)
                                                            options:0
                                                              error:NULL];
   if (data == nil || ![data writeToFile:path atomically:YES]) {
-    Fail(error, @"The file could not be written.");
+    Fail(error, GWLocalized(@"The file could not be written.", @"saved search refusal"));
     return NO;
   }
   return YES;
@@ -449,7 +460,8 @@ static NSString *CriterionOfAttribute(NSString *attribute)
 {
   NSArray *terms = [query isKindOfClass:[NSString class]] ? ParseTerms(query) : nil;
   if (terms == nil) {
-    Fail(error, @"Its query is more than a list of conditions that must all hold.");
+    Fail(error, GWLocalized(@"Its query is more than a list of conditions that must all hold.",
+                            @"saved search refusal"));
     return nil;
   }
   NSMutableArray *rows = [NSMutableArray array];
@@ -516,8 +528,9 @@ static NSString *CriterionOfAttribute(NSString *attribute)
       }
     }
     if (row == nil) {
-      Fail(error,
-           [NSString stringWithFormat:@"The condition on %@ cannot be shown.", term.attribute]);
+      Fail(error, [NSString stringWithFormat:GWLocalized(@"The condition on %@ cannot be shown.",
+                                                         @"saved search refusal: attribute"),
+                                             term.attribute]);
       return nil;
     }
     [rows addObject:row];
@@ -544,12 +557,13 @@ static NSString *CriterionOfAttribute(NSString *attribute)
 + (GWSearchSpec *)specWithPropertyList:(NSDictionary *)plist error:(NSString **)error
 {
   if (![plist isKindOfClass:[NSDictionary class]]) {
-    return Fail(error, @"The file is not a saved search.");
+    return Fail(error, GWLocalized(@"The file is not a saved search.", @"saved search refusal"));
   }
   id version = [plist objectForKey:VersionKey];
   if ([version respondsToSelector:@selector(integerValue)] &&
       [version integerValue] > GWSavedSearchVersion) {
-    return Fail(error, @"The saved search was written by a newer version.");
+    return Fail(error, GWLocalized(@"The saved search was written by a newer version.",
+                                   @"saved search refusal"));
   }
   NSDictionary *stored = [plist objectForKey:SpecKey];
   if ([stored isKindOfClass:[NSDictionary class]]) {
@@ -565,12 +579,12 @@ static NSString *CriterionOfAttribute(NSString *attribute)
   }
   NSArray *scopes = [dict isKindOfClass:[NSDictionary class]] ? [dict objectForKey:ScopesKey] : nil;
   if (![raw isKindOfClass:[NSString class]]) {
-    return Fail(error, @"The file is not a saved search.");
+    return Fail(error, GWLocalized(@"The file is not a saved search.", @"saved search refusal"));
   }
   GWSearchSpec *spec = [[GWSearchSpec alloc] init];
   /* S-SRCH-502: the computer, the home folder or one folder. */
   if ([scopes isKindOfClass:[NSArray class]] && [scopes count] > 1) {
-    return Fail(error, @"It searches more than one place.");
+    return Fail(error, GWLocalized(@"It searches more than one place.", @"saved search refusal"));
   }
   NSString *scope = [scopes isKindOfClass:[NSArray class]] ? [scopes firstObject] : nil;
   if (scope == nil || [scope isEqual:ScopeComputer] ||
@@ -584,7 +598,8 @@ static NSString *CriterionOfAttribute(NSString *attribute)
     spec.scope = scope;
   }
   else {
-    return Fail(error, @"It searches a place that is not supported.");
+    return Fail(
+        error, GWLocalized(@"It searches a place that is not supported.", @"saved search refusal"));
   }
   NSArray *rows = [self rowsOfRawQuery:raw error:error];
   if (rows == nil) {

@@ -60,6 +60,7 @@ int main(void)
   PASS_EQUAL(GWItemCountText(3), @"3 Objekte", "GWCore: three items are 3 Objekte");
   PASS_EQUAL(GWAccessTitle(GWAccessReadOnly), @"Nur Lesen", "GWCore: read only access");
   PASS_EQUAL(GWCoreLocalizedString(@"Kind:"), @"Art:", "GWCore: a caption of the Info window");
+  PASS_EQUAL(GWCoreLocalizedString(@"starts with"), @"beginnt mit", "GWCore: a search operator");
   PASS_EQUAL(GWCoreLocalizedString(@"Sorting Order"), @"Sortierung",
              "GWCore: a pane of the Preferences");
 

@@ -1,6 +1,6 @@
 ﻿/***
 German.lproj/Localizable.strings
-updated by make_strings 2026-12-25 21:09:56 +0000
+updated by make_strings 2026-12-25 21:13:05 +0000
 add comments above this one
 ***/
 
@@ -40,6 +40,84 @@ add comments above this one
 /* File: GWPreferencesDescriptions.m:228 */
 /* Comment: setting */
 "Size:" = "Größe:";
+
+/* File: GWItem.m:280 */
+/* Comment: kind of a file */
+/* File: GWSearchCriteria.m:219 */
+/* Comment: search: kind */
+"Application" = "Programm";
+
+/* File: GWItem.m:300 */
+/* Comment: kind of a file */
+/* File: GWSearchCriteria.m:221 */
+/* Comment: search: kind */
+"Document" = "Dokument";
+
+/* File: GWItem.m:281 */
+/* Comment: kind of a file */
+/* File: GWSearchCriteria.m:217 */
+/* Comment: search: kind */
+"Folder" = "Ordner";
+
+/* File: GWPreferencesDescriptions.m:146 */
+/* Comment: choice of a setting */
+/* File: GWSearchCriteria.m:231 */
+/* Comment: search: criterion */
+"Name" = "Name";
+
+/* File: GWPreferencesDescriptions.m:150 */
+/* Comment: choice of a setting */
+/* File: GWSearchCriteria.m:269 */
+/* Comment: search: criterion */
+"Owner" = "Eigentümer";
+
+/* File: GWPreferencesDescriptions.m:149 */
+/* Comment: choice of a setting */
+/* File: GWSearchCriteria.m:233 */
+/* Comment: search: criterion */
+"Size" = "Größe";
+
+/* File: GWSearchCriteria.m:257 */
+/* Comment: label color */
+/* File: GWSort.m:125 */
+/* Comment: label */
+"Blue" = "Blau";
+
+/* File: GWSearchCriteria.m:258 */
+/* Comment: label color */
+/* File: GWSort.m:122 */
+/* Comment: label */
+"Gray" = "Grau";
+
+/* File: GWSearchCriteria.m:257 */
+/* Comment: label color */
+/* File: GWSort.m:123 */
+/* Comment: label */
+"Green" = "Grün";
+
+/* File: GWSearchCriteria.m:256 */
+/* Comment: label color */
+/* File: GWSort.m:128 */
+/* Comment: label */
+"Orange" = "Orange";
+
+/* File: GWSearchCriteria.m:258 */
+/* Comment: label color */
+/* File: GWSort.m:124 */
+/* Comment: label */
+"Purple" = "Lila";
+
+/* File: GWSearchCriteria.m:255 */
+/* Comment: label color */
+/* File: GWSort.m:127 */
+/* Comment: label */
+"Red" = "Rot";
+
+/* File: GWSearchCriteria.m:256 */
+/* Comment: label color */
+/* File: GWSort.m:126 */
+/* Comment: label */
+"Yellow" = "Gelb";
 
 
 /*** Strings from GWAdministrator.m ***/
@@ -104,9 +182,6 @@ add comments above this one
 /* File: GWItem.m:234 */
 /* Comment: kind of a file */
 "AppImage Application" = "AppImage-Programm";
-/* File: GWItem.m:280 */
-/* Comment: kind of a file */
-"Application" = "Programm";
 /* File: GWItem.m:231 */
 /* Comment: kind of a file */
 "BMP Image" = "BMP-Bild";
@@ -138,15 +213,9 @@ add comments above this one
 /* File: GWItem.m:233 */
 /* Comment: kind of a file */
 "Disk Image" = "Image-Datei";
-/* File: GWItem.m:300 */
-/* Comment: kind of a file */
-"Document" = "Dokument";
 /* File: GWItem.m:236 */
 /* Comment: kind of a file */
 "FLAC Audio" = "FLAC-Audio";
-/* File: GWItem.m:281 */
-/* Comment: kind of a file */
-"Folder" = "Ordner";
 /* File: GWItem.m:230 */
 /* Comment: kind of a file */
 "GIF Image" = "GIF-Bild";
@@ -496,15 +565,9 @@ add comments above this one
 /* File: GWPreferencesDescriptions.m:244 */
 /* Comment: setting: confirm an operation */
 "Move to Trash" = "In den Papierkorb legen";
-/* File: GWPreferencesDescriptions.m:146 */
-/* Comment: choice of a setting */
-"Name" = "Name";
 /* File: GWPreferencesDescriptions.m:263 */
 /* Comment: setting */
 "Number of saved paths:" = "Anzahl gemerkter Pfade:";
-/* File: GWPreferencesDescriptions.m:150 */
-/* Comment: choice of a setting */
-"Owner" = "Eigentümer";
 /* File: GWPreferencesDescriptions.m:205 */
 /* Comment: setting */
 "Position:" = "Position:";
@@ -523,9 +586,6 @@ add comments above this one
 /* File: GWPreferencesDescriptions.m:160 */
 /* Comment: setting */
 "Show long names on two lines" = "Lange Namen in zwei Zeilen anzeigen";
-/* File: GWPreferencesDescriptions.m:149 */
-/* Comment: choice of a setting */
-"Size" = "Größe";
 /* File: GWPreferencesDescriptions.m:168 */
 /* Comment: choice of a setting */
 /* File: GWPreferencesDescriptions.m:234 */
@@ -563,28 +623,211 @@ add comments above this one
 "Use thumbnails" = "Miniaturen verwenden";
 
 
-/*** Strings from GWSort.m ***/
-/* File: GWSort.m:125 */
-/* Comment: label */
-"Blue" = "Blau";
-/* File: GWSort.m:122 */
-/* Comment: label */
-"Gray" = "Grau";
-/* File: GWSort.m:123 */
-/* Comment: label */
-"Green" = "Grün";
-/* File: GWSort.m:128 */
-/* Comment: label */
-"Orange" = "Orange";
-/* File: GWSort.m:124 */
-/* Comment: label */
-"Purple" = "Lila";
-/* File: GWSort.m:127 */
-/* Comment: label */
-"Red" = "Rot";
-/* File: GWSort.m:126 */
-/* Comment: label */
-"Yellow" = "Gelb";
+/*** Strings from GWSavedSearch.m ***/
+/* File: GWSavedSearch.m:602 */
+/* Comment: saved search refusal */
+"It searches a place that is not supported." = "Sie durchsucht einen Ort, der nicht unterstützt wird.";
+/* File: GWSavedSearch.m:587 */
+/* Comment: saved search refusal */
+"It searches more than one place." = "Sie durchsucht mehr als einen Ort.";
+/* File: GWSavedSearch.m:464 */
+/* Comment: saved search refusal */
+"Its query is more than a list of conditions that must all hold." = "Ihre Abfrage ist mehr als eine Liste von Bedingungen, die alle gelten müssen.";
+/* File: GWSavedSearch.m:99 */
+/* Comment: saved search refusal: criterion */
+/* File: GWSavedSearch.m:160 */
+/* Comment: saved search refusal: criterion */
+/* File: GWSavedSearch.m:393 */
+/* Comment: saved search refusal: criterion */
+"The %@ condition cannot be saved." = "Die Bedingung „%@“ kann nicht gesichert werden.";
+/* File: GWSavedSearch.m:75 */
+/* Comment: saved search refusal: criterion */
+"The %@ text holds a wildcard character." = "Der Text für „%@“ enthält ein Platzhalterzeichen.";
+/* File: GWSavedSearch.m:532 */
+/* Comment: saved search refusal: attribute */
+"The condition on %@ cannot be shown." = "Die Bedingung für %@ kann nicht angezeigt werden.";
+/* File: GWSavedSearch.m:453 */
+/* Comment: saved search refusal */
+"The file could not be written." = "Die Datei konnte nicht geschrieben werden.";
+/* File: GWSavedSearch.m:560 */
+/* Comment: saved search refusal */
+/* File: GWSavedSearch.m:582 */
+/* Comment: saved search refusal */
+"The file is not a saved search." = "Die Datei ist keine gesicherte Suche.";
+/* File: GWSavedSearch.m:566 */
+/* Comment: saved search refusal */
+"The saved search was written by a newer version." = "Die gesicherte Suche wurde von einer neueren Version geschrieben.";
+/* File: GWSavedSearch.m:383 */
+/* Comment: saved search refusal */
+"There is nothing to search for." = "Es gibt nichts zu suchen.";
+/* File: GWSavedSearch.m:122 */
+/* Comment: saved search refusal */
+"This Kind cannot be saved: only folders, applications, images, movies, music and documents can." = "Diese Art kann nicht gesichert werden: nur Ordner, Programme, Bilder, Filme, Musik und Dokumente.";
+
+
+/*** Strings from GWSearchCriteria.m ***/
+/* File: GWSearchCriteria.m:285 */
+/* Comment: search: criterion */
+"Annotations" = "Anmerkungen";
+/* File: GWSearchCriteria.m:241 */
+/* Comment: search: criterion */
+/* File: GWSearchCriteria.m:48 */
+/* Comment: search: match segment */
+"Contents" = "Inhalt";
+/* File: GWSearchCriteria.m:228 */
+/* Comment: search: criterion */
+"Date Created" = "Erstellungsdatum";
+/* File: GWSearchCriteria.m:224 */
+/* Comment: search: criterion */
+"Date Modified" = "Änderungsdatum";
+/* File: GWSearchCriteria.m:49 */
+/* Comment: search: match segment */
+"File Name" = "Dateiname";
+/* File: GWSearchCriteria.m:219 */
+/* Comment: search: kind */
+"Image" = "Bild";
+/* File: GWSearchCriteria.m:206 */
+/* Comment: search: criterion */
+"Kind" = "Art";
+/* File: GWSearchCriteria.m:244 */
+/* Comment: search: criterion */
+"Label" = "Etikett";
+/* File: GWSearchCriteria.m:220 */
+/* Comment: search: kind */
+"Movie" = "Film";
+/* File: GWSearchCriteria.m:220 */
+/* Comment: search: kind */
+"Music" = "Musik";
+/* File: GWSearchCriteria.m:255 */
+/* Comment: label color */
+"None" = "Keine";
+/* File: GWSearchCriteria.m:277 */
+/* Comment: search: criterion */
+"Permissions" = "Zugriffsrechte";
+/* File: GWSearchCriteria.m:217 */
+/* Comment: search: kind */
+"Plain File" = "Einfache Datei";
+/* File: GWSearchCriteria.m:218 */
+/* Comment: search: kind */
+"Symbolic Link" = "Symbolischer Link";
+/* File: GWSearchCriteria.m:262 */
+/* Comment: search: criterion */
+"Tags" = "Tags";
+/* File: GWSearchCriteria.m:218 */
+/* Comment: search: kind */
+"Tool" = "Werkzeug";
+/* File: GWSearchCriteria.m:191 */
+/* Comment: search: operator */
+/* File: GWSearchCriteria.m:266 */
+/* Comment: search: operator */
+"contains" = "enthält";
+/* File: GWSearchCriteria.m:290 */
+/* Comment: search: operator */
+"contains all of" = "enthält alle von";
+/* File: GWSearchCriteria.m:289 */
+/* Comment: search: operator */
+"contains one of" = "enthält eines von";
+/* File: GWSearchCriteria.m:192 */
+/* Comment: search: operator */
+"does not contain" = "enthält nicht";
+/* File: GWSearchCriteria.m:194 */
+/* Comment: search: operator */
+"ends with" = "endet mit";
+/* File: GWSearchCriteria.m:174 */
+/* Comment: search: permissions choice */
+"has file flags set" = "hat Dateiflags gesetzt";
+/* File: GWSearchCriteria.m:242 */
+/* Comment: search: operator */
+"includes" = "umfasst";
+/* File: GWSearchCriteria.m:194 */
+/* Comment: search: operator */
+/* File: GWSearchCriteria.m:209 */
+/* Comment: search: operator */
+/* File: GWSearchCriteria.m:247 */
+/* Comment: search: operator */
+/* File: GWSearchCriteria.m:265 */
+/* Comment: search: operator */
+/* File: GWSearchCriteria.m:272 */
+/* Comment: search: operator */
+/* File: GWSearchCriteria.m:278 */
+/* Comment: search: operator */
+"is" = "ist";
+/* File: GWSearchCriteria.m:202 */
+/* Comment: search: operator */
+"is after" = "ist nach dem";
+/* File: GWSearchCriteria.m:201 */
+/* Comment: search: operator */
+"is before" = "ist vor dem";
+/* File: GWSearchCriteria.m:203 */
+/* Comment: search: operator */
+"is exactly" = "ist genau am";
+/* File: GWSearchCriteria.m:170 */
+/* Comment: search: permissions choice */
+"is executable by everyone" = "ist für alle ausführbar";
+/* File: GWSearchCriteria.m:236 */
+/* Comment: search: operator */
+"is greater than" = "ist größer als";
+/* File: GWSearchCriteria.m:237 */
+/* Comment: search: operator */
+"is less than" = "ist kleiner als";
+/* File: GWSearchCriteria.m:210 */
+/* Comment: search: operator */
+/* File: GWSearchCriteria.m:248 */
+/* Comment: search: operator */
+/* File: GWSearchCriteria.m:273 */
+/* Comment: search: operator */
+"is not" = "ist nicht";
+/* File: GWSearchCriteria.m:169 */
+/* Comment: search: permissions choice */
+"is setuid or setgid" = "ist setuid oder setgid";
+/* File: GWSearchCriteria.m:199 */
+/* Comment: search: operator */
+"is today" = "ist heute";
+/* File: GWSearchCriteria.m:200 */
+/* Comment: search: operator */
+"is within" = "ist innerhalb";
+/* File: GWSearchCriteria.m:168 */
+/* Comment: search: permissions choice */
+"is world-writable" = "ist für alle beschreibbar";
+/* File: GWSearchCriteria.m:193 */
+/* Comment: search: operator */
+"starts with" = "beginnt mit";
+/* File: GWSearchCriteria.m:119 */
+/* Comment: search: within the last */
+"the last 2 days" = "der letzten 2 Tage";
+/* File: GWSearchCriteria.m:125 */
+/* Comment: search: within the last */
+"the last 2 months" = "der letzten 2 Monate";
+/* File: GWSearchCriteria.m:122 */
+/* Comment: search: within the last */
+"the last 2 weeks" = "der letzten 2 Wochen";
+/* File: GWSearchCriteria.m:120 */
+/* Comment: search: within the last */
+"the last 3 days" = "der letzten 3 Tage";
+/* File: GWSearchCriteria.m:126 */
+/* Comment: search: within the last */
+"the last 3 months" = "der letzten 3 Monate";
+/* File: GWSearchCriteria.m:123 */
+/* Comment: search: within the last */
+"the last 3 weeks" = "der letzten 3 Wochen";
+/* File: GWSearchCriteria.m:127 */
+/* Comment: search: within the last */
+"the last 6 months" = "der letzten 6 Monate";
+/* File: GWSearchCriteria.m:118 */
+/* Comment: search: within the last */
+"the last day" = "des letzten Tages";
+/* File: GWSearchCriteria.m:124 */
+/* Comment: search: within the last */
+"the last month" = "des letzten Monats";
+/* File: GWSearchCriteria.m:121 */
+/* Comment: search: within the last */
+"the last week" = "der letzten Woche";
+/* File: GWSearchCriteria.m:291 */
+/* Comment: search: operator */
+"with exactly" = "mit genau";
+/* File: GWSearchCriteria.m:292 */
+/* Comment: search: operator */
+"without one of" = "ohne eines von";
 
 
 /*** Strings from GWTrash.m ***/

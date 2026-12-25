@@ -4,6 +4,7 @@
  */
 
 #import "GWSearchController.h"
+#import "GWLocalization.h"
 #import "GWSavedSearchCommands.h"
 #import "GWSearchBarLayout.h"
 
@@ -100,6 +101,16 @@ static CGFloat ScaleOf(NSView *view)
 {
   NSWindow *window = [view window];
   return window != nil ? [window userSpaceScaleFactor] : 1;
+}
+
+/* Titles GWCore names, in the user's language. */
+static NSArray *CoreTitles(NSArray *titles)
+{
+  NSMutableArray *shown = [NSMutableArray array];
+  for (NSString *title in titles) {
+    [shown addObject:GWCoreLocalizedString(title)];
+  }
+  return shown;
 }
 
 static NSString *Quoted(NSString *text)
@@ -280,11 +291,12 @@ static NSString *Quoted(NSString *text)
     return;
   }
   if ([_spec.scope isEqualToString:GWSearchScopeComputer]) {
-    _windowTitle = @"Searching This Computer";
+    _windowTitle = GWLocalized(@"Searching This Computer", @"window title");
   }
   else {
     NSString *name = [[NSFileManager defaultManager] displayNameAtPath:_folder];
-    _windowTitle = [NSString stringWithFormat:@"Searching %@", Quoted(name)];
+    _windowTitle =
+        [NSString stringWithFormat:GWLocalized(@"Searching %@", @"window title"), Quoted(name)];
   }
 }
 
@@ -328,15 +340,17 @@ static NSString *Quoted(NSString *text)
   GWSearchBarView *bar = [[GWSearchBarView alloc] initWithFrame:NSMakeRect(0, 0, 600, 40)];
   bar.controller = self;
   _bar = bar;
-  _label = BarLabel(@"Search:", [NSFont boldSystemFontOfSize:[BarFont() pointSize]]);
+  _label = BarLabel(GWLocalized(@"Search:", @"search bar"),
+                    [NSFont boldSystemFontOfSize:[BarFont() pointSize]]);
   [_bar addSubview:_label];
   _scope = [self segments:@[
-    @"This Computer", Quoted([[NSFileManager defaultManager] displayNameAtPath:_folder])
+    GWLocalized(@"This Computer", @"search scope"),
+    Quoted([[NSFileManager defaultManager] displayNameAtPath:_folder])
   ]
                    action:@selector(scopeChanged:)];
   [_scope setSelectedSegment:1];
   [_bar addSubview:_scope];
-  _match = [self segments:GWSearchMatchSegmentTitles() action:@selector(matchChanged:)];
+  _match = [self segments:CoreTitles(GWSearchMatchSegmentTitles()) action:@selector(matchChanged:)];
   [_match setSelectedSegment:GWSearchSegmentForMatch(_spec.match)];
   [_bar addSubview:_match];
   _spinner = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(0, 0, SpinnerSide, SpinnerSide)];
@@ -347,9 +361,9 @@ static NSString *Quoted(NSString *text)
   _count = BarLabel(@"", BarFont());
   [_count setAlignment:NSRightTextAlignment];
   [_bar addSubview:_count];
-  _stop = [self button:@"Stop" action:@selector(stop:)];
+  _stop = [self button:GWLocalized(@"Stop", @"search bar button") action:@selector(stop:)];
   [_bar addSubview:_stop];
-  _save = [self button:@"Save" action:@selector(save:)];
+  _save = [self button:GWLocalized(@"Save", @"search bar button") action:@selector(save:)];
   [_bar addSubview:_save];
   _add = [self button:@"+" action:@selector(addRow:)];
   [_bar addSubview:_add];
@@ -420,7 +434,7 @@ static NSString *Quoted(NSString *text)
   [which setFont:BarFont()];
   NSSet *used = [NSSet setWithArray:[_spec.rows valueForKey:@"criterion"]];
   for (GWSearchCriterion *c in [GWSearchCriterion allCriteria]) {
-    [which addItemWithTitle:c.title];
+    [which addItemWithTitle:GWCoreLocalizedString(c.title)];
     [[which lastItem] setRepresentedObject:c.identifier];
     /* Each criterion can be used by one row only (S-SRCH-013). */
     [[which lastItem]
@@ -435,7 +449,7 @@ static NSString *Quoted(NSString *text)
   NSPopUpButton *op = [[NSPopUpButton alloc]
       initWithFrame:NSMakeRect(0, 0, CriterionWidth, GWSearchBarControlHeight)];
   [op setFont:BarFont()];
-  [op addItemsWithTitles:criterion.operatorTitles];
+  [op addItemsWithTitles:CoreTitles(criterion.operatorTitles)];
   NSUInteger opIndex = [criterion.operators indexOfObject:row.op];
   [op selectItemAtIndex:opIndex == NSNotFound ? 0 : (NSInteger)opIndex];
   [op setTag:(NSInteger)index];
@@ -447,7 +461,7 @@ static NSString *Quoted(NSString *text)
     NSPopUpButton *span =
         [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, SpanWidth, GWSearchBarControlHeight)];
     [span setFont:BarFont()];
-    [span addItemsWithTitles:GWSearchSpanTitles()];
+    [span addItemsWithTitles:CoreTitles(GWSearchSpanTitles())];
     NSUInteger at = [GWSearchSpanCodes() indexOfObject:row.value ?: @""];
     [span selectItemAtIndex:at == NSNotFound ? 0 : (NSInteger)at];
     [span setTag:(NSInteger)index];
@@ -459,7 +473,7 @@ static NSString *Quoted(NSString *text)
     NSPopUpButton *choice = [[NSPopUpButton alloc]
         initWithFrame:NSMakeRect(0, 0, ValueWidth, GWSearchBarControlHeight)];
     [choice setFont:BarFont()];
-    [choice addItemsWithTitles:criterion.choiceTitles];
+    [choice addItemsWithTitles:CoreTitles(criterion.choiceTitles)];
     NSUInteger at = row.value != nil ? [criterion.choices indexOfObject:row.value] : 0;
     [choice selectItemAtIndex:at == NSNotFound ? 0 : (NSInteger)at];
     [choice setTag:(NSInteger)index];
@@ -490,7 +504,7 @@ static NSString *Quoted(NSString *text)
     }
     [view addSubview:field];
     if (type == GWSearchValueSize) {
-      [view addSubview:BarLabel(@"KB", BarFont())];
+      [view addSubview:BarLabel(GWLocalized(@"KB", @"unit of a size"), BarFont())];
     }
   }
   NSButton *remove = [self button:@"-" action:@selector(removeRow:)];

@@ -4,6 +4,7 @@
  */
 
 #import "GWSidebarSearches.h"
+#import "GWLocalization.h"
 #import "GWSavedSearchCommands.h"
 
 NSString *const GWSidebarSearchesDidChangeNotification = @"GWSidebarSearchesDidChange";
@@ -87,7 +88,13 @@ void GWSidebarConvertLiveSearchFolders(void)
 
 NSArray *GWSidebarBuiltInSearchTitles(void)
 {
-  return @[ @"Today", @"Yesterday", @"Past Week", @"All Images", @"All Movies", @"All Documents" ];
+  return @[
+    GWLocalizedNoop(@"Today", @"sidebar search"), GWLocalizedNoop(@"Yesterday", @"sidebar search"),
+    GWLocalizedNoop(@"Past Week", @"sidebar search"),
+    GWLocalizedNoop(@"All Images", @"sidebar search"),
+    GWLocalizedNoop(@"All Movies", @"sidebar search"),
+    GWLocalizedNoop(@"All Documents", @"sidebar search")
+  ];
 }
 
 GWSearchSpec *GWSidebarBuiltInSearch(NSString *title, NSDate *now)

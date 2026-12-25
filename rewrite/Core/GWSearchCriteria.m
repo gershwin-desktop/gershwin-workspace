@@ -4,6 +4,7 @@
  */
 
 #import "GWSearchCriteria.h"
+#import "GWLocalization.h"
 
 NSString *const GWSearchKind = @"kind";
 NSString *const GWSearchDateModified = @"dateModified";
@@ -43,7 +44,10 @@ NSString *const GWSearchScopeComputer = @"computer";
 /* Segment order on screen: Contents, then File Name (S-SRCH-012). */
 NSArray *GWSearchMatchSegmentTitles(void)
 {
-  return @[ @"Contents", @"File Name" ];
+  return @[
+    GWLocalizedNoop(@"Contents", @"search: match segment"),
+    GWLocalizedNoop(@"File Name", @"search: match segment")
+  ];
 }
 
 GWSearchMatch GWSearchMatchForSegment(NSInteger segment)
@@ -111,9 +115,16 @@ NSArray *GWSearchSpanCodes(void)
 NSArray *GWSearchSpanTitles(void)
 {
   return @[
-    @"the last day", @"the last 2 days", @"the last 3 days", @"the last week", @"the last 2 weeks",
-    @"the last 3 weeks", @"the last month", @"the last 2 months", @"the last 3 months",
-    @"the last 6 months"
+    GWLocalizedNoop(@"the last day", @"search: within the last"),
+    GWLocalizedNoop(@"the last 2 days", @"search: within the last"),
+    GWLocalizedNoop(@"the last 3 days", @"search: within the last"),
+    GWLocalizedNoop(@"the last week", @"search: within the last"),
+    GWLocalizedNoop(@"the last 2 weeks", @"search: within the last"),
+    GWLocalizedNoop(@"the last 3 weeks", @"search: within the last"),
+    GWLocalizedNoop(@"the last month", @"search: within the last"),
+    GWLocalizedNoop(@"the last 2 months", @"search: within the last"),
+    GWLocalizedNoop(@"the last 3 months", @"search: within the last"),
+    GWLocalizedNoop(@"the last 6 months", @"search: within the last")
   ];
 }
 
@@ -154,11 +165,13 @@ static void PermissionChoices(NSArray **ids, NSArray **titles)
 {
   NSMutableArray *i = [NSMutableArray arrayWithArray:@[ @1, @2, @3 ]];
   NSMutableArray *t = [NSMutableArray arrayWithArray:@[
-    @"is world-writable", @"is setuid or setgid", @"is executable by everyone"
+    GWLocalizedNoop(@"is world-writable", @"search: permissions choice"),
+    GWLocalizedNoop(@"is setuid or setgid", @"search: permissions choice"),
+    GWLocalizedNoop(@"is executable by everyone", @"search: permissions choice")
   ]];
 #if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
   [i addObject:@4];
-  [t addObject:@"has file flags set"];
+  [t addObject:GWLocalizedNoop(@"has file flags set", @"search: permissions choice")];
 #endif
   *ids = i;
   *titles = t;
@@ -174,62 +187,110 @@ static void PermissionChoices(NSArray **ids, NSArray **titles)
   const GWSearchBackends walker = GWSearchBackendWalker;
   NSArray *textOps =
       @[ GWSearchContains, GWSearchNotContains, GWSearchStartsWith, GWSearchEndsWith, GWSearchIs ];
-  NSArray *textTitles = @[ @"contains", @"does not contain", @"starts with", @"ends with", @"is" ];
+  NSArray *textTitles = @[
+    GWLocalizedNoop(@"contains", @"search: operator"),
+    GWLocalizedNoop(@"does not contain", @"search: operator"),
+    GWLocalizedNoop(@"starts with", @"search: operator"),
+    GWLocalizedNoop(@"ends with", @"search: operator"), GWLocalizedNoop(@"is", @"search: operator")
+  ];
   NSArray *dateOps =
       @[ GWSearchToday, GWSearchWithin, GWSearchBefore, GWSearchAfter, GWSearchExactly ];
-  NSArray *dateTitles = @[ @"is today", @"is within", @"is before", @"is after", @"is exactly" ];
+  NSArray *dateTitles = @[
+    GWLocalizedNoop(@"is today", @"search: operator"),
+    GWLocalizedNoop(@"is within", @"search: operator"),
+    GWLocalizedNoop(@"is before", @"search: operator"),
+    GWLocalizedNoop(@"is after", @"search: operator"),
+    GWLocalizedNoop(@"is exactly", @"search: operator")
+  ];
 
-  GWSearchCriterion *kind =
-      Row(GWSearchKind, @"Kind", @"kMDItemContentTypeTree", @[ GWSearchIs, GWSearchIsNot ],
-          @[ @"is", @"is not" ], GWSearchValueChoice, GWSearchCostListing, both);
+  GWSearchCriterion *kind = Row(GWSearchKind, GWLocalizedNoop(@"Kind", @"search: criterion"),
+                                @"kMDItemContentTypeTree", @[ GWSearchIs, GWSearchIsNot ],
+                                @[
+                                  GWLocalizedNoop(@"is", @"search: operator"),
+                                  GWLocalizedNoop(@"is not", @"search: operator")
+                                ],
+                                GWSearchValueChoice, GWSearchCostListing, both);
   kind.choices = @[
     @"file", @"folder", @"tool", @"link", @"application", @"image", @"movie", @"music", @"document"
   ];
   kind.choiceTitles = @[
-    @"Plain File", @"Folder", @"Tool", @"Symbolic Link", @"Application", @"Image", @"Movie",
-    @"Music", @"Document"
+    GWLocalizedNoop(@"Plain File", @"search: kind"), GWLocalizedNoop(@"Folder", @"search: kind"),
+    GWLocalizedNoop(@"Tool", @"search: kind"), GWLocalizedNoop(@"Symbolic Link", @"search: kind"),
+    GWLocalizedNoop(@"Application", @"search: kind"), GWLocalizedNoop(@"Image", @"search: kind"),
+    GWLocalizedNoop(@"Movie", @"search: kind"), GWLocalizedNoop(@"Music", @"search: kind"),
+    GWLocalizedNoop(@"Document", @"search: kind")
   ];
   GWSearchCriterion *modified =
-      Row(GWSearchDateModified, @"Date Modified", @"kMDItemFSContentChangeDate", dateOps,
-          dateTitles, GWSearchValueDate, GWSearchCostListing, both);
-  GWSearchCriterion *created =
-      Row(GWSearchDateCreated, @"Date Created", @"kMDItemFSCreationDate", dateOps, dateTitles,
-          GWSearchValueDate, GWSearchCostListing, both);
-  GWSearchCriterion *name = Row(GWSearchName, @"Name", @"kMDItemFSName", textOps, textTitles,
-                                GWSearchValueText, GWSearchCostListing, both);
-  GWSearchCriterion *size =
-      Row(GWSearchSize, @"Size", @"kMDItemFSSize", @[ GWSearchGreaterThan, GWSearchLessThan ],
-          @[ @"is greater than", @"is less than" ], GWSearchValueSize, GWSearchCostListing, both);
-  GWSearchCriterion *contents =
-      Row(GWSearchContents, @"Contents", @"kMDItemTextContent", @[ GWSearchIncludes ],
-          @[ @"includes" ], GWSearchValueText, GWSearchCostContents, both);
-  GWSearchCriterion *label =
-      Row(GWSearchLabel, @"Label", @"kMDItemFSLabel", @[ GWSearchIs, GWSearchIsNot ],
-          @[ @"is", @"is not" ], GWSearchValueChoice, GWSearchCostMetadata, both);
+      Row(GWSearchDateModified, GWLocalizedNoop(@"Date Modified", @"search: criterion"),
+          @"kMDItemFSContentChangeDate", dateOps, dateTitles, GWSearchValueDate,
+          GWSearchCostListing, both);
+  GWSearchCriterion *created = Row(
+      GWSearchDateCreated, GWLocalizedNoop(@"Date Created", @"search: criterion"),
+      @"kMDItemFSCreationDate", dateOps, dateTitles, GWSearchValueDate, GWSearchCostListing, both);
+  GWSearchCriterion *name =
+      Row(GWSearchName, GWLocalizedNoop(@"Name", @"search: criterion"), @"kMDItemFSName", textOps,
+          textTitles, GWSearchValueText, GWSearchCostListing, both);
+  GWSearchCriterion *size = Row(GWSearchSize, GWLocalizedNoop(@"Size", @"search: criterion"),
+                                @"kMDItemFSSize", @[ GWSearchGreaterThan, GWSearchLessThan ],
+                                @[
+                                  GWLocalizedNoop(@"is greater than", @"search: operator"),
+                                  GWLocalizedNoop(@"is less than", @"search: operator")
+                                ],
+                                GWSearchValueSize, GWSearchCostListing, both);
+  GWSearchCriterion *contents = Row(
+      GWSearchContents, GWLocalizedNoop(@"Contents", @"search: criterion"), @"kMDItemTextContent",
+      @[ GWSearchIncludes ], @[ GWLocalizedNoop(@"includes", @"search: operator") ],
+      GWSearchValueText, GWSearchCostContents, both);
+  GWSearchCriterion *label = Row(GWSearchLabel, GWLocalizedNoop(@"Label", @"search: criterion"),
+                                 @"kMDItemFSLabel", @[ GWSearchIs, GWSearchIsNot ],
+                                 @[
+                                   GWLocalizedNoop(@"is", @"search: operator"),
+                                   GWLocalizedNoop(@"is not", @"search: operator")
+                                 ],
+                                 GWSearchValueChoice, GWSearchCostMetadata, both);
   /* Label numbers as the finder info stores them, in the order the labels are shown (S-SRCH-113).
    */
   label.choices = @[ @0, @6, @7, @5, @2, @4, @3, @1 ];
-  label.choiceTitles =
-      @[ @"None", @"Red", @"Orange", @"Yellow", @"Green", @"Blue", @"Purple", @"Grey" ];
+  label.choiceTitles = @[
+    GWLocalizedNoop(@"None", @"label color"), GWLocalizedNoop(@"Red", @"label color"),
+    GWLocalizedNoop(@"Orange", @"label color"), GWLocalizedNoop(@"Yellow", @"label color"),
+    GWLocalizedNoop(@"Green", @"label color"), GWLocalizedNoop(@"Blue", @"label color"),
+    GWLocalizedNoop(@"Purple", @"label color"), GWLocalizedNoop(@"Gray", @"label color")
+  ];
   /* No "is not": a file with several tags would match through another tag
    * (S-SRCH-113). */
-  GWSearchCriterion *tags =
-      Row(GWSearchTags, @"Tags", @"kMDItemUserTags", @[ GWSearchIs, GWSearchContains ],
-          @[ @"is", @"contains" ], GWSearchValueText, GWSearchCostMetadata, both);
-  GWSearchCriterion *owner =
-      Row(GWSearchOwner, @"Owner", @"kMDItemFSOwnerUserID", @[ GWSearchIs, GWSearchIsNot ],
-          @[ @"is", @"is not" ], GWSearchValueText, GWSearchCostListing, walker);
+  GWSearchCriterion *tags = Row(GWSearchTags, GWLocalizedNoop(@"Tags", @"search: criterion"),
+                                @"kMDItemUserTags", @[ GWSearchIs, GWSearchContains ],
+                                @[
+                                  GWLocalizedNoop(@"is", @"search: operator"),
+                                  GWLocalizedNoop(@"contains", @"search: operator")
+                                ],
+                                GWSearchValueText, GWSearchCostMetadata, both);
+  GWSearchCriterion *owner = Row(GWSearchOwner, GWLocalizedNoop(@"Owner", @"search: criterion"),
+                                 @"kMDItemFSOwnerUserID", @[ GWSearchIs, GWSearchIsNot ],
+                                 @[
+                                   GWLocalizedNoop(@"is", @"search: operator"),
+                                   GWLocalizedNoop(@"is not", @"search: operator")
+                                 ],
+                                 GWSearchValueText, GWSearchCostListing, walker);
   GWSearchCriterion *permissions =
-      Row(GWSearchPermissions, @"Permissions", @"", @[ GWSearchIs ], @[ @"is" ],
-          GWSearchValueChoice, GWSearchCostListing, walker);
+      Row(GWSearchPermissions, GWLocalizedNoop(@"Permissions", @"search: criterion"), @"",
+          @[ GWSearchIs ], @[ GWLocalizedNoop(@"is", @"search: operator") ], GWSearchValueChoice,
+          GWSearchCostListing, walker);
   NSArray *ids, *titles;
   PermissionChoices(&ids, &titles);
   permissions.choices = ids;
   permissions.choiceTitles = titles;
   GWSearchCriterion *annotations =
-      Row(GWSearchAnnotations, @"Annotations", @"kMDItemFinderComment",
+      Row(GWSearchAnnotations, GWLocalizedNoop(@"Annotations", @"search: criterion"),
+          @"kMDItemFinderComment",
           @[ GWSearchContainsAny, GWSearchContainsAll, GWSearchWithExactly, GWSearchWithout ],
-          @[ @"contains one of", @"contains all of", @"with exactly", @"without one of" ],
+          @[
+            GWLocalizedNoop(@"contains one of", @"search: operator"),
+            GWLocalizedNoop(@"contains all of", @"search: operator"),
+            GWLocalizedNoop(@"with exactly", @"search: operator"),
+            GWLocalizedNoop(@"without one of", @"search: operator")
+          ],
           GWSearchValueText, GWSearchCostMetadata, walker);
   table =
       @[ kind, modified, created, name, size, contents, label, tags, owner, permissions, annotations ];
