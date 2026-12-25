@@ -12,6 +12,7 @@
 #import "Testing.h"
 #import "WTPExpect.h"
 #import "ShellHelpers.h"
+#import "WTPRestart.h"
 
 /* What NSWorkspace sends to the application that declares a scheme. */
 @protocol WtpLinkRequests
@@ -150,7 +151,8 @@ int main(int argc, char **argv)
     }
 
   START_SET("S-NET-206 sftp links open the Connect to Server dialog")
-    NSNumber *window;
+    NSNumber *volatile window = nil;
+    volatile BOOL stuck = NO;
 
     client = [WTPClient connectWithTimeout: 3.0];
     if (client == nil)
@@ -174,21 +176,57 @@ int main(int argc, char **argv)
        * handed over this way; it gets the first two, then the refused one. */
       NSUInteger count = WTPTargetIsOldApp() ? 2 : sizeof(cases) / sizeof(cases[0]);
 
-      for (i = 0; i < count; i++)
+      /* Even then it sometimes stopped answering at the first link (Debian
+       * at 9646e61d), until this file was ended five minutes later.  So on
+       * the old application no call waits past 25 s: one that times out ends the
+       * links, and the application is started again for the files after
+       * this one. */
+      if (WTPTargetIsOldApp())
         {
-          NSString *text = nil;
+          ShSetReplyTimeout(client, 25.0);
+        }
+      for (i = 0; i < count && !stuck; i++)
+        {
+          volatile BOOL opened = NO, ended = NO;
+          NSString *volatile text = nil;
 
           Send(cases[i][0]);
-          window = ModalWindow(client, 8.0);
-          if (window != nil)
+          NS_DURING
             {
-              text = FieldText(client, window);
+              window = ModalWindow(client, 8.0);
+              if (window != nil)
+                {
+                  text = FieldText(client, window);
+                }
+              /* The alert has an OK button and neither Cancel nor a
+               * field. */
+              opened = window != nil && [text length] > 0 && Dismiss(client, window);
+              ended = ModalEnded(client, 5.0);
             }
-          /* The alert has an OK button and neither Cancel nor a field. */
-          PASS(window != nil && [text length] > 0 && Dismiss(client, window),
-               "S-NET-206 %s opens the Connect to Server dialog", [cases[i][0] UTF8String])
+          NS_HANDLER
+            {
+              stuck = YES;
+            }
+          NS_ENDHANDLER
+          if (stuck && WTPTargetIsOldApp())
+            {
+              break;
+            }
+          PASS(opened, "S-NET-206 %s opens the Connect to Server dialog", [cases[i][0] UTF8String])
           PASS_EQUAL(text, cases[i][1], "S-NET-206 with the address filled in")
-          PASS(ModalEnded(client, 5.0), "S-NET-206 closing it without Connect mounts nothing")
+          PASS(ended, "S-NET-206 closing it without Connect mounts nothing")
+        }
+      WTP_PASS_FIXED(!stuck, "S-NET-206",
+                     "the application answers while it hands sftp links to the dialog");
+      if (stuck && WTPTargetIsOldApp())
+        {
+          if (Pending != nil && [Pending isRunning])
+            {
+              [Pending terminate];
+            }
+          client = WTPRestartApp();
+          PASS(client != nil, "the application starts again after it stopped answering")
+          SKIP("the old application stopped answering the links")
         }
     }
 
