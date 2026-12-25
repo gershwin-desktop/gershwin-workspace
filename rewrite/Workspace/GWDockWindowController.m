@@ -14,6 +14,7 @@
 #import "GWDockLabel.h"
 #import "GWDockLiveness.h"
 #import "GWDockPrograms.h"
+#import "GWDockRunningMark.h"
 #import "GWDockStack.h"
 #import "GWDockTile.h"
 #import "GWDockWindowMatch.h" /* (T-035) */
@@ -2491,8 +2492,6 @@ static BOOL IsPlainFolder(NSString *path)
     NSRectFill(bar);
   }
   NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
-  NSColor *dot = style == 1 ? [NSColor colorWithCalibratedWhite:0.15 alpha:1]
-                            : [NSColor colorWithCalibratedWhite:0.9 alpha:1];
   for (NSUInteger i = 0; i < [_tiles count] && i < [_frames count]; i++) {
     GWDockTile *tile = [_tiles objectAtIndex:i];
     NSRect cell = [[_frames objectAtIndex:i] rectValue];
@@ -2535,23 +2534,12 @@ static BOOL IsPlainFolder(NSString *path)
     if ((tile.kind == GWDockTileApplication || tile.kind == GWDockTileWorkspace ||
          tile.kind == GWDockTileProgram) &&
         tile.running) {
-      /* Centred under the whole tile (S-DOCK-059); (T-039) a small dot
-       * close to the screen edge. */
-      NSRect mark;
-      switch (_edge) {
-        case GWScreenEdgeLeft:
-          mark = NSMakeRect(NSMinX(cell) + 1.5, NSMidY(cell) - 1.5, 3, 3);
-          break;
-        case GWScreenEdgeRight:
-          mark = NSMakeRect(NSMaxX(cell) - 4.5, NSMidY(cell) - 1.5, 3, 3);
-          break;
-        default:
-          mark = NSMakeRect(NSMidX(cell) - 1.5, NSMinY(cell) + 1.5, 3, 3);
-          break;
-      }
-      /* A glow on the shelf's front edge. */
-      [(shelf ? [NSColor colorWithCalibratedRed:0.35 green:0.6 blue:1 alpha:1] : dot) set];
-      [[NSBezierPath bezierPathWithOvalInRect:mark] fill];
+      /* Centred under the whole tile (S-DOCK-059): the earlier
+       * Workspace's sunken mark close to the screen edge, or a glow on
+       * the shelf's front edge. */
+      GWDockDrawRunningMark(GWDockRunningMarkRect(cell, _edge, [self scale]), [self scale],
+                            shelf ? [NSColor colorWithCalibratedRed:0.35 green:0.6 blue:1 alpha:1]
+                                  : nil);
     }
     [self drawIndicators:tile.indicators onIcon:icon];
   }

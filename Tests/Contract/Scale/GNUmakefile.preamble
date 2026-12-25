@@ -31,3 +31,6 @@ t_ScaledItemFlow_INCLUDE_DIRS += -I../Viewers
 # (S-PLAT-311) The open animation test of the Shell suite, scaled.
 t_ScaledOpenAnimation_OBJC_FILES += ../WTPClient.m
 t_ScaledOpenAnimation_TOOL_LIBS += -lX11 -lz -lgnustep-gui
+
+t_ScaledRunningMark_OBJC_FILES += ../WTPClient.m
+t_ScaledRunningMark_TOOL_LIBS += -lgnustep-gui -lX11

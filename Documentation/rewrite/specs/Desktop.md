@@ -1337,7 +1337,7 @@ not a separate process.
   "99+".  Progress is a thin bar along the tile's lower edge: a dark track
   with a green fill to the value, track only when indeterminate.  Urgent is
   an orange glow behind the tile.  The label colour of the tile's item is a
-  dot drawn last, on top.  The running dot is centred under the tile, not under the part being redrawn; it is 3 points across, 1.5 points from the screen edge (T-039).  Cards: Q-B-0169.  Test: unit `rewrite/Tests/Platform/t_DockIcon.m`.
+  dot drawn last, on top.  The running dot is centred under the tile, not under the part being redrawn (T-039).  It is the earlier Workspace's mark, measured off its screen: a sunken box lit from the top left (a shaded left side, a black rim at the top and left, a white rim at the bottom, a light right side whose ends catch the light when the box is three pixels deep), on whole pixels, 4 by 2 pixels 2 pixels from the screen edge at scale 1 and 5 by 3 pixels 4 from it at scale 1.5 (`floor(3s)+1` by `round(2s)`, `floor(2.5s+0.25)` from the edge).  On a Dock at the left or right it stands upright beside the tile, turned so it keeps the same light.  On the 3D shelf it is a blue glow of the same box.  Cards: Q-B-0169.  Tests: unit `rewrite/Tests/Platform/t_DockIcon.m`, `rewrite/Tests/Workspace/t_DockRunningMark.m`; Contract Shell/t_RunningMark.m, Scale/t_ScaledRunningMark.m.
 
 ### 2.11 Miniatures of minimized windows
 

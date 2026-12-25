@@ -613,8 +613,9 @@ t_ViewOptionsPanel_OBJC_FILES += GWViewOptionsPanel.m
 ../../Workspace/GWViewOptionsPanel.m_FILE_FLAGS += -fobjc-arc
 # (S-DOCK-068, S-DOCK-069) Program tiles and miniature badges are part of
 # the Dock's controller.
-t_DockController_OBJC_FILES += GWDockPrograms.m GWDockBadge.m GWAppIdentity.m
-t_DockLabel_OBJC_FILES += GWDockPrograms.m GWDockBadge.m GWAppIdentity.m
+t_DockController_OBJC_FILES += GWDockPrograms.m GWDockBadge.m GWAppIdentity.m GWDockRunningMark.m
+t_DockLabel_OBJC_FILES += GWDockPrograms.m GWDockBadge.m GWAppIdentity.m GWDockRunningMark.m
+../../Workspace/GWDockRunningMark.m_FILE_FLAGS += -fobjc-arc
 t_DockPrograms_OBJC_FILES += GWDockPrograms.m GWDockWindowMatch.m GWAppIdentity.m
 ../../Workspace/GWAppIdentity.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWDockPrograms.m_FILE_FLAGS += -fobjc-arc
