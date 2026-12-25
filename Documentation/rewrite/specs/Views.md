@@ -1092,7 +1092,8 @@ is persisted; everything else is shared.
   change of view, and ignores it when a window moves into the folder).  The
   style is read from the store, so it holds after a restart.  Command-Left
   and Command-Right are Back and Forward, as Command-[ and Command-] are.
-  Test: Keys/t_KeyCommands.m, Viewers/t_FolderViewStyle.m, unit
+  Test: Keys/t_KeyCommands.m, Viewers/t_FolderViewStyle.m and
+  Viewers/t_WorkspaceRestartViewStyle.m (after a restart), unit
   `rewrite/Tests/Core/t_FolderViewState.m` (the rule and the records as the
   other system writes them), `rewrite/Tests/Workspace/t_ItemCollection.m`.
 - **S-VIEW-313** The sidebar changes when disks mount or unmount, when a

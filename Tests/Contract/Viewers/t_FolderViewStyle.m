@@ -6,104 +6,13 @@
 /* t_FolderViewStyle.m - a folder's own view style (S-VIEW-373, S-PREF-304).
  * "Always open in" stores the style in the parent's store (vstl), and the
  * folder is then shown in it wherever it is shown: in a new window, when a
- * browsing window moves into it, after Back, and after the application
- * started again.  A browsing window that moves into a folder without a
- * style of its own keeps the view it shows.  A style another system wrote
- * into the store, byte for byte as it writes it, counts the same. */
+ * browsing window moves into it and after Back (after a restart:
+ * t_WorkspaceRestartViewStyle.m).  A browsing window that moves into a
+ * folder without a style of its own keeps the view it shows.  A style
+ * another system wrote into the store, byte for byte as it writes it,
+ * counts the same. */
 
-#import "ViewersCommon.h"
-#import "WTPRestart.h"
-#include "DSParse.inc"
-
-/* The style stored for name in the store of dir, as its four letters. */
-static NSString *Style(NSString *dir, NSString *name)
-{
-  DSRecord *r = [[DSFile fileAtPath: [dir stringByAppendingPathComponent: @".DS_Store"]]
-                  recordNamed: name code: @"vstl"];
-
-  if (r == nil || ![[r type] isEqual: @"type"] || [[r value] length] != 4)
-    {
-      return nil;
-    }
-  return [[[NSString alloc] initWithData: [r value] encoding: NSASCIIStringEncoding] autorelease];
-}
-
-/* Every name/code pair of the store of dir, for the messages. */
-static NSString *Records(NSString *dir)
-{
-  NSArray *all = [[DSFile fileAtPath: [dir stringByAppendingPathComponent: @".DS_Store"]] records];
-  NSMutableArray *pairs = [NSMutableArray array];
-  NSUInteger i;
-
-  for (i = 0; i < [all count]; i++)
-    {
-      DSRecord *r = [all objectAtIndex: i];
-
-      [pairs addObject: [NSString stringWithFormat: @"%@/%@", [r name], [r code]]];
-    }
-  return [pairs componentsJoinedByString: @" "];
-}
-
-static NSNumber *Panel(WTPClient *c)
-{
-  NSArray *windows = [c.app windows];
-  NSUInteger i;
-
-  for (i = 0; i < [windows count]; i++)
-    {
-      NSDictionary *d = [windows objectAtIndex: i];
-
-      if ([[d objectForKey: WTPWindowTitle] rangeOfString: @"View Options"].location != NSNotFound)
-        {
-          return [d objectForKey: WTPWindowNumber];
-        }
-    }
-  return nil;
-}
-
-/* Shows folder in view type in a window of its own, ticks "Always open in
- * <box>" in View Options and waits until the style is in the parent's store. */
-static BOOL AlwaysOpenIn(WTPClient *c, NSString *folder, NSString *type, NSString *box,
-                         NSString *code)
-{
-  NSNumber *w = VOpen(c, folder, YES);
-  NSNumber *panel;
-  BOOL pressed;
-
-  VFocus(c, w);
-  [c.app setViewType: type ofWindow: w];
-  [c waitUntilIdle: 20.0];
-  VMenu(c, @"View > Show View Options");
-  VPOLL(5.0, Panel(c) != nil);
-  panel = Panel(c);
-  pressed = panel != nil && [WTPClient succeeded: [c.app pressButton: box inWindow: panel]];
-  [c waitUntilIdle: 20.0];
-  VPOLL(5.0, [Style([folder stringByDeletingLastPathComponent], [folder lastPathComponent])
-               isEqual: code]);
-  if (panel != nil)
-    {
-      [c.app closeWindow: panel];
-      [c waitUntilIdle: 20.0];
-    }
-  VClose(c, w);
-  return pressed;
-}
-
-/* Moves window w into its folder name by Command-Down. */
-static void Enter(WTPClient *c, NSNumber *w, NSString *name)
-{
-  VFocus(c, w);
-  [c.app selectItems: [NSArray arrayWithObject: name] inWindow: w];
-  [c waitUntilIdle: 20.0];
-  [c.app typeKeys: @"{cmd+down}" inWindow: w];
-  [c waitUntilIdle: 20.0];
-}
-
-static BOOL Shows(WTPClient *c, NSNumber *w, NSString *path, NSString *type)
-{
-  return [VCanon(VProp(c, w, WTPWindowPath)) isEqual: VCanon(path)]
-    && [VProp(c, w, WTPWindowViewType) isEqual: type];
-}
+#import "FolderViewStyle.h"
 
 int main(void)
 {
@@ -208,28 +117,6 @@ int main(void)
     PASS(Shows(client, w, foreign, WTPViewTypeList),
          "S-VIEW-325 and by a new window of the folder (%s)",
          WTPStr(VProp(client, w, WTPWindowViewType)))
-    VClose(client, w);
-
-    /* The style survives the application. */
-    if ([[[[NSProcessInfo processInfo] environment] objectForKey: @"WTP_APP_PIDFILE"] length] == 0)
-      {
-        SKIP("not run by run-contract.sh, which alone can take a restarted application")
-      }
-    client = WTPRestartApp();
-    PASS(client != nil, "the application starts again")
-    if (client == nil)
-      {
-        SKIP("the restarted application does not answer")
-      }
-    w = VOpen(client, parent, YES);
-    /* The old application stored a style for it above (S-VIEW-328). */
-    WTP_PASS_FIXED(Shows(client, w, parent, WTPViewTypeIcon), "S-VIEW-328",
-                   "after a restart a new window of a folder without a style shows icons (%s)",
-                   WTPStr(VProp(client, w, WTPWindowViewType)));
-    Enter(client, w, @"listed");
-    PASS(VPOLL(10.0, Shows(client, w, listed, WTPViewTypeList)),
-         "S-VIEW-373 after a restart moving into the folder set to list view shows a list (%s %s)",
-         WTPStr(VProp(client, w, WTPWindowPath)), WTPStr(VProp(client, w, WTPWindowViewType)))
     VClose(client, w);
 
     VCloseAllUnder(client, root);
