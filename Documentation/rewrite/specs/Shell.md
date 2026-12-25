@@ -61,7 +61,9 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   met".  A value of `Lists` goes in front of the colon-separated list the
   variable holds unless it is in it, so several groups can each add to
   `LD_PRELOAD`; one of `Variables` is set when the name is not set.  Entries
-  of any other shape are ignored.  The table is read once per run.  The
+  of any other shape are ignored.  The table is read once per run; when it
+  cannot be read (an incomplete install) one line in the log says so, since
+  every program then shows its menus in its window.  The
   groups name the menu modules of Menu (GTK, GIO, Qt) and four preloads,
   each applied only when installed: egui (PhotoCraft, VectorCraft,
   WordCraft, GridCraft), Tk, Java and the GTK header-bar library.  As in

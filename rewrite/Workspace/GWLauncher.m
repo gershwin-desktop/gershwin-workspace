@@ -192,10 +192,18 @@ static NSDictionary *URLEnvironment = nil;
 + (NSArray *)toolkitTable
 {
   static NSArray *table;
-  if (table == nil) {
-    table = [NSArray
-        arrayWithContentsOfFile:[[NSBundle mainBundle] pathForResource:@"ToolkitEnvironment"
-                                                                ofType:@"plist"]];
+  static BOOL read;
+  if (!read) {
+    read = YES;
+    NSString *path = [[NSBundle mainBundle] pathForResource:@"ToolkitEnvironment" ofType:@"plist"];
+    table = [NSArray arrayWithContentsOfFile:path];
+    /* Without it no started program shows its menus in Menu, which looks
+     * like a fault of the program: an incomplete install says so here. */
+    if (table == nil) {
+      NSLog(@"Launch: the toolkit table %@ cannot be read; started programs get no menu "
+            @"modules (S-SHELL-103)",
+            path ?: @"ToolkitEnvironment.plist (not in the application's resources)");
+    }
   }
   return table;
 }
