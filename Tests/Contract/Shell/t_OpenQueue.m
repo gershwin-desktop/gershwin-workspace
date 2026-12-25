@@ -215,6 +215,24 @@ static BOOL WaitKey(WTPClient *client, NSString *root, NSTimeInterval timeout)
   return NO;
 }
 
+/* A real click on the icon of name in window n: it selects the item and
+ * makes the window key where the window manager's focus alone did not
+ * (WorkspaceNext on Debian kept no key window after it). */
+static void ClickItem(WTPClient *client, NSNumber *n, NSString *name)
+{
+  NSRect r = NSRectFromString([ShItemNamed(client, n, name) objectForKey: WTPItemIconFrame]);
+  int height = [[[[ShX(@"getdisplaygeometry") stringByTrimmingCharactersInSet:
+                     [NSCharacterSet whitespaceAndNewlineCharacterSet]]
+                    componentsSeparatedByString: @" "] lastObject] intValue];
+
+  if (!NSIsEmptyRect(r) && height > 0)
+    {
+      ShX([NSString stringWithFormat: @"mousemove %d %d click 1", (int)NSMidX(r),
+                                      height - (int)NSMidY(r)]);
+      [client waitUntilIdle: 10.0];
+    }
+}
+
 /* Gives the viewer of root the focus, so that whatever comes forward next
  * is seen to take it.  The window manager may take a moment, so the
  * request is made again a few times. */
@@ -391,7 +409,12 @@ int main(void)
     PASS(FocusViewer(root), "the viewer takes the focus from the X11 program");
     [client.app selectItems: [NSArray arrayWithObject: @"two.wtpx11"] inWindow: n];
     [client waitUntilIdle: 10.0];
-    key = WaitKey(client, root, 5.0);
+    key = WaitKey(client, root, 3.0);
+    if (!key)
+      {
+        ClickItem(client, n, @"two.wtpx11");
+        key = WaitKey(client, root, 3.0);
+      }
     [client.app performMenuItem: @"File > Open"];
     PASS(WaitActive(@"wtpxclock", 3.0),
          "S-SHELL-154 opened again while it starts, the X11 program comes forward at once"
@@ -406,7 +429,11 @@ int main(void)
     PASS(FocusViewer(root), "the viewer takes the focus from the X11 program again");
     [client.app selectItems: [NSArray arrayWithObject: @"three.wtpx11"] inWindow: n];
     [client waitUntilIdle: 10.0];
-    WaitKey(client, root, 5.0);
+    if (!WaitKey(client, root, 3.0))
+      {
+        ClickItem(client, n, @"three.wtpx11");
+        WaitKey(client, root, 3.0);
+      }
     [client.app performMenuItem: @"File > Open"];
     PASS(WaitActive(@"wtpxclock", 3.0),
          "S-SHELL-154 opened again after 30 s, the X11 program comes forward at once")
