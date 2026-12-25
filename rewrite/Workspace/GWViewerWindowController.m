@@ -110,7 +110,7 @@ static NSString *MainThreadStoreStamp(NSString *folder)
 
 @implementation GWViewerWindowController {
   GWFolderModel *_model;
-  NSArray *_wantedNames; /* to select once a slow folder has been read */
+  NSArray *_wantedNames; /* to select once the listing has them */
   GWFolderViewState *_state;
   GWNavigationHistory *_history;
   GWIconLayout *_iconLayout;
@@ -716,8 +716,10 @@ static NSDictionary *SortKeyNames(void)
 {
   [self leaveSearch];
   if (_spatial || [path isEqualToString:_path]) {
-    if (names != nil) {
-      [self selectItemsNamed:names];
+    /* A file written a moment ago may not be listed yet. */
+    if (names != nil && [self selectItemsNamed:names] != nil) {
+      _wantedNames = [names copy];
+      [_model reload];
     }
     return;
   }
@@ -752,9 +754,13 @@ static NSDictionary *SortKeyNames(void)
   _collection.items = [self filteredItems];
   [[self layout] reloadItems];
   if (_wantedNames != nil && !model.listing) {
-    [self selectItemsNamed:_wantedNames];
-    _wantedNames = nil;
+    /* Before selecting, which scrolls on from there to the item. */
     [self restoreScroll];
+    /* A listing begun before the file was written lacks it; the next one
+     * has it. */
+    if ([self selectItemsNamed:_wantedNames] == nil) {
+      _wantedNames = nil;
+    }
   }
   [self refreshFolderSizes];
   [self updateChrome];
