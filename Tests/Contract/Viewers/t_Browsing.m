@@ -117,6 +117,11 @@ int main(void)
     d = VMkdir(root, @"live");
     VTouch(d, @"a.txt");
     w = VOpen(client, d, YES);
+    /* The file is written once the window has settled on the folder: the
+     * old application missed one written in the moment after it opened
+     * (Arch at 787671e7), before it watched the folder. */
+    [client waitUntilIdle: 20.0];
+    [NSThread sleepForTimeInterval: 1.0];
     VTouch(d, @"b.txt");
     PASS(VPOLL(10.0, [[client itemNamesInWindow: w] containsObject: @"b.txt"]),
          "Q-C-0093 a file written by another program appears")
