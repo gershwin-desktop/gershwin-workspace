@@ -329,6 +329,32 @@ int main(void)
     PASS(styleOf(@"plain") == nil, "also when read again")
     END_SET("S-VIEW-373 the folder's own style, as another system stores it")
 
+    START_SET("S-VIEW-373 choosing a view stores the folder's style")
+    MakeFolder(root, @"chosen");
+    NSString *chosen = [root stringByAppendingPathComponent:@"chosen"];
+    GWFolderViewState *s = [[[GWFolderViewState alloc] initWithFolder:chosen
+                                                              spatial:NO
+                                                             defaults:defaults] autorelease];
+    [s setWindowFrame:NSMakeRect(10, 10, 300, 200)];
+    [s chooseViewType:@"list"];
+    PASS_EQUAL(s.storedViewStyle, @"list", "a view chosen for the folder is its style")
+    PASS(s.alwaysOpensInViewType, "and Always open in reads as ticked")
+    [s saveWithBarSnapshot:nil];
+    DSRecord *written = [[DSFile fileAtPath:Store(root)] recordNamed:@"chosen" code:@"vstl"];
+    PASS([[written type] isEqual:@"type"] &&
+             [[written value] isEqual:[@"Nlsv" dataUsingEncoding:NSASCIIStringEncoding]],
+         "it is written as the other system writes it, a type record Nlsv")
+    GWFolderViewState *again = [[[GWFolderViewState alloc] initWithFolder:chosen
+                                                                  spatial:NO
+                                                                 defaults:defaults] autorelease];
+    PASS_EQUAL(again.storedViewStyle, @"list", "and reads back")
+    [again chooseViewType:@"icon"];
+    [again saveWithBarSnapshot:nil];
+    PASS([[[[DSFile fileAtPath:Store(root)] recordNamed:@"chosen" code:@"vstl"] value]
+             isEqual:[@"icnv" dataUsingEncoding:NSASCIIStringEncoding]],
+         "a later choice replaces it")
+    END_SET("S-VIEW-373 choosing a view stores the folder's style")
+
     START_SET("S-VIEW-373 the style of a folder in a read-only parent")
     MakeFolder(root, @"rostyle");
     NSString *ro = [root stringByAppendingPathComponent:@"rostyle"];

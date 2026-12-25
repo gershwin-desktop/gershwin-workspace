@@ -1301,8 +1301,10 @@ static BOOL ItemFlowBuiltIn(void)
           containsObject:type]) {
     type = GWViewTypeIcon;
   }
-  if (store && ![type isEqualToString:_viewType]) {
-    _state.viewType = type;
+  /* A view the user chose, even the one shown, becomes the folder's style
+   * (S-VIEW-373); a search shown in the window is no folder. */
+  if (store && ![_search isActive]) {
+    [_state chooseViewType:type];
   }
   BOOL focused = [[self window] firstResponder] == [[self layout] documentView];
   _viewType = [type copy];

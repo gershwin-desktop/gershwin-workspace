@@ -91,6 +91,10 @@ extern NSString *const GWViewRecordList;   /* lsvp */
                        shownViewType:(NSString *)shown
                   rememberedViewType:(NSString *)remembered;
 
+/* The user chose type for the folder (toolbar, View menu, keys): it becomes
+ * the folder's style as well, as "Always open in" makes it (S-VIEW-373). */
+- (void)chooseViewType:(NSString *)type;
+
 /* "Always open in" (S-PREF-304): whether the folder's record holds its
  * view style.  YES writes viewType as the style on the next save, NO drops
  * the style from the record; it is the only way a style is written for a

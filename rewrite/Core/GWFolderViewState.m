@@ -568,6 +568,12 @@ static NSString *FileSystemTypeOfPath(NSString *path)
   _styleViewType = always ? [_viewType copy] : nil;
 }
 
+- (void)chooseViewType:(NSString *)type
+{
+  self.viewType = type;
+  self.alwaysOpensInViewType = YES;
+}
+
 - (NSString *)storedViewStyle
 {
   return [self alwaysOpensInViewType] ? _styleViewType : nil;

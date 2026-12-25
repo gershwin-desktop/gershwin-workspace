@@ -4,9 +4,10 @@
  */
 
 /* t_FolderViewStyle.m - a folder's own view style (S-VIEW-373, S-PREF-304).
- * "Always open in" stores the style in the parent's store (vstl), and the
- * folder is then shown in it wherever it is shown: in a new window, when a
- * browsing window moves into it and after Back (after a restart:
+ * Choosing a view for a folder, or "Always open in", stores the style in
+ * the parent's store (vstl), and the folder is then shown in it wherever it
+ * is shown: in a new window, when a browsing window moves into it and after
+ * Back (after a restart:
  * t_WorkspaceRestartViewStyle.m).  A browsing window that moves into a
  * folder without a style of its own keeps the view it shows.  A style
  * another system wrote into the store, byte for byte as it writes it,
@@ -39,18 +40,18 @@ int main(void)
     VTouch(iconic, @"b.txt");
     VTouch(plain, @"c.txt");
 
-    /* S-PREF-304: the box stores the style in the parent's store. */
-    PASS(AlwaysOpenIn(client, listed, WTPViewTypeList, @"Always open in list view", @"Nlsv"),
-         "S-PREF-304 Always open in list view is offered")
-    /* The old application stores a style on every change of view, so its
-     * box is ticked already and the press takes the style away. */
-    WTP_PASS_FIXED([Style(parent, @"listed") isEqual: @"Nlsv"], "S-PREF-304",
-                   "the list style is stored under the folder's name in its parent (%s; %s)",
-                   WTPStr(Style(parent, @"listed")), WTPStr(Records(parent)));
-    PASS(AlwaysOpenIn(client, iconic, WTPViewTypeIcon, @"Always open in icon view", @"icnv"),
+    /* S-VIEW-373: choosing a view for a folder stores its style in the
+     * parent's store. */
+    PASS(ChooseView(client, listed, @"View > as List", @"Nlsv"), "View > as List is performed")
+    PASS([Style(parent, @"listed") isEqual: @"Nlsv"],
+         "S-VIEW-373 the list view chosen is stored under the folder's name in its parent (%s; %s)",
+         WTPStr(Style(parent, @"listed")), WTPStr(Records(parent)))
+    /* S-PREF-304: so does the box, for a folder shown in the view it opens
+     * in. */
+    PASS(AlwaysOpenIn(client, iconic, @"Always open in icon view", @"icnv"),
          "S-PREF-304 Always open in icon view is offered")
-    WTP_PASS_FIXED([Style(listed, @"iconic") isEqual: @"icnv"], "S-PREF-304",
-                   "the icon style is stored as well (%s)", WTPStr(Style(listed, @"iconic")));
+    PASS([Style(listed, @"iconic") isEqual: @"icnv"],
+         "S-PREF-304 the box stores the icon style (%s)", WTPStr(Style(listed, @"iconic")))
 
     /* A new window of the folder opens in its style. */
     w = VOpen(client, listed, YES);

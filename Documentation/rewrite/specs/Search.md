@@ -1338,9 +1338,11 @@ behaviour as a window is S-VIEW-308; its content is here.
   Q-A-0207, Q-A-0208, Q-A-0209.  Test: Misc/t_ViewOptionsPanel.m (the pane
   only).
 - **S-PREF-304** A check box at the top, "Always open in icon view" (or list
-  view, column view), stores the view style for the folder.  It is the only
-  case where the style is written; unticked, the style is dropped from the
-  folder's record, since Finder stops counting the view as chosen without it.
+  view, column view), stores the view style for the folder.  Choosing a view
+  for the folder in its window writes the style too and ticks the box
+  (S-VIEW-373, as the old application does); unticked, the style is dropped
+  from the folder's record, since Finder stops counting the view as chosen
+  without it.
   Only the options of the kind of view shown are written to the folder's
   record; a view the user has not set up is never written.  Cards: Q-C-0244.
   Test: Misc/t_ViewOptionsPanel.m, unit `rewrite/Tests/Core/t_FolderViewState.m`;

@@ -1080,17 +1080,18 @@ is persisted; everything else is shared.
   Flow) while it moves from folder to folder: entering a folder, Enclosing
   Folder, Back, Forward, the Go commands, the sidebar, the path bar and
   spring-loading, unless the folder reached has a style of its own: the
-  `vstl` record "Always open in" stores (S-PREF-304), or another system
-  wrote, under the folder's name in its parent's store (or in the per-volume
-  cache for a read-only parent, S-VIEW-326).  Then the window shows the
-  folder in that style.  A view chosen in a window without the box is no
-  style of the folder: it is what that kind of window remembers for the
-  folder (S-VIEW-326) and is not followed when moving.  Moving within the
-  column view's own columns keeps the columns.  A new window shows the
-  folder in its style; without one, in what its kind of window remembered
-  for the folder; else icons (the old application stores a style on every
-  change of view, and ignores it when a window moves into the folder).  The
-  style is read from the store, so it holds after a restart.  Command-Left
+  `vstl` record under the folder's name in its parent's store (or in the
+  per-volume cache for a read-only parent, S-VIEW-326), written whenever the
+  user chooses a view for the folder (toolbar, View menu, keys, as the old
+  application does; "Always open in" then shows as ticked, S-PREF-304), or
+  by another system.  Then the window shows the folder in that style.  A
+  view shown only because the window kept it is no choice and stores
+  nothing; neither does a view chosen while the window shows a search.
+  Moving within the column view's own columns keeps the columns.  A new
+  window shows the folder in its style; without one, in what its kind of
+  window remembered for the folder; else icons (the old application ignores
+  the style when a window moves into the folder).  The style is read from
+  the store, so it holds after a restart.  Command-Left
   and Command-Right are Back and Forward, as Command-[ and Command-] are.
   Test: Keys/t_KeyCommands.m, Viewers/t_FolderViewStyle.m and
   Viewers/t_WorkspaceRestartViewStyle.m (after a restart), unit
@@ -1246,8 +1247,8 @@ is persisted; everything else is shared.
   writes (an icon record missing a required key is ignored by Finder, and a
   record with a view options version other than 0 is ignored), then stored
   values, then ours; an equal value keeps its stored type.  The view style
-  `vstl` is written only for "Always open in" or when the folder already had
-  one; untouched options and window records without a known frame are not
+  `vstl` is written only when the user chooses a view for the folder or
+  ticks "Always open in" (S-VIEW-373); untouched options and window records without a known frame are not
   written.  Records Workspace does not own survive.  Cards: Q-C-0014,
   Q-C-0020, Q-C-0033, Q-C-0034, Q-C-0036, Q-C-0044, Q-C-0244.  Test:
   Misc/t_DSStoreState.m, Items/t_StoreCarry.m.

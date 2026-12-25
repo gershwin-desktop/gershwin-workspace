@@ -7,8 +7,9 @@
  * real keys (xdotool; Command is the left Alt key): Command-W closes the
  * panel in front and not the folder window behind it, Command-J is a
  * toggle, the forward Delete key moves to the Trash, Command-Left and
- * Command-Right walk the history, and Go commands keep the view the user
- * chose.  S-PREF-300, S-OPS-402, S-DESK-051, S-VIEW-373. */
+ * Command-Right walk the history, and Go commands keep the window's view
+ * unless the folder reached has a view chosen for it.  S-PREF-300,
+ * S-OPS-402, S-DESK-051, S-VIEW-373. */
 
 #import "ViewersCommon.h"
 #import "ShellHelpers.h"
@@ -137,7 +138,7 @@ int main(void)
 
   START_SET("Keyboard commands of a folder window")
     NSFileManager *fm = [NSFileManager defaultManager];
-    NSString *root, *folder, *child, *file;
+    NSString *root, *folder, *child, *file, *bare, *inner, *fresh;
     NSNumber *w, *panel;
     NSSet *before;
     NSString *view;
@@ -156,6 +157,12 @@ int main(void)
     VTouch(child, @"inner.txt");
     VTouch(folder, @"apple.txt");
     VTouch(folder, @"banana.txt");
+    /* A folder no view is ever chosen for, and one inside it. */
+    bare = VMkdir(root, @"bare");
+    inner = VMkdir(bare, @"inner");
+    fresh = VMkdir(bare, @"fresh");
+    VTouch(inner, @"inner.txt");
+    VTouch(fresh, @"fresh.txt");
 
     w = VOpen(client, folder, YES);
     PASS(w != nil, "the fixture folder opens")
@@ -198,27 +205,43 @@ int main(void)
     Key(@"alt+Right");
     PASS(VPOLL(3.0, [Path(w) isEqual: VCanon(child)]), "S-VIEW-373 Command-Right goes forward")
 
-    /* S-VIEW-373: going up or back keeps the view the user chose, though
-     * the folder reached has another one stored. */
+    /* S-VIEW-373: going up or back keeps the window's view when the folder
+     * reached has none chosen for it, and shows the one chosen for it
+     * otherwise (the folder was set to icons above). */
     for (i = 0; i < 2; i++)
       {
         VClose(client, w);
-        w = VOpen(client, folder, YES);
+        w = VOpen(client, bare, YES);
         VFocus(client, w);
-        Key(@"alt+3");
-        Key(@"alt+1");
-        Select(w, @"child");
+        Select(w, @"inner");
         Key(@"alt+Down");
-        VPOLL(5.0, [Path(w) isEqual: VCanon(child)]);
+        VPOLL(5.0, [Path(w) isEqual: VCanon(inner)]);
         Key(@"alt+2");
         view = VProp(client, w, WTPWindowViewType);
-        PASS([view isEqual: WTPViewTypeList], "the child shows as a list")
+        PASS([view isEqual: WTPViewTypeList], "the inner folder shows as a list")
         Key(steps[i]);
-        PASS(VPOLL(3.0, [Path(w) isEqual: VCanon(folder)]), "%s reaches the parent",
+        PASS(VPOLL(3.0, [Path(w) isEqual: VCanon(bare)]), "%s reaches the parent",
              [steps[i] UTF8String])
         view = VProp(client, w, WTPWindowViewType);
         PASS([view isEqual: WTPViewTypeList], "S-VIEW-373 %s keeps the list view (got %s)",
              [steps[i] UTF8String], [view UTF8String])
+
+        VClose(client, w);
+        w = VOpen(client, folder, YES);
+        VFocus(client, w);
+        Select(w, @"child");
+        Key(@"alt+Down");
+        VPOLL(5.0, [Path(w) isEqual: VCanon(child)]);
+        Key(@"alt+2");
+        Key(steps[i]);
+        PASS(VPOLL(3.0, [Path(w) isEqual: VCanon(folder)]), "%s reaches the parent set to icons",
+             [steps[i] UTF8String])
+        view = VProp(client, w, WTPWindowViewType);
+        /* The old application keeps the window's view whatever the folder
+         * stores. */
+        WTP_PASS_FIXED([view isEqual: WTPViewTypeIcon], "S-VIEW-373",
+                       "%s to a folder set to icons shows icons (got %s)",
+                       [steps[i] UTF8String], [view UTF8String]);
       }
 
     /* S-VIEW-373: the list view walks the history by the same keys. */
@@ -236,8 +259,8 @@ int main(void)
     PASS(VPOLL(3.0, [Path(w) isEqual: VCanon(child)]),
          "S-VIEW-373 Command-Right goes forward in a list")
 
-    /* S-VIEW-373: entering a folder keeps the view too, whatever it has
-     * stored. */
+    /* S-VIEW-373: entering a folder set to a list shows the list; entering
+     * one no view was chosen for keeps the window's view. */
     VClose(client, w);
     w = VOpen(client, child, YES);
     VFocus(client, w);
@@ -245,14 +268,25 @@ int main(void)
     VClose(client, w);
     w = VOpen(client, folder, YES);
     VFocus(client, w);
-    Key(@"alt+3");
     Key(@"alt+1");
     Select(w, @"child");
     Key(@"alt+Down");
     PASS(VPOLL(5.0, [Path(w) isEqual: VCanon(child)]), "Command-Down enters the folder")
     view = VProp(client, w, WTPWindowViewType);
+    WTP_PASS_FIXED([view isEqual: WTPViewTypeList], "S-VIEW-373",
+                   "entering a folder set to a list shows the list (got %s)", [view UTF8String]);
+    VClose(client, w);
+    w = VOpen(client, bare, YES);
+    VFocus(client, w);
+    Key(@"alt+3");
+    Key(@"alt+1");
+    Select(w, @"fresh");
+    Key(@"alt+Down");
+    PASS(VPOLL(5.0, [Path(w) isEqual: VCanon(fresh)]), "Command-Down enters a folder without a view")
+    view = VProp(client, w, WTPWindowViewType);
     PASS([view isEqual: WTPViewTypeIcon],
-         "S-VIEW-373 entering a folder stored as a list keeps icons (got %s)", [view UTF8String])
+         "S-VIEW-373 entering a folder no view was chosen for keeps icons (got %s)",
+         [view UTF8String])
 
     VClose(client, w);
     VCloseAllUnder(client, root);

@@ -6,7 +6,8 @@
 /* FolderViewStyle.h - helpers of the tests of a folder's own view style
  * (t_FolderViewStyle.m, t_WorkspaceRestartViewStyle.m): the vstl record
  * read with the Items suite's strict reader of the store format, the View
- * Options box that sets it, and moving a window into a folder. */
+ * menu and the View Options box that set it, and moving a window into a
+ * folder. */
 
 #import "ViewersCommon.h"
 #include "DSParse.inc"
@@ -57,18 +58,32 @@ static inline NSNumber *Panel(WTPClient *c)
   return nil;
 }
 
-/* Shows folder in view type in a window of its own, ticks "Always open in
- * <box>" in View Options and waits until the style is in the parent's store. */
-static inline BOOL AlwaysOpenIn(WTPClient *c, NSString *folder, NSString *type, NSString *box,
-                         NSString *code)
+/* Shows folder in a window of its own and chooses the view by the View
+ * menu item ("View > as List"), then waits until the style is in the
+ * parent's store as code.  Answers whether the menu item was performed. */
+static inline BOOL ChooseView(WTPClient *c, NSString *folder, NSString *item, NSString *code)
+{
+  NSNumber *w = VOpen(c, folder, YES);
+  BOOL chosen;
+
+  VFocus(c, w);
+  chosen = VMenu(c, item);
+  VPOLL(5.0, [Style([folder stringByDeletingLastPathComponent], [folder lastPathComponent])
+               isEqual: code]);
+  VClose(c, w);
+  return chosen;
+}
+
+/* Shows folder in a window of its own in the view it opens in, ticks
+ * "Always open in <box>" in View Options and waits until the style is in
+ * the parent's store as code.  Answers whether the box was pressed. */
+static inline BOOL AlwaysOpenIn(WTPClient *c, NSString *folder, NSString *box, NSString *code)
 {
   NSNumber *w = VOpen(c, folder, YES);
   NSNumber *panel;
   BOOL pressed;
 
   VFocus(c, w);
-  [c.app setViewType: type ofWindow: w];
-  [c waitUntilIdle: 20.0];
   VMenu(c, @"View > Show View Options");
   VPOLL(5.0, Panel(c) != nil);
   panel = Panel(c);

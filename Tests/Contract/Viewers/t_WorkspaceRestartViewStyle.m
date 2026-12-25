@@ -4,9 +4,9 @@
  */
 
 /* t_WorkspaceRestartViewStyle.m - a folder's own view style survives the
- * application (S-VIEW-373, S-PREF-304): set by "Always open in" before a
- * restart, it is followed when a browsing window of the new application
- * moves into the folder.  The file is named to run last in the suite: the
+ * application (S-VIEW-373): set by choosing a view before a restart, it is
+ * followed when a browsing window of the new application moves into the
+ * folder.  The file is named to run last in the suite: the
  * old application, once started again by the test, handles clicks on
  * windows that are not key otherwise (t_SelectionPointer failed after it),
  * so no other file of the suite runs against a restarted one. */
@@ -39,13 +39,10 @@ int main(void)
     VTouch(parent, @"p.txt");
     VTouch(listed, @"a.txt");
 
-    PASS(AlwaysOpenIn(client, listed, WTPViewTypeList, @"Always open in list view", @"Nlsv"),
-         "S-PREF-304 Always open in list view is offered")
-    /* The old application stores a style on every change of view, so its
-     * box is ticked already and the press takes the style away. */
-    WTP_PASS_FIXED([Style(parent, @"listed") isEqual: @"Nlsv"], "S-PREF-304",
-                   "the list style is stored under the folder's name in its parent (%s; %s)",
-                   WTPStr(Style(parent, @"listed")), WTPStr(Records(parent)));
+    PASS(ChooseView(client, listed, @"View > as List", @"Nlsv"), "View > as List is performed")
+    PASS([Style(parent, @"listed") isEqual: @"Nlsv"],
+         "S-VIEW-373 the list view chosen is stored under the folder's name in its parent (%s; %s)",
+         WTPStr(Style(parent, @"listed")), WTPStr(Records(parent)))
 
     client = WTPRestartApp();
     PASS(client != nil, "the application starts again")
