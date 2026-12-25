@@ -164,6 +164,18 @@ int main(void)
        "the bar grows with a row and the frame follows");
   END_SET("S-SRCH-010 the bar holds its parts")
 
+  START_SET("S-SRCH-010 the bar follows the window's width")
+  /* The window sets the bar's frame on every resize (S-VIEW-317); the
+   * toolkit's -setFrame: does not go through -setFrameSize:. */
+  NSView *add = FieldOf(search, "_add");
+  [bar setFrame:NSMakeRect(0, 0, 900, NSHeight([bar frame]))];
+  CGFloat wide = NSMaxX([add frame]);
+  [bar setFrame:NSMakeRect(0, 0, 700, NSHeight([bar frame]))];
+  PASS(NSMaxX([add frame]) == wide - 200,
+       "the add button keeps to the right edge when the window narrows the bar (%g, %g)", wide,
+       NSMaxX([add frame]));
+  END_SET("S-SRCH-010 the bar follows the window's width")
+
   START_SET("S-SRCH-013 criteria rows")
   [search end];
   [search beginInFolder:docs];

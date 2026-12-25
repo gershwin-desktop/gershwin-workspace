@@ -26,17 +26,18 @@ static NSString *Quoted(NSString *text)
 - (void)layOutBarInWidth:(CGFloat)width;
 @end
 
-/* Lays its controls out again whenever the window gives it a new width. */
+/* Lays its controls out again whenever the window gives it a new size. */
 @interface GWSearchBarView : NSView
 @property (nonatomic, weak) GWSearchController *controller;
 @end
 
 @implementation GWSearchBarView
 
-- (void)setFrameSize:(NSSize)size
+/* Both -setFrame:, which the window uses, and -setFrameSize: end here;
+ * the toolkit's -setFrame: does not go through -setFrameSize:. */
+- (void)resizeSubviewsWithOldSize:(NSSize)oldSize
 {
-  [super setFrameSize:size];
-  [_controller layOutBarInWidth:size.width];
+  [_controller layOutBarInWidth:NSWidth([self frame])];
 }
 
 - (BOOL)isFlipped

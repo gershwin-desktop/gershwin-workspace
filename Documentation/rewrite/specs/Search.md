@@ -108,7 +108,11 @@ interface.
   "Search:", the scope control, the match control, a row for each criterion,
   a progress indicator, the result count, Stop, Save and the add button.  The
   bar is as tall as its rows and the window re-lays itself out when rows are
-  added or removed.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_SearchBar.m` (the parts of the bar).
+  added or removed.  The bar lays its controls out again on every size the
+  window gives it, whichever way the frame is set, so they follow the
+  window's edge while it is resized.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_SearchBar.m` (the parts of the bar; the add
+  button follows the right edge when the window sets the bar's frame).
 - **S-SRCH-011** The scope control has two segments: "This Computer" and the
   folder the search started in, shown by its display name in curly quotes.
   Changing it restarts the search at once and updates the window title.  The
