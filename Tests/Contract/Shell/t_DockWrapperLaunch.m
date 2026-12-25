@@ -114,7 +114,7 @@ int main(void)
                                          height - (int)NSMidY(frame)], NULL);
         watched = rest != nil && LBWatch(d, r, size, rest, @"quagga", &during, &after);
         PASS(watched, "a click on the kept tile starts the program through its wrapper")
-        WTP_PASS_FIXED(watched && during >= size / 4, "S-DOCK-022",
+        WTP_PASS_FIXED(watched && during >= size / 5, "S-DOCK-022",
                        "the kept tile bounced (%d pixels up)", during);
         PASS(watched && after <= 1,
              "S-DOCK-022 and it rests once the window has shown (%d pixels up)", after)

@@ -142,6 +142,11 @@ static inline BOOL LBShown(Display *d, NSString *name)
   return shown;
 }
 
+/* A hop rises 17 points of a 64 point tile; a fifth of the tile is asked
+ * of the highest lift seen, as on a loaded machine the Dock may draw only
+ * every tenth of a second, and then the highest frame of the arc is about
+ * 15 points up (14 and 15 on Arch and Debian at ef9d95e0 and 60efffc9). */
+
 /* Watches the tile from just after a launch request was made: the highest
  * lift before the window showed and up to a hop after, and the highest
  * lift from a second after it showed for one and a half seconds. */

@@ -98,7 +98,7 @@ int main(void)
              inWindow: window];
     watched = rest != nil && LBWatch(d, r, tile, rest, @"TextEdit", &during, &after);
     PASS(watched, "a double click in a viewer starts TextEdit and its window shows")
-    WTP_PASS_FIXED(watched && during >= tile / 4, "S-DOCK-022",
+    WTP_PASS_FIXED(watched && during >= tile / 5, "S-DOCK-022",
                    "the tile bounced from the double click on (%d pixels up)", during);
     PASS(watched && after <= 1,
          "S-DOCK-022 and it rests once the window has shown (%d pixels up)", after)
@@ -112,7 +112,7 @@ int main(void)
          "S-SHELL-156 another program asks NSWorkspace to launch TextEdit")
     watched = rest != nil && LBWatch(d, r, tile, rest, @"TextEdit", &during, &after);
     PASS(watched, "TextEdit starts and its window shows")
-    WTP_PASS_FIXED(watched && during >= tile / 4, "S-DOCK-022",
+    WTP_PASS_FIXED(watched && during >= tile / 5, "S-DOCK-022",
                    "the tile bounced from the request on (%d pixels up)", during);
     PASS(watched && after <= 1,
          "S-DOCK-022 and it rests once the window has shown (%d pixels up)", after)
@@ -128,7 +128,7 @@ int main(void)
                                          @">/dev/null 2>&1 &", ShDisplay(), app], NULL);
         watched = rest != nil && LBWatch(d, r, tile, rest, @"TextEdit", &during, &after);
         PASS(watched, "gopen starts TextEdit and its window shows")
-        WTP_PASS_FIXED(watched && during >= tile / 4, "S-DOCK-022",
+        WTP_PASS_FIXED(watched && during >= tile / 5, "S-DOCK-022",
                        "the tile bounced from gopen's request on (%d pixels up)", during);
         PASS(watched && after <= 1,
              "S-DOCK-022 and it rests once the window has shown (%d pixels up)", after)
