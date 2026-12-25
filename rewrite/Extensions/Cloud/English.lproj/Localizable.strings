@@ -1,1 +1,196 @@
-/* Extensions/Cloud names no strings yet. */
+/***
+English.lproj/Localizable.strings
+updated by make_strings 2026-12-25 21:26:23 +0000
+add comments above this one
+***/
+
+
+/*** Keys found in multiple places ***/
+
+/* File: CloudRCClient.m:420 */
+/* Comment: error */
+/* File: GWCloudExtension.m:673 */
+/* Comment: alert title */
+"Cloud Storage is not running." = "Cloud Storage is not running.";
+
+/* File: GWCloudExtension.m:282 */
+/* Comment: menu title */
+/* File: GWCloudExtension.m:413 */
+/* Comment: menu title */
+/* File: GWCloudRules.m:121 */
+/* Comment: menu title */
+"Cloud" = "Cloud";
+
+/* File: GWCloudExtension.m:612 */
+/* Comment: alert title */
+/* File: GWCloudRules.m:144 */
+/* Comment: Cloud submenu */
+"Remove Storage" = "Remove Storage";
+
+
+/*** Strings from CloudRCClient.m ***/
+/* File: CloudRCClient.m:56 */
+/* Comment: cloud storage field label */
+"Access Key:" = "Access Key:";
+/* File: CloudRCClient.m:60 */
+/* Comment: cloud storage field label */
+"Account ID:" = "Account ID:";
+/* File: CloudRCClient.m:87 */
+/* Comment: cloud storage refusal: server */
+"Add the bucket after a slash, as in %@/photos: the top of an account holds only its buckets, which take no files." = "Add the bucket after a slash, as in %@/photos: the top of an account holds only its buckets, which take no files.";
+/* File: CloudRCClient.m:94 */
+/* Comment: cloud storage refusal: server */
+"Add the library after a slash, as in %@/My Library: the top of an account holds only its libraries, which take no files." = "Add the library after a slash, as in %@/My Library: the top of an account holds only its libraries, which take no files.";
+/* File: CloudRCClient.m:594 */
+/* Comment: cloud storage refusal */
+"Add the share to the server, as in nas.local/share: the top of a Windows server holds only its shares, which take no files." = "Add the share to the server, as in nas.local/share: the top of a Windows server holds only its shares, which take no files.";
+/* File: CloudRCClient.m:54 */
+/* Comment: cloud storage field label */
+"Application Key:" = "Application Key:";
+/* File: CloudRCClient.m:52 */
+/* Comment: cloud storage field label */
+"Bucket:" = "Bucket:";
+/* File: CloudRCClient.m:441 */
+/* Comment: error */
+"Cloud Storage answered with status %ld." = "Cloud Storage answered with status %ld.";
+/* File: CloudRCClient.m:437 */
+/* Comment: error */
+"Cloud Storage did not accept the stored password. Turn it off and on again in the Sharing preferences." = "Cloud Storage did not accept the stored password. Turn it off and on again in the Sharing preferences.";
+/* File: CloudRCClient.m:37 */
+/* Comment: cloud storage field label */
+"Email:" = "Email:";
+/* File: CloudRCClient.m:582 */
+/* Comment: cloud storage refusal: field label */
+"Fill in the field \"%@\"." = "Fill in the field \"%@\".";
+/* File: CloudRCClient.m:53 */
+/* Comment: cloud storage field label */
+"Key ID:" = "Key ID:";
+/* File: CloudRCClient.m:38 */
+/* Comment: cloud storage field label */
+"Password:" = "Password:";
+/* File: CloudRCClient.m:35 */
+/* Comment: cloud storage field label */
+"Region:" = "Region:";
+/* File: CloudRCClient.m:63 */
+/* Comment: cloud storage kind */
+"S3-Compatible" = "S3-Compatible";
+/* File: CloudRCClient.m:57 */
+/* Comment: cloud storage field label */
+"Secret Key:" = "Secret Key:";
+/* File: CloudRCClient.m:41 */
+/* Comment: cloud storage field label */
+"Server:" = "Server:";
+/* File: CloudRCClient.m:48 */
+/* Comment: cloud storage field label */
+"Share:" = "Share:";
+/* File: CloudRCClient.m:562 */
+/* Comment: error */
+"There already is a cloud storage named \"%@\"." = "There already is a cloud storage named \"%@\".";
+/* File: CloudRCClient.m:42 */
+/* Comment: cloud storage field label */
+"User:" = "User:";
+/* File: CloudRCClient.m:47 */
+/* Comment: cloud storage kind */
+"Windows Share (SMB)" = "Windows Share (SMB)";
+
+
+/*** Strings from GWCloudExtension.m ***/
+/* File: GWCloudExtension.m:197 */
+/* Comment: Add Storage refusal */
+"A name has letters, digits, spaces and _ . + @ -, and does not start with a space or a hyphen." = "A name has letters, digits, spaces and _ . + @ -, and does not start with a space or a hyphen.";
+/* File: GWCloudExtension.m:740 */
+/* Comment: alert */
+"A sign-in is under way." = "A sign-in is under way.";
+/* File: GWCloudExtension.m:147 */
+/* Comment: button */
+"Add" = "Add";
+/* File: GWCloudExtension.m:122 */
+/* Comment: window and alert title */
+/* File: GWCloudExtension.m:718 */
+/* Comment: window and alert title */
+/* File: GWCloudExtension.m:808 */
+/* Comment: window and alert title */
+"Add Storage" = "Add Storage";
+/* File: GWCloudExtension.m:153 */
+/* Comment: button */
+/* File: GWCloudExtension.m:616 */
+/* Comment: button */
+"Cancel" = "Cancel";
+/* File: GWCloudExtension.m:398 */
+/* Comment: alert */
+"Cloud Storage did not answer." = "Cloud Storage did not answer.";
+/* File: GWCloudExtension.m:721 */
+/* Comment: button */
+"Keep" = "Keep";
+/* File: GWCloudExtension.m:127 */
+/* Comment: label */
+"Kind:" = "Kind:";
+/* File: GWCloudExtension.m:124 */
+/* Comment: label */
+"Name:" = "Name:";
+/* File: GWCloudExtension.m:796 */
+/* Comment: alert: address */
+"Open %@ in the web browser to sign in." = "Open %@ in the web browser to sign in.";
+/* File: GWCloudExtension.m:616 */
+/* Comment: button */
+/* File: GWCloudExtension.m:721 */
+/* Comment: button */
+"Remove" = "Remove";
+/* File: GWCloudExtension.m:615 */
+/* Comment: question */
+"Remove the storage %@? Its files stay in the cloud; only this computer's connection to it is removed." = "Remove the storage %@? Its files stay in the cloud; only this computer's connection to it is removed.";
+/* File: GWCloudExtension.m:815 */
+/* Comment: sign-in panel: storage kind */
+"Sign in to %@ in the web browser. This window closes when you are done." = "Sign in to %@ in the web browser. This window closes when you are done.";
+/* File: GWCloudExtension.m:822 */
+/* Comment: button */
+"Stop" = "Stop";
+/* File: GWCloudExtension.m:586 */
+/* Comment: alert title */
+"The items cannot be copied to the storage." = "The items cannot be copied to the storage.";
+/* File: GWCloudExtension.m:720 */
+/* Comment: question: name, reason */
+"The storage %@ cannot be reached: %@\nKeep it anyway?" = "The storage %@ cannot be reached: %@\nKeep it anyway?";
+/* File: GWCloudExtension.m:714 */
+/* Comment: alert title */
+/* File: GWCloudExtension.m:741 */
+/* Comment: alert title */
+"The storage cannot be added." = "The storage cannot be added.";
+/* File: GWCloudExtension.m:604 */
+/* Comment: alert title */
+"The storage cannot be disconnected." = "The storage cannot be disconnected.";
+/* File: GWCloudExtension.m:559 */
+/* Comment: alert title */
+"The storage cannot be opened." = "The storage cannot be opened.";
+/* File: GWCloudExtension.m:630 */
+/* Comment: alert title */
+/* File: GWCloudExtension.m:728 */
+/* Comment: alert title */
+"The storage cannot be removed." = "The storage cannot be removed.";
+/* File: GWCloudExtension.m:798 */
+/* Comment: alert title */
+"The web browser did not open." = "The web browser did not open.";
+/* File: GWCloudExtension.m:201 */
+/* Comment: Add Storage refusal */
+"There already is a storage named %@." = "There already is a storage named %@.";
+/* File: GWCloudExtension.m:180 */
+/* Comment: Add Storage panel note */
+"You sign in to it in the web browser." = "You sign in to it in the web browser.";
+/* File: GWCloudExtension.m:739 */
+/* Comment: alert */
+"rclone is not installed." = "rclone is not installed.";
+
+
+/*** Strings from GWCloudRules.m ***/
+/* File: GWCloudRules.m:142 */
+/* Comment: Cloud menu item */
+"Add Storage..." = "Add Storage...";
+/* File: GWCloudRules.m:127 */
+/* Comment: Cloud submenu */
+"Copy to" = "Copy to";
+/* File: GWCloudRules.m:138 */
+/* Comment: Cloud submenu */
+"Disconnect" = "Disconnect";
+/* File: GWCloudRules.m:129 */
+/* Comment: Cloud submenu */
+"Open" = "Open";

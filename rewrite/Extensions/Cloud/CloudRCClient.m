@@ -5,6 +5,7 @@
  */
 
 #import "CloudRCClient.h"
+#import "GWLocalization.h"
 
 NSString *const CloudRCErrorDomain = @"CloudRCErrorDomain";
 NSString *const CloudRCSettingsURLKey = @"URL";
@@ -30,35 +31,46 @@ static const CloudStorageKindInfo CloudStorageKindTable[] = {
   { CloudStorageBox, @"Box", @"box", nil, nil, nil, YES, 0, 0 },
   { CloudStoragePCloud, @"pCloud", @"pcloud", nil, nil, nil, YES, 0, 0 },
   { CloudStorageYandex, @"Yandex Disk", @"yandex", nil, nil, nil, YES, 0, 0 },
-  { CloudStorageZoho, @"Zoho WorkDrive", @"zoho", @"Region:", nil, nil, YES, 0, 0 },
-  { CloudStorageMega, @"Mega", @"mega", nil, @"Email:", @"Password:", NO, 0, 0 },
+  { CloudStorageZoho, @"Zoho WorkDrive", @"zoho",
+    GWLocalizedNoop(@"Region:", @"cloud storage field label"), nil, nil, YES, 0, 0 },
+  { CloudStorageMega, @"Mega", @"mega", nil,
+    GWLocalizedNoop(@"Email:", @"cloud storage field label"),
+    GWLocalizedNoop(@"Password:", @"cloud storage field label"), NO, 0, 0 },
   { CloudStorageProton, @"Proton Drive", @"protondrive", nil, @"Email:", @"Password:", NO, 0, 0 },
-  { CloudStorageNextcloud, @"Nextcloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
+  { CloudStorageNextcloud, @"Nextcloud", @"webdav",
+    GWLocalizedNoop(@"Server:", @"cloud storage field label"),
+    GWLocalizedNoop(@"User:", @"cloud storage field label"), @"Password:", NO, 1, 0 },
   { CloudStorageOwnCloud, @"ownCloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
   { CloudStorageWebDAV, @"WebDAV", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
   { CloudStorageSeafile, @"Seafile", @"seafile", @"Server:", @"User:", @"Password:", NO, 1, 0 },
   { CloudStorageSFTP, @"SFTP", @"sftp", @"Server:", @"User:", @"Password:", NO, 2, 0 },
-  { CloudStorageSMB, @"Windows Share (SMB)", @"smb", @"Share:", @"User:", @"Password:", NO, 2,
+  { CloudStorageSMB, GWLocalizedNoop(@"Windows Share (SMB)", @"cloud storage kind"), @"smb",
+    GWLocalizedNoop(@"Share:", @"cloud storage field label"), @"User:", @"Password:", NO, 2,
     1061000 },
   { CloudStorageFTP, @"FTP", @"ftp", @"Server:", @"User:", @"Password:", NO, 2, 0 },
-  { CloudStorageB2, @"Backblaze B2", @"b2", @"Bucket:", @"Key ID:", @"Application Key:", NO, 3, 0 },
-  { CloudStorageAmazonS3, @"Amazon S3", @"s3", @"Region:", @"Access Key:", @"Secret Key:", NO, 3,
-    0 },
+  { CloudStorageB2, @"Backblaze B2", @"b2",
+    GWLocalizedNoop(@"Bucket:", @"cloud storage field label"),
+    GWLocalizedNoop(@"Key ID:", @"cloud storage field label"),
+    GWLocalizedNoop(@"Application Key:", @"cloud storage field label"), NO, 3, 0 },
+  { CloudStorageAmazonS3, @"Amazon S3", @"s3",
+    @"Region:", GWLocalizedNoop(@"Access Key:", @"cloud storage field label"),
+    GWLocalizedNoop(@"Secret Key:", @"cloud storage field label"), NO, 3, 0 },
   { CloudStorageWasabi, @"Wasabi", @"s3", @"Region:", @"Access Key:", @"Secret Key:", NO, 3, 0 },
   { CloudStorageCloudflareR2, @"Cloudflare R2", @"s3",
-    @"Account ID:", @"Access Key:", @"Secret Key:", NO, 3, 0 },
+    GWLocalizedNoop(@"Account ID:", @"cloud storage field label"),
+    @"Access Key:", @"Secret Key:", NO, 3, 0 },
   { CloudStorageMinIO, @"MinIO", @"s3", @"Server:", @"Access Key:", @"Secret Key:", NO, 3, 0 },
-  { CloudStorageS3, @"S3-Compatible", @"s3", @"Server:", @"Access Key:", @"Secret Key:", NO, 3, 0 },
+  { CloudStorageS3, GWLocalizedNoop(@"S3-Compatible", @"cloud storage kind"), @"s3",
+    @"Server:", @"Access Key:", @"Secret Key:", NO, 3, 0 },
 };
 
 /* What the top of a storage holds when rclone cannot put a file there (a
  * copy there would stay in its cache), so that one of them must be given
- * after the server: the parameter it goes to, its name and an example. */
+ * after the server: the parameter it goes to, and the whole sentence that
+ * asks for it, with the server for its %@. */
 typedef struct {
   NSString *parameter;
-  NSString *name;
-  NSString *plural;
-  NSString *example;
+  NSString *missing;
 } CloudRCContainer;
 
 static BOOL CloudRCContainerOf(CloudStorageKind kind, CloudRCContainer *container)
@@ -69,10 +81,18 @@ static BOOL CloudRCContainerOf(CloudStorageKind kind, CloudRCContainer *containe
     case CloudStorageWasabi:
     case CloudStorageCloudflareR2:
     case CloudStorageMinIO:
-      *container = (CloudRCContainer){ CloudRCFolderKey, @"bucket", @"buckets", @"photos" };
+      *container = (CloudRCContainer){
+        CloudRCFolderKey, GWLocalized(@"Add the bucket after a slash, as in %@/photos: the top of "
+                                      @"an account holds only its buckets, which take no files.",
+                                      @"cloud storage refusal: server")
+      };
       return YES;
     case CloudStorageSeafile:
-      *container = (CloudRCContainer){ @"library", @"library", @"libraries", @"My Library" };
+      *container = (CloudRCContainer){
+        @"library", GWLocalized(@"Add the library after a slash, as in %@/My Library: the top of "
+                                @"an account holds only its libraries, which take no files.",
+                                @"cloud storage refusal: server")
+      };
       return YES;
     default:
       return NO;
@@ -395,8 +415,9 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
                                              error:&connectionError];
   if (answer == nil || response == nil) {
     if (error != NULL) {
-      *error = CloudRCError(0, connectionError != nil ? [connectionError localizedDescription]
-                                                      : @"Cloud Storage is not running.");
+      *error = CloudRCError(0, connectionError != nil
+                                   ? [connectionError localizedDescription]
+                                   : GWLocalized(@"Cloud Storage is not running.", @"error"));
     }
     return nil;
   }
@@ -411,12 +432,14 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
         message = [json objectForKey:@"error"];
       }
       if ([response statusCode] == CloudRCStatusUnauthorized) {
-        message = @"Cloud Storage did not accept the stored password. "
-                  @"Turn it off and on again in the Sharing preferences.";
+        message = GWLocalized(@"Cloud Storage did not accept the stored password. "
+                              @"Turn it off and on again in the Sharing preferences.",
+                              @"error");
       }
       if (![message isKindOfClass:[NSString class]] || [message length] == 0) {
-        message = [NSString stringWithFormat:@"Cloud Storage answered with status %ld.",
-                                             (long)[response statusCode]];
+        message = [NSString
+            stringWithFormat:GWLocalized(@"Cloud Storage answered with status %ld.", @"error"),
+                             (long)[response statusCode]];
       }
       *error = CloudRCError([response statusCode], message);
     }
@@ -534,7 +557,10 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
   if ([existing containsObject:name]) {
     if (error != NULL) {
       *error = CloudRCError(
-          0, [NSString stringWithFormat:@"There already is a cloud storage named \"%@\".", name]);
+          0,
+          [NSString stringWithFormat:GWLocalized(@"There already is a cloud storage named \"%@\".",
+                                                 @"error"),
+                                     name]);
     }
     return NO;
   }
@@ -549,19 +575,23 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
 
   if (parameters == nil) {
     if (error != NULL) {
-      NSString *label = CloudStorageKindInfoFor(kind)->serverLabel;
+      NSString *label = GWLocalizedKey(CloudStorageKindInfoFor(kind)->serverLabel);
 
-      *error =
-          CloudRCError(0, [NSString stringWithFormat:@"Fill in the %@ field.",
-                                                     [[label substringToIndex:[label length] - 1]
-                                                         lowercaseString]]);
+      *error = CloudRCError(
+          0, [NSString stringWithFormat:GWLocalized(@"Fill in the field \"%@\".",
+                                                    @"cloud storage refusal: field label"),
+                                        [label stringByTrimmingCharactersInSet:
+                                                   [NSCharacterSet
+                                                       characterSetWithCharactersInString:@": "]]]);
     }
     return NO;
   }
   if (kind == CloudStorageSMB && [parameters objectForKey:CloudRCFolderKey] == nil) {
     if (error != NULL) {
-      *error = CloudRCError(0, @"Add the share to the server, as in nas.local/share: the top of "
-                               @"a Windows server holds only its shares, which take no files.");
+      *error = CloudRCError(
+          0, GWLocalized(@"Add the share to the server, as in nas.local/share: the top of "
+                         @"a Windows server holds only its shares, which take no files.",
+                         @"cloud storage refusal"));
     }
     return NO;
   }
@@ -572,10 +602,7 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
           stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
           stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"/"]];
 
-      *error = CloudRCError(
-          0, [NSString stringWithFormat:@"Add the %@ after a slash, as in %@/%@: the top of an "
-                                        @"account holds only its %@, which take no files.",
-                                        container.name, top, container.example, container.plural]);
+      *error = CloudRCError(0, [NSString stringWithFormat:container.missing, top]);
     }
     return NO;
   }

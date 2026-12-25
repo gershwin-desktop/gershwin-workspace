@@ -4,6 +4,7 @@
  */
 
 #import "GWCloudRules.h"
+#import "GWLocalization.h"
 
 /* rclone's own default port of remote control. */
 static const NSInteger DefaultPort = 5572;
@@ -117,14 +118,16 @@ static void AddStorageList(NSMenu *menu, NSString *title, NSArray *remotes, SEL 
 
 NSMenu *GWCloudSubmenu(NSArray *remotes, NSDictionary *mounts, id target)
 {
-  NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Cloud"];
+  NSMenu *menu = [[NSMenu alloc] initWithTitle:GWLocalized(@"Cloud", @"menu title")];
 #if !__has_feature(objc_arc)
   [menu autorelease];
 #endif
   /* The disabled entries say what the menu offers once a storage exists. */
   [menu setAutoenablesItems:NO];
-  AddStorageList(menu, @"Copy to", remotes, @selector(copyToRemote:), target, nil);
-  AddStorageList(menu, @"Open", remotes, @selector(openRemote:), target, mounts);
+  AddStorageList(menu, GWLocalized(@"Copy to", @"Cloud submenu"), remotes, @selector(copyToRemote:),
+                 target, nil);
+  AddStorageList(menu, GWLocalized(@"Open", @"Cloud submenu"), remotes, @selector(openRemote:),
+                 target, mounts);
   NSMutableArray *open = [NSMutableArray array];
   for (NSString *remote in remotes) {
     if ([mounts objectForKey:remote] != nil) {
@@ -132,10 +135,13 @@ NSMenu *GWCloudSubmenu(NSArray *remotes, NSDictionary *mounts, id target)
     }
   }
   if ([open count] > 0) {
-    AddStorageList(menu, @"Disconnect", open, @selector(disconnectRemote:), target, nil);
+    AddStorageList(menu, GWLocalized(@"Disconnect", @"Cloud submenu"), open,
+                   @selector(disconnectRemote:), target, nil);
   }
   [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
-  AddItem(menu, @"Add Storage...", @selector(addStorage:), target, nil);
-  AddStorageList(menu, @"Remove Storage", remotes, @selector(removeRemote:), target, nil);
+  AddItem(menu, GWLocalized(@"Add Storage...", @"Cloud menu item"), @selector(addStorage:), target,
+          nil);
+  AddStorageList(menu, GWLocalized(@"Remove Storage", @"Cloud submenu"), remotes,
+                 @selector(removeRemote:), target, nil);
   return menu;
 }

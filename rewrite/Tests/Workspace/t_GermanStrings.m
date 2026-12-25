@@ -21,6 +21,12 @@ int main(void)
   NSBundle *app = [NSBundle
       bundleWithPath:[[here stringByAppendingPathComponent:@"../../Workspace/WorkspaceNext.app"]
                          stringByStandardizingPath]];
+  NSBundle *git = [NSBundle
+      bundleWithPath:[[here stringByAppendingPathComponent:@"../../Extensions/Git/Git.gwext"]
+                         stringByStandardizingPath]];
+  NSBundle *cloud = [NSBundle
+      bundleWithPath:[[here stringByAppendingPathComponent:@"../../Extensions/Cloud/Cloud.gwext"]
+                         stringByStandardizingPath]];
   NSString *folder = [NSTemporaryDirectory()
       stringByAppendingPathComponent:[NSString
                                          stringWithFormat:@"t_GermanStrings-%d", (int)getpid()]];
@@ -101,6 +107,10 @@ int main(void)
              "the application: Look Inside's open button");
   PASS_EQUAL([app localizedStringForKey:@"Write Image to Disk" value:@"" table:nil],
              @"Image auf Medium schreiben", "the application: writing an image");
+  PASS_EQUAL([git localizedStringForKey:@"Switch to Branch..." value:@"" table:nil],
+             @"Zu Branch wechseln ...", "the Git extension: a menu item");
+  PASS_EQUAL([cloud localizedStringForKey:@"Add Storage..." value:@"" table:nil],
+             @"Speicher hinzuf\u00fcgen ...", "the Cloud extension: a menu item");
   END_SET("the strings resolve to German")
 
   [pool release];

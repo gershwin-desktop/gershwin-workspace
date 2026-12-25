@@ -365,3 +365,15 @@ the system's Sharing preferences sets up; the extension is its client.
   before any menu); white-box `rewrite/Tests/Extensions/t_CloudSettingsWatch.m`,
   `rewrite/Tests/Extensions/t_Cloud.m` (the watched folder),
   `rewrite/Tests/Core/t_PreferencesDescriptions.m` (no such pane).
+- **S-EXT-210** Each extension carries its own English.lproj and
+  German.lproj and reads them through GWLocalized: the Git menu, its
+  window titles, panels and questions, and the Cloud menu, the Add
+  Storage panel, the kinds of storage and their field labels, and the
+  daemon's refusals.  The kind table names its titles and labels by
+  English keys and shows them translated.  A refusal is one whole
+  sentence per case (the bucket and the library each have their own),
+  never a word put into a shared sentence; the empty field is named by
+  its label ("Fill in the field \"Server\".").  A trailing ellipsis is
+  cut from a translated title with the space before it.  Cards: none.
+  Test: unit `rewrite/Tests/Workspace/t_GermanStrings.m`,
+  `rewrite/Tests/Workspace/t_LocalizationKeys.m`.

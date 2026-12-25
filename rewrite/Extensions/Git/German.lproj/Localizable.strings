@@ -1,1 +1,167 @@
-/* Extensions/Git names no strings yet. */
+﻿/***
+German.lproj/Localizable.strings
+updated by make_strings 2026-12-25 21:26:23 +0000
+add comments above this one
+***/
+
+
+/*** Keys found in multiple places ***/
+
+/* File: GWGitExtension.m:475 */
+/* Comment: alert title */
+/* File: GWGitRules.m:302 */
+/* Comment: Git window title word */
+"Switch Branch" = "Branch wechseln";
+
+/* File: GWGitExtension.m:498 */
+/* Comment: alert title */
+/* File: GWGitRules.m:286 */
+/* Comment: Git menu item */
+"Open Remote" = "Remote öffnen";
+
+
+/*** Strings from GWGitExtension.m ***/
+/* File: GWGitExtension.m:396 */
+/* Comment: button */
+/* File: GWGitExtension.m:675 */
+/* Comment: button */
+"Cancel" = "Abbrechen";
+/* File: GWGitExtension.m:480 */
+/* Comment: prompt */
+"Check out the branch:" = "Branch auschecken:";
+/* File: GWGitExtension.m:743 */
+/* Comment: window title */
+"Clone Repository" = "Repository klonen";
+/* File: GWGitExtension.m:724 */
+/* Comment: button */
+"Commit" = "Commit";
+/* File: GWGitExtension.m:707 */
+/* Comment: window title */
+"Commit Changes" = "Änderungen committen";
+/* File: GWGitExtension.m:383 */
+/* Comment: prompt */
+"Create and check out the branch:" = "Branch anlegen und auschecken:";
+/* File: GWGitExtension.m:384 */
+/* Comment: prompt */
+"Delete the branch:" = "Branch löschen:";
+/* File: GWGitExtension.m:396 */
+/* Comment: button */
+"Discard" = "Verwerfen";
+/* File: GWGitExtension.m:392 */
+/* Comment: alert title */
+"Discard Changes" = "Änderungen verwerfen";
+/* File: GWGitExtension.m:710 */
+/* Comment: label */
+"Enter a commit message." = "Geben Sie eine Commit-Nachricht ein.";
+/* File: GWGitExtension.m:752 */
+/* Comment: button */
+/* File: GWGitExtension.m:780 */
+/* Comment: button */
+"OK" = "OK";
+/* File: GWGitExtension.m:747 */
+/* Comment: label */
+"Repository URL to clone into this folder:" = "Adresse des Repositorys, das in diesen Ordner geklont wird:";
+/* File: GWGitExtension.m:552 */
+/* Comment: status */
+"Running git..." = "git läuft ...";
+/* File: GWGitExtension.m:714 */
+/* Comment: checkbox */
+"Stage all changes first (git add -A)" = "Zuerst alle Änderungen vormerken (git add -A)";
+/* File: GWGitExtension.m:395 */
+/* Comment: alert */
+"The changes to the selected items since the last commit will be lost. This cannot be undone." = "Die Änderungen an den ausgewählten Objekten seit dem letzten Commit gehen verloren. Dies kann nicht widerrufen werden.";
+/* File: GWGitExtension.m:474 */
+/* Comment: alert */
+"There is no branch yet." = "Es gibt noch keinen Branch.";
+/* File: GWGitExtension.m:497 */
+/* Comment: alert */
+"This repository has no remote with a web page." = "Dieses Repository hat kein Remote mit einer Webseite.";
+/* File: GWGitExtension.m:517 */
+/* Comment: alert */
+/* File: GWGitExtension.m:565 */
+/* Comment: alert */
+"git could not be started." = "git konnte nicht gestartet werden.";
+
+
+/*** Strings from GWGitRules.m ***/
+/* File: GWGitRules.m:253 */
+/* Comment: Git menu item */
+"Add" = "Hinzufügen";
+/* File: GWGitRules.m:269 */
+/* Comment: Git submenu */
+"Branch" = "Branch";
+/* File: GWGitRules.m:271 */
+/* Comment: Git menu item */
+"Branches" = "Branches";
+/* File: GWGitRules.m:292 */
+/* Comment: Git menu item */
+"Clone..." = "Klonen ...";
+/* File: GWGitRules.m:261 */
+/* Comment: Git menu item */
+"Commit..." = "Commit ...";
+/* File: GWGitRules.m:277 */
+/* Comment: Git menu item */
+"Delete Branch..." = "Branch löschen ...";
+/* File: GWGitRules.m:249 */
+/* Comment: Git menu item */
+"Diff" = "Unterschiede";
+/* File: GWGitRules.m:251 */
+/* Comment: Git menu item */
+"Diff Staged" = "Vorgemerkte Unterschiede";
+/* File: GWGitRules.m:255 */
+/* Comment: Git menu item */
+"Discard Changes..." = "Änderungen verwerfen ...";
+/* File: GWGitRules.m:267 */
+/* Comment: Git menu item */
+"Fetch" = "Fetch";
+/* File: GWGitRules.m:372 */
+/* Comment: window title: command, folder */
+"Git %@ - %@" = "Git %@ - %@";
+/* File: GWGitRules.m:370 */
+/* Comment: window title: address */
+"Git Clone %@" = "Git Klonen %@";
+/* File: GWGitRules.m:366 */
+/* Comment: window title */
+"Git Init" = "Git Init";
+/* File: GWGitRules.m:305 */
+/* Comment: Git window title word */
+"Init" = "Init";
+/* File: GWGitRules.m:290 */
+/* Comment: Git menu item */
+"Initialize Repository Here" = "Hier Repository anlegen";
+/* File: GWGitRules.m:247 */
+/* Comment: Git menu item */
+"Log" = "Verlauf";
+/* File: GWGitRules.m:275 */
+/* Comment: Git menu item */
+"New Branch..." = "Neuer Branch ...";
+/* File: GWGitRules.m:288 */
+/* Comment: Git menu item */
+"Open Terminal Here" = "Hier Terminal öffnen";
+/* File: GWGitRules.m:281 */
+/* Comment: Git menu item */
+"Pop Stash" = "Stash anwenden";
+/* File: GWGitRules.m:263 */
+/* Comment: Git menu item */
+"Pull" = "Pull";
+/* File: GWGitRules.m:265 */
+/* Comment: Git menu item */
+"Push" = "Push";
+/* File: GWGitRules.m:283 */
+/* Comment: Git menu item */
+"Remotes..." = "Remotes ...";
+/* File: GWGitRules.m:257 */
+/* Comment: Git menu item */
+"Stage All" = "Alle vormerken";
+/* File: GWGitRules.m:279 */
+/* Comment: Git menu item */
+"Stash" = "Stash";
+/* File: GWGitRules.m:245 */
+/* Comment: Git menu item */
+"Status" = "Status";
+/* File: GWGitRules.m:273 */
+/* Comment: Git menu item */
+"Switch to Branch..." = "Zu Branch wechseln ...";
+/* File: GWGitRules.m:259 */
+/* Comment: Git menu item */
+"Unstage All" = "Alle Vormerkungen aufheben";

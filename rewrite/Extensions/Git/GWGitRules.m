@@ -4,6 +4,7 @@
  */
 
 #import "GWGitRules.h"
+#import "GWLocalization.h"
 
 NSString *GWGitFindExecutable(NSString *name, NSString *searchPath)
 {
@@ -241,54 +242,54 @@ NSString *GWGitCommandTitle(GWGitCommand command)
 {
   switch (command) {
     case GWGitCommandStatus:
-      return @"Status";
+      return GWLocalized(@"Status", @"Git menu item");
     case GWGitCommandLog:
-      return @"Log";
+      return GWLocalized(@"Log", @"Git menu item");
     case GWGitCommandDiff:
-      return @"Diff";
+      return GWLocalized(@"Diff", @"Git menu item");
     case GWGitCommandDiffStaged:
-      return @"Diff Staged";
+      return GWLocalized(@"Diff Staged", @"Git menu item");
     case GWGitCommandAdd:
-      return @"Add";
+      return GWLocalized(@"Add", @"Git menu item");
     case GWGitCommandDiscard:
-      return @"Discard Changes...";
+      return GWLocalized(@"Discard Changes...", @"Git menu item");
     case GWGitCommandStageAll:
-      return @"Stage All";
+      return GWLocalized(@"Stage All", @"Git menu item");
     case GWGitCommandUnstageAll:
-      return @"Unstage All";
+      return GWLocalized(@"Unstage All", @"Git menu item");
     case GWGitCommandCommit:
-      return @"Commit...";
+      return GWLocalized(@"Commit...", @"Git menu item");
     case GWGitCommandPull:
-      return @"Pull";
+      return GWLocalized(@"Pull", @"Git menu item");
     case GWGitCommandPush:
-      return @"Push";
+      return GWLocalized(@"Push", @"Git menu item");
     case GWGitCommandFetch:
-      return @"Fetch";
+      return GWLocalized(@"Fetch", @"Git menu item");
     case GWGitCommandBranch:
-      return @"Branch";
+      return GWLocalized(@"Branch", @"Git submenu");
     case GWGitCommandBranchList:
-      return @"Branches";
+      return GWLocalized(@"Branches", @"Git menu item");
     case GWGitCommandSwitchBranch:
-      return @"Switch to Branch...";
+      return GWLocalized(@"Switch to Branch...", @"Git menu item");
     case GWGitCommandNewBranch:
-      return @"New Branch...";
+      return GWLocalized(@"New Branch...", @"Git menu item");
     case GWGitCommandDeleteBranch:
-      return @"Delete Branch...";
+      return GWLocalized(@"Delete Branch...", @"Git menu item");
     case GWGitCommandStash:
-      return @"Stash";
+      return GWLocalized(@"Stash", @"Git menu item");
     case GWGitCommandPopStash:
-      return @"Pop Stash";
+      return GWLocalized(@"Pop Stash", @"Git menu item");
     case GWGitCommandRemotes:
-      return @"Remotes...";
+      return GWLocalized(@"Remotes...", @"Git menu item");
     case GWGitCommandOpenRemote:
     case GWGitCommandRemoteURL:
-      return @"Open Remote";
+      return GWLocalized(@"Open Remote", @"Git menu item");
     case GWGitCommandTerminal:
-      return @"Open Terminal Here";
+      return GWLocalized(@"Open Terminal Here", @"Git menu item");
     case GWGitCommandInit:
-      return @"Initialize Repository Here";
+      return GWLocalized(@"Initialize Repository Here", @"Git menu item");
     case GWGitCommandClone:
-      return @"Clone...";
+      return GWLocalized(@"Clone...", @"Git menu item");
     case GWGitCommandCount:
       return @"Count";
   }
@@ -298,15 +299,16 @@ NSString *GWGitCommandTitle(GWGitCommand command)
 NSString *GWGitWindowWord(GWGitCommand command)
 {
   if (command == GWGitCommandSwitchBranch) {
-    return @"Switch Branch";
+    return GWLocalized(@"Switch Branch", @"Git window title word");
   }
   if (command == GWGitCommandInit) {
-    return @"Init";
+    return GWLocalized(@"Init", @"Git window title word");
   }
   NSString *title = GWGitCommandTitle(command);
   NSRange dots = [title rangeOfString:@"..." options:NSBackwardsSearch];
   return dots.location != NSNotFound && NSMaxRange(dots) == [title length]
-             ? [title substringToIndex:dots.location]
+             ? [[title substringToIndex:dots.location]
+                   stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]
              : title;
 }
 
@@ -361,12 +363,14 @@ BOOL GWGitOffersInitClone(NSArray *paths)
 NSString *GWGitWindowTitle(GWGitCommand command, NSString *treeName, NSString *argument)
 {
   if (command == GWGitCommandInit) {
-    return @"Git Init";
+    return GWLocalized(@"Git Init", @"window title");
   }
   if (command == GWGitCommandClone) {
-    return [NSString stringWithFormat:@"Git Clone %@", argument ?: @""];
+    return [NSString
+        stringWithFormat:GWLocalized(@"Git Clone %@", @"window title: address"), argument ?: @""];
   }
-  return [NSString stringWithFormat:@"Git %@ - %@", GWGitWindowWord(command), treeName];
+  return [NSString stringWithFormat:GWLocalized(@"Git %@ - %@", @"window title: command, folder"),
+                                    GWGitWindowWord(command), treeName];
 }
 
 NSArray *GWGitBranchCommands(void)

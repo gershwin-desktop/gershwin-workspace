@@ -5,6 +5,7 @@
 
 #import "GWGitExtension.h"
 #import "GWGitRules.h"
+#import "GWLocalization.h"
 #import <GWCoreServices/GWCoreServices.h>
 
 /* Local commands end within this time or are stopped; pull and push talk
@@ -379,17 +380,21 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
         BOOL creating = command == GWGitCommandNewBranch;
         NSString *name = [self
             askBranchTitled:GWGitWindowWord(command)
-                     prompt:creating ? @"Create and check out the branch:" : @"Delete the branch:"
+                     prompt:creating ? GWLocalized(@"Create and check out the branch:", @"prompt")
+                                     : GWLocalized(@"Delete the branch:", @"prompt")
                     choices:nil];
         [self runBranchCommand:command named:name inTree:root];
         return;
       }
       case GWGitCommandDiscard:
         /* Changes thrown away are gone: the user says so first (S-EXT-104). */
-        if (NSRunAlertPanel(@"Discard Changes",
-                            @"The changes to the selected items since the last commit will be "
+        if (NSRunAlertPanel(
+                GWLocalized(@"Discard Changes", @"alert title"),
+                GWLocalized(@"The changes to the selected items since the last commit will be "
                             @"lost. This cannot be undone.",
-                            @"Cancel", @"Discard", nil) != NSAlertAlternateReturn) {
+                            @"alert"),
+                GWLocalized(@"Cancel", @"button"), GWLocalized(@"Discard", @"button"),
+                nil) != NSAlertAlternateReturn) {
           return;
         }
         break;
@@ -466,12 +471,14 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
                 }
               }
               if ([branches count] == 0) {
-                [self->_host extensionShowError:@"There is no branch yet." title:@"Switch Branch"];
+                [self->_host extensionShowError:GWLocalized(@"There is no branch yet.", @"alert")
+                                          title:GWLocalized(@"Switch Branch", @"alert title")];
                 return;
               }
-              NSString *name = [self askBranchTitled:GWGitWindowWord(GWGitCommandSwitchBranch)
-                                              prompt:@"Check out the branch:"
-                                             choices:branches];
+              NSString *name =
+                  [self askBranchTitled:GWGitWindowWord(GWGitCommandSwitchBranch)
+                                 prompt:GWLocalized(@"Check out the branch:", @"prompt")
+                                choices:branches];
               [self runBranchCommand:GWGitCommandSwitchBranch named:name inTree:root];
             }];
 }
@@ -484,8 +491,11 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
             ending:^(int status, NSString *output) {
               NSURL *page = status == 0 ? GWGitRemoteWebURL(output) : nil;
               if (page == nil || ![self->_host extensionOpenURL:page]) {
-                [self->_host extensionShowError:@"This repository has no remote with a web page."
-                                          title:@"Open Remote"];
+                [self->_host
+                    extensionShowError:GWLocalized(
+                                           @"This repository has no remote with a web page.",
+                                           @"alert")
+                                 title:GWLocalized(@"Open Remote", @"alert title")];
               }
             }];
 }
@@ -504,7 +514,8 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
   };
   NSTimeInterval timeout = GWGitCommandUsesNetwork(command) ? NetworkTimeout : LocalTimeout;
   if (![run runGit:_git arguments:GWGitArguments(command, @[], nil) inTree:root timeout:timeout]) {
-    [_host extensionShowError:@"git could not be started." title:GWGitCommandTitle(command)];
+    [_host extensionShowError:GWLocalized(@"git could not be started.", @"alert")
+                        title:GWGitCommandTitle(command)];
   }
 }
 
@@ -538,7 +549,7 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
   /* Commands that only change files show a window only when they fail. */
   BOOL quiet = command == GWGitCommandAdd || command == GWGitCommandDiscard;
   NSTextView *text = quiet ? nil : [self showWindowTitled:title];
-  [text setString:@"Running git..."];
+  [text setString:GWLocalized(@"Running git...", @"status")];
   GWGitRun *run = [[GWGitRun alloc] init];
   __weak GWGitExtension *weakSelf = self;
   run.completion = ^(int status, NSData *output, BOOL timedOut) {
@@ -551,7 +562,7 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
   };
   NSTimeInterval timeout = GWGitCommandUsesNetwork(command) ? NetworkTimeout : LocalTimeout;
   if (![run runGit:_git arguments:arguments inTree:root timeout:timeout]) {
-    [_host extensionShowError:@"git could not be started." title:title];
+    [_host extensionShowError:GWLocalized(@"git could not be started.", @"alert") title:title];
   }
 }
 
@@ -661,7 +672,7 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
   [ok setAction:@selector(stopModal)];
   [content addSubview:ok];
   NSButton *cancel = [[NSButton alloc] initWithFrame:NSMakeRect(size.width - 230, 16, 100, 26)];
-  [cancel setTitle:@"Cancel"];
+  [cancel setTitle:GWLocalized(@"Cancel", @"button")];
   [cancel setKeyEquivalent:@"\e"];
   [cancel setTarget:NSApp];
   [cancel setAction:@selector(abortModal)];
@@ -693,13 +704,14 @@ static NSTextField *PanelLabel(NSString *text, NSRect frame)
 {
   __block NSTextView *text = nil;
   __block NSButton *staging = nil;
-  BOOL done = [self runPanelTitled:@"Commit Changes"
+  BOOL done = [self runPanelTitled:GWLocalized(@"Commit Changes", @"window title")
       size:NSMakeSize(420, 230)
       content:^(NSView *content) {
-        [content addSubview:PanelLabel(@"Enter a commit message.", NSMakeRect(20, 196, 380, 18))];
+        [content addSubview:PanelLabel(GWLocalized(@"Enter a commit message.", @"label"),
+                                       NSMakeRect(20, 196, 380, 18))];
         staging = [[NSButton alloc] initWithFrame:NSMakeRect(20, 168, 380, 20)];
         [staging setButtonType:NSSwitchButton];
-        [staging setTitle:@"Stage all changes first (git add -A)"];
+        [staging setTitle:GWLocalized(@"Stage all changes first (git add -A)", @"checkbox")];
         [staging setState:NSOnState];
         [content addSubview:staging];
         NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 56, 380, 104)];
@@ -709,7 +721,7 @@ static NSTextField *PanelLabel(NSString *text, NSRect frame)
         [scroll setDocumentView:text];
         [content addSubview:scroll];
       }
-      doneButton:@"Commit"
+      doneButton:GWLocalized(@"Commit", @"button")
       firstResponder:^NSView * {
         return text;
       }];
@@ -728,15 +740,16 @@ static NSTextField *PanelLabel(NSString *text, NSRect frame)
 - (NSString *)askCloneAddress
 {
   __block NSTextField *field = nil;
-  BOOL done = [self runPanelTitled:@"Clone Repository"
+  BOOL done = [self runPanelTitled:GWLocalized(@"Clone Repository", @"window title")
       size:NSMakeSize(420, 130)
       content:^(NSView *content) {
-        [content addSubview:PanelLabel(@"Repository URL to clone into this folder:",
-                                       NSMakeRect(20, 92, 380, 18))];
+        [content addSubview:PanelLabel(
+                                GWLocalized(@"Repository URL to clone into this folder:", @"label"),
+                                NSMakeRect(20, 92, 380, 18))];
         field = [[NSTextField alloc] initWithFrame:NSMakeRect(20, 60, 380, 22)];
         [content addSubview:field];
       }
-      doneButton:@"OK"
+      doneButton:GWLocalized(@"OK", @"button")
       firstResponder:^NSView * {
         return field;
       }];
@@ -764,7 +777,7 @@ static NSTextField *PanelLabel(NSString *text, NSRect frame)
         }
         [content addSubview:field];
       }
-      doneButton:@"OK"
+      doneButton:GWLocalized(@"OK", @"button")
       firstResponder:^NSView * {
         return field;
       }];

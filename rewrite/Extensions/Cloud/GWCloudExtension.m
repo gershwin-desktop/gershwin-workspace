@@ -7,6 +7,7 @@
 #import "CloudRCClient.h"
 #import "CloudSignIn.h"
 #import "GWCloudRules.h"
+#import "GWLocalization.h"
 #import <GWCoreServices/GWCoreServices.h>
 
 /* The daemon is started at most this often (S-EXT-204). */
@@ -118,15 +119,15 @@ static const NSTimeInterval DaemonStartup = 2;
                                       styleMask:NSTitledWindowMask
                                         backing:NSBackingStoreBuffered
                                           defer:NO];
-  [_panel setTitle:@"Add Storage"];
+  [_panel setTitle:GWLocalized(@"Add Storage", @"window and alert title")];
   NSView *content = [_panel contentView];
-  [self labelAt:208 text:@"Name:" in:content];
+  [self labelAt:208 text:GWLocalized(@"Name:", @"label") in:content];
   _name = [[NSTextField alloc] initWithFrame:NSMakeRect(132, 208, 248, 22)];
   [content addSubview:_name];
-  [self labelAt:176 text:@"Kind:" in:content];
+  [self labelAt:176 text:GWLocalized(@"Kind:", @"label") in:content];
   _kind = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(130, 174, 252, 26) pullsDown:NO];
   for (NSNumber *kind in _kinds) {
-    [_kind addItemWithTitle:CloudStorageKindInfoFor([kind intValue])->title];
+    [_kind addItemWithTitle:GWLocalizedKey(CloudStorageKindInfoFor([kind intValue])->title)];
   }
   [_kind setTarget:self];
   [_kind setAction:@selector(kindChanged:)];
@@ -143,13 +144,13 @@ static const NSTimeInterval DaemonStartup = 2;
   [_problem setAlignment:NSLeftTextAlignment];
   [_problem setTextColor:[NSColor redColor]];
   NSButton *add = [[NSButton alloc] initWithFrame:NSMakeRect(284, 12, 100, 26)];
-  [add setTitle:@"Add"];
+  [add setTitle:GWLocalized(@"Add", @"button")];
   [add setKeyEquivalent:@"\r"];
   [add setTarget:self];
   [add setAction:@selector(add:)];
   [content addSubview:add];
   NSButton *cancel = [[NSButton alloc] initWithFrame:NSMakeRect(176, 12, 100, 26)];
-  [cancel setTitle:@"Cancel"];
+  [cancel setTitle:GWLocalized(@"Cancel", @"button")];
   [cancel setKeyEquivalent:@"\e"];
   [cancel setTarget:NSApp];
   [cancel setAction:@selector(abortModal)];
@@ -171,11 +172,13 @@ static const NSTimeInterval DaemonStartup = 2;
   const CloudStorageKindInfo *info = CloudStorageKindInfoFor([self selectedKind]);
   NSString *labels[3] = { info->serverLabel, info->userLabel, info->passwordLabel };
   for (int i = 0; i < 3; i++) {
-    [_labels[i] setStringValue:labels[i] ?: @""];
+    [_labels[i] setStringValue:labels[i] != nil ? GWLocalizedKey(labels[i]) : @""];
     [_labels[i] setHidden:labels[i] == nil];
     [_fields[i] setHidden:labels[i] == nil];
   }
-  [_problem setStringValue:info->signsIn ? @"You sign in to it in the web browser." : @""];
+  [_problem setStringValue:info->signsIn ? GWLocalized(@"You sign in to it in the web browser.",
+                                                       @"Add Storage panel note")
+                                         : @""];
   [_problem setTextColor:[NSColor textColor]];
 }
 
@@ -188,11 +191,15 @@ static const NSTimeInterval DaemonStartup = 2;
   NSString *problem = nil;
   NSError *error = nil;
   if (!CloudRCIsValidRemoteName(name)) {
-    problem = @"A name has letters, digits, spaces and _ . + @ -, and does not start with a "
-              @"space or a hyphen.";
+    problem =
+        GWLocalized(@"A name has letters, digits, spaces and _ . + @ -, and does not start with a "
+                    @"space or a hyphen.",
+                    @"Add Storage refusal");
   }
   else if ([_remotes containsObject:name]) {
-    problem = [NSString stringWithFormat:@"There already is a storage named %@.", name];
+    problem = [NSString stringWithFormat:GWLocalized(@"There already is a storage named %@.",
+                                                     @"Add Storage refusal"),
+                                         name];
   }
   else if (info->serverLabel != nil && ![_client checkServer:[_fields[0] stringValue]
                                                       ofKind:kind
@@ -271,7 +278,8 @@ static void SettingsFolderChanged(ConstFSEventStreamRef stream, void *info, size
   self = [super init];
   if (self != nil) {
     _settingsPath = [CloudRCClient defaultSettingsPath];
-    _cloudFolder = [NSHomeDirectory() stringByAppendingPathComponent:@"Cloud"];
+    _cloudFolder =
+        [NSHomeDirectory() stringByAppendingPathComponent:GWLocalized(@"Cloud", @"menu title")];
     NSString *search = [[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"];
     _rclone = GWCloudFindExecutable(@"rclone", search ?: @"/usr/local/bin:/usr/bin:/bin");
     _remotes = @[];
@@ -387,7 +395,8 @@ static void SettingsFolderChanged(ConstFSEventStreamRef stream, void *info, size
 
 - (void)showError:(NSString *)message title:(NSString *)title
 {
-  [_host extensionShowError:message ?: @"Cloud Storage did not answer." title:title];
+  [_host extensionShowError:message ?: GWLocalized(@"Cloud Storage did not answer.", @"alert")
+                      title:title];
 }
 
 #pragma mark Menu
@@ -401,7 +410,9 @@ static void SettingsFolderChanged(ConstFSEventStreamRef stream, void *info, size
 - (void)extensionAppendToContextMenu:(NSMenu *)menu forPaths:(NSArray *)paths
 {
   _selection = [paths copy];
-  NSMenuItem *top = [[NSMenuItem alloc] initWithTitle:@"Cloud" action:NULL keyEquivalent:@""];
+  NSMenuItem *top = [[NSMenuItem alloc] initWithTitle:GWLocalized(@"Cloud", @"menu title")
+                                               action:NULL
+                                        keyEquivalent:@""];
   [menu addItem:top];
   [menu setSubmenu:GWCloudSubmenu(_remotes, _mounts, self) forItem:top];
   /* The menu shows what was known; the next one what is known now. */
@@ -544,7 +555,8 @@ static NSDictionary *CheckedRemote(CloudRCClient *client, NSString *name)
           [strongSelf->_host extensionOpenFolder:[result objectForKey:@"folder"]];
         }
         else {
-          [strongSelf showError:result title:@"The storage cannot be opened."];
+          [strongSelf showError:result
+                          title:GWLocalized(@"The storage cannot be opened.", @"alert title")];
         }
         [strongSelf refresh];
       }];
@@ -569,7 +581,9 @@ static NSDictionary *CheckedRemote(CloudRCClient *client, NSString *name)
           [strongSelf->_host extensionCopyPaths:paths toFolder:[result objectForKey:@"folder"]];
         }
         else {
-          [strongSelf showError:result title:@"The items cannot be copied to the storage."];
+          [strongSelf
+              showError:result
+                  title:GWLocalized(@"The items cannot be copied to the storage.", @"alert title")];
         }
         [strongSelf refresh];
       }];
@@ -587,7 +601,7 @@ static NSDictionary *CheckedRemote(CloudRCClient *client, NSString *name)
         NSError *error = nil;
         return [client unmountFolder:folder error:&error] ? nil : [error localizedDescription];
       }
-             title:@"The storage cannot be disconnected."];
+             title:GWLocalized(@"The storage cannot be disconnected.", @"alert title")];
 }
 
 /* Removing a storage forgets its settings; the user says so first
@@ -595,10 +609,12 @@ static NSDictionary *CheckedRemote(CloudRCClient *client, NSString *name)
 - (void)removeRemote:(NSMenuItem *)sender
 {
   NSString *remote = [sender representedObject];
-  if (NSRunAlertPanel(@"Remove Storage",
-                      @"Remove the storage %@? Its files stay in the cloud; only this "
-                      @"computer's connection to it is removed.",
-                      @"Cancel", @"Remove", nil, remote) != NSAlertAlternateReturn) {
+  if (NSRunAlertPanel(GWLocalized(@"Remove Storage", @"alert title"),
+                      GWLocalized(@"Remove the storage %@? Its files stay in the cloud; only this "
+                                  @"computer's connection to it is removed.",
+                                  @"question"),
+                      GWLocalized(@"Cancel", @"button"), GWLocalized(@"Remove", @"button"), nil,
+                      remote) != NSAlertAlternateReturn) {
     return;
   }
   CloudRCClient *client = [self client];
@@ -611,7 +627,7 @@ static NSDictionary *CheckedRemote(CloudRCClient *client, NSString *name)
         }
         return [client removeRemote:remote error:&error] ? nil : [error localizedDescription];
       }
-             title:@"The storage cannot be removed."];
+             title:GWLocalized(@"The storage cannot be removed.", @"alert title")];
 }
 
 /* Runs work, which answers nil or an error message, then shows the
@@ -654,7 +670,7 @@ static NSDictionary *CheckedRemote(CloudRCClient *client, NSString *name)
 - (void)askNewStorage:(id)found client:(CloudRCClient *)client
 {
   if (![found isKindOfClass:[NSArray class]]) {
-    [self showError:found title:@"Cloud Storage is not running."];
+    [self showError:found title:GWLocalized(@"Cloud Storage is not running.", @"alert title")];
     [self startDaemonIfNeeded];
     return;
   }
@@ -695,18 +711,21 @@ static NSDictionary *CheckedRemote(CloudRCClient *client, NSString *name)
 {
   NSString *message = [result objectForKey:@"message"];
   if (![[result objectForKey:@"added"] boolValue]) {
-    [self showError:message title:@"The storage cannot be added."];
+    [self showError:message title:GWLocalized(@"The storage cannot be added.", @"alert title")];
     return;
   }
   if (message != nil &&
-      NSRunAlertPanel(@"Add Storage", @"The storage %@ cannot be reached: %@\nKeep it anyway?",
-                      @"Remove", @"Keep", nil, name, message) != NSAlertAlternateReturn) {
+      NSRunAlertPanel(GWLocalized(@"Add Storage", @"window and alert title"),
+                      GWLocalized(@"The storage %@ cannot be reached: %@\nKeep it anyway?",
+                                  @"question: name, reason"),
+                      GWLocalized(@"Remove", @"button"), GWLocalized(@"Keep", @"button"), nil, name,
+                      message) != NSAlertAlternateReturn) {
     [self
         runAndReport:^id {
           NSError *error = nil;
           return [client removeRemote:name error:&error] ? nil : [error localizedDescription];
         }
-               title:@"The storage cannot be removed."];
+               title:GWLocalized(@"The storage cannot be removed.", @"alert title")];
     return;
   }
   [self refresh];
@@ -717,8 +736,9 @@ static NSDictionary *CheckedRemote(CloudRCClient *client, NSString *name)
 - (void)signInAndAdd:(NSDictionary *)input client:(CloudRCClient *)client
 {
   if (_rclone == nil || _signIn != nil) {
-    [self showError:_rclone == nil ? @"rclone is not installed." : @"A sign-in is under way."
-              title:@"The storage cannot be added."];
+    [self showError:_rclone == nil ? GWLocalized(@"rclone is not installed.", @"alert")
+                                   : GWLocalized(@"A sign-in is under way.", @"alert")
+              title:GWLocalized(@"The storage cannot be added.", @"alert title")];
     return;
   }
   CloudStorageKind kind = [[input objectForKey:@"kind"] intValue];
@@ -729,7 +749,7 @@ static NSDictionary *CheckedRemote(CloudRCClient *client, NSString *name)
   NSString *backend = info->backend;
   CloudSignIn *signIn = [[CloudSignIn alloc] initWithRclone:_rclone];
   _signIn = signIn;
-  [self showSignInPanelFor:info->title];
+  [self showSignInPanelFor:GWLocalizedKey(info->title)];
   __weak GWCloudExtension *weakSelf = self;
   [GWCloudJob
       run:^id {
@@ -771,9 +791,11 @@ static NSDictionary *CheckedRemote(CloudRCClient *client, NSString *name)
 - (void)openLink:(NSURL *)link
 {
   if (![_host extensionOpenURL:link]) {
-    [self showError:[NSString stringWithFormat:@"Open %@ in the web browser to sign in.",
-                                               [link absoluteString]]
-              title:@"The web browser did not open."];
+    [self
+        showError:[NSString stringWithFormat:GWLocalized(@"Open %@ in the web browser to sign in.",
+                                                         @"alert: address"),
+                                             [link absoluteString]]
+            title:GWLocalized(@"The web browser did not open.", @"alert title")];
   }
 }
 
@@ -783,19 +805,21 @@ static NSDictionary *CheckedRemote(CloudRCClient *client, NSString *name)
                                               styleMask:NSTitledWindowMask
                                                 backing:NSBackingStoreBuffered
                                                   defer:NO];
-  [panel setTitle:@"Add Storage"];
+  [panel setTitle:GWLocalized(@"Add Storage", @"window and alert title")];
   [panel setReleasedWhenClosed:NO];
   [panel setHidesOnDeactivate:NO];
   NSTextField *text = [[NSTextField alloc] initWithFrame:NSMakeRect(16, 50, 348, 34)];
-  [text setStringValue:[NSString stringWithFormat:@"Sign in to %@ in the web browser. This "
-                                                  @"window closes when you are done.",
-                                                  title]];
+  [text setStringValue:[NSString
+                           stringWithFormat:GWLocalized(@"Sign in to %@ in the web browser. This "
+                                                        @"window closes when you are done.",
+                                                        @"sign-in panel: storage kind"),
+                                            title]];
   [text setEditable:NO];
   [text setBordered:NO];
   [text setDrawsBackground:NO];
   [[panel contentView] addSubview:text];
   NSButton *stop = [[NSButton alloc] initWithFrame:NSMakeRect(264, 12, 100, 26)];
-  [stop setTitle:@"Stop"];
+  [stop setTitle:GWLocalized(@"Stop", @"button")];
   [stop setTarget:self];
   [stop setAction:@selector(stopSignIn:)];
   [[panel contentView] addSubview:stop];
