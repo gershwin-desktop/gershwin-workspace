@@ -36,7 +36,24 @@ int main(void)
   PASS([[GWItem itemAtPath:flagged] isPackage], "the item says the same")
   PASS([[GWItem itemAtPath:[folder stringByAppendingPathComponent:@"Tool.app"]] isPackage],
        "also by extension")
-  PASS(GWNameIsPackage(@"x.framework") && !GWNameIsPackage(@"x.txt"), "the extension list")
+  PASS(GWNameIsPackage(@"x.bundle") && !GWNameIsPackage(@"x.txt"), "the extension list")
+  /* As the old application shows them in columns: these are opened as one
+   * item, and the others are folders to look into. */
+  for (NSString *name in @[
+         @"x.plugin",  @"x.service",      @"x.prefPane",   @"x.gorm",        @"x.nib",
+         @"x.rtfd",    @"x.wdgt",         @"x.xcodeproj",  @"x.xcworkspace", @"x.playground",
+         @"x.saver",   @"x.kext",         @"x.mdimporter", @"x.qlgenerator", @"x.component",
+         @"x.appex",   @"x.xpc",          @"x.dSYM",       @"x.pages",       @"x.key",
+         @"x.numbers", @"x.photoslibrary"
+       ]) {
+    PASS(GWNameIsPackage(name), "%s is a package", [name UTF8String])
+  }
+  for (NSString *name in @[
+         @"x.framework", @"x.gwext", @"x.pkg", @"x.mpkg", @"x.docset", @"x.colorPicker",
+         @"x.sparsebundle", @"x.lproj", @"x.palette", @"x.inspector", @"x.tool", @"x.localized"
+       ]) {
+    PASS(!GWNameIsPackage(name), "%s is a folder", [name UTF8String])
+  }
   END_SET("Q-A-0270 one package rule")
 
   START_SET("Q-A-0224 no opening of FIFOs or devices")

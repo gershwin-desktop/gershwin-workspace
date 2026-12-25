@@ -6,9 +6,9 @@
 /* t_OpenAnimation.m - S-PLAT-311: an item that is opened grows and fades
  * from its own icon, however the open was asked for and wherever the icon
  * is shown.  The items are applications whose icon is a square of solid
- * magenta, and in list and columns documents of such an application (an
- * application selected there shows what it holds), so the animation is found on the screen: in each grab, the
- * pixels around the icon that turned magenta since the open began.  Their
+ * magenta, and in list and columns documents of such an application, so
+ * the animation is found on the screen: in each grab, the pixels around
+ * the icon that turned magenta since the open began.  Their
  * bounding box is a square that grows about the centre of the icon it
  * started from; a part of it the window cuts off is not square, and is not
  * used.  It grows to about 4.4 times the icon, as on the old application;
@@ -446,8 +446,7 @@ int main(void)
       }
 
     /* Documents of an application that gives them its icon, registered
-     * first so the application under test knows them when it shows them.
-     * In columns an application would show what it holds when selected. */
+     * first so the application under test knows them when it shows them. */
     MakeApp([ShHome() stringByAppendingPathComponent: @"Applications"], @"SquareDoc", @"sqd");
     ShSh(@"make_services >/dev/null 2>&1", NULL);
     [[NSWorkspace sharedWorkspace] findApplications];

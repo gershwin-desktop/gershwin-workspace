@@ -1149,10 +1149,25 @@ BOOL GWFinderInfoLocation(NSData *finderInfo, NSPoint *point)
   return h != 0 || v != 0;
 }
 
+/* The extensions the old application treats as one item, measured by
+ * what its column view shows for an empty folder of each name.  A
+ * framework is looked into, as its headers and versions are browsed. */
 BOOL GWNameIsPackage(NSString *name)
 {
-  return [@[ @"app", @"bundle", @"framework", @"plugin", @"service", @"prefpane" ]
-      containsObject:[[name pathExtension] lowercaseString]];
+  /* A plain table: the rule is also asked on worker threads. */
+  static const char *const extensions[] = {
+    "app",   "bundle", "plugin",     "service",     "prefpane",    "gorm",
+    "nib",   "rtfd",   "wdgt",       "xcodeproj",   "xcworkspace", "playground",
+    "saver", "kext",   "mdimporter", "qlgenerator", "component",   "appex",
+    "xpc",   "dsym",   "pages",      "key",         "numbers",     "photoslibrary"
+  };
+  const char *extension = [[[name pathExtension] lowercaseString] UTF8String];
+  for (size_t i = 0; extension != NULL && i < sizeof(extensions) / sizeof(*extensions); i++) {
+    if (strcmp(extension, extensions[i]) == 0) {
+      return YES;
+    }
+  }
+  return NO;
 }
 
 static BOOL PathIsPackage(NSString *path)

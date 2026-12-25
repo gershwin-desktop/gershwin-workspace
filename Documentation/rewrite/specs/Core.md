@@ -809,12 +809,21 @@ Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m`; contra
 folder in its own window, dropped on the background once it sprang open).
 
 **S-CORE-112** One rule decides a package: a folder whose name ends in a package
-extension (app, bundle, framework, plugin, service, prefpane), or that carries the
-has-bundle Finder flag whatever its name.  `GWPathIsPackage` and `GWItem.isPackage`
+extension, or that carries the has-bundle Finder flag whatever its name.  The
+extensions are those the old application shows as one item in its columns (an empty
+folder of each name measured): app, bundle, plugin, service, prefpane, gorm, nib,
+rtfd, wdgt, xcodeproj, xcworkspace, playground, saver, kext, mdimporter, qlgenerator,
+component, appex, xpc, dsym, pages, key, numbers and photoslibrary, in any case.  A
+framework, a Workspace extension (gwext), pkg, mpkg, docset, colorPicker,
+sparsebundle, lproj, palette, inspector, tool and localized are folders to look
+into.  The old application takes a folder named .app (or .debug) for a package only
+once it holds Resources/Info-gnustep.plist; here a .app is one by its name, and a
+.debug is a folder.  `GWPathIsPackage` and `GWItem.isPackage`
 are the only places; the displayed name still hides only ".app" (S-CORE-015).  Only files
 and folders (also through links) are opened for their contents: `GWPathOpensContents`
 refuses FIFOs, sockets and devices, and Open does nothing for them.
-Cards: Q-A-0270, Q-A-0224.  Test: unit `rewrite/Tests/Core/t_PackageRule.m`.
+Cards: Q-A-0270, Q-A-0224.  Test: unit `rewrite/Tests/Core/t_PackageRule.m`; contract
+`Viewers/t_ColumnPackages.m`.
 
 **S-CORE-113** The `.DS_Store` record store keeps its records in the order the file needs
 (names without regard to case, then the exact name, then the four-letter code), and that

@@ -10,6 +10,14 @@
 #import "GWLookInsidePreview.h"
 #import "GWOperations.h"
 
+/* Whether selecting item opens a column of what it holds.  A package is
+ * one item, as a file is: it gets the preview column and no disclosure
+ * triangle, as on the old application (S-VIEW-214). */
+static BOOL GWColumnLooksInto(GWItem *item)
+{
+  return item.kind == GWItemKindFolder && !item.isPackage;
+}
+
 static const CGFloat ListIconSize = 16;
 /* As far as the pointer goes with the button down before a press on an item
  * becomes a drag, as in the icon and list views. */
@@ -219,7 +227,7 @@ static const CGFloat DragThreshold = 3;
   if ([selected count] == 1) {
     GWItem *only = [selected firstObject];
     [_paths addObject:only.path];
-    if (only.kind == GWItemKindFolder) {
+    if (GWColumnLooksInto(only)) {
       [_listings addObject:[self itemsOfFolder:only.path]];
     }
     else if (_showsPreviewColumn) {
@@ -681,7 +689,7 @@ static const CGFloat DragThreshold = 3;
       [item.displayName drawInRect:NSMakeRect(NSMinX(r) + iconSpace + 7, NSMinY(r) + 2,
                                               NSWidth(r) - iconSpace - 27, NSHeight(r))
                     withAttributes:attributes];
-      if (item.kind == GWItemKindFolder) {
+      if (GWColumnLooksInto(item)) {
         GWDrawDisclosureTriangle(NO, NSMakeRect(NSMaxX(r) - 18, NSMinY(r), 12, NSHeight(r)),
                                  highlighted && strong ? [NSColor selectedTextColor]
                                                        : [NSColor darkGrayColor]);
@@ -875,7 +883,7 @@ static const CGFloat DragThreshold = 3;
   if (key == NSRightArrowFunctionKey && [[_collection selectedItems] count] > 0) {
     NSArray *selected = [_collection selectedItems];
     GWItem *only = [selected count] == 1 ? [selected firstObject] : nil;
-    if (only.kind == GWItemKindFolder) {
+    if (only != nil && GWColumnLooksInto(only)) {
       NSArray *inside = [self itemsOfFolder:only.path];
       [_delegate columnLayout:self showFolder:only.path selecting:[[inside firstObject] name]];
     }

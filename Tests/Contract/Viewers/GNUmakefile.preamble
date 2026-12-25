@@ -41,3 +41,6 @@ t_ColumnDrop_OBJC_FILES += ../WTPClient.m
 # the RECORD extension.
 t_LookInsideZoom_OBJC_FILES += ../WTPClient.m
 t_LookInsideZoom_TOOL_LIBS += -lX11 -lXtst
+
+# (S-VIEW-214, S-CORE-112) Packages in columns.
+t_ColumnPackages_OBJC_FILES += ../WTPClient.m

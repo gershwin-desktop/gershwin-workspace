@@ -337,6 +337,29 @@ int main(void)
   described = [browser columnDescriptions];
   PASS([described count] == 2 && [[[described lastObject] objectForKey:@"preview"] boolValue],
        "a selected file gets the preview column");
+  /* A package is one item, as a file is: the old application shows its
+   * preview and does not list what it holds. */
+  NSString *app = [root stringByAppendingPathComponent:@"Tool.app"];
+  [files createDirectoryAtPath:[app stringByAppendingPathComponent:@"Resources"]
+      withIntermediateDirectories:YES
+                       attributes:nil
+                            error:NULL];
+  GWItem *appItem = [GWItem itemAtPath:app];
+  collection.items = @[ subItem, plain, appItem ];
+  GWStubSelectedItems = [@[ appItem ] retain];
+  [browser reloadItems];
+  described = [browser columnDescriptions];
+  PASS([described count] == 2 && [[[described lastObject] objectForKey:@"path"] isEqual:app] &&
+           [[[described lastObject] objectForKey:@"preview"] boolValue],
+       "S-VIEW-214 a selected application gets the preview column, not its contents (%s)",
+       [[described description] UTF8String]);
+  browser.showsPreviewColumn = NO;
+  [browser reloadItems];
+  PASS([[browser columnDescriptions] count] == 1,
+       "S-VIEW-214 nor a column of its contents with the preview switched off");
+  browser.showsPreviewColumn = YES;
+  collection.items = @[ subItem, plain ];
+  GWStubSelectedItems = [@[ plain ] retain];
   browser.showsPreviewColumn = NO;
   [browser reloadItems];
   PASS([[browser columnDescriptions] count] == 1, "unless the preview is switched off");

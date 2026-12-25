@@ -830,10 +830,13 @@ global, not per folder (E30).
   one exists, otherwise the file's large icon, and under it Name, Kind, Size,
   Created and Modified.  A provider's view is built for one frame and never
   resized: a new size asks for a new view.  A selected folder gets its own
-  column instead.  Each fact has its title in gray before it ("Name:" with
+  column instead; a package (S-CORE-112: an application, a bundle and so
+  on) is one item, as a file is, and gets the preview column, no
+  disclosure triangle, and Right does not go into it, as on the old
+  application.  Each fact has its title in gray before it ("Name:" with
   the whole file name), and the dates are absolute, the short date and
   time.  A text file's page uses type large enough to read.  Cards:
-  Q-A-0213, Q-A-0214.  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m` (the column of a folder or a file; the provider's view is not built yet), `rewrite/Tests/Workspace/t_LookInsideFacts.m` (the page).
+  Q-A-0213, Q-A-0214.  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m` (the column of a folder, a file or an application; the provider's view is not built yet), `rewrite/Tests/Workspace/t_LookInsideFacts.m` (the page); contract `Viewers/t_ColumnPackages.m`.
 - **S-VIEW-215** The show-preview setting of the window's inspector pane is
   remembered per view type (icons, list, columns).  Cards: Q-C-0074.  Test:
   Viewers/t_ViewStateStore.m.
