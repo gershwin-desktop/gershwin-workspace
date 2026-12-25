@@ -58,10 +58,11 @@ NSUInteger GWLookInsideStep(NSUInteger index, NSInteger step, NSUInteger count);
  * rectangles in a y-down coordinate system. */
 NSArray *GWLookInsideOverviewCells(NSUInteger count, NSSize bounds);
 
-/* The frame the panel opens at (S-LOOK-009): the stored size, else 80
- * percent of the usable area; cut to the area, never below 420 by 300,
- * centered. */
-NSRect GWLookInsidePanelFrame(NSRect usable, NSSize stored);
+/* The content rectangle the panel opens at (S-LOOK-009): the stored size,
+ * else 80 percent of the usable area; cut to the area, never below 420 by
+ * 300 points, centered.  usable and the answer are device pixels; stored
+ * is in points, as the toolkit reports a content size at scale. */
+NSRect GWLookInsidePanelFrame(NSRect usable, NSSize stored, CGFloat scale);
 
 /* S-LOOK-105, S-LOOK-303: the embedded cover art of an audio file from its
  * first bytes: the picture of an ID3v2 tag (2.2 to 2.4, the front cover

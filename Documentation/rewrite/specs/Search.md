@@ -537,16 +537,26 @@ thumbnails and their store.
   panel never swallows it.  Cards: Q-C-0204.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePanel.m`
   (the keys are taken and the panel closes; that the item opens with its
   application is not asserted).
-- **S-LOOK-009** The panel opens at 80 percent of the usable screen area,
-  centered, and comes back at the size it had when it was last closed (the
-  stored size is in the defaults key `GWLookInsideFrameSize`), cut to the
-  usable area, never below 420 by 300, and centered; a full-screen size is
-  not remembered.  At a scale factor other than 1.0 the window is created
-  with its content size divided by the scale factor while the origin is
-  left alone; a value in device pixels is not treated as points.  Cards:
-  Q-C-0203 (isolate-external, libs-gui draft G1).  Test: unit
-  `rewrite/Tests/Core/t_LookInsideModel.m` (the frame rule) and
-  `rewrite/Tests/Workspace/t_WindowPlace.m` (`GWWindowPlaceScaled`, at 2.0).
+- **S-LOOK-009** The panel opens at 80 percent of the usable screen area
+  (the screen less the menu bar and the Dock), its content centered in
+  that area, whatever it shows: a tiny picture does not make it smaller.
+  It comes back at the size it had when it was last closed (the stored
+  content size is in the defaults key `GWLookInsideFrameSize`, in points),
+  so a size the user gave it by resizing is kept; that size is cut to the
+  usable area, never below 420 by 300 points, and centered again; a
+  full-screen size is not remembered.  The usable area and the frame are
+  device pixels at any scale factor and the stored size is points, so
+  opening the panel again never shrinks it by the factor.  At a scale
+  factor other than 1.0 the window is created with its content size
+  divided by the scale factor while the origin is left alone.  As measured
+  on the old application on 800 by 600 with a Dock of 64 and a menu bar of
+  22: content 640 by 411 at 80, 115, the same for a picture of 8 by 8
+  pixels; at 1.5 a frame 640 device pixels wide; a resized window comes
+  back at its size, centered.  Cards: Q-C-0203 (isolate-external, libs-gui
+  draft G1).  Test: unit `rewrite/Tests/Core/t_LookInsideModel.m` (the
+  frame rule, also at 1.5 and 2.0) and `rewrite/Tests/Workspace/t_WindowPlace.m`
+  (`GWWindowPlaceScaled`, at 2.0); contract Viewers/t_LookInsideFrame.m and
+  Scale/t_ScaledLookInsideFrame.m.
 - **S-LOOK-010** Closing the panel stops all its background work (a folder
   size sum, page rendering, a playing sound) and releases its views.  Cards:
   Q-C-0208.  Test: unit `rewrite/Tests/Workspace/t_LookInsideFacts.m` (the folder size sum is dropped when the view leaves; stopping a playing sound is not covered).

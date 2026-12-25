@@ -40,3 +40,8 @@ t_ScaledRunningMark_TOOL_LIBS += -lgnustep-gui -lX11
 t_ScaledScrollerThreshold_OBJC_FILES += ../WTPClient.m
 t_ScaledScrollerThreshold_INCLUDE_DIRS += -I../Viewers
 t_ScaledScrollerThreshold_TOOL_LIBS += -lDSStore -lgnustep-gui
+
+# (S-LOOK-009) The Look Inside frame test of the Viewers suite, scaled.
+t_ScaledLookInsideFrame_OBJC_FILES += ../WTPClient.m
+t_ScaledLookInsideFrame_INCLUDE_DIRS += -I../Viewers
+t_ScaledLookInsideFrame_TOOL_LIBS += -lX11 -lgnustep-gui

@@ -57,3 +57,8 @@ t_ScrollerThreshold_TOOL_LIBS += -lDSStore -lgnustep-gui
 t_FolderViewStyle_OBJC_FILES += ../WTPClient.m
 t_WorkspaceRestartViewStyle_OBJC_FILES += ../WTPClient.m
 ADDITIONAL_INCLUDE_DIRS += -I../Items
+
+# (S-LOOK-009) How large Look Inside opens: the picture is written with
+# AppKit, the screen's size read with Xlib.
+t_LookInsideFrame_OBJC_FILES += ../WTPClient.m
+t_LookInsideFrame_TOOL_LIBS += -lX11 -lgnustep-gui

@@ -358,10 +358,13 @@ static GWLookInsidePanel *SharedPanel;
   NSSize stored =
       NSSizeFromString([[NSUserDefaults standardUserDefaults] stringForKey:FrameSizeKey] ?: @"");
   NSRect usable = [[NSScreen mainScreen] visibleFrame];
-  NSRect content = GWLookInsidePanelFrame(usable, stored);
-  /* The size is content size in points; the origin is left alone by the
-   * scale factor (S-LOOK-009, Q-C-0203). */
-  content = GWWindowPlaceScaled(content, [window userSpaceScaleFactor]);
+  CGFloat scale = [window userSpaceScaleFactor];
+  /* The screen is device pixels, the stored size points, as the toolkit
+   * reports a content size (S-LOOK-009). */
+  NSRect content = GWLookInsidePanelFrame(usable, stored, scale);
+  /* The toolkit multiplies the size by the scale factor and leaves the
+   * origin alone (Q-C-0203). */
+  content = GWWindowPlaceScaled(content, scale);
   [window setFrame:[window frameRectForContentRect:content] display:NO];
   _open = YES;
   _fullScreen = NO;

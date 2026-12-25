@@ -152,16 +152,20 @@ NSArray *GWLookInsideOverviewCells(NSUInteger count, NSSize bounds)
   return cells;
 }
 
-NSRect GWLookInsidePanelFrame(NSRect usable, NSSize stored)
+NSRect GWLookInsidePanelFrame(NSRect usable, NSSize stored, CGFloat scale)
 {
-  NSSize size = stored;
+  /* The area is device pixels, a stored size and the smallest size are
+   * points: a stored size taken for pixels would shrink the window by the
+   * factor at every opening. */
+  scale = scale > 0 ? scale : 1;
+  NSSize size = NSMakeSize(stored.width * scale, stored.height * scale);
   if (size.width <= 0 || size.height <= 0) {
     size = NSMakeSize(NSWidth(usable) * 0.8, NSHeight(usable) * 0.8);
   }
   size.width = MIN(size.width, NSWidth(usable));
   size.height = MIN(size.height, NSHeight(usable));
-  size.width = MAX(size.width, MIN(420, NSWidth(usable)));
-  size.height = MAX(size.height, MIN(300, NSHeight(usable)));
+  size.width = floor(MAX(size.width, MIN(420 * scale, NSWidth(usable))));
+  size.height = floor(MAX(size.height, MIN(300 * scale, NSHeight(usable))));
   return NSMakeRect(floor(NSMidX(usable) - size.width / 2), floor(NSMidY(usable) - size.height / 2),
                     size.width, size.height);
 }

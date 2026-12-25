@@ -38,13 +38,43 @@ int main(void)
 
     START_SET("frame")
     NSRect usable = NSMakeRect(0, 0, 1000, 800);
-    NSRect f = GWLookInsidePanelFrame(usable, NSZeroSize);
-    PASS(NSWidth(f) == 800 && NSHeight(f) == 640 && NSMidX(f) == 500,
+    NSRect f = GWLookInsidePanelFrame(usable, NSZeroSize, 1.0);
+    PASS(NSWidth(f) == 800 && NSHeight(f) == 640 && NSMidX(f) == 500 && NSMidY(f) == 400,
          "S-LOOK-009 80 percent of the area, centered")
-    f = GWLookInsidePanelFrame(usable, NSMakeSize(100, 100));
+    f = GWLookInsidePanelFrame(NSMakeRect(0, 64, 800, 514), NSZeroSize, 1.0);
+    PASS(NSEqualRects(f, NSMakeRect(80, 115, 640, 411)),
+         "the old application's window on 800 by 600 above a Dock of 64 and below a menu bar of "
+         "22: 640 by 411 at 80, 115 (%s)",
+         [NSStringFromRect(f) UTF8String])
+    f = GWLookInsidePanelFrame(usable, NSMakeSize(100, 100), 1.0);
     PASS(NSWidth(f) == 420 && NSHeight(f) == 300, "never below 420 by 300")
-    f = GWLookInsidePanelFrame(usable, NSMakeSize(4000, 4000));
+    f = GWLookInsidePanelFrame(usable, NSMakeSize(4000, 4000), 1.0);
     PASS(NSWidth(f) == 1000 && NSHeight(f) == 800, "cut to the usable area")
+    f = GWLookInsidePanelFrame(usable, NSMakeSize(500, 400), 1.0);
+    PASS(NSWidth(f) == 500 && NSHeight(f) == 400 && NSMidX(f) == 500 && NSMidY(f) == 400,
+         "a size the user left it at comes back, centered")
+    END_SET("frame")
+
+    START_SET("frame at a scale factor")
+    /* The usable area and the answer are device pixels, the stored size is
+     * points, as the toolkit reports a content size. */
+    NSRect f = GWLookInsidePanelFrame(NSMakeRect(0, 33, 800, 567), NSZeroSize, 1.5);
+    PASS(NSWidth(f) == 640 && NSHeight(f) == 453,
+         "S-LOOK-009 80 percent of the area in device pixels, as the old application's 640 by "
+         "453 at 1.5 (%s)",
+         [NSStringFromRect(f) UTF8String])
+    NSRect usable = NSMakeRect(0, 0, 1200, 900);
+    f = GWLookInsidePanelFrame(usable, NSMakeSize(640, 480), 1.5);
+    PASS(NSWidth(f) == 960 && NSHeight(f) == 720,
+         "the size stored at the last close comes back as large, not shrunk by the factor "
+         "(%s)",
+         [NSStringFromRect(f) UTF8String])
+    f = GWLookInsidePanelFrame(usable, NSMakeSize(100, 100), 1.5);
+    PASS(NSWidth(f) == 630 && NSHeight(f) == 450, "never below 420 by 300 points (%s)",
+         [NSStringFromRect(f) UTF8String])
+    f = GWLookInsidePanelFrame(NSMakeRect(0, 0, 1920, 1080), NSZeroSize, 2.0);
+    PASS(NSWidth(f) == 1536 && NSHeight(f) == 864 && NSMidX(f) == 960,
+         "at 2.0 on a large screen it covers 80 percent as well")
     END_SET("frame")
 
     START_SET("kind of preview")
