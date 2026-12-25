@@ -162,9 +162,37 @@ static NSNumber *DockNumber(WTPClient *c)
   return [[ShWindowsOfKind(c, WTPKindDock) lastObject] objectForKey: WTPWindowNumber];
 }
 
+/* The frame of the tile called name once the Dock rests: it is still
+ * shrinking back from the last click for a moment after the pointer left
+ * it, and a frame read then can put the point on the tile beside it.
+ * NSZeroRect when there is no such tile. */
+static NSRect SettledFrame(WTPClient *c, NSString *name)
+{
+  NSRect r = NSZeroRect, was;
+  int i;
+
+  for (i = 0; i < 20; i++)
+    {
+      was = r;
+      /* The old application names the tile of a running program with
+       * more than its name. */
+      if (TileStarting(c, name) == nil)
+        {
+          return NSZeroRect;
+        }
+      r = NSRectFromString([TileStarting(c, name) objectForKey: WTPTileFrame]);
+      if (i > 0 && NSEqualRects(r, was))
+        {
+          break;
+        }
+      [NSThread sleepForTimeInterval: 0.3];
+    }
+  return r;
+}
+
 static NSString *TileCentre(WTPClient *c, NSString *name)
 {
-  NSRect r = NSRectFromString([TileStarting(c, name) objectForKey: WTPTileFrame]);
+  NSRect r = SettledFrame(c, name);
 
   return NSStringFromPoint(NSMakePoint(NSMidX(r), NSMidY(r)));
 }
@@ -201,29 +229,15 @@ static BOOL ChooseInTileMenu(WTPClient *c, NSString *name, NSString *item)
  * the Dock still grows under it. */
 static BOOL ClickTile(WTPClient *c, NSString *name, int height)
 {
-  NSRect r = NSZeroRect, was;
-  int i;
+  NSRect r;
 
-  /* The tile is found where it rests: the Dock is still shrinking back
-   * from the last click for a moment after the pointer left it, and a
-   * frame read then can put the click on the tile beside it. */
+  /* The tile is found where it rests. */
   ShX(@"mousemove 400 300");
   [NSThread sleepForTimeInterval: 1.0];
-  for (i = 0; i < 20; i++)
+  r = SettledFrame(c, name);
+  if (NSIsEmptyRect(r))
     {
-      was = r;
-      /* The old application names the tile of a running program with
-       * more than its name. */
-      if (TileStarting(c, name) == nil)
-        {
-          return NO;
-        }
-      r = NSRectFromString([TileStarting(c, name) objectForKey: WTPTileFrame]);
-      if (i > 0 && NSEqualRects(r, was))
-        {
-          break;
-        }
-      [NSThread sleepForTimeInterval: 0.3];
+      return NO;
     }
   ShX([NSString stringWithFormat:
                   @"mousemove %d %d mousedown 1 sleep 0.1 mouseup 1",
@@ -321,13 +335,15 @@ int main(void)
     {
       int pid = ShPidOf(@"TextEdit");
       NSDate *deadline;
+      BOOL shown, chosen;
 
       /* The old application's Hide does not always take away the windows of
        * a program here. */
-      WTP_PASS_FIXED(ShowsWindow(pid, @"UNTITLED")
-                       && ChooseInTileMenu(client, @"TextEdit", @"Hide")
-                       && WaitHidden(pid, @"UNTITLED", 10.0),
-                     "S-DOCK-032", "Hide in the tile's menu hides TextEdit");
+      shown = ShowsWindow(pid, @"UNTITLED");
+      chosen = shown && ChooseInTileMenu(client, @"TextEdit", @"Hide");
+      WTP_PASS_FIXED(chosen && WaitHidden(pid, @"UNTITLED", 10.0),
+                     "S-DOCK-032", "Hide in the tile's menu hides TextEdit (shown %d, chosen %d)",
+                     shown, chosen);
       [client waitUntilIdle: 10.0];
       WTP_PASS_FIXED([TileMenu(client, @"TextEdit") containsObject: @"Show"],
                      "S-DOCK-032", "the menu of the hidden program offers Show (%s)",
