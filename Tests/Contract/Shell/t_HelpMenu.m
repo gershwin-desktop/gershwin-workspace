@@ -73,11 +73,19 @@ int main(void)
                     [NSThread sleepForTimeInterval: 0.1];
                   }
               }
-            /* The first time it is typed in any case, as before. */
-            if (focused || tries == 0)
+            /* A panel the window manager left without the keyboard (Debian
+             * WorkspaceNext at dadddc9c: the panel stayed and the files
+             * after this one failed beneath it) is given it, as a click on
+             * it would. */
+            if (!focused)
               {
-                ShX(@"key Return");
+                for (NSString *window in panel)
+                  {
+                    ShX([NSString stringWithFormat: @"windowfocus %@", window]);
+                  }
+                [NSThread sleepForTimeInterval: 0.3];
               }
+            ShX(@"key Return");
           }
         [left intersectSet: ShXWindowIds()];
         gone = [left count] < [panel count];
