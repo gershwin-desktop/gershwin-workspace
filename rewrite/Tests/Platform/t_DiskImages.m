@@ -124,6 +124,32 @@ int main(void)
   PASS(handed != nil && onMain, "the result is handed to the main thread")
   END_SET("S-PLAT-609 attaching")
 
+  START_SET("S-OPS-707 mounting an archive")
+  [ran removeAllObjects];
+  NSString *message = nil;
+  GWDiskImageAttacher *attacher = Attacher(folder, @[ @"archivemount" ]);
+  PASS_EQUAL([attacher commandForArchive:@"/x/a b.tar.gz" mountPoint:@"/m/a b"],
+             (@[ @"/usr/bin/archivemount", @"-o", @"ro", @"/x/a b.tar.gz", @"/m/a b" ]),
+             "archivemount mounts it read-only");
+  attacher = Attacher(folder, @[ @"fuseiso" ]);
+  PASS([attacher commandForArchive:@"/x/a.zip" mountPoint:@"/m/a"] == nil,
+       "no command without archivemount");
+  NSString *mounted = [attacher attachArchive:@"/x/a.zip" named:@"a" error:&message];
+  PASS(mounted == nil && [message rangeOfString:@"archivemount"].location != NSNotFound &&
+           [ran count] == 0,
+       "a missing archivemount is named and nothing else is run (%s)", [message UTF8String]);
+  attacher = Attacher(folder, @[ @"archivemount" ]);
+  NSString *point = [folder stringByAppendingPathComponent:@"Photos 2026"];
+  [answers setObject:@[ @0, @"" ] forKey:@"archivemount"];
+  table = @[ [[[GWMountEntry alloc] initWithMountPoint:point
+                                                device:@"archivemount"
+                                        fileSystemType:@"fuse.archivemount"
+                                               options:@"ro"] autorelease] ];
+  mounted = [attacher attachArchive:@"/x/Photos 2026.tar.gz" named:@"Photos 2026" error:&message];
+  PASS_EQUAL(mounted, point, "the archive is mounted on a folder of its name");
+  table = @[];
+  END_SET("S-OPS-707 mounting an archive")
+
   [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
   [pool release];
   return 0;

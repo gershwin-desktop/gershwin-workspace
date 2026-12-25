@@ -111,11 +111,22 @@ static NSString *FindTool(NSString *name)
   return commands;
 }
 
+- (NSArray *)commandForArchive:(NSString *)archive mountPoint:(NSString *)mountPoint
+{
+  /* Read-only: the mount shows the archive, it never rewrites it. */
+  NSString *tool = _toolLocator(@"archivemount");
+  return tool != nil ? @[ tool, @"-o", @"ro", archive, mountPoint ] : nil;
+}
+
 /* A free folder for the mount, named after the image. */
 - (NSString *)mountPointForImage:(NSString *)image
 {
+  return [self mountPointNamed:[[image lastPathComponent] stringByDeletingPathExtension]];
+}
+
+- (NSString *)mountPointNamed:(NSString *)name
+{
   NSFileManager *manager = [NSFileManager defaultManager];
-  NSString *name = [[image lastPathComponent] stringByDeletingPathExtension];
   if ([name length] == 0 || [name hasPrefix:@"."]) {
     name = @"Disk Image";
   }
@@ -169,6 +180,29 @@ static NSString *FindTool(NSString *name)
     }
     return nil;
   }
+  return [self run:commands mountPoint:mountPoint error:message];
+}
+
+- (NSString *)attachArchive:(NSString *)archive named:(NSString *)name error:(NSString **)message
+{
+  NSString *mountPoint = [self mountPointNamed:name];
+  NSArray *command =
+      mountPoint != nil ? [self commandForArchive:archive mountPoint:mountPoint] : nil;
+  if (command == nil) {
+    /* Named, and nothing else tried in its place (S-OPS-707). */
+    if (message != NULL) {
+      *message = mountPoint != nil ? @"The program archivemount is needed for this, but it is "
+                                     @"not installed."
+                                   : @"No free folder could be found to mount it on.";
+    }
+    return nil;
+  }
+  return [self run:@[ command ] mountPoint:mountPoint error:message];
+}
+
+/* Tries commands in turn until one mounts on mountPoint. */
+- (NSString *)run:(NSArray *)commands mountPoint:(NSString *)mountPoint error:(NSString **)message
+{
   NSMutableArray *reasons = [NSMutableArray array];
   for (NSArray *command in commands) {
     NSString *tool = [command firstObject];
@@ -203,11 +237,24 @@ static NSString *FindTool(NSString *name)
   [NSThread detachNewThreadSelector:@selector(attachJob:) toTarget:self withObject:job];
 }
 
+- (void)attachArchive:(NSString *)archive
+                named:(NSString *)name
+           completion:(void (^)(NSString *mountPoint, NSString *message))completion
+{
+  NSDictionary *job = @{ @"archive" : archive, @"name" : name, @"completion" : [completion copy] };
+  [NSThread detachNewThreadSelector:@selector(attachJob:) toTarget:self withObject:job];
+}
+
 - (void)attachJob:(NSDictionary *)job
 {
   @autoreleasepool {
     NSString *message = nil;
-    NSString *mountPoint = [self attachImage:[job objectForKey:@"image"] error:&message];
+    NSString *archive = [job objectForKey:@"archive"];
+    NSString *mountPoint = archive != nil
+                               ? [self attachArchive:archive
+                                               named:[job objectForKey:@"name"]
+                                               error:&message]
+                               : [self attachImage:[job objectForKey:@"image"] error:&message];
     NSMutableDictionary *result = [job mutableCopy];
     if (mountPoint != nil) {
       [result setObject:mountPoint forKey:@"mountPoint"];

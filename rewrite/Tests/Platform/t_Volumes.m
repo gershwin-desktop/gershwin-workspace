@@ -267,6 +267,8 @@ int main(void)
                                           "fuseiso /run/user/1000/gershwin-images/Img "
                                           "fuse.fuseiso ro 0 0\n"
                                           "fuseiso /media/bob/HisDisc fuse.fuseiso ro 0 0\n"
+                                          "archivemount /run/user/1000/gershwin-images/Arc "
+                                          "fuse.archivemount ro 0 0\n"
                                           "a@h:/ /media/ada/Share fuse.sshfs rw 0 0\n"];
       NSArray *volumes = [rules volumesFromEntries:table];
       PASS([Named(volumes, @"/media/ada/Mine") listedInSidebar] &&
@@ -288,6 +290,10 @@ int main(void)
            "a disc image mounted through FUSE is listed, with an eject button");
       PASS(![Named(volumes, @"/media/bob/HisDisc") listedInSidebar],
            "another user's disc image is not");
+      PASS([Named(volumes, @"/run/user/1000/gershwin-images/Arc") listedInSidebar] &&
+               [Named(volumes, @"/run/user/1000/gershwin-images/Arc") ejectable] &&
+               [Named(volumes, @"/run/user/1000/gershwin-images/Arc") userMounted],
+           "S-OPS-707 a mounted archive is a volume on the desktop and in the sidebar, ejectable");
       PASS(![Named(volumes, @"/media/ada/Share") listedInSidebar], "a share through FUSE is not");
       {
         /* A mount a program keeps under a dot folder for itself is shown

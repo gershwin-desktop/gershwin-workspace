@@ -767,7 +767,8 @@ static void readLabelDirectory(NSString *directory, NSMutableDictionary *labels)
 
   if (imagePrograms == nil) {
     imagePrograms =
-        [NSSet setWithObjects:@"fuseiso", @"darling-dmg", @"apfs-fuse", @"squashfuse", nil];
+        [NSSet setWithObjects:@"fuseiso", @"darling-dmg", @"apfs-fuse", @"squashfuse",
+                              @"archivemount" /* an archive mounted read-only (S-OPS-707) */, nil];
   }
   [volume setMountPoint:[entry mountPoint]];
   [volume setDevice:[entry device]];
