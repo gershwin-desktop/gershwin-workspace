@@ -6,6 +6,7 @@
 #import "GWLookInsidePanel.h"
 #import "GWLauncher.h"
 #import "GWLayoutHost.h"
+#import "GWLocalization.h"
 #import "GWLookInsidePreview.h"
 #import "GWViewerEffects.h"
 #import "GWViewerWindowRules.h"
@@ -242,9 +243,12 @@ static GWLookInsidePanel *SharedPanel;
 {
   _previous = [self stripButton:@"<" action:@selector(showPrevious:)];
   _next = [self stripButton:@">" action:@selector(showNext:)];
-  _all = [self stripButton:@"All Items" action:@selector(toggleOverview:)];
-  _full = [self stripButton:@"Full Screen" action:@selector(toggleFullScreen:)];
-  _openWith = [self stripButton:@"Open" action:@selector(openShownItem:)];
+  _all = [self stripButton:GWLocalized(@"All Items", @"Look Inside button")
+                    action:@selector(toggleOverview:)];
+  _full = [self stripButton:GWLocalized(@"Full Screen", @"Look Inside button")
+                     action:@selector(toggleFullScreen:)];
+  _openWith = [self stripButton:GWLocalized(@"Open", @"Look Inside button")
+                         action:@selector(openShownItem:)];
   _position = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 70, 18)];
   [_position setFont:StripFont()];
   [_position setEditable:NO];
@@ -635,12 +639,15 @@ static GWLookInsidePanel *SharedPanel;
   [[NSWorkspace sharedWorkspace] getInfoForFile:_shownPath application:&application type:&type];
   [_openWith
       setTitle:[application length] > 0
-                   ? [NSString stringWithFormat:@"Open with %@", [[application lastPathComponent]
-                                                                     stringByDeletingPathExtension]]
-                   : @"Open"];
+                   ? [NSString stringWithFormat:GWLocalized(@"Open with %@",
+                                                            @"Look Inside button: application"),
+                                                [[application lastPathComponent]
+                                                    stringByDeletingPathExtension]]
+                   : GWLocalized(@"Open", @"Look Inside button")];
   [_openWith sizeToFit];
   [_openWith setFrameSize:NSMakeSize(NSWidth([_openWith frame]), 22)];
-  [_full setTitle:_fullScreen ? @"Exit Full Screen" : @"Full Screen"];
+  [_full setTitle:_fullScreen ? GWLocalized(@"Exit Full Screen", @"Look Inside button")
+                              : GWLocalized(@"Full Screen", @"Look Inside button")];
   [_full sizeToFit];
   [_full setFrameSize:NSMakeSize(NSWidth([_full frame]), 22)];
   CGFloat right = NSWidth(bounds) - 10;

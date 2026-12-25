@@ -6,6 +6,7 @@
 #import "GWLookInsidePreview.h"
 #import "GWExternalTool.h"
 #import "GWLayoutHost.h"
+#import "GWLocalization.h"
 #import "GWPreviewPlugIns.h"
 #import <objc/runtime.h>
 
@@ -27,8 +28,8 @@ static NSFont *FactsFont(GWPreviewStyle style)
 
 NSArray *GWFactTitles(BOOL folder)
 {
-  return folder ? @[ @"Kind", @"Contents", @"Size", @"Modified" ]
-                : @[ @"Kind", @"Size", @"Modified" ];
+  return folder ? @[ GWLocalizedNoop(@"Kind", @"fact in Look Inside"), GWLocalizedNoop(@"Contents", @"fact in Look Inside"), GWLocalizedNoop(@"Size", @"fact in Look Inside"), GWLocalizedNoop(@"Modified", @"fact in Look Inside") ]
+                : @[ GWLocalizedNoop(@"Kind", @"fact in Look Inside"), GWLocalizedNoop(@"Size", @"fact in Look Inside"), GWLocalizedNoop(@"Modified", @"fact in Look Inside") ];
 }
 
 CGFloat GWIconDrawSide(NSImage *icon, CGFloat limit)
@@ -83,8 +84,9 @@ CGFloat GWIconDrawSide(NSImage *icon, CGFloat limit)
         count++;
       }
     }
-    _count =
-        count == 1 ? @"1 item" : [NSString stringWithFormat:@"%lu items", (unsigned long)count];
+    _count = count == 1 ? GWLocalized(@"1 item", @"item count")
+                        : [NSString stringWithFormat:GWLocalized(@"%lu items", @"item count"),
+                                                     (unsigned long)count];
     _size = @"--";
     [NSThread detachNewThreadSelector:@selector(addUpSize:) toTarget:self withObject:path];
   }
@@ -195,7 +197,7 @@ CGFloat GWIconDrawSide(NSImage *icon, CGFloat limit)
       CGFloat middle = NSMidX(bounds);
       NSMutableParagraphStyle *right = [[NSMutableParagraphStyle alloc] init];
       [right setAlignment:NSRightTextAlignment];
-      [[titles objectAtIndex:i - 1]
+      [GWLocalizedKey([titles objectAtIndex:i - 1])
               drawInRect:NSMakeRect(8, y, middle - 14, lineHeight)
           withAttributes:@{
             NSFontAttributeName : font,
@@ -288,12 +290,12 @@ static NSImageView *ImageView(NSImage *image, NSRect frame)
   GWFactsView *view = _view;
   if (view.sound != nil && [view.sound isPlaying]) {
     [view.sound stop];
-    [button setTitle:@"Play"];
+    [button setTitle:GWLocalized(@"Play", @"Look Inside button")];
     return;
   }
   view.sound = [[NSSound alloc] initWithContentsOfFile:_path byReference:YES];
   if ([view.sound play]) {
-    [button setTitle:@"Stop"];
+    [button setTitle:GWLocalized(@"Stop", @"Look Inside button")];
   }
 }
 
@@ -320,7 +322,7 @@ static NSImageView *ImageView(NSImage *image, NSRect frame)
   }
   if (playable) {
     NSButton *play = [[NSButton alloc] initWithFrame:NSZeroRect];
-    [play setTitle:@"Play"];
+    [play setTitle:GWLocalized(@"Play", @"Look Inside button")];
     [play setBezelStyle:NSRoundedBezelStyle];
     [play setFont:FactsFont(style)];
     [play sizeToFit];

@@ -1,6 +1,6 @@
 ﻿/***
 German.lproj/Localizable.strings
-updated by make_strings 2026-12-25 21:13:05 +0000
+updated by make_strings 2026-12-25 21:17:53 +0000
 add comments above this one
 ***/
 
@@ -59,6 +59,8 @@ add comments above this one
 /* Comment: button */
 "Copy" = "Kopieren";
 
+/* File: GWLookInsidePreview.m:298 */
+/* Comment: Look Inside button */
 /* File: GWOperations.m:982 */
 /* Comment: button */
 /* File: GWOperations.m:1046 */
@@ -69,6 +71,8 @@ add comments above this one
 /* Comment: search bar button */
 "Stop" = "Stoppen";
 
+/* File: GWAppDelegate.m:824 */
+/* Comment: button */
 /* File: GWConnectToServerPanel.m:275 */
 /* Comment: button */
 /* File: GWDesktopWindowController.m:591 */
@@ -82,6 +86,10 @@ add comments above this one
 /* File: GWNetworkCommands.m:546 */
 /* Comment: button */
 /* File: GWNetworkCommands.m:870 */
+/* Comment: button */
+/* File: GWOpenWith.m:315 */
+/* Comment: button */
+/* File: GWOpenWith.m:573 */
 /* Comment: button */
 /* File: GWOperations.m:1027 */
 /* Comment: button */
@@ -102,6 +110,8 @@ add comments above this one
 /* File: GWItemCollectionController.m:921 */
 /* Comment: button */
 /* File: GWNetworkCommands.m:117 */
+/* Comment: button */
+/* File: GWOpenWith.m:590 */
 /* Comment: button */
 /* File: GWOperations.m:454 */
 /* Comment: button */
@@ -255,6 +265,10 @@ add comments above this one
 /* Comment: Dock menu item */
 /* File: GWListLayout.m:48 */
 /* Comment: list column title */
+/* File: GWLookInsidePreview.m:31 */
+/* Comment: fact in Look Inside */
+/* File: GWLookInsidePreview.m:32 */
+/* Comment: fact in Look Inside */
 /* File: GWViewOptionsPanel.m:38 */
 /* Comment: view options */
 /* File: GWViewOptionsPanel.m:55 */
@@ -337,6 +351,10 @@ add comments above this one
 /* Comment: menu item */
 /* File: GWListLayout.m:47 */
 /* Comment: list column title */
+/* File: GWLookInsidePreview.m:31 */
+/* Comment: fact in Look Inside */
+/* File: GWLookInsidePreview.m:32 */
+/* Comment: fact in Look Inside */
 /* File: GWViewOptionsPanel.m:37 */
 /* Comment: view options */
 /* File: GWViewOptionsPanel.m:58 */
@@ -419,6 +437,8 @@ add comments above this one
 /* Comment: item count */
 /* File: GWInspectorSummary.m:189 */
 /* Comment: item count */
+/* File: GWLookInsidePreview.m:88 */
+/* Comment: item count */
 /* File: GWViewerChrome.m:841 */
 /* Comment: preview pane */
 "%lu items" = "%lu Objekte";
@@ -469,6 +489,12 @@ add comments above this one
 /* Comment: Dock menu item */
 /* File: GWDockWindowController.m:3113 */
 /* Comment: Dock menu item */
+/* File: GWLookInsidePanel.m:250 */
+/* Comment: Look Inside button */
+/* File: GWLookInsidePanel.m:646 */
+/* Comment: Look Inside button */
+/* File: GWOpenWith.m:291 */
+/* Comment: button */
 "Open" = "Öffnen";
 
 /* File: GWCommandTable.m:23 */
@@ -511,6 +537,83 @@ add comments above this one
 /* Comment: toolbar segment */
 "List" = "Liste";
 
+/* File: GWColumnLayout.m:749 */
+/* Comment: fact in the preview column */
+/* File: GWLookInsidePreview.m:31 */
+/* Comment: fact in Look Inside */
+/* File: GWLookInsidePreview.m:32 */
+/* Comment: fact in Look Inside */
+"Modified" = "Geändert";
+
+/* File: GWAppDelegate.m:853 */
+/* Comment: help topic */
+/* File: GWCommandTable.m:265 */
+/* Comment: menu item */
+"Desktop" = "Schreibtisch";
+
+/* File: GWAppDelegate.m:618 */
+/* Comment: window title */
+/* File: GWCommandTable.m:274 */
+/* Comment: menu item */
+"Network" = "Netzwerk";
+
+/* File: GWCommandTable.m:20 */
+/* Comment: submenu of File */
+/* File: GWOpenWith.m:314 */
+/* Comment: menu item and alert title */
+/* File: GWOpenWith.m:445 */
+/* Comment: menu item and alert title */
+/* File: GWOpenWith.m:448 */
+/* Comment: menu item and alert title */
+/* File: GWOpenWith.m:572 */
+/* Comment: menu item and alert title */
+"Open With" = "Öffnen mit";
+
+/* File: GWCommandTable.m:138 */
+/* Comment: menu item */
+/* File: GWOpenWith.m:16 */
+/* Comment: Open With menu item */
+"Other..." = "Andere...";
+
+/* File: GWAppDelegate.m:819 */
+/* Comment: alert title */
+/* File: GWCommandTable.m:296 */
+/* Comment: menu item */
+"Workspace Help" = "Workspace-Hilfe";
+
+/* File: GWAppDelegate.m:237 */
+/* Comment: button */
+/* File: GWDockWindowController.m:3106 */
+/* Comment: Dock menu item */
+"Quit" = "Beenden";
+
+/* File: GWLookInsidePanel.m:649 */
+/* Comment: Look Inside button */
+/* File: GWViewerWindowController.m:1936 */
+/* Comment: menu item */
+"Exit Full Screen" = "Vollbild beenden";
+
+
+/*** Strings from GWAppDelegate.m ***/
+/* File: GWAppDelegate.m:850 */
+/* Comment: help topic */
+"Folder Window" = "Ordnerfenster";
+/* File: GWAppDelegate.m:847 */
+/* Comment: help on the Dock */
+"Holds the applications and folders you use often, and the Trash.  Click a tile to open it; drag a tile along the Dock to move it, and drag items onto the Trash to move them to the Trash." = "Enthält die Programme und Ordner, die Sie oft verwenden, und den Papierkorb.  Klicken Sie auf ein Symbol, um es zu öffnen; ziehen Sie ein Symbol im Dock, um es zu verschieben, und ziehen Sie Objekte auf den Papierkorb, um sie in den Papierkorb zu legen.";
+/* File: GWAppDelegate.m:838 */
+/* Comment: help on a folder window */
+"Shows the items in one folder.  Double-click an item to open it.  The toolbar goes back and forward, shows the items as icons, in a list, in columns or in Item Flow, and searches.  The sidebar lists the places you use often, and the path bar shows where the folder is.  Drag items to another folder, a sidebar place or the Trash to move them there." = "Zeigt die Objekte eines Ordners.  Doppelklicken Sie auf ein Objekt, um es zu öffnen.  Mit der Werkzeugleiste gehen Sie zurück und vorwärts, zeigen die Objekte als Symbole, als Liste, in Spalten oder als Item Flow und suchen.  Die Seitenleiste zeigt die Orte, die Sie oft verwenden, die Pfadleiste zeigt, wo sich der Ordner befindet.  Ziehen Sie Objekte in einen anderen Ordner, auf einen Ort in der Seitenleiste oder auf den Papierkorb, um sie dorthin zu bewegen.";
+/* File: GWAppDelegate.m:842 */
+/* Comment: help on the desktop */
+"Shows your disks and the items in your Desktop folder.  Double-click an item to open it; drag items here to move them to the Desktop folder." = "Zeigt Ihre Volumes und die Objekte in Ihrem Schreibtischordner.  Doppelklicken Sie auf ein Objekt, um es zu öffnen; ziehen Sie Objekte hierher, um sie in den Schreibtischordner zu bewegen.";
+/* File: GWAppDelegate.m:236 */
+/* Comment: alert */
+"The folder %@ cannot be created." = "Der Ordner %@ kann nicht erstellt werden.";
+/* File: GWAppDelegate.m:823 */
+/* Comment: help */
+"You can get help on any part of a window by holding down the Help key (the Super key on most keyboards; the pointer becomes a question mark) and clicking it." = "Hilfe zu jedem Teil eines Fensters erhalten Sie, indem Sie die Hilfetaste gedrückt halten (auf den meisten Tastaturen die Super-Taste; der Zeiger wird zum Fragezeichen) und darauf klicken.";
+
 
 /*** Strings from GWColumnLayout.m ***/
 /* File: GWColumnLayout.m:758 */
@@ -519,9 +622,6 @@ add comments above this one
 /* File: GWColumnLayout.m:747 */
 /* Comment: fact in the preview column */
 "Created" = "Erstellt";
-/* File: GWColumnLayout.m:749 */
-/* Comment: fact in the preview column */
-"Modified" = "Geändert";
 
 
 /*** Strings from GWCommandTable.m ***/
@@ -581,9 +681,6 @@ add comments above this one
 /* File: GWCommandTable.m:165 */
 /* Comment: menu item */
 "Delete Immediately..." = "Sofort löschen...";
-/* File: GWCommandTable.m:265 */
-/* Comment: menu item */
-"Desktop" = "Schreibtisch";
 /* File: GWCommandTable.m:264 */
 /* Comment: menu item */
 "Documents" = "Dokumente";
@@ -647,21 +744,12 @@ add comments above this one
 /* File: GWCommandTable.m:267 */
 /* Comment: menu item */
 "Music" = "Musik";
-/* File: GWCommandTable.m:274 */
-/* Comment: menu item */
-"Network" = "Netzwerk";
-/* File: GWCommandTable.m:20 */
-/* Comment: submenu of File */
-"Open With" = "Öffnen mit";
 /* File: GWCommandTable.m:140 */
 /* Comment: menu item */
 "Open as Folder" = "Als Ordner öffnen";
 /* File: GWCommandTable.m:142 */
 /* Comment: menu item */
 "Open in Terminal" = "Im Terminal öffnen";
-/* File: GWCommandTable.m:138 */
-/* Comment: menu item */
-"Other..." = "Andere...";
 /* File: GWCommandTable.m:190 */
 /* Comment: menu item */
 "Paste" = "Einfügen";
@@ -746,9 +834,6 @@ add comments above this one
 /* File: GWCommandTable.m:18 */
 /* Comment: menu */
 "Window" = "Fenster";
-/* File: GWCommandTable.m:296 */
-/* Comment: menu item */
-"Workspace Help" = "Workspace-Hilfe";
 /* File: GWCommandTable.m:183 */
 /* Comment: menu item */
 "Write Image to Disk..." = "Image auf Datenträger schreiben...";
@@ -870,9 +955,6 @@ add comments above this one
 /* File: GWDockWindowController.m:3264 */
 /* Comment: Dock menu item */
 "Position on Screen" = "Position auf dem Bildschirm";
-/* File: GWDockWindowController.m:3106 */
-/* Comment: Dock menu item */
-"Quit" = "Beenden";
 /* File: GWDockWindowController.m:3044 */
 /* Comment: Dock menu item */
 /* File: GWDockWindowController.m:3120 */
@@ -1078,6 +1160,34 @@ add comments above this one
 "Where" = "Ort";
 
 
+/*** Strings from GWLookInsidePanel.m ***/
+/* File: GWLookInsidePanel.m:246 */
+/* Comment: Look Inside button */
+"All Items" = "Alle Objekte";
+/* File: GWLookInsidePanel.m:248 */
+/* Comment: Look Inside button */
+/* File: GWLookInsidePanel.m:650 */
+/* Comment: Look Inside button */
+"Full Screen" = "Vollbild";
+/* File: GWLookInsidePanel.m:643 */
+/* Comment: Look Inside button: application */
+"Open with %@" = "Mit %@ öffnen";
+
+
+/*** Strings from GWLookInsidePreview.m ***/
+/* File: GWLookInsidePreview.m:87 */
+/* Comment: item count */
+"1 item" = "1 Objekt";
+/* File: GWLookInsidePreview.m:31 */
+/* Comment: fact in Look Inside */
+"Contents" = "Inhalt";
+/* File: GWLookInsidePreview.m:293 */
+/* Comment: Look Inside button */
+/* File: GWLookInsidePreview.m:325 */
+/* Comment: Look Inside button */
+"Play" = "Abspielen";
+
+
 /*** Strings from GWLowDiskWarning.m ***/
 /* File: GWLowDiskWarning.m:22 */
 /* Comment: alert */
@@ -1121,6 +1231,51 @@ add comments above this one
 /* File: GWNetworkHeader.m:78 */
 /* Comment: header of a server window */
 "Connected as: %@" = "Verbunden als: %@";
+
+
+/*** Strings from GWOpenWith.m ***/
+/* File: GWOpenWith.m:538 */
+/* Comment: Open With: the default application */
+"%@ (default)" = "%@ (Standard)";
+/* File: GWOpenWith.m:298 */
+/* Comment: checkbox */
+"Always Open With" = "Immer öffnen mit";
+/* File: GWOpenWith.m:587 */
+/* Comment: alert title */
+"Change All" = "Alle ändern";
+/* File: GWOpenWith.m:522 */
+/* Comment: button */
+"Change All..." = "Alle ändern ...";
+/* File: GWOpenWith.m:290 */
+/* Comment: window title */
+"Choose Application" = "Programm auswählen";
+/* File: GWOpenWith.m:590 */
+/* Comment: button */
+"Continue" = "Fortfahren";
+/* File: GWOpenWith.m:506 */
+/* Comment: Open With note in the Info window */
+"Files without an extension open as the system decides." = "Dateien ohne Endung werden so geöffnet, wie das System es festlegt.";
+/* File: GWOpenWith.m:589 */
+/* Comment: question: extension, application */
+"Open all documents with the extension %C.%@%C with %@?" = "Alle Dokumente mit der Endung %C.%@%C mit %@ öffnen?";
+/* File: GWOpenWith.m:507 */
+/* Comment: Open With note in the Info window */
+"Opens in Workspace." = "Wird in Workspace geöffnet.";
+/* File: GWOpenWith.m:575 */
+/* Comment: Open With refusal */
+"The application cannot be found." = "Das Programm wurde nicht gefunden.";
+/* File: GWOpenWith.m:99 */
+/* Comment: Open With refusal */
+"The application's path is too long." = "Der Pfad des Programms ist zu lang.";
+/* File: GWOpenWith.m:105 */
+/* Comment: Open With refusal */
+"The file keeps other Finder data that a binding would replace." = "Die Datei enthält weitere Metadaten, die eine Zuordnung ersetzen würde.";
+/* File: GWOpenWith.m:114 */
+/* Comment: Open With refusal */
+"The file's Finder data cannot be written." = "Die Metadaten der Datei können nicht geschrieben werden.";
+/* File: GWOpenWith.m:548 */
+/* Comment: Open With note in the Info window */
+"Use this application to open all documents like this one." = "Dieses Programm zum Öffnen aller Dokumente dieser Art verwenden.";
 
 
 /*** Strings from GWOperations.m ***/
@@ -1738,9 +1893,6 @@ add comments above this one
 
 
 /*** Strings from GWViewerWindowController.m ***/
-/* File: GWViewerWindowController.m:1936 */
-/* Comment: menu item */
-"Exit Full Screen" = "Vollbild beenden";
 /* File: GWViewerWindowController.m:1920 */
 /* Comment: menu item */
 "Show Toolbar" = "Werkzeugleiste einblenden";

@@ -94,6 +94,8 @@ int main(void)
              @"Workspace-Einstellungen", "the application: the Preferences window");
   PASS_EQUAL([app localizedStringForKey:@"Keep in Dock" value:@"" table:nil], @"Im Dock behalten",
              "the application: a Dock menu item");
+  PASS_EQUAL([app localizedStringForKey:@"Open with %@" value:@"" table:nil], @"Mit %@ \u00f6ffnen",
+             "the application: Look Inside's open button");
   END_SET("the strings resolve to German")
 
   [pool release];

@@ -7,12 +7,13 @@
 #import "GWInteractionRules.h"
 #import "GWItemCollectionController.h"
 #import "GWLauncher.h"
+#import "GWLocalization.h"
 #import "GWOperations.h"
 #import <GWCore/GWCore.h>
 
 NSString *const GWAppForExtensionDidChangeNotification = @"GWAppForExtensionDidChangeNotification";
 
-static NSString *const OtherTitle = @"Other...";
+static NSString *const OtherTitle = GWLocalizedNoop(@"Other...", @"Open With menu item");
 
 static NSWorkspace *Workspace(void)
 {
@@ -95,12 +96,13 @@ static BOOL IsDocument(NSString *path)
   NSData *fork = [GWAlias resourceForkAtPath:path];
   NSString *reason = nil;
   if (resource == nil) {
-    reason = @"The application's path is too long.";
+    reason = GWLocalized(@"The application's path is too long.", @"Open With refusal");
   }
   else if (fork != nil && [GWAlias resourceOfType:"usro" resourceID:0 inResourceFork:fork] == nil) {
     /* The fork holds a custom icon or an alias record, which one binding
      * must not replace. */
-    reason = @"The file keeps other Finder data that a binding would replace.";
+    reason = GWLocalized(@"The file keeps other Finder data that a binding would replace.",
+                         @"Open With refusal");
   }
   else if (![GWAlias storeFinderInfo:[GWAlias finderInfoAtPath:path]
                         resourceFork:[GWAlias resourceForkWithType:"usro"
@@ -109,7 +111,7 @@ static BOOL IsDocument(NSString *path)
                               atPath:path
                           useSidecar:NO
                                error:NULL]) {
-    reason = @"The file's Finder data cannot be written.";
+    reason = GWLocalized(@"The file's Finder data cannot be written.", @"Open With refusal");
   }
   if (reason != nil && error != NULL) {
     *error = reason;
@@ -285,15 +287,15 @@ static BOOL IsDocument(NSString *path)
 - (void)runChooserForPaths:(NSArray *)paths
 {
   NSOpenPanel *panel = [NSOpenPanel openPanel];
-  [panel setTitle:@"Choose Application"];
-  [panel setPrompt:@"Open"];
+  [panel setTitle:GWLocalized(@"Choose Application", @"window title")];
+  [panel setPrompt:GWLocalized(@"Open", @"button")];
   [panel setCanChooseDirectories:NO];
   [panel setAllowsMultipleSelection:NO];
   NSButton *always = nil;
   if ([paths count] == 1) {
     always = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 200, 22)];
     [always setButtonType:NSSwitchButton];
-    [always setTitle:@"Always Open With"];
+    [always setTitle:GWLocalized(@"Always Open With", @"checkbox")];
     [always sizeToFit];
     [panel setAccessoryView:always];
   }
@@ -309,7 +311,8 @@ static BOOL IsDocument(NSString *path)
   if ([always state] == NSOnState) {
     NSString *error = nil;
     if (![GWOpenWith bindPath:[paths firstObject] toApplication:application error:&error]) {
-      NSRunAlertPanel(@"Open With", @"%@", @"OK", nil, nil, error);
+      NSRunAlertPanel(GWLocalized(@"Open With", @"menu item and alert title"), @"%@",
+                      GWLocalized(@"OK", @"button"), nil, nil, error);
     }
   }
   [GWOpenWith openPaths:paths withApplication:application];
@@ -391,7 +394,7 @@ static BOOL IsDocument(NSString *path)
     [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
   }
   NSMenuItem *other = [[NSMenuItem alloc]
-      initWithTitle:OtherTitle
+      initWithTitle:GWLocalizedKey(OtherTitle)
              action:main ? @selector(openWithOther:) : @selector(openWithChosen:)
       keyEquivalent:@""];
   if (!main) {
@@ -438,9 +441,13 @@ static BOOL IsDocument(NSString *path)
   if (documents == 0) {
     return nil;
   }
-  NSMenu *submenu = [[NSMenu alloc] initWithTitle:@"Open With"];
+  NSMenu *submenu =
+      [[NSMenu alloc] initWithTitle:GWLocalized(@"Open With", @"menu item and alert title")];
   [[self sharedOpenWith] fillMenu:submenu forPaths:paths main:NO];
-  NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Open With" action:NULL keyEquivalent:@""];
+  NSMenuItem *item =
+      [[NSMenuItem alloc] initWithTitle:GWLocalized(@"Open With", @"menu item and alert title")
+                                 action:NULL
+                          keyEquivalent:@""];
   [item setSubmenu:submenu];
   return item;
 }
@@ -493,9 +500,12 @@ static NSTextField *NoteLabel(NSString *text, NSRect frame)
 {
   CGFloat inner = width - 2 * margin;
   if (!IsDocument(_path) || [[_path pathExtension] length] == 0) {
-    _note = NoteLabel(IsDocument(_path) ? @"Files without an extension open as the system decides."
-                                        : @"Opens in Workspace.",
-                      NSMakeRect(margin, 2, inner, 17));
+    _note =
+        NoteLabel(IsDocument(_path)
+                      ? GWLocalized(@"Files without an extension open as the system decides.",
+                                    @"Open With note in the Info window")
+                      : GWLocalized(@"Opens in Workspace.", @"Open With note in the Info window"),
+                  NSMakeRect(margin, 2, inner, 17));
     [body setSubviews:@[ _note ]];
     return 23;
   }
@@ -509,7 +519,7 @@ static NSTextField *NoteLabel(NSString *text, NSRect frame)
     [_popUp setTarget:self];
     [_popUp setAction:@selector(choose:)];
     _changeAll = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 100, 22)];
-    [_changeAll setTitle:@"Change All..."];
+    [_changeAll setTitle:GWLocalized(@"Change All...", @"button")];
     [_changeAll setBezelStyle:NSRoundedBezelStyle];
     [_changeAll setTarget:self];
     [_changeAll setAction:@selector(changeAll:)];
@@ -522,15 +532,20 @@ static NSTextField *NoteLabel(NSString *text, NSRect frame)
   }
   for (NSString *name in titles) {
     [_popUp addItemWithTitle:[name isEqualToString:best]
-                                 ? [NSString stringWithFormat:@"%@ (default)", name]
+                                 ? [NSString
+                                       stringWithFormat:GWLocalized(
+                                                            @"%@ (default)",
+                                                            @"Open With: the default application"),
+                                                        name]
                                  : name];
     [[_popUp lastItem] setRepresentedObject:name];
   }
-  [_popUp addItemWithTitle:OtherTitle];
+  [_popUp addItemWithTitle:GWLocalizedKey(OtherTitle)];
   if (chosen != nil) {
     [_popUp selectItemAtIndex:(NSInteger)[titles indexOfObject:chosen]];
   }
-  _note = NoteLabel(@"Use this application to open all documents like this one.",
+  _note = NoteLabel(GWLocalized(@"Use this application to open all documents like this one.",
+                                @"Open With note in the Info window"),
                     NSMakeRect(margin, 28, inner, 17));
   [_changeAll setFrameOrigin:NSMakePoint(width - margin - NSWidth([_changeAll frame]), 48)];
   [_changeAll setEnabled:chosen != nil];
@@ -554,8 +569,10 @@ static NSTextField *NoteLabel(NSString *text, NSRect frame)
   NSString *application = [Workspace() fullPathForApplication:name];
   NSString *error = nil;
   if (application == nil || ![GWOpenWith bindPath:_path toApplication:application error:&error]) {
-    NSRunAlertPanel(@"Open With", @"%@", @"OK", nil, nil,
-                    error ?: @"The application cannot be found.");
+    NSRunAlertPanel(GWLocalized(@"Open With", @"menu item and alert title"), @"%@",
+                    GWLocalized(@"OK", @"button"), nil, nil,
+                    error
+                        ?: GWLocalized(@"The application cannot be found.", @"Open With refusal"));
   }
   [_changeAll setEnabled:YES];
 }
@@ -566,9 +583,12 @@ static NSTextField *NoteLabel(NSString *text, NSRect frame)
   if (name == nil) {
     return;
   }
-  NSInteger answer = NSRunAlertPanel(
-      @"Change All", @"Open all documents with the extension %C.%@%C with %@?", @"Continue",
-      @"Cancel", nil, (unichar)0x201C, [_path pathExtension], (unichar)0x201D, name);
+  NSInteger answer =
+      NSRunAlertPanel(GWLocalized(@"Change All", @"alert title"),
+                      GWLocalized(@"Open all documents with the extension %C.%@%C with %@?",
+                                  @"question: extension, application"),
+                      GWLocalized(@"Continue", @"button"), GWLocalized(@"Cancel", @"button"), nil,
+                      (unichar)0x201C, [_path pathExtension], (unichar)0x201D, name);
   if (answer == NSAlertDefaultReturn) {
     [GWOpenWith changeAllLike:_path toApplication:name];
   }

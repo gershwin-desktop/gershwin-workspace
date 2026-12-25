@@ -998,3 +998,9 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   refusals; the bar shows them through GWCoreLocalizedString, and the
   sidebar keeps a built-in search's English name to find its query.
   Test: unit `rewrite/Tests/Workspace/t_GermanStrings.m`.
+- **S-SHELL-410** Look Inside (its strip buttons, facts and player
+  buttons), Open With (menu, chooser, Info window notes and its
+  questions), the start-up folder alert, the Network window title and the
+  help texts are localized.  Look Inside names its facts by English keys
+  (GWFactTitles) and shows them translated.  Test: unit
+  `rewrite/Tests/Workspace/t_GermanStrings.m`.

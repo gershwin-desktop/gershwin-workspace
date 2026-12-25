@@ -15,6 +15,7 @@
 #import "GWKeyFocus.h"
 #import "GWKeyHandover.h"
 #import "GWLauncher.h"
+#import "GWLocalization.h"
 #import "GWLookInsidePanel.h"
 #import "GWMainMenuCommands.h"
 #import "GWModalEditMenu.h"
@@ -232,7 +233,8 @@ static void CreateStandardFolders(void)
   NSString *failed = GWDesktopEnsureFolders(NSHomeDirectory(), @[ @"Desktop", @".Trash" ]);
   if (failed != nil) {
     /* Without these folders there is nothing to show (S-DESK-014). */
-    NSRunAlertPanel(@"Workspace", @"The folder %@ cannot be created.", @"Quit", nil, nil, failed);
+    NSRunAlertPanel(@"Workspace", GWLocalized(@"The folder %@ cannot be created.", @"alert"),
+                    GWLocalized(@"Quit", @"button"), nil, nil, failed);
     [NSApp terminate:nil];
     return NO;
   }
@@ -613,7 +615,7 @@ static void GWTakeOffForReplacement(GWViewerWindowController *viewer)
                                              attributes:nil
                                                   error:NULL];
   GWViewerWindowController *viewer = [self openFolderAtPath:network newBrowser:YES];
-  [[viewer window] setTitle:@"Network"];
+  [[viewer window] setTitle:GWLocalized(@"Network", @"window title")];
 }
 
 #pragma mark - Operations commands, application wide (S-OPS-501, S-OPS-406)
@@ -813,11 +815,13 @@ static void GWTakeOffForReplacement(GWViewerWindowController *viewer)
 
 - (void)runWorkspaceHelpAlert
 {
-  NSRunAlertPanel(@"Workspace Help",
-                  @"You can get help on any part of a window by holding down the Help key "
+  NSRunAlertPanel(
+      GWLocalized(@"Workspace Help", @"alert title"),
+      GWLocalized(@"You can get help on any part of a window by holding down the Help key "
                   @"(the Super key on most keyboards; the pointer becomes a question mark) "
                   @"and clicking it.",
-                  @"OK", nil, nil);
+                  @"help"),
+      GWLocalized(@"OK", @"button"), nil, nil);
 }
 
 /* The toolkit asks the clicked view and then its window for help, so each
@@ -825,24 +829,28 @@ static void GWTakeOffForReplacement(GWViewerWindowController *viewer)
  * while the mode lasts: the toolkit keeps the windows they belong to. */
 - (void)contextHelpModeDidActivate:(NSNotification *)note
 {
-  NSString *folder =
+  NSString *folder = GWLocalized(
       @"Shows the items in one folder.  Double-click an item to open it.  "
       @"The toolbar goes back and forward, shows the items as icons, in a list, in columns or "
       @"in Item Flow, and searches.  The sidebar lists the places you use often, and the path "
       @"bar shows where the folder is.  Drag items to another folder, a sidebar place or the "
-      @"Trash to move them there.";
-  NSString *desktop = @"Shows your disks and the items in your Desktop folder.  Double-click an "
-                      @"item to open it; drag items here to move them to the Desktop folder.";
-  NSString *dock =
+      @"Trash to move them there.",
+      @"help on a folder window");
+  NSString *desktop =
+      GWLocalized(@"Shows your disks and the items in your Desktop folder.  Double-click an "
+                  @"item to open it; drag items here to move them to the Desktop folder.",
+                  @"help on the desktop");
+  NSString *dock = GWLocalized(
       @"Holds the applications and folders you use often, and the Trash.  Click a "
       @"tile to open it; drag a tile along the Dock to move it, and drag items onto the Trash "
-      @"to move them to the Trash.";
+      @"to move them to the Trash.",
+      @"help on the Dock");
   NSMutableArray *topics = [NSMutableArray array];
   for (GWViewerWindowController *viewer in _viewers) {
-    [topics addObject:@[ [viewer window], @"Folder Window", folder ]];
+    [topics addObject:@[ [viewer window], GWLocalized(@"Folder Window", @"help topic"), folder ]];
   }
   if (_desktop != nil) {
-    [topics addObject:@[ [_desktop window], @"Desktop", desktop ]];
+    [topics addObject:@[ [_desktop window], GWLocalized(@"Desktop", @"help topic"), desktop ]];
   }
   if (_dock != nil) {
     [topics addObject:@[ [_dock window], @"Dock", dock ]];
