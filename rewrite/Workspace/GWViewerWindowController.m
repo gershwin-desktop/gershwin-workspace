@@ -2575,6 +2575,9 @@ static BOOL ItemFlowBuiltIn(void)
   /* While still mapped (S-VIEW-338). */
   [GWViewerEffects closeWindow:[self window] intoScreenRect:[self closeTarget]];
   [_effects stop];
+  /* The carousel's subwindow is freed while the window's own X window is
+   * there: once that is gone with its children, freeing it is an X error. */
+  [self showFlowPane:NO];
   [self forgetFolderSizes];
   [_collection endRename:YES];
   [self leaveSearch];
