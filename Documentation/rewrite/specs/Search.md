@@ -981,14 +981,19 @@ Options panel, 4xx history and default applications.
   as wide as the screen and the last items are in the overflow menu.  The selection and the shown pane
   stay in step whether the user clicks an item or another part of the
   application asks for a pane (the Dock menu's "Dock Preferences..." shows
-  the Desktop pane).  The last pane shown is not remembered; the window
-  opens on the first.  The window keeps the title "Workspace Preferences"
+  the Desktop pane).  The pane shown last is kept in the defaults
+  (`WorkspacePreferencesPane`) and the window opens on it, later in the
+  same launch and in the next one, as Mail's does; a kept pane that no
+  longer exists (Sharing) opens the first.  The window keeps the title "Workspace Preferences"
   whatever pane it shows: a folder window may be titled "Desktop" or
   "History" too.  Decided: the preferences window of Mail is the model; its
   pictures are line icons in the same style.  Cards: Q-C-0238.  Test: unit
   `rewrite/Tests/Core/t_PreferencesDescriptions.m` (pane order) and
   `rewrite/Tests/Workspace/t_PreferencesWindow.m` (the items, their
-  labels, the selection and a click on an item).
+  labels, the selection, a click on an item and the pane kept); contract
+  `Tests/Contract/Shell/t_PreferencesWindow.m` and
+  `Tests/Contract/Scale/t_ScaledPreferencesWindow.m` (real clicks on the
+  items, Command-W and opening again).
 - **S-PREF-003** Items inside a pane are found by what they are, not by their
   position; reordering or translating a pane's items cannot send a setting to
   another.  Controls that depend on a switch sit indented under it, are

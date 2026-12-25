@@ -12,6 +12,9 @@ static const CGFloat Margin = 16;
 static const CGFloat Indent = 20;
 static const CGFloat LineGap = 8;
 static const CGFloat PaneWidth = 396;
+/* Where the pane shown last is kept (S-PREF-002). */
+static NSString *const LastPaneKey = @"WorkspacePreferencesPane";
+
 /* Under the lowest row of every pane, so all panes end alike (S-PREF-001). */
 static const CGFloat BottomMargin = 20;
 
@@ -213,8 +216,12 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
                                            selector:@selector(settingsChanged:)
                                                name:NSUserDefaultsDidChangeNotification
                                              object:nil];
-  /* The window opens on the first pane; the last one is not remembered. */
-  [self showPane:[[GWPreferencesDescriptions paneNames] firstObject]];
+  /* The window opens on the pane shown last, in this launch or an earlier
+   * one, as Mail's does; on the first pane when that one is gone
+   * (S-PREF-002). */
+  NSString *last = [[self defaults] stringForKey:LastPaneKey];
+  NSArray *names = [GWPreferencesDescriptions paneNames];
+  [self showPane:[names containsObject:last] ? last : [names firstObject]];
   return self;
 }
 
@@ -275,6 +282,7 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
     return;
   }
   _shownPane = [pane copy];
+  [[self defaults] setObject:pane forKey:LastPaneKey];
   /* Looked up again each time, as the strings bundle can change after the
    * window is made (S-PREF-201). */
   NSToolbar *toolbar = [[self window] toolbar];

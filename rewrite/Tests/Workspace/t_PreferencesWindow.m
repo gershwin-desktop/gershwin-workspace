@@ -231,6 +231,20 @@ int main(void)
        "and a short one leaves it at its usual width");
   END_SET("S-PREF-201 labels come from the strings of the pane and a long one widens it")
 
+  START_SET("S-PREF-002 the window opens on the pane shown last")
+  [prefs showPane:@"History"];
+  PASS_EQUAL([[NSUserDefaults standardUserDefaults] stringForKey:@"WorkspacePreferencesPane"],
+             @"History", "the pane shown is kept in the defaults");
+  GWPreferencesWindow *next = [[GWPreferencesWindow alloc] init];
+  PASS_EQUAL([next shownPane], @"History", "the next launch's window opens on it");
+  PASS_EQUAL([[[next window] toolbar] selectedItemIdentifier], @"History", "selected");
+  /* A pane that is gone, as Sharing is, opens the first. */
+  [[NSUserDefaults standardUserDefaults] setObject:@"Sharing" forKey:@"WorkspacePreferencesPane"];
+  next = [[GWPreferencesWindow alloc] init];
+  PASS_EQUAL([next shownPane], [[GWPreferencesDescriptions paneNames] firstObject],
+             "a kept pane that no longer exists opens the first pane");
+  END_SET("S-PREF-002 the window opens on the pane shown last")
+
   START_SET("S-PREF-001 the window is placed when it is shown")
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
   NSRect screen = [[NSScreen mainScreen] frame];
