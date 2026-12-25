@@ -321,6 +321,45 @@ int main(void)
              "a kept pane that no longer exists opens the first pane");
   END_SET("S-PREF-002 the window opens on the pane shown last")
 
+  START_SET("S-PREF-006 Tab walks a pane's controls from the top down")
+  /* Every pane, so a pane shown after another never keeps the key view
+   * loop of controls that are gone. */
+  BOOL walks = YES;
+  for (NSString *name in [GWPreferencesDescriptions paneNames]) {
+    [prefs showPane:name];
+    NSView *shown = FieldOf(prefs, "_pane");
+    NSWindow *window = [prefs window];
+    NSMutableArray *focusable = [NSMutableArray array];
+    /* The table of Hidden Files is inside its scroll view. */
+    NSMutableArray *pending = [NSMutableArray arrayWithArray:[shown subviews]];
+    while ([pending count] > 0) {
+      NSView *next = [pending lastObject];
+      [pending removeLastObject];
+      [pending addObjectsFromArray:[next subviews]];
+      if ([next canBecomeKeyView]) {
+        [focusable addObject:next];
+      }
+    }
+    NSView *view = [window initialFirstResponder];
+    NSMutableArray *walked = [NSMutableArray array];
+    while (view != nil && [view isDescendantOf:shown] && ![walked containsObject:view] &&
+           [walked count] <= [focusable count]) {
+      if ([walked count] > 0 && NSMinY([view frame]) < NSMinY([[walked lastObject] frame]) - 6) {
+        break;
+      }
+      [walked addObject:view];
+      view = [view nextValidKeyView];
+    }
+    if ([walked count] != [focusable count] ||
+        ([focusable count] > 0 && view != [walked firstObject] && [view isDescendantOf:shown])) {
+      walks = NO;
+      printf("pane %s: Tab reaches %lu of %lu controls\n", [name UTF8String],
+             (unsigned long)[walked count], (unsigned long)[focusable count]);
+    }
+  }
+  PASS(walks, "from the first control Tab reaches every control of the pane, top down");
+  END_SET("S-PREF-006 Tab walks a pane's controls from the top down")
+
   START_SET("S-PREF-001 the window is placed when it is shown")
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
   NSRect screen = [[NSScreen mainScreen] frame];

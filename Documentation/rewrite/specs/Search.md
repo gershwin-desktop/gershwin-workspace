@@ -1020,6 +1020,13 @@ Options panel, 4xx history and default applications.
   history size, sort order, hidden paths) at quit, which overwrites values
   that other tools set meanwhile (S-CORE-102).  Cards: Q-B-0208.  Test:
   Misc/t_Settings.m.
+- **S-PREF-006** Tab walks the controls of the pane shown from the top
+  down, and Shift-Tab back; a pane shown after another never keeps the
+  key view loop of the controls that are gone.  After a pane is shown the
+  window itself holds the focus, so the first Tab goes to the pane's first
+  control, as in Mail.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_PreferencesWindow.m` (every pane, from its
+  first control).
 
 ### 3.2 The panes
 

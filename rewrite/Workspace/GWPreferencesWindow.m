@@ -329,6 +329,11 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
            animate:[window isVisible]];
   [_pane setFrame:NSMakeRect(0, 0, width, height)];
   [[window contentView] addSubview:_pane];
+  /* Tab walks the new pane's controls from the top down; the window itself
+   * holds the focus until then, as no control of the old pane is left
+   * (S-PREF-006). */
+  [window recalculateKeyViewLoop];
+  [window makeFirstResponder:window];
 }
 
 /* Before the window comes on screen: the first time at the place kept
