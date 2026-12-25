@@ -1,6 +1,6 @@
 ﻿/***
 German.lproj/Localizable.strings
-updated by make_strings 2026-12-25 21:26:23 +0000
+updated by make_strings 2026-12-25 21:27:36 +0000
 add comments above this one
 ***/
 
@@ -631,10 +631,10 @@ add comments above this one
 /* Comment: Rewind status */
 /* File: GWRewind.m:474 */
 /* Comment: Rewind status */
-"Looking for snapshots..." = "Schnappschüsse werden gesucht ...";
+"Looking for snapshots..." = "Snapshots werden gesucht ...";
 /* File: GWRewind.m:460 */
 /* Comment: Rewind status */
-"No snapshot has this folder in it yet." = "Noch kein Schnappschuss enthält diesen Ordner.";
+"No snapshot has this folder in it yet." = "Noch kein Snapshot enthält diesen Ordner.";
 /* File: GWRewind.m:467 */
 /* Comment: Rewind status */
 "Restoring..." = "Wiederherstellen ...";

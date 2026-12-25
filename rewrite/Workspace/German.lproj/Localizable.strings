@@ -1,6 +1,6 @@
 ﻿/***
 German.lproj/Localizable.strings
-updated by make_strings 2026-12-25 21:26:23 +0000
+updated by make_strings 2026-12-25 21:27:36 +0000
 add comments above this one
 ***/
 
@@ -709,7 +709,7 @@ add comments above this one
 "Arrange Logically" = "Logisch anordnen";
 /* File: GWCommandTable.m:294 */
 /* Comment: menu item */
-"Bring All to Front" = "Alle in den Vordergrund";
+"Bring All to Front" = "Alle nach vorne bringen";
 /* File: GWCommandTable.m:199 */
 /* Comment: menu item */
 "Browsing" = "Browseransicht";
@@ -822,7 +822,7 @@ add comments above this one
 "Open as Folder" = "Als Ordner öffnen";
 /* File: GWCommandTable.m:190 */
 /* Comment: menu item */
-"Paste" = "Einfügen";
+"Paste" = "Einsetzen";
 /* File: GWCommandTable.m:268 */
 /* Comment: menu item */
 "Pictures" = "Bilder";
@@ -1000,7 +1000,7 @@ add comments above this one
 "Automatic" = "Automatisch";
 /* File: GWDockWindowController.m:3094 */
 /* Comment: Dock menu item */
-"Bring to Front" = "In den Vordergrund";
+"Bring to Front" = "Nach vorne bringen";
 /* File: GWDockWindowController.m:3289 */
 /* Comment: Dock menu item */
 "Classic" = "Klassisch";
@@ -1865,10 +1865,10 @@ add comments above this one
 "90 Days" = "90 Tage";
 /* File: GWRewindWindow.m:697 */
 /* Comment: status */
-"A snapshot will be taken within a minute." = "Innerhalb einer Minute wird ein Schnappschuss erstellt.";
+"A snapshot will be taken within a minute." = "Innerhalb einer Minute wird ein Snapshot erstellt.";
 /* File: GWRewindWindow.m:574 */
 /* Comment: checkbox */
-"After two days, keep one snapshot a day" = "Nach zwei Tagen einen Schnappschuss pro Tag behalten";
+"After two days, keep one snapshot a day" = "Nach zwei Tagen einen Snapshot pro Tag behalten";
 /* File: GWRewindWindow.m:556 */
 /* Comment: label */
 "At:" = "Um:";
@@ -1912,22 +1912,22 @@ add comments above this one
 "Schedule..." = "Zeitplan ...";
 /* File: GWRewindWindow.m:270 */
 /* Comment: button */
-"Show Snapshot" = "Schnappschuss zeigen";
+"Show Snapshot" = "Snapshot zeigen";
 /* File: GWRewindWindow.m:250 */
 /* Comment: Rewind column title */
-"Snapshot" = "Schnappschuss";
+"Snapshot" = "Snapshot";
 /* File: GWRewindWindow.m:593 */
 /* Comment: button */
-"Snapshot Now" = "Jetzt Schnappschuss";
+"Snapshot Now" = "Jetzt Snapshot";
 /* File: GWRewindWindow.m:579 */
 /* Comment: checkbox */
-"Take a snapshot before each system update" = "Vor jeder Systemaktualisierung einen Schnappschuss erstellen";
+"Take a snapshot before each system update" = "Vor jeder Systemaktualisierung einen Snapshot erstellen";
 /* File: GWRewindWindow.m:547 */
 /* Comment: label */
 "Take one:" = "Erstellen:";
 /* File: GWRewindWindow.m:541 */
 /* Comment: checkbox */
-"Take snapshots of my home folder" = "Schnappschüsse meines Benutzerordners erstellen";
+"Take snapshots of my home folder" = "Snapshots meines Benutzerordners erstellen";
 /* File: GWRewindWindow.m:560 */
 /* Comment: tooltip */
 "The time of day, as HH:MM" = "Die Uhrzeit, als HH:MM";
