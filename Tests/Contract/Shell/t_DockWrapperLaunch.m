@@ -124,6 +124,14 @@ int main(void)
         WTP_PASS_FIXED([ShTiles(client) count] == count, "S-DOCK-070",
                        "no second tile appears for the program (%lu tiles, %lu before)",
                        (unsigned long)[ShTiles(client) count], (unsigned long)count);
+        /* The program is known by its window's launch, which a loaded
+         * machine can take a while to read (no dot after 2 s on Debian at
+         * cf64dd28 and Arch at 60efffc9). */
+        for (int i = 0; i < 40 && ![[tile objectForKey: WTPTileRunning] boolValue]; i++)
+          {
+            [NSThread sleepForTimeInterval: 0.25];
+            tile = TileOfPath(client, entry);
+          }
         WTP_PASS_FIXED([[tile objectForKey: WTPTileRunning] boolValue], "S-DOCK-070",
                        "the kept tile shows the running dot");
 
