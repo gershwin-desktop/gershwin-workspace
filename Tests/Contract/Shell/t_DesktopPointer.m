@@ -403,33 +403,34 @@ int main(void)
       {
         SKIP("without the icons there is nothing to point at")
       }
-    /* The window that fills the screen: a folder window showing the
-     * Desktop folder carries the same title. */
-    deskId = Trim(ShX([NSString stringWithFormat: @"search --onlyvisible --pid %@ --name '^Desktop$'",
-                                                  ShAppPid()]));
-    desk = None;
-    {
-      NSArray *ids = [deskId length] > 0 ? [deskId componentsSeparatedByString: @"\n"]
-                                         : [NSArray array];
-      NSUInteger i;
-
-      for (i = 0; i < [ids count] && desk == None; i++)
-        {
-          NSSize size = SizeOf([ids objectAtIndex: i]);
-
-          if (size.width >= Width && size.height >= Height)
-            {
-              desk = strtoul([[ids objectAtIndex: i] UTF8String], NULL, 10);
-            }
-        }
-    }
-    PASS(desk != None, "the desktop window is found on the X side")
-
-    /* The arrow, read where nothing but the desktop is. */
+    /* The desktop is the window of the application that takes the pointer
+     * where no other window is and fills the screen.  It is not looked up
+     * by its title: a folder window showing the Desktop folder carries the
+     * same one. */
     empty = NSMakePoint(Width / 4, Height / 2);
     PointerTo((int)empty.x, (int)empty.y);
     arrow = CursorPicture();
-    PASS(TopUnderPointer() == desk, "the desktop takes the pointer where no window is")
+    desk = TopUnderPointer();
+    {
+      NSString *hex = [NSString stringWithFormat: @"%lu", (unsigned long)desk];
+      NSString *pid = Trim(ShX([NSString stringWithFormat: @"getwindowpid %@", hex]));
+      NSSize size = SizeOf(hex);
+      NSString *name = Trim(ShX([NSString stringWithFormat: @"getwindowname %@", hex]));
+      NSString *cls = ShSh([NSString stringWithFormat: @"DISPLAY=%@ xprop -id %@ WM_CLASS",
+                                                       ShDisplay(), hex], NULL);
+      BOOL ours = [pid isEqualToString: ShAppPid()]
+                  || [cls rangeOfString: @"\"Workspace"].location != NSNotFound;
+
+      deskId = Trim(ShX([NSString stringWithFormat: @"search --onlyvisible --pid %@ --name '^Desktop$'",
+                                                    ShAppPid()]));
+      PASS(desk != None && ours && size.width >= Width
+             && size.height >= Height,
+           "the desktop takes the pointer where no window is (window 0x%lx of pid %s, "
+           "%.0fx%.0f, %s; the application is pid %s, its windows titled Desktop: %s)",
+           (unsigned long)desk, [pid UTF8String], size.width, size.height, [name UTF8String],
+           [ShAppPid() UTF8String], [[deskId stringByReplacingOccurrencesOfString: @"\n"
+                                                                       withString: @" "] UTF8String])
+    }
 
     fileFrame = NSRectFromString([ShItemNamed(client, dn, fileName) objectForKey: WTPItemFrame]);
     label = Centre(ShItemNamed(client, dn, fileName), WTPItemLabelFrame);
@@ -522,6 +523,12 @@ int main(void)
 
     [fm removeItemAtPath: file error: NULL];
     [fm removeItemAtPath: dir error: NULL];
+    /* The programs this file started are gone; a click on the empty desktop
+     * gives the application the keyboard again for the files after it, and
+     * leaves the pointer where no icon is. */
+    PointerTo((int)empty.x, (int)empty.y);
+    ShX(@"click 1");
+    [client waitUntilIdle: 10.0];
     XCloseDisplay(Dpy);
   END_SET("over the desktop the pointer is the arrow outside a rename")
 
