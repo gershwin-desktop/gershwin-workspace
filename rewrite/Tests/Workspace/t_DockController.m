@@ -1010,6 +1010,47 @@ int main(void)
   [NSObject cancelPreviousPerformRequestsWithTarget:dock];
   END_SET("S-DOCK-031 one click opens a tile whatever the stored settings say")
 
+  START_SET("S-DOCK-031 S-DOCK-049 a press right after a jump hits the tile drawn there")
+  /* The pointer jumps along the magnified bar and presses before the next
+   * frame reads it: the press is laid out for its own point, so it lands on
+   * the tile drawn under it, not on one of the layout left behind. */
+  dock = MakeDock(@{
+    @"applications" : @{ @"0" : Entry(@"Alpha", alpha), @"1" : Entry(@"Beta", beta) },
+    @"folders" : @[ docs ]
+  });
+  NSMutableArray *staleFrames = [dock valueForKey:@"_frames"];
+  NSArray *restFrames = [dock valueForKey:@"_restFrames"];
+  NSRect lastRest = [[restFrames lastObject] rectValue];
+  NSPoint jumpAt = NSMakePoint(NSMidX(lastRest) - NSWidth(lastRest) / 3, NSMinY(lastRest) + 2);
+  [dock setValue:@1 forKey:@"_progress"];
+  [dock setValue:@(AlongOf(dock, jumpAt)) forKey:@"_pointerAlong"];
+  NSMutableArray *drawnThere = [NSMutableArray array];
+  [dock computeFramesInto:drawnThere progress:1];
+  NSUInteger drawnIndex = NSNotFound;
+  for (NSUInteger i = 0; i < [drawnThere count]; i++) {
+    if (NSPointInRect(jumpAt, [[drawnThere objectAtIndex:i] rectValue])) {
+      drawnIndex = i;
+    }
+  }
+  NSRect firstRest = [[restFrames objectAtIndex:0] rectValue];
+  [dock setValue:@(AlongOf(dock, NSMakePoint(NSMidX(firstRest), NSMidY(firstRest))))
+          forKey:@"_pointerAlong"];
+  [dock computeFramesInto:staleFrames progress:1];
+  NSUInteger staleIndex = NSNotFound;
+  for (NSUInteger i = 0; i < [staleFrames count]; i++) {
+    if (NSPointInRect(jumpAt, [[staleFrames objectAtIndex:i] rectValue])) {
+      staleIndex = i;
+    }
+  }
+  PASS(drawnIndex != NSNotFound && drawnIndex != staleIndex,
+       "the layout for the old pointer has another tile, or none, at the new point");
+  [dock pressAt:jumpAt];
+  PASS([dock valueForKey:@"_pressed"] == [Tiles(dock) objectAtIndex:drawnIndex],
+       "the press takes the tile the magnified Dock draws under the new point");
+  [dock releaseAt:jumpAt clicks:1];
+  [NSObject cancelPreviousPerformRequestsWithTarget:dock];
+  END_SET("S-DOCK-031 S-DOCK-049 a press right after a jump hits the tile drawn there")
+
   START_SET("S-DOCK-031 S-DOCK-045 a click counts once, whatever count it arrives with")
   /* The first press of a pair went elsewhere (another window, the window
    * manager): the second arrives counted as a double click and is the only

@@ -2865,6 +2865,19 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (void)pressAt:(NSPoint)point
 {
+  /* The layout follows the pointer only once a frame, so a press soon after
+   * a fast move would be tested against the tiles of the pointer's last
+   * place; laid out for the press itself, it takes the tile drawn under it
+   * and one click is enough (S-DOCK-031).  As in a frame, only a point
+   * over the bar moves the effect. */
+  if (_magnify && _progress > 0 && !_dragging && !_fileDragOver &&
+      NSPointInRect(point, [self unionOfFrames:_frames])) {
+    CGFloat along = [self alongOfPoint:point];
+    if (along != _pointerAlong) {
+      _pointerAlong = along;
+      [self computeFramesInto:_frames progress:_progress];
+    }
+  }
   NSUInteger index = [self indexOfTileAt:point];
   _pressed = index != NSNotFound ? [_tiles objectAtIndex:index] : nil;
   _pressOnStack = _pressed != nil && _pressed == _stackTile;

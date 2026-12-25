@@ -16,6 +16,9 @@
  * visits every folder of it; done on the main thread, that held up the
  * clicks for seconds and the user clicked a second time.
  *
+ * A click that comes right after the pointer jumped along the magnified
+ * Dock, before the Dock followed it, takes the tile drawn under it.
+ *
  * Clicks are X pointer events sent with xdotool and results are read from
  * the X side.  Nothing is asked of the application between a click and
  * the check of what it did, as that would wait for it as the click does. */
@@ -85,6 +88,51 @@ static BOOL Click(NSRect frame)
                                   @"mousemove 400 300",
                                   (int)NSMidX(frame), height - (int)NSMidY(frame)]);
   return YES;
+}
+
+/* The frame the tile whose name starts with name has now, NSZeroRect
+ * when there is none. */
+static NSRect FrameNow(WTPClient *c, NSString *name)
+{
+  NSArray *tiles = ShTiles(c);
+  NSUInteger i;
+
+  for (i = 0; i < [tiles count]; i++)
+    {
+      NSDictionary *tile = [tiles objectAtIndex: i];
+
+      if ([[tile objectForKey: WTPTileName] hasPrefix: name])
+        {
+          return NSRectFromString([tile objectForKey: WTPTileFrame]);
+        }
+    }
+  return NSZeroRect;
+}
+
+/* The name of the tile at point now, @"" when there is none. */
+static NSString *TileAt(WTPClient *c, NSPoint point)
+{
+  NSArray *tiles = ShTiles(c);
+  NSUInteger i;
+
+  for (i = 0; i < [tiles count]; i++)
+    {
+      NSDictionary *tile = [tiles objectAtIndex: i];
+
+      if (NSPointInRect(point, NSRectFromString([tile objectForKey: WTPTileFrame])))
+        {
+          return [tile objectForKey: WTPTileName];
+        }
+    }
+  return @"";
+}
+
+/* The pointer rests at point, on the screen's own coordinates, until the
+ * Dock has grown about it. */
+static void Rest(NSPoint point)
+{
+  ShX([NSString stringWithFormat: @"mousemove %d %d", (int)point.x, height - (int)point.y]);
+  [NSThread sleepForTimeInterval: 0.8];
 }
 
 /* Whether name runs within timeout seconds: the launch starts the
@@ -239,6 +287,76 @@ int main(void)
     [client waitUntilIdle: 30.0];
     ShCloseViewersUnder(client, @"/");
   END_SET("one click on a Dock tile answers at once")
+
+  START_SET("one click right after a fast move along the magnified Dock")
+    NSArray *tiles;
+    NSRect rest, grown;
+    NSPoint target, from = NSZeroPoint;
+    NSString *there = @"";
+    NSUInteger i;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil || height == 0)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol or no display")
+      }
+    if (ShTileNamed(client, @"TextEdit") == nil)
+      {
+        SKIP("the Dock of this session keeps no TextEdit tile")
+      }
+    ShStopProgram(@"TextEdit", 10.0);
+    [client waitUntilIdle: 10.0];
+
+    /* The point is where the TextEdit tile is drawn while the pointer
+     * rests on it. */
+    rest = SettledFrame(client, @"TextEdit");
+    target = NSMakePoint(NSMidX(rest), NSMidY(rest));
+    Rest(target);
+    grown = FrameNow(client, @"TextEdit");
+    if (!NSPointInRect(target, grown))
+      {
+        target = NSMakePoint(NSMidX(grown), NSMidY(grown));
+      }
+
+    /* The pointer starts where the Dock, grown about it, has another tile
+     * or none at that point, so a press tested against the layout of the
+     * pointer's last place misses. */
+    tiles = ShTiles(client);
+    for (i = 0; i < [tiles count]; i++)
+      {
+        NSRect frame = NSRectFromString([[tiles objectAtIndex: i] objectForKey: WTPTileFrame]);
+        NSPoint at = NSMakePoint(NSMidX(frame), NSMidY(frame));
+
+        if ([[[tiles objectAtIndex: i] objectForKey: WTPTileName] hasPrefix: @"TextEdit"])
+          {
+            continue;
+          }
+        Rest(at);
+        there = TileAt(client, target);
+        from = at;
+        if (![there hasPrefix: @"TextEdit"])
+          {
+            break;
+          }
+      }
+    PASS(!NSEqualPoints(from, NSZeroPoint), "the pointer rests on another tile first")
+    Rest(from);
+
+    /* S-DOCK-031: the pointer jumps there and presses at once, before the
+     * Dock could follow it. */
+    ShX([NSString stringWithFormat: @"mousemove %d %d mousedown 1 sleep 0.05 mouseup 1",
+                                    (int)target.x, height - (int)target.y]);
+    /* The old application tests the press against the tiles of the last
+     * place too and misses it. */
+    WTP_PASS_FIXED(WaitRunning(@"TextEdit", 2.0), "S-DOCK-031",
+                   "one click on TextEdit right after a jump along the magnified Dock "
+                   "starts it (the Dock grown about the last place had '%s' there)",
+                   [there UTF8String]);
+    ShX(@"mousemove 400 300");
+
+    ShStopProgram(@"TextEdit", 10.0);
+    [client waitUntilIdle: 30.0];
+  END_SET("one click right after a fast move along the magnified Dock")
 
   [pool release];
   return 0;

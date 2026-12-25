@@ -1009,7 +1009,12 @@ not a separate process.
   went to another window or the window manager kept it) is the one click
   and answers.  A release within the drag
   distance of the press is a click on the pressed tile even when the
-  growing tiles moved another one under the pointer.  A press that moves is
+  growing tiles moved another one under the pointer.  A press on the
+  magnified Dock takes the tile drawn under the press point: the
+  magnification is laid out for that point before the hit test, so a
+  press that comes before the next frame read the pointer after a fast
+  move does not land on the tile of the pointer's last place (the old app
+  misses that click).  A press that moves is
   a drag (S-DOCK-036), never a click.  Cards: Q-B-0237.  Test: unit
   `rewrite/Tests/Workspace/t_DockController.m`, Shell/t_Dock.m (one click
   on a dead pinned tile launches it), Shell/t_DockClick.m (a real click
@@ -1017,7 +1022,8 @@ not a separate process.
   Shell/t_DockClickBusy.m (one click answers at once right after the
   Workspace tile opened a viewer, while a viewer or another program is
   active, on a running program and on the Trash; nothing the viewers do
-  holds the main thread up, S-EXT-107).  Open question 1.
+  holds the main thread up, S-EXT-107; one click right after a jump along
+  the magnified Dock starts the program).  Open question 1.
   The square of a held tile is shaded until the button is released or the
   press becomes a drag.  Test: Shell/t_DockDrop.m.
 - **S-DOCK-032** The menu of a running application tile starts with its
