@@ -134,7 +134,7 @@ jobs:
   # app, the window manager, theme and kept applications, ItemFlow and
   # WorkspaceNext, and hands the installed /System (in layers, see
   # Tests/ci-system-layer.sh) and the built checkout to the jobs that test
-  # it side by side: the unit suites and multi-monitor checks of each app,
+  # it side by side: the unit suites and multi-monitor checks of both apps,
   # and the contract suites of each app cut into shards of about equal time
   # (Tests/contract-shard.sh).  "Linux summary" is the one result of all.
   linux-build:
@@ -155,10 +155,10 @@ jobs:
           - distro: debian
             name: Debian x86_64
             image: debian:bookworm
-            prep: apt-get update && apt-get -y install git zstd
+            prep: echo force-unsafe-io >/etc/dpkg/dpkg.cfg.d/ci-unsafe-io && apt-get update && apt-get -y install git zstd
     outputs:
       # The same in both legs: they build the same checkout.
-      units: ${{ steps.plan.outputs.units }}
+      rewrite: ${{ steps.plan.outputs.rewrite }}
       shards: ${{ steps.plan.outputs.shards }}
     steps:
       - name: Install git
@@ -170,28 +170,27 @@ jobs:
 
       - name: Plan the test jobs
         # The rewrite and the contract suites exist on the rewrite branch
-        # only; on dev the jobs that need them are not planned.  The shard
-        # counts give each shard about 8 to 9 minutes of tests.
+        # only; on dev the jobs that need them are not planned.  A run can
+        # have about 20 runners at once, the other workflows' jobs counted,
+        # so the shards are as few as keep them all running at the same
+        # time: about 13 to 14 minutes of tests each.
         id: plan
         run: |
           rewrite=no; contract=no
           [ -d gershwin-workspace/rewrite ] && rewrite=yes
           [ -f gershwin-workspace/Tests/run-contract.sh ] && contract=yes
-          units='["old"]'
-          [ $rewrite = yes ] && units='["old","next"]'
           shards=""
           if [ $contract = yes ]; then
-            for i in 1 2 3 4 5 6; do shards="$shards{\"app\":\"old\",\"shard\":$i,\"of\":6},"; done
+            for i in 1 2 3 4; do shards="$shards{\"app\":\"old\",\"shard\":$i,\"of\":4},"; done
             if [ $rewrite = yes ]; then
-              for i in 1 2 3 4 5; do shards="$shards{\"app\":\"new\",\"shard\":$i,\"of\":5},"; done
+              for i in 1 2 3; do shards="$shards{\"app\":\"new\",\"shard\":$i,\"of\":3},"; done
             fi
           fi
           shards="[${shards%,}]"
           echo "rewrite=$rewrite" >>"$GITHUB_OUTPUT"
           echo "contract=$contract" >>"$GITHUB_OUTPUT"
-          echo "units=$units" >>"$GITHUB_OUTPUT"
           echo "shards=$shards" >>"$GITHUB_OUTPUT"
-          echo "units $units, contract shards $shards"
+          echo "rewrite $rewrite, contract shards $shards"
 
       - name: Clone gershwin-developer
         # $BRANCH comes from the workflow env above: "dev" on a dev run, empty
@@ -287,12 +286,15 @@ jobs:
           retention-days: 3
 
   linux-unit:
-    name: ${{ matrix.name }} unit suites, ${{ matrix.app }} app
+    # One job runs the old app's and the rewrite's unit suites one after the
+    # other: the runners a run can have at once are few, and this job is
+    # still no longer than a contract shard.
+    name: ${{ matrix.name }} unit suites
     needs: linux-build
     # Not only when both builds passed: a distribution whose build failed
     # fails here when its /System is missing, and the other one is still
     # tested.
-    if: ${{ !cancelled() && needs.linux-build.outputs.units != '' }}
+    if: ${{ !cancelled() && needs.linux-build.outputs.rewrite != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     container:
@@ -301,7 +303,6 @@ jobs:
       fail-fast: false
       matrix:
         distro: [archlinux, debian]
-        app: ${{ fromJSON(needs.linux-build.outputs.units) }}
         include:
           - distro: archlinux
             name: Arch x86_64
@@ -313,7 +314,7 @@ jobs:
           - distro: debian
             name: Debian x86_64
             image: debian:bookworm
-            prep: apt-get update && apt-get -y install git zstd
+            prep: echo force-unsafe-io >/etc/dpkg/dpkg.cfg.d/ci-unsafe-io && apt-get update && apt-get -y install git zstd
             install: apt-get -y install
             unit-packages: xvfb libarchive-tools
             multihead-packages: xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils x11-utils
@@ -334,28 +335,30 @@ jobs:
           path: ci-system
 
       - name: Unpack the checkout and the stack
+        # /System as make workspace left it: the window manager, theme and
+        # ItemFlow come after the old app's unit suites.
         run: |
           zstd -q -d -c ci-tree/tree.tar.zst | tar -C "$GITHUB_WORKSPACE" -xpf -
           sh gershwin-workspace/Tests/ci-system-layer.sh load ci-system/base.tar.zst
-          ${{ matrix.install }} ${{ matrix.unit-packages }}
 
       - name: Install the build and runtime packages
         # The suites are compiled as they run, so they need what the stack
         # was built with.
         run: |
           git clone --depth 1 ${BRANCH:+--branch "$BRANCH"} https://github.com/gershwin-desktop/gershwin-developer.git
-          cd gershwin-developer && ./Library/Scripts/bootstrap.sh
+          (cd gershwin-developer && ./Library/Scripts/bootstrap.sh)
+          ${{ matrix.install }} ${{ matrix.unit-packages }}
 
       - name: Run the unit suites
         # Each Tests/ directory with a TestInfo marker, against the installed
         # build, on a private Xvfb started by the script.
-        if: matrix.app == 'old'
         run: sh gershwin-workspace/Tests/run-suites.sh
 
       - name: Test the rewrite
-        # Its unit suites need no display; the window manager, theme and
-        # ItemFlow are installed, WorkspaceNext not yet.
-        if: matrix.app == 'next'
+        # Its unit suites need no display.  The window manager, theme and
+        # ItemFlow are installed from here on (the sidebar's pictures and
+        # colors come from the session's theme, Eau), WorkspaceNext not yet.
+        if: ${{ !cancelled() && needs.linux-build.outputs.rewrite == 'yes' }}
         run: |
           sh gershwin-workspace/Tests/ci-system-layer.sh load ci-system/apps.tar.zst
           . /System/Library/Makefiles/GNUstep.sh
@@ -366,31 +369,39 @@ jobs:
       - name: Multi-monitor tests (Xorg dummy driver)
         # Desktop suites and a live unplug check on a private Xorg with 16
         # RandR outputs; see gershwin-workspace/Tests/run-multihead.sh.
-        if: matrix.app == 'old'
+        if: ${{ !cancelled() }}
         run: |
           sh gershwin-workspace/Tests/ci-system-layer.sh load ci-system/apps.tar.zst
           ${{ matrix.install }} ${{ matrix.multihead-packages }}
           MULTIHEAD_REQUIRE=1 MULTIHEAD_KEEP="$GITHUB_WORKSPACE/multihead-logs" \
             sh gershwin-workspace/Tests/run-multihead.sh
 
-      - name: Multi-monitor check of the rewrite
-        # The live check of run-multihead.sh (the desktop covers both
-        # monitors and follows an unplug) against WorkspaceNext.
-        if: matrix.app == 'next'
-        run: |
-          sh gershwin-workspace/Tests/ci-system-layer.sh load ci-system/next.tar.zst
-          ${{ matrix.install }} ${{ matrix.multihead-packages }}
-          . /System/Library/Makefiles/GNUstep.sh
-          MULTIHEAD_REQUIRE=1 MULTIHEAD_KEEP="$GITHUB_WORKSPACE/multihead-logs" \
-            MULTIHEAD_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext \
-            sh gershwin-workspace/Tests/run-multihead.sh
-
       - name: Upload multi-monitor logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: multihead-logs${{ matrix.app == 'next' && '-next' || '' }}-${{ matrix.distro }}-x86_64
+          name: multihead-logs-${{ matrix.distro }}-x86_64
           path: multihead-logs
+          if-no-files-found: ignore
+
+      - name: Multi-monitor check of the rewrite
+        # The live check of run-multihead.sh (the desktop covers both
+        # monitors and follows an unplug) against WorkspaceNext.
+        if: ${{ !cancelled() && needs.linux-build.outputs.rewrite == 'yes' }}
+        run: |
+          sh gershwin-workspace/Tests/ci-system-layer.sh load ci-system/next.tar.zst
+          ${{ matrix.install }} ${{ matrix.multihead-packages }}
+          . /System/Library/Makefiles/GNUstep.sh
+          MULTIHEAD_REQUIRE=1 MULTIHEAD_KEEP="$GITHUB_WORKSPACE/multihead-logs-next" \
+            MULTIHEAD_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext \
+            sh gershwin-workspace/Tests/run-multihead.sh
+
+      - name: Upload rewrite multi-monitor logs
+        if: always() && needs.linux-build.outputs.rewrite == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: multihead-logs-next-${{ matrix.distro }}-x86_64
+          path: multihead-logs-next
           if-no-files-found: ignore
 
   linux-contract:
@@ -424,7 +435,7 @@ jobs:
           - distro: debian
             name: Debian x86_64
             image: debian:bookworm
-            prep: apt-get update && apt-get -y install git zstd
+            prep: echo force-unsafe-io >/etc/dpkg/dpkg.cfg.d/ci-unsafe-io && apt-get update && apt-get -y install git zstd
             install: apt-get -y install
             # archivemount: Mount of an archive (S-OPS-707), tried where FUSE is.
             packages: >-
