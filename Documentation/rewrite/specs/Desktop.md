@@ -1435,6 +1435,30 @@ not a separate process.
   real menu stays after it ends and after a restart, and runs the same
   tile when started again), unit `rewrite/Tests/Workspace/t_DockPrograms.m`
   and `rewrite/Tests/Workspace/t_DockController.m`.
+- **S-DOCK-071** Windows minimized before the Dock started get miniature
+  tiles too (the classic convention; the old Dock shows none for them after
+  a restart).  On its first window scan the Dock takes every client window
+  that is minimized (`_NET_WM_STATE_HIDDEN`, or unmapped with a `WM_STATE`
+  of Iconic), is no dialog and is not Workspace's own, in the order of the
+  client list, the oldest first, as many as `GWDockLiveMiniatureLimit`
+  allows and none while the setting is off or the Dock is hidden; they
+  stand before the live miniatures, after the folders.  The window manager
+  paints only windows it is minimizing live, so such a tile shows a plain
+  window, a white page under a title bar, with its application's badge
+  (S-DOCK-069) and the window's title as its name.  A click or Restore
+  brings the window back and the tile goes; it also goes when the window
+  comes back another way or goes away, and a window minimized again
+  becomes a live miniature.  The windows a Hide put away (S-DOCK-061) are
+  marked on their window with `_WORKSPACE_DOCK_PUT_AWAY` (CARDINAL 1), which
+  lives as long as the window: a new Dock gives them no tile, their
+  application offers Show, and a click on its tile brings back exactly
+  them.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_DockAdoption.m`,
+  `rewrite/Tests/Workspace/t_DockController.m`; Shell/t_DockHide.m (after
+  a restart a minimized TextEdit document and a minimized xterm have tiles
+  in their order before the Trash, the documents TextEdit hid have none and
+  come back on a click on its tile while the minimized one stays, and a
+  click on a tile restores its window).
 - **S-DOCK-069** A miniature tile carries its application's icon on the lower
   right corner (the classic convention; the old Dock shows none), so windows
   of different applications can be told apart.  A window of Workspace's own

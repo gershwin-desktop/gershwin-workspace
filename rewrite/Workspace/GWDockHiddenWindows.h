@@ -54,6 +54,13 @@ extern const NSTimeInterval GWDockHideSettleInterval;
 /* The processes the last call put windows of away (NSNumber). */
 @property (nonatomic, readonly, copy) NSSet *processesPutAway;
 
+/* Windows found put away when the Dock started (S-DOCK-071): like any
+ * other, minimized again on its own a window is decided anew. */
+- (void)addPutAwayWindows:(NSArray *)windows;
+
+/* Every window put away. */
+@property (nonatomic, readonly, copy) NSSet *windows;
+
 /* The windows put away among windows, in their order. */
 - (NSArray *)windowsAmong:(NSArray *)windows;
 

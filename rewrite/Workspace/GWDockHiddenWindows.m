@@ -40,6 +40,16 @@ const NSTimeInterval GWDockHideSettleInterval = 0.15;
   [_expected addObjectsFromArray:windows];
 }
 
+- (void)addPutAwayWindows:(NSArray *)windows
+{
+  [_putAway addObjectsFromArray:windows];
+}
+
+- (NSSet *)windows
+{
+  return [_putAway copy];
+}
+
 - (NSTimeInterval)nextDecision
 {
   NSTimeInterval next = 0;

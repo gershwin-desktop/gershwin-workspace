@@ -22,6 +22,24 @@ static GWClientWindow *Window(NSString *windowClass, int pid, BOOL skips)
                                       mapped:YES] autorelease];
 }
 
+/* Window number with process pid; hidden is _NET_WM_STATE_HIDDEN, shown a
+ * window on the screen (not minimized whatever else says), secondary a
+ * dialog. */
+static GWClientWindow *Minimized(unsigned long number, int pid, BOOL hidden, BOOL shown,
+                                 BOOL secondary)
+{
+  GWClientWindow *window = [[[GWClientWindow alloc] initWithID:number
+                                                         title:@"t"
+                                                         class:@"C"
+                                                      instance:@"c"
+                                                           pid:pid
+                                                        hidden:hidden
+                                                  skipsTaskbar:NO
+                                                        mapped:shown] autorelease];
+  window.secondary = secondary;
+  return window;
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -58,6 +76,24 @@ int main(void)
   PASS(GWLaunchNoticeIsRedundant(77) && !GWLaunchNoticeIsRedundant(0),
        "a launch notice for a tile with a process is ignored");
   END_SET("S-PLAT-505 bounded adoption")
+
+  START_SET("S-DOCK-071 windows minimized before the start")
+  NSArray *clients = @[
+    Minimized(1, 10, NO, NO, NO), Minimized(2, 10, YES, NO, NO), Minimized(3, 11, NO, NO, NO),
+    Minimized(4, 12, NO, YES, NO), Minimized(5, 99, YES, NO, NO), Minimized(6, 13, YES, NO, YES),
+    Minimized(7, 14, YES, NO, NO), Minimized(8, 0, YES, NO, NO), Minimized(9, 15, YES, NO, NO)
+  ];
+  NSSet *iconic = [NSSet setWithObjects:@1, @4, nil];
+  NSArray *adopted = GWMinimizedWindowsToAdopt(clients, iconic, [NSSet setWithObject:@7], 99, 10);
+  PASS_EQUAL(adopted, (@[ @1, @2, @8, @9 ]),
+             "minimized windows, by WM_STATE or _NET_WM_STATE_HIDDEN, in the client list's "
+             "order; not a window on the screen, a dialog, one of Workspace's own or one a Hide "
+             "put away");
+  PASS_EQUAL(GWMinimizedWindowsToAdopt(clients, iconic, [NSSet set], 99, 2), (@[ @1, @2 ]),
+             "no more than the limit");
+  PASS([GWMinimizedWindowsToAdopt(clients, iconic, [NSSet set], 99, 0) count] == 0,
+       "none with a limit of 0");
+  END_SET("S-DOCK-071 windows minimized before the start")
 
   [pool release];
   return 0;

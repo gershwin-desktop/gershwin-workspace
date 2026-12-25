@@ -175,6 +175,8 @@ static void UseMemoryDefaults(void)
 - (NSArray *)miniaturesWithoutHidden:(NSArray *)show listed:(NSArray *)listed;
 - (NSArray *)windowsToBringBackAmong:(NSArray *)clients stacking:(NSArray *)stacking;
 - (int)processOfWindow:(NSNumber *)window;
+- (void)adoptMinimizedWindows:(NSDictionary *)minimized;
+- (void)restoreWindowOfMiniature:(GWDockTile *)tile;
 - (CGFloat)windowStart;
 - (CGFloat)alongOfPoint:(NSPoint)point;
 - (NSRect)restBar;
@@ -1655,6 +1657,42 @@ int main(void)
              "with nothing on the screen and nothing put away the top minimized window comes back");
   [alphaTile handleLaunchEvent:GWLaunchEventEnded];
   END_SET("S-DOCK-061 a hidden application has no miniature")
+
+  START_SET("S-DOCK-071 windows minimized before the start")
+  dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
+  alphaTile = TileNamed(dock, @"Alpha");
+  [alphaTile handleLaunchEvent:GWLaunchEventDidLaunch];
+  alphaTile.pid = 77777;
+  [dock adoptMinimizedWindows:@{@"adopt" : @[ @20, @21 ], @"putAway" : @[ @7, @8 ]}];
+  NSMutableArray *miniatures = [NSMutableArray array];
+  for (GWDockTile *tile in Tiles(dock)) {
+    if (tile.kind == GWDockTileMiniature) {
+      [miniatures addObject:@(tile.windowID)];
+    }
+  }
+  PASS_EQUAL(miniatures, (@[ @20, @21 ]), "they get miniature tiles in their order");
+  PASS([Tiles(dock) indexOfObjectIdenticalTo:[Tiles(dock) lastObject]] == [Tiles(dock) count] - 1 &&
+           [(GWDockTile *)[Tiles(dock) objectAtIndex:[Tiles(dock) count] - 2] windowID] == 21,
+       "right before the Trash");
+  PASS(ItemTitled([dock menuAt:CentreOf(dock, alphaTile)], @"Show") != nil,
+       "the application whose windows a Hide put away offers Show");
+  PASS_EQUAL(([dock windowsToBringBackAmong:@[
+               ClientWindow(7, 77777, NO, NO), ClientWindow(8, 77777, NO, NO),
+               ClientWindow(9, 77777, NO, NO)
+             ]
+                                   stacking:@[ @9, @7, @8 ]]),
+             (@[ @7, @8 ]), "and showing it brings back those windows only");
+  GWDockTile *first = nil;
+  for (GWDockTile *tile in Tiles(dock)) {
+    if (tile.kind == GWDockTileMiniature && tile.windowID == 20) {
+      first = tile;
+    }
+  }
+  [dock restoreWindowOfMiniature:first];
+  PASS([Tiles(dock) indexOfObjectIdenticalTo:first] == NSNotFound,
+       "a restored window's tile goes at once");
+  [alphaTile handleLaunchEvent:GWLaunchEventEnded];
+  END_SET("S-DOCK-071 windows minimized before the start")
 
   START_SET("S-DOCK-011 a long operation shows on the Workspace tile")
   dock = MakeDock(@{});

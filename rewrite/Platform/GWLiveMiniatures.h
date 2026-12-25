@@ -28,6 +28,9 @@
 @optional
 /* A window came or went: the window manager's client list changed. */
 - (void)clientListDidChange;
+/* Another window is active: a minimized window restored comes back
+ * active. */
+- (void)activeWindowDidChange;
 @end
 
 @interface GWLiveMiniatures : NSObject

@@ -82,6 +82,9 @@ static NSString *const StacksKey = @"folderstacks";
 static NSString *const SpringKey = @"SpringLoadedFolders";
 static NSString *const LiveMiniaturesKey = @"GWDockLiveMiniatures";
 static NSString *const MiniatureLimitKey = @"GWDockLiveMiniatureLimit";
+/* On a client window the Dock put away for a Hide; it lives as long as the
+ * window does, so a Dock that starts later finds it (S-DOCK-071). */
+static NSString *const PutAwayProperty = @"_WORKSPACE_DOCK_PUT_AWAY";
 static const NSInteger DefaultMiniatureLimit = 8;
 /* A name label waits for the pointer to rest (S-DOCK-056); a new tile
  * grows in (S-DOCK-044). */
@@ -478,6 +481,13 @@ static BOOL IsPlainFolder(NSString *path)
   /* The windows Hide put away, which get no miniature and are what Show
    * brings back (S-DOCK-061, S-DOCK-014). */
   GWDockHiddenWindows *_putAway;
+  /* The windows marked on the X server as put away, so that a Dock that
+   * starts later knows them (S-DOCK-071). */
+  NSMutableSet *_markedPutAway;
+  /* Windows minimized before the Dock started, shown as miniatures that
+   * have no live content (S-DOCK-071), and whether they were looked for. */
+  NSMutableArray *_adoptedMiniatures;
+  BOOL _minimizedAdopted;
   BOOL _liveMiniatures;
   NSUInteger _miniatureLimit;
   /* The name label and the tile it is for (S-DOCK-056). */
@@ -1216,6 +1226,8 @@ static BOOL IsPlainFolder(NSString *path)
   GWWindowServer *server = [GWWindowServer sharedServer];
   [_putAway keepOnlyWindowsIn:[server longsOfProperty:@"_NET_CLIENT_LIST"
                                                window:[server rootWindow]]];
+  [_markedPutAway intersectSet:_putAway.windows];
+  [self dropRestoredMiniatures];
   [self lookForWindowsOfBouncingTiles:[NSDate timeIntervalSinceReferenceDate]];
   [self scanWindows];
 }
@@ -1255,7 +1267,8 @@ static BOOL IsPlainFolder(NSString *path)
                            @"scan" : @(++_adoptionScan),
                            @"tiles" : tiles,
                            @"programs" : programs,
-                           @"kept" : kept
+                           @"kept" : kept,
+                           @"minimized" : @(!_minimizedAdopted)
                          }];
 }
 
@@ -1268,10 +1281,129 @@ static BOOL IsPlainFolder(NSString *path)
     NSArray *programs =
         GWDockReadPrograms(server, windows, [request objectForKey:@"tiles"], adoptions,
                            [request objectForKey:@"programs"], [request objectForKey:@"kept"]);
+    id minimized = [[request objectForKey:@"minimized"] boolValue]
+                       ? [self readMinimizedWindows:windows server:server]
+                       : [NSNull null];
     [server close];
     [self performSelectorOnMainThread:@selector(applyAdoptions:)
-                           withObject:@[ [request objectForKey:@"scan"], adoptions, programs ]
+                           withObject:@[
+                             [request objectForKey:@"scan"], adoptions, programs, minimized
+                           ]
                         waitUntilDone:NO];
+  }
+}
+
+/* S-DOCK-071, on the worker: the windows minimized before the Dock
+ * started, and those of them a Hide put away. */
+- (NSDictionary *)readMinimizedWindows:(NSArray *)windows server:(GWWindowServer *)server
+{
+  NSMutableSet *iconic = [NSMutableSet set];
+  NSMutableSet *putAway = [NSMutableSet set];
+  for (GWClientWindow *window in windows) {
+    /* ICCCM IconicState. */
+    if ([[[server longsOfProperty:@"WM_STATE" window:window.windowID] firstObject] intValue] == 3) {
+      [iconic addObject:@(window.windowID)];
+    }
+    if ([server longsOfProperty:PutAwayProperty window:window.windowID] != nil) {
+      [putAway addObject:@(window.windowID)];
+    }
+  }
+  NSMutableArray *stillPutAway = [NSMutableArray array];
+  for (NSNumber *window in GWMinimizedWindowsToAdopt(windows, iconic, [NSSet set], (int)getpid(),
+                                                     NSUIntegerMax)) {
+    if ([putAway containsObject:window]) {
+      [stillPutAway addObject:window];
+    }
+  }
+  return @{
+    @"adopt" : GWMinimizedWindowsToAdopt(windows, iconic, putAway, (int)getpid(), NSUIntegerMax),
+    @"putAway" : stillPutAway
+  };
+}
+
+/* S-DOCK-071: the windows minimized before the Dock started get their
+ * tiles, in the client list's order, as many as the limit allows; the
+ * ones a Hide put away stay so, and their application offers Show. */
+- (void)adoptMinimizedWindows:(NSDictionary *)minimized
+{
+  _minimizedAdopted = YES;
+  NSArray *adopt = [minimized objectForKey:@"adopt"];
+  NSArray *putAway = [minimized objectForKey:@"putAway"];
+  [_putAway addPutAwayWindows:putAway];
+  if (_markedPutAway == nil) {
+    _markedPutAway = [NSMutableSet set];
+  }
+  [_markedPutAway addObjectsFromArray:putAway];
+  for (NSNumber *window in putAway) {
+    GWDockTile *tile = [self tileForProcess:[self processOfWindow:window]];
+    if (tile != nil) {
+      if (_hiddenPids == nil) {
+        _hiddenPids = [NSMutableSet set];
+      }
+      [_hiddenPids addObject:@(tile.pid)];
+    }
+  }
+  NSUInteger limit = (_liveMiniatures && !_hidden) ? _miniatureLimit : 0;
+  _adoptedMiniatures =
+      [[adopt subarrayWithRange:NSMakeRange(0, MIN(limit, [adopt count]))] mutableCopy];
+  [self updateMiniatureTiles];
+}
+
+/* An adopted miniature goes when its window is back on the screen or
+ * gone. */
+- (void)dropRestoredMiniatures
+{
+  if ([_adoptedMiniatures count] == 0) {
+    return;
+  }
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  NSMutableDictionary *clients = [NSMutableDictionary dictionary];
+  for (GWClientWindow *window in [server clientWindowsForTaskbar:YES]) {
+    [clients setObject:window forKey:@(window.windowID)];
+  }
+  NSUInteger before = [_adoptedMiniatures count];
+  for (NSNumber *window in [_adoptedMiniatures copy]) {
+    GWClientWindow *client = [clients objectForKey:window];
+    BOOL iconic = [[[server longsOfProperty:@"WM_STATE"
+                                     window:[window unsignedLongValue]] firstObject] intValue] == 3;
+    if (client == nil || !(client.hidden || (!client.mapped && iconic))) {
+      [_adoptedMiniatures removeObject:window];
+    }
+  }
+  if ([_adoptedMiniatures count] != before) {
+    [self updateMiniatureTiles];
+  }
+}
+
+- (void)activeWindowDidChange
+{
+  [self dropRestoredMiniatures];
+}
+
+/* The X server carries which windows are put away, for the next Dock. */
+- (void)markPutAwayWindows
+{
+  NSSet *windows = _putAway.windows;
+  if (_markedPutAway == nil) {
+    _markedPutAway = [NSMutableSet set];
+  }
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  for (NSNumber *window in [_markedPutAway allObjects]) {
+    if (![windows containsObject:window]) {
+      [server deleteProperty:PutAwayProperty window:[window unsignedLongValue]];
+      [_markedPutAway removeObject:window];
+    }
+  }
+  long mark = 1;
+  for (NSNumber *window in windows) {
+    if (![_markedPutAway containsObject:window]) {
+      [server setLongs:&mark
+                 count:1
+                  type:@"CARDINAL"
+              property:PutAwayProperty
+                window:[window unsignedLongValue]];
+      [_markedPutAway addObject:window];
+    }
   }
 }
 
@@ -1301,6 +1433,10 @@ static BOOL IsPlainFolder(NSString *path)
   }
   if ([result count] > 2) {
     [self updateProgramTiles:[result objectAtIndex:2]];
+  }
+  if ([result count] > 3 && [[result objectAtIndex:3] isKindOfClass:[NSDictionary class]] &&
+      !_minimizedAdopted) {
+    [self adoptMinimizedWindows:[result objectAtIndex:3]];
   }
   _startupScanned = YES;
   if (_showWaiting) {
@@ -1719,9 +1855,7 @@ static BOOL IsPlainFolder(NSString *path)
       [self toggleStackOf:tile];
       return;
     case GWDockTileMiniature:
-      /* The window manager restores a minimized window made active, out
-       * of its tile. */
-      [[GWWindowServer sharedServer] activateWindow:tile.windowID];
+      [self restoreWindowOfMiniature:tile];
       return;
     case GWDockTileProgram:
       /* A program the Dock hid is shown again (S-DOCK-032). */
@@ -2203,6 +2337,9 @@ static BOOL IsPlainFolder(NSString *path)
   [self show];
   [self ensureTimer];
   [self updateMiniatureTiles];
+  /* Tiles that came before the Dock was shown, such as those of windows
+   * minimized before it started (S-DOCK-071), get their badges now. */
+  [self placeMiniatures];
 }
 
 - (void)show
@@ -2508,7 +2645,7 @@ static BOOL IsPlainFolder(NSString *path)
       [self drawGlowBehind:icon urgent:tile.indicators.urgent];
     }
     if (tile.kind == GWDockTileMiniature) {
-      [self drawMiniatureFrame:icon];
+      [self drawMiniatureFrame:icon live:![_adoptedMiniatures containsObject:@(tile.windowID)]];
     }
     /* (T-039) The visible part of the art fills the icon box (S-DOCK-054). */
     /* (S-DOCK-055) The image is made for the pixels it is drawn at. */
@@ -2633,8 +2770,11 @@ static BOOL IsPlainFolder(NSString *path)
 }
 
 /* A miniature's tile draws only a frame; the window manager's compositor
- * paints the window's live content into it (S-DOCK-061). */
-- (void)drawMiniatureFrame:(NSRect)icon
+ * paints the window's live content into it (S-DOCK-061).  A window
+ * minimized before the Dock started is not painted live (S-DOCK-071): its
+ * tile shows a plain window, a white page under a title bar, and the
+ * application's badge tells whose it is. */
+- (void)drawMiniatureFrame:(NSRect)icon live:(BOOL)live
 {
   NSBezierPath *path =
       [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(NSInsetRect(icon, -2, -2), 0.5, 0.5)
@@ -2644,6 +2784,19 @@ static BOOL IsPlainFolder(NSString *path)
   [path fill];
   [[NSColor colorWithCalibratedWhite:0.0 alpha:0.35] set];
   [path stroke];
+  if (live) {
+    return;
+  }
+  NSRect page = NSInsetRect(icon, round(NSWidth(icon) * 0.08), round(NSHeight(icon) * 0.15));
+  NSRect bar = page;
+  bar.size.height = MAX(2, round(NSHeight(page) * 0.14));
+  bar.origin.y = NSMaxY(page) - NSHeight(bar);
+  [[NSColor whiteColor] set];
+  NSRectFill(page);
+  [[NSColor colorWithCalibratedWhite:0.78 alpha:1] set];
+  NSRectFill(bar);
+  [[NSColor colorWithCalibratedWhite:0.45 alpha:1] set];
+  NSFrameRect(page);
 }
 
 /* Urgent is an orange glow behind the tile; a sprung or open tile gets
@@ -3209,6 +3362,7 @@ static BOOL IsPlainFolder(NSString *path)
   [NSObject cancelPreviousPerformRequestsWithTarget:self
                                            selector:@selector(updateMiniatureTiles)
                                              object:nil];
+  [self markPutAwayWindows];
   if (_putAway.nextDecision > 0) {
     [self
         performSelector:@selector(updateMiniatureTiles)
@@ -3251,6 +3405,7 @@ static BOOL IsPlainFolder(NSString *path)
   }
   NSArray *putAway = [_putAway windowsAmong:minimized];
   [_putAway forgetWindows:putAway];
+  [self markPutAwayWindows];
   [shown addObjectsFromArray:putAway];
   if ([shown count] == 0 && [minimized count] > 0) {
     NSNumber *top = [minimized firstObject];
@@ -3292,6 +3447,7 @@ static BOOL IsPlainFolder(NSString *path)
   NSArray *windows =
       [self shownWindowsAmong:program ? tile.windowIDs : [self windowIDsOfTile:tile]];
   [_putAway noteWindows:windows];
+  [self markPutAwayWindows];
   if (_hiddenPids == nil) {
     _hiddenPids = [NSMutableSet set];
   }
@@ -4039,8 +4195,21 @@ static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
 - (void)updateMiniatureTiles
 {
   NSUInteger limit = (_liveMiniatures && _shown && !_hidden) ? _miniatureLimit : 0;
-  NSArray *show = [self miniaturesWithoutHidden:[_miniatures windowsToShowWithLimit:limit]
-                                         listed:_miniatures.listedWindows];
+  NSArray *listed = _miniatures.listedWindows;
+  /* An adopted window minimized anew is listed, and live from then on
+   * (S-DOCK-071); the adopted ones stand first, as the older. */
+  for (NSNumber *window in [_adoptedMiniatures copy]) {
+    if ([listed containsObject:window]) {
+      [_adoptedMiniatures removeObject:window];
+    }
+  }
+  NSUInteger adopted = [_adoptedMiniatures count];
+  NSArray *live = [self
+      miniaturesWithoutHidden:[_miniatures
+                                  windowsToShowWithLimit:limit > adopted ? limit - adopted : 0]
+                       listed:listed];
+  NSArray *show =
+      _adoptedMiniatures != nil ? [_adoptedMiniatures arrayByAddingObjectsFromArray:live] : live;
   NSMutableArray *old = [NSMutableArray array];
   for (GWDockTile *tile in _tiles) {
     if (tile.kind == GWDockTileMiniature) {
@@ -4125,8 +4294,19 @@ static NSDragOperation DiscardOperation(id<NSDraggingInfo> info)
 
 - (void)restoreMiniature:(NSMenuItem *)sender
 {
-  GWDockTile *tile = [sender representedObject];
+  [self restoreWindowOfMiniature:[sender representedObject]];
+}
+
+/* The window manager restores a minimized window made active, out of its
+ * tile.  A live miniature's tile goes as the window leaves the list; an
+ * adopted one goes now (S-DOCK-071). */
+- (void)restoreWindowOfMiniature:(GWDockTile *)tile
+{
   [[GWWindowServer sharedServer] activateWindow:tile.windowID];
+  if ([_adoptedMiniatures containsObject:@(tile.windowID)]) {
+    [_adoptedMiniatures removeObject:@(tile.windowID)];
+    [self updateMiniatureTiles];
+  }
 }
 
 - (void)closeMiniature:(NSMenuItem *)sender

@@ -58,6 +58,9 @@ static NSString *const AnswerProperty = @"_WINDOW_LIVE_MINIATURE";
                              if ([property isEqualToString:@"_NET_CLIENT_LIST"]) {
                                [weakSelf clientListChanged];
                              }
+                             if ([property isEqualToString:@"_NET_ACTIVE_WINDOW"]) {
+                               [weakSelf activeWindowChanged];
+                             }
                              /* The window manager that starts later also
                               * writes _NET_SUPPORTED. */
                              if ([property isEqualToString:ListProperty] ||
@@ -83,6 +86,13 @@ static NSString *const AnswerProperty = @"_WINDOW_LIVE_MINIATURE";
 {
   if ([_delegate respondsToSelector:@selector(clientListDidChange)]) {
     [_delegate clientListDidChange];
+  }
+}
+
+- (void)activeWindowChanged
+{
+  if ([_delegate respondsToSelector:@selector(activeWindowDidChange)]) {
+    [_delegate activeWindowDidChange];
   }
 }
 

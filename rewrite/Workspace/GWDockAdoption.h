@@ -35,4 +35,13 @@ NSArray *GWAdoptionsToApply(NSArray *adoptions,
  * ignored. */
 BOOL GWLaunchNoticeIsRedundant(int knownPid);
 
+/* S-DOCK-071: the windows that were minimized when Workspace started and
+ * that the Dock shows as miniatures, in the client list's order, at most
+ * limit: of windows (GWClientWindow objects) those that are minimized,
+ * by _NET_WM_STATE_HIDDEN or, unmapped, by a WM_STATE of Iconic (iconic,
+ * window numbers), that are no dialog, not of the process ownPid and not
+ * in putAway (window numbers a Hide put away). */
+NSArray *GWMinimizedWindowsToAdopt(NSArray *windows, NSSet *iconic, NSSet *putAway, int ownPid,
+                                   NSUInteger limit);
+
 #endif

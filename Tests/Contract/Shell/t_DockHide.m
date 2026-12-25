@@ -8,13 +8,18 @@
  * command does.  The windows Hide took away get no miniature in the Dock,
  * and a real click on its tile brings back exactly those, in their order,
  * the one that was key on top, while the window minimized before stays
- * minimized.  Everything is read from the X side: the window manager's
- * states and stacking order and the Dock's answers to it. */
+ * minimized.  Then TextEdit hides again, an xterm is minimized, and the
+ * application is restarted: the new Dock shows the minimized windows as
+ * miniatures and still knows which windows Hide put away (S-DOCK-071).
+ * Everything is read from the X side: the window manager's states and
+ * stacking order and the Dock's answers to it. */
 
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 #import "ShellHelpers.h"
 #import "WTPExpect.h"
+#import "WTPRestart.h"
+#include <signal.h>
 
 /* What a GNUstep application answers on the name it serves. */
 @protocol DHApplication
@@ -48,14 +53,19 @@ static NSString *XProp(NSString *window, NSString *properties)
                                           ShDisplay(), window, properties], NULL);
 }
 
-/* The client window of TextEdit whose title holds name, nil when none. */
-static NSString *DocumentWindow(NSString *name)
+/* The client window of program whose title holds name, nil when none. */
+static NSString *WindowOf(NSString *program, NSString *name)
 {
   NSArray *ids = [Trim(ShX([NSString stringWithFormat: @"search --all --pid %d --name '%@'",
-                                                       ShPidOf(@"TextEdit"), name]))
+                                                       ShPidOf(program), name]))
                    componentsSeparatedByString: @"\n"];
 
   return [[ids lastObject] length] > 0 ? [ids lastObject] : nil;
+}
+
+static NSString *DocumentWindow(NSString *name)
+{
+  return WindowOf(@"TextEdit", name);
 }
 
 /* Whether the window manager shows the window: a minimized window stays
@@ -153,8 +163,16 @@ static NSDictionary *TileHolding(WTPClient *c, NSString *part)
   return nil;
 }
 
-/* A real click on the tile called name once the Dock rests. */
-static BOOL ClickTile(WTPClient *c, NSString *name, int height)
+/* The place of the tile whose name holds part, NSNotFound when none. */
+static NSUInteger TileIndex(WTPClient *c, NSString *part)
+{
+  NSDictionary *tile = TileHolding(c, part);
+
+  return tile != nil ? [ShTiles(c) indexOfObject: tile] : NSNotFound;
+}
+
+/* A real click on the tile whose name holds part once the Dock rests. */
+static BOOL ClickTile(WTPClient *c, NSString *part, int height)
 {
   NSRect r = NSZeroRect, was;
   int i;
@@ -163,11 +181,11 @@ static BOOL ClickTile(WTPClient *c, NSString *name, int height)
   for (i = 0; i < 20; i++)
     {
       was = r;
-      if (TileStarting(c, name) == nil)
+      if (TileHolding(c, part) == nil)
         {
           return NO;
         }
-      r = NSRectFromString([TileStarting(c, name) objectForKey: WTPTileFrame]);
+      r = NSRectFromString([TileHolding(c, part) objectForKey: WTPTileFrame]);
       if (i > 0 && NSEqualRects(r, was))
         {
           break;
@@ -204,6 +222,7 @@ int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
   WTPClient *client;
+  int term = 0;
 
   START_SET("Dock: Hide is not minimize")
     NSString *geometry, *supported, *a, *b, *c;
@@ -292,10 +311,81 @@ int main(void)
     WTP_PASS_FIXED(Minimized(a) && !Shown(a), "S-DOCK-014",
                    "the window minimized before Hide stays minimized");
 
+    /* S-DOCK-071: TextEdit hides again and an xterm is minimized; a new
+     * Dock finds them. */
+    ShX([NSString stringWithFormat: @"windowactivate %@", c]);
+    [NSThread sleepForTimeInterval: 1.0];
+    PASS(HideItself(@"TextEdit")
+           && WaitFor(^BOOL { return !Shown(b) && !Shown(c); }, 10.0),
+         "TextEdit hides itself again")
+    [NSThread sleepForTimeInterval: 1.5];
+    {
+      __block NSString *x = nil;
+      NSUInteger ia, ix, trash;
+
+      term = ShSpawn([NSArray arrayWithObjects: @"xterm", @"-title", @"wtphidexterm",
+                                                @"-geometry", @"40x8+60+260", nil]);
+      PASS(WaitFor(^BOOL { x = WindowOf(@"xterm", @"wtphidexterm");
+                           return Shown(x); }, 10.0),
+           "an xterm shows its window")
+      ShX([NSString stringWithFormat: @"windowminimize %@", x]);
+      PASS(WaitFor(^BOOL { return Minimized(x); }, 10.0), "the xterm is minimized")
+      [NSThread sleepForTimeInterval: 1.5];
+      if ([[[[NSProcessInfo processInfo] environment] objectForKey: @"WTP_APP_PIDFILE"] length]
+          == 0)
+        {
+          SKIP("not run by run-contract.sh, which alone can take a restarted application")
+        }
+      client = WTPRestartApp();
+      PASS(client != nil, "the application starts again")
+      if (client == nil)
+        {
+          SKIP("the restarted application does not answer")
+        }
+      /* The Dock shows its tiles once the running programs are known. */
+      WaitFor(^BOOL { return TileStarting(client, @"Trash") != nil; }, 20.0);
+      [NSThread sleepForTimeInterval: 3.0];
+      ia = TileIndex(client, @"wtphidea");
+      ix = TileIndex(client, @"wtphidexterm");
+      trash = TileIndex(client, @"Trash");
+      WTP_PASS_FIXED(ia != NSNotFound && ix != NSNotFound, "S-DOCK-071",
+                     "the windows minimized before the start have miniature tiles (%s)",
+                     WTPStr([ShPlain(ShTiles(client)) valueForKey: WTPTileName]));
+      WTP_PASS_FIXED(ia != NSNotFound && ix == ia + 1 && trash == ix + 1, "S-DOCK-071",
+                     "in the order of the windows, before the Trash (%lu %lu %lu)",
+                     (unsigned long)ia, (unsigned long)ix, (unsigned long)trash);
+      PASS(TileHolding(client, @"wtphideb") == nil && TileHolding(client, @"wtphidec") == nil
+             && !Shown(b) && !Shown(c),
+           "S-DOCK-071 the windows Hide put away get none and stay hidden")
+      PASS(ClickTile(client, @"TextEdit", height)
+             && WaitFor(^BOOL { return Shown(b) && Shown(c); }, 10.0),
+           "S-DOCK-014 a click on the tile of TextEdit brings back the windows it hid "
+           "before the restart")
+      [NSThread sleepForTimeInterval: 1.0];
+      WTP_PASS_FIXED(Minimized(a) && !Shown(a), "S-DOCK-071",
+                     "the window minimized before Hide stays minimized after the restart");
+      WTP_PASS_FIXED(ClickTile(client, @"wtphidea", height)
+                       && WaitFor(^BOOL { return Shown(a); }, 10.0)
+                       && WaitFor(^BOOL { return TileHolding(client, @"wtphidea") == nil; },
+                                  5.0),
+                     "S-DOCK-071", "a click on its miniature restores it and the tile goes");
+      if (term > 0)
+        {
+          kill(term, SIGKILL);
+        }
+      term = 0;
+      PASS(WaitFor(^BOOL { return TileHolding(client, @"wtphidexterm") == nil; }, 10.0),
+           "S-DOCK-071 the miniature goes with its window")
+    }
+
     ShStopProgram(@"TextEdit", 10.0);
     [client waitUntilIdle: 10.0];
   END_SET("Dock: Hide is not minimize")
 
+  if (term > 0)
+    {
+      kill(term, SIGKILL);
+    }
   ShX(@"mousemove 400 200");
   [pool release];
   return 0;

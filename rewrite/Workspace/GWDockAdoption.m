@@ -74,3 +74,21 @@ BOOL GWLaunchNoticeIsRedundant(int knownPid)
 {
   return knownPid > 0;
 }
+
+NSArray *GWMinimizedWindowsToAdopt(NSArray *windows, NSSet *iconic, NSSet *putAway, int ownPid,
+                                   NSUInteger limit)
+{
+  NSMutableArray *adopted = [NSMutableArray array];
+  for (GWClientWindow *window in windows) {
+    if ([adopted count] >= limit) {
+      break;
+    }
+    NSNumber *number = @(window.windowID);
+    BOOL minimized = window.hidden || (!window.mapped && [iconic containsObject:number]);
+    if (minimized && !window.secondary && (ownPid <= 0 || window.pid != ownPid) &&
+        ![putAway containsObject:number]) {
+      [adopted addObject:number];
+    }
+  }
+  return adopted;
+}
