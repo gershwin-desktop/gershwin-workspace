@@ -1404,9 +1404,10 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   the screen at scale factors 1 and 1.5: it plays for 0.27 s at 60 frames a
   second, grows to 4.375 times the icon, fast at first and slowing to a stop
   (scale 1 + 3.375 (1 - (1 - p)^2) at progress p), and fades from fully
-  opaque, slowly at both ends ((1 + cos(pi p)) / 2).  Its clock starts at
-  its first frame, so the open that keeps the main thread busy just after
-  it is asked for does not cut its start.  No
+  opaque, slowly at both ends ((1 + cos(pi p)) / 2).  It is counted in
+  its 16 frames, not read from the clock, so the open and the launch that
+  keep the main thread busy just after it is asked for pause it rather than
+  cut it short.  No
   animation plays without a window, for an empty rectangle, or when the user
   asked for reduced motion.  It starts exactly on the icon: the icon's
   rectangle is converted into the coordinates the overlay draws in, not its

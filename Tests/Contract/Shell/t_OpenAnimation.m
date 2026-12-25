@@ -144,11 +144,13 @@ static CGFloat Growth;
 /* The old application grows the picture to about 4.4 times the icon.
  * Kept busy by the launch it starts, it may stop drawing before that (on
  * a loaded CI machine it was seen to stop at 2.75 times): there the size
- * dashes. */
+ * dashes.  The last frames are faint and quick, and a busy machine may
+ * grab none of them, so 3.5 times is enough: twice, the size before, is
+ * well short of it. */
 #define GROWN(what) \
   do \
     { \
-      WTP_PASS_FIXED(Growth >= 4.0 && Growth <= 4.8, "S-PLAT-311", "%s the picture grows" \
+      WTP_PASS_FIXED(Growth >= 3.5 && Growth <= 4.8, "S-PLAT-311", "%s the picture grows" \
                      " to about 4.4 times the icon (%.2f)", what, (double)Growth); \
       Growth = 0; \
     } \

@@ -172,6 +172,10 @@ int main(void)
   [NSThread sleepForTimeInterval:GWOpenAnimationDuration * 2];
   [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
   PASS(Overlay([window contentView]) != nil, "it still plays after the open kept the thread busy");
+  /* Busy again half way, as a launch can keep it: the rest is not lost. */
+  [NSThread sleepForTimeInterval:GWOpenAnimationDuration * 2];
+  [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
+  PASS(Overlay([window contentView]) != nil, "nor does a pause on the way end it");
   [[NSRunLoop currentRunLoop]
       runUntilDate:[NSDate dateWithTimeIntervalSinceNow:GWOpenAnimationDuration + 0.2]];
   PASS(Overlay([window contentView]) == nil, "and it ends once it has played");

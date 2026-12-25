@@ -16,6 +16,7 @@ BOOL GWOpenAnimationPlays(BOOL folder, BOOL committed)
  * 4.375 times the icon. */
 const NSTimeInterval GWOpenAnimationDuration = 0.27;
 static const NSTimeInterval Frame = 1.0 / 60;
+static const NSUInteger Frames = 16;
 static const CGFloat Growth = 3.375;
 
 /* Fast at first and slowing to a stop, so the picture leaps out of the
@@ -41,7 +42,7 @@ CGFloat GWOpenAnimationAlpha(CGFloat progress)
 @implementation GWOpenAnimationView {
   NSImage *_icon;
   NSRect _start;
-  NSTimeInterval _began;
+  NSUInteger _frame;
   NSTimer *_timer;
 }
 
@@ -82,28 +83,24 @@ CGFloat GWOpenAnimationAlpha(CGFloat progress)
   }
 }
 
-/* The clock starts at the first frame, not when the animation is asked
- * for: the open that follows keeps the main thread busy for a moment, and
- * the picture would otherwise first be seen already grown. */
+/* Counted in frames, not read from the clock: the open that follows the
+ * request, and a launch on the way, keep the main thread busy for a
+ * moment, and the picture would otherwise first be seen already grown, or
+ * be gone before it grew.  A pause holds it where it is instead. */
 - (CGFloat)progress
 {
-  if (_began == 0) {
-    return 0;
-  }
-  return MIN(([NSDate timeIntervalSinceReferenceDate] - _began) / GWOpenAnimationDuration, 1);
+  return MIN((CGFloat)_frame / Frames, 1);
 }
 
 - (void)step:(NSTimer *)timer
 {
-  if (_began == 0) {
-    _began = [NSDate timeIntervalSinceReferenceDate];
-  }
-  if ([self progress] >= 1) {
+  if (_frame >= Frames) {
     [_timer invalidate];
     _timer = nil;
     [self removeFromSuperview];
     return;
   }
+  _frame++;
   [self setNeedsDisplay:YES];
 }
 
