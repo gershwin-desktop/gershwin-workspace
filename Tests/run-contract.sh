@@ -205,8 +205,11 @@ fi
 [ -n "$suites" ] || { echo "FATAL: no suites found" >&2; exit 1; }
 
 # Only some files of those suites: the ones CONTRACT_FILES names, or the
-# shard CONTRACT_SHARD (i/n) of contract-shard.sh.  The others are taken out
-# of the private copy, and a suite left without a file is not started.
+# shard CONTRACT_SHARD (i/n) of contract-shard.sh.  In the private copy the
+# others become links to a copy outside the suites: gnustep-tests runs only
+# the plain files of a suite directory, and a test that includes another
+# suite's file (Contract/Scale includes Shell's and Viewers') still finds
+# it.  A suite left without a file of its own is not started.
 selection=""
 if [ -n "${CONTRACT_FILES:-}" ]; then
   selection=$CONTRACT_FILES
@@ -232,7 +235,11 @@ if [ -n "$selection" ]; then
       [ -f "$f" ] || continue
       case " $(echo $selection) " in
         *" $suite/${f##*/} "*) n=$((n + 1)) ;;
-        *) rm -f "$f" ;;
+        *)
+          mkdir -p "$work/unselected/$suite"
+          mv "$f" "$work/unselected/$suite/"
+          ln -s "$work/unselected/$suite/${f##*/}" "$f"
+          ;;
       esac
     done
     [ $n -gt 0 ] && kept="$kept $suite"
