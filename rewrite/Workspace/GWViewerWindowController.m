@@ -125,6 +125,7 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   GWSidebar *_sidebar;
   GWPreviewPane *_preview;
   GWFlowPane *_flowPane; /* only while the window shows Item Flow */
+  CGFloat _flowArea;     /* the height the pane and the list share */
   NSDate *_shownAt;
   BOOL _frameChanged;
   BOOL _positionsChanged;
@@ -534,8 +535,9 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   }
   if (_flowPane != nil) {
     /* The pane keeps its share of the area as the window is resized
-     * (S-VIEW-380). */
-    CGFloat height = GWFlowPaneHeight(NSHeight(area), GWFlowDefaultShare);
+     * (S-VIEW-380), the share the divider left (S-VIEW-381). */
+    _flowArea = NSHeight(area);
+    CGFloat height = GWFlowPaneHeight(_flowArea, GWFlowStoredShare(_state));
     [_flowPane setFrame:NSMakeRect(NSMinX(area), NSMaxY(area) - height, NSWidth(area), height)];
     area.size.height -= height;
   }
@@ -1917,6 +1919,16 @@ static BOOL ItemFlowBuiltIn(void)
   NSView *list = [_listLayout documentView];
   [[self window] makeFirstResponder:list];
   [list keyDown:event];
+}
+
+- (void)flowPane:(GWFlowPane *)pane dividerAskedForHeight:(CGFloat)height done:(BOOL)done
+{
+  /* The pane and the list share what the two had (S-VIEW-381). */
+  GWFlowStoreShare(_state, GWFlowShareForHeight(height, _flowArea));
+  [self tile];
+  if (done) {
+    [self saveState];
+  }
 }
 
 #pragma mark - Commands

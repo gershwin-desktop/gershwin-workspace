@@ -5,8 +5,9 @@
 
 /* The pane over the list of an Item Flow view (S-VIEW-344): the carousel
  * of the ItemFlow framework, the front item's name and kind under it, a
- * scroller through the items.  Built only when the framework is
- * installed (GNUmakefile). */
+ * scroller through the items, and the divider at its bottom edge that
+ * sets its height against the list (S-VIEW-381).  Built only when the
+ * framework is installed (GNUmakefile). */
 
 #import <AppKit/AppKit.h>
 
@@ -21,6 +22,9 @@
 - (void)flowPane:(GWFlowPane *)pane openItem:(GWItem *)item;
 /* A key the carousel does not take; it belongs to the list. */
 - (void)flowPane:(GWFlowPane *)pane passKeyDown:(NSEvent *)event;
+/* The divider was dragged to height (the pane's height it asks for, in
+ * points); done is YES when the button came up. */
+- (void)flowPane:(GWFlowPane *)pane dividerAskedForHeight:(CGFloat)height done:(BOOL)done;
 @end
 
 @interface GWFlowPane : NSView

@@ -18,6 +18,9 @@ static const CGFloat LabelHeight = 16;
 static const CGFloat ScrollerBottom = 4;
 static const CGFloat ScrollerHeight = 11;
 static const CGFloat ScrollerShare = 0.64;
+/* The divider is the black edge under the scroller: thin to the eye, a
+ * few points to grab. */
+static const CGFloat DividerGrip = 4;
 /* The framework draws square pictures; Workspace hands them over at this
  * size, the item standing on the bottom edge. */
 static const CGFloat PictureSize = 256;
@@ -30,6 +33,7 @@ static const NSUInteger PictureReach = 15;
 - (void)carouselDidDrawFirst;
 - (void)passKeyDown:(NSEvent *)event;
 - (void)scrubToFraction:(CGFloat)fraction;
+- (void)dividerAskedForHeight:(CGFloat)height done:(BOOL)done;
 - (NSUInteger)itemCount;
 - (NSUInteger)frontIndex;
 @end
@@ -170,11 +174,69 @@ static const NSUInteger PictureReach = 15;
 
 @end
 
+#pragma mark - Divider
+
+/* The edge between the pane and the list; dragging it sets the pane's
+ * height (S-VIEW-381). */
+@interface GWFlowDivider : NSView
+@property (nonatomic, weak) GWFlowPane *pane;
+@end
+
+@implementation GWFlowDivider
+
+- (BOOL)isOpaque
+{
+  return YES;
+}
+
+- (void)drawRect:(NSRect)dirty
+{
+  [[NSColor blackColor] set];
+  NSRectFill(dirty);
+  /* A thin line marks the edge against the list's header. */
+  [[NSColor colorWithCalibratedWhite:0.25 alpha:1] set];
+  NSRectFill(NSMakeRect(0, 0, NSWidth([self bounds]), 1));
+}
+
+- (void)resetCursorRects
+{
+  [self addCursorRect:[self bounds] cursor:[NSCursor resizeUpDownCursor]];
+}
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event
+{
+  return YES;
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+  NSView *above = [_pane superview];
+  /* The pane's top stays; the height is what lies between it and the
+   * pointer, less where in the grip the press was. */
+  CGFloat top = NSMaxY([_pane frame]);
+  CGFloat grab = [self convertPoint:[event locationInWindow] fromView:nil].y;
+  NSEvent *current = event;
+  for (;;) {
+    NSPoint point = [above convertPoint:[current locationInWindow] fromView:nil];
+    BOOL done = [current type] == NSLeftMouseUp;
+    [_pane dividerAskedForHeight:top - point.y + grab done:done];
+    if (done) {
+      return;
+    }
+    /* Live: the window does not draw while this loop has the events. */
+    [[self window] displayIfNeeded];
+    current = [[self window] nextEventMatchingMask:NSLeftMouseDraggedMask | NSLeftMouseUpMask];
+  }
+}
+
+@end
+
 #pragma mark - Pane
 
 @implementation GWFlowPane {
   GWItemFlowView *_flow;
   GWFlowScroller *_scroller;
+  GWFlowDivider *_divider;
   NSArray *_items;
   /* Icon -> the picture made of it: icons are shared by kind, so are the
    * pictures, and the framework skips a picture it already holds. */
@@ -207,6 +269,9 @@ static const NSUInteger PictureReach = 15;
   _scroller = [[GWFlowScroller alloc] initWithFrame:NSMakeRect(0, 0, 100, ScrollerHeight)];
   _scroller.pane = self;
   [self addSubview:_scroller];
+  _divider = [[GWFlowDivider alloc] initWithFrame:NSMakeRect(0, 0, 100, DividerGrip)];
+  _divider.pane = self;
+  [self addSubview:_divider];
   [self layoutParts];
   return self;
 }
@@ -231,6 +296,8 @@ static const NSUInteger PictureReach = 15;
   CGFloat scrollerWidth = round(width * ScrollerShare);
   [_scroller setFrame:NSMakeRect(round((width - scrollerWidth) / 2), ScrollerBottom, scrollerWidth,
                                  ScrollerHeight)];
+  [_divider setFrame:NSMakeRect(0, 0, width, DividerGrip)];
+  [[self window] invalidateCursorRectsForView:_divider];
   /* The labels move with the bottom edge, and the carousel is framed
    * anew for its height. */
   [self setNeedsDisplay:YES];
@@ -453,6 +520,11 @@ static const NSUInteger PictureReach = 15;
   }
   fraction = MIN(MAX(fraction, 0), 1);
   [_flow setSelectedIndex:(NSUInteger)round(fraction * (count - 1))];
+}
+
+- (void)dividerAskedForHeight:(CGFloat)height done:(BOOL)done
+{
+  [_delegate flowPane:self dividerAskedForHeight:height done:done];
 }
 
 @end

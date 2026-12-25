@@ -5,8 +5,9 @@
 
 /* t_ItemFlow.m - a browsing window in Item Flow view: the carousel and the
  * list below it share one selection, a click turns the carousel, a double
- * click opens the item in front, and the pane keeps its share of the
- * window's height (S-VIEW-344, S-VIEW-380).
+ * click opens the item in front, and the divider between the pane and the
+ * list is dragged with the real pointer, held within its limits and kept
+ * for the folder's window (S-VIEW-344, S-VIEW-380, S-VIEW-381).
  * Cards: Q-C-0108.  Builds of either application without Item Flow cannot
  * choose the view, and the test then has nothing to check. */
 
@@ -57,6 +58,18 @@ static void IFClick(NSPoint p, int clicks)
   DGXdo([NSString stringWithFormat: @"mousemove %d %d sleep 0.3 click --repeat %d --delay 80 1"
                                     " sleep 0.3 mousemove %d %d",
                                    (int)r.x, (int)r.y, clicks, (int)r.x, (int)r.y + 400]);
+}
+
+/* Drags the divider, the pane's bottom edge, by dy pixels (down is
+ * negative, as screen y grows upwards). */
+static void IFDragDivider(WTPClient *c, NSNumber *w, CGFloat dy)
+{
+  NSRect flow = IFFlow(c, w);
+  NSPoint from = NSMakePoint(NSMidX(flow), NSMinY(flow) + IF_PX(2));
+
+  DGPressAndMove(from, NSMakePoint(from.x, from.y + dy));
+  DGRelease();
+  [c waitUntilIdle: 20.0];
 }
 
 static BOOL IFNear(CGFloat a, CGFloat b, CGFloat slack)
@@ -174,7 +187,45 @@ int main(void)
     PASS([IFOnlySelected(client, w) isEqualToString: [order objectAtIndex: g + 1]],
          "Q-C-0108 a single click on the front item leaves it in front")
 
+    /* S-VIEW-381: the divider, dragged with the real pointer, first to the
+     * top, where the pane keeps its minimum. */
+    flow = IFFlow(client, w);
+    IFDragDivider(client, w, NSHeight(flow));
     before = IFFlow(client, w);
+    PASS(IFNear(NSHeight(before), IF_PX(90), IF_PX(2)) && IFNear(NSMaxY(before), NSMaxY(flow), 1),
+         "S-VIEW-381 dragged to the top the pane keeps its minimum of 90 points (%g)",
+         NSHeight(before))
+    IFDragDivider(client, w, -IF_PX(40));
+    flow = IFFlow(client, w);
+    PASS(IFNear(NSHeight(flow), NSHeight(before) + IF_PX(40), IF_PX(2)) &&
+         IFNear(NSMaxY(flow), NSMaxY(before), 1),
+         "S-VIEW-381 dragging the divider down makes the pane taller by as much (%g -> %g)",
+         NSHeight(before), NSHeight(flow))
+    {
+      NSRect row = NSRectFromString([[client itemNamed: [order objectAtIndex: 0] inWindow: w]
+                                      objectForKey: WTPItemFrame]);
+
+      PASS(NSMaxY(row) <= NSMinY(flow) + 1, "S-VIEW-381 and the list below it moves down")
+    }
+    IFDragDivider(client, w, -IF_PX(1000));
+    flow = IFFlow(client, w);
+    {
+      NSDictionary *first = [client itemNamed: [order objectAtIndex: 0] inWindow: w];
+
+      PASS(NSHeight(flow) > NSHeight(before) + IF_PX(40)
+           && [[first objectForKey: WTPItemVisible] boolValue],
+           "S-VIEW-381 dragged to the bottom the list keeps room for its rows (%g)",
+           NSHeight(flow))
+    }
+    {
+      CGFloat target = NSHeight(before) + IF_PX(60);
+
+      IFDragDivider(client, w, NSHeight(flow) - target);
+      before = IFFlow(client, w);
+      PASS(IFNear(NSHeight(before), target, IF_PX(2)),
+           "S-VIEW-381 the divider can be dragged back up (%g, wanted %g)", NSHeight(before), target)
+    }
+
     /* S-VIEW-380: the pane keeps its share of the area as the window is
      * resized. */
     {
@@ -196,7 +247,7 @@ int main(void)
     PASS(IFNear(NSHeight(flow), NSHeight(before), 1),
          "S-VIEW-380 and gives back the height it had at the window's old size")
 
-    /* The view is kept for the folder. */
+    /* S-VIEW-381: kept for the folder's window. */
     VClose(client, w);
     w = VOpen(client, d, YES);
     [client.app setFrame: frame ofWindow: w];
@@ -204,6 +255,9 @@ int main(void)
     PASS([VProp(client, w, WTPWindowViewType) isEqualToString: WTPViewTypeFlow],
          "the folder opens in Item Flow again")
     flow = IFFlow(client, w);
+    PASS(IFNear(NSHeight(flow), NSHeight(before), 1),
+         "S-VIEW-381 with the divider where it was left (%g, was %g)", NSHeight(flow),
+         NSHeight(before))
 
     /* Q-C-0108: a double click opens the item in front. */
     VFocus(client, w);

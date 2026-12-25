@@ -1393,6 +1393,18 @@ is persisted; everything else is shared.
   187 of 340, 120 of 220, 90 of 190.  Cards: none (black-box measurement
   of the earlier Workspace).  Test: unit
   `rewrite/Tests/Workspace/t_FlowSplit.m`, Viewers/t_ItemFlow.m.
+- **S-VIEW-381** The pane's bottom edge is a split view divider: a thin
+  line (1 point) at the bottom of a 4-point black grip under the scroller,
+  with the up-down resize pointer.  Dragging it sets the pane's height
+  live, the list below giving or taking the difference, held within the
+  limits of S-VIEW-380.  The share it leaves is kept per window of the
+  folder in the folder's view state (the remainder in the user defaults,
+  key `ItemFlowShare`; an extra window of the folder has its own), saved
+  when the button comes up, and comes back when the folder opens again;
+  a stored value that is no number or not between 0 and 1 is ignored.
+  The earlier Workspace has no divider: its pane height cannot be
+  changed.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_FlowSplit.m`,
+  Viewers/t_ItemFlow.m (a real pointer drag), Scale/t_ScaledItemFlow.m.
 
 ### 4.8 Rewind
 
