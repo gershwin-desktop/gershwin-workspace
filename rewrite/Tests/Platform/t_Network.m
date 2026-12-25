@@ -210,44 +210,55 @@ static BOOL Gone(NSString *path)
   return ![[NSFileManager defaultManager] fileExistsAtPath:path];
 }
 
-/* A fake ssh client for S-NET-404: what each -Q query lists, whether -G
- * takes PubkeyAcceptedAlgorithms (OpenSSH 8.5 and later) and whether -G
- * takes the options at all; every call is counted. */
+/* A fake ssh client and server for S-NET-404: what each ssh -Q query
+ * lists; sshfs writes the next of serverSays to ssh's log and fails, or
+ * mounts when none is left.  The ssh_command of each sshfs run is kept. */
 static NSDictionary *sshLists;
-static BOOL sshKnowsAlgorithmsName;
-static BOOL sshTakesOptions;
+static NSMutableArray *serverSays;
+static NSMutableArray *sshCommands;
 static NSUInteger sshCalls;
 
-static GWNetworkRunner FakeSSH(void)
+static NSString *SSHCommand(NSArray *arguments);
+
+static GWNetworkRunner FakeServer(void)
 {
   return [[^int(NSString *tool, NSArray *arguments, NSString *input, NSTimeInterval deadline,
                 NSString **output) {
-    if (![[tool lastPathComponent] isEqual:@"ssh"]) {
-      return 1;
-    }
-    sshCalls++;
     if (output != NULL) {
       *output = @"";
     }
-    if ([arguments count] == 2 && [[arguments objectAtIndex:0] isEqual:@"-Q"]) {
-      NSString *list = [sshLists objectForKey:[arguments objectAtIndex:1]];
-      if (list == nil) {
-        return 255;
+    if ([[tool lastPathComponent] isEqual:@"ssh"]) {
+      sshCalls++;
+      if ([arguments count] == 2 && [[arguments objectAtIndex:0] isEqual:@"-Q"]) {
+        NSString *list = [sshLists objectForKey:[arguments objectAtIndex:1]];
+        if (output != NULL) {
+          *output = list ?: @"";
+        }
+        return list != nil ? 0 : 255;
       }
-      if (output != NULL) {
-        *output = list;
-      }
+      return [arguments containsObject:@"-G"] ? 0 : 255;
+    }
+    if (![[tool lastPathComponent] isEqual:@"sshfs"]) {
       return 0;
     }
-    if ([arguments containsObject:@"-G"]) {
-      for (NSString *argument in arguments) {
-        if ([argument hasPrefix:@"PubkeyAcceptedAlgorithms="] && !sshKnowsAlgorithmsName) {
-          return 255;
-        }
-      }
-      return sshTakesOptions ? 0 : 255;
+    NSString *command = SSHCommand(arguments);
+    NSArray *words = [command componentsSeparatedByString:@" "];
+    NSUInteger at = [words indexOfObject:@"-E"];
+    [sshCommands addObject:command ?: @""];
+    if ([serverSays count] == 0) {
+      return 0;
     }
-    return 255;
+    if (at != NSNotFound) {
+      [[serverSays objectAtIndex:0] writeToFile:[words objectAtIndex:at + 1]
+                                     atomically:NO
+                                       encoding:NSUTF8StringEncoding
+                                          error:NULL];
+    }
+    [serverSays removeObjectAtIndex:0];
+    if (output != NULL) {
+      *output = @"read: Connection reset by peer\n";
+    }
+    return 1;
   } copy] autorelease];
 }
 
@@ -725,72 +736,221 @@ int main(void)
          "the share list keeps disk shares, not the hidden ones");
     END_SET("S-NET-301 to S-NET-304, S-NET-401 mounting")
 
-    START_SET("S-NET-404 legacy algorithms are appended to the defaults")
-    GWServerAddress *old = [GWServerAddress addressWithString:@"sftp://ada@192.168.178.24/srv"
-                                                        error:NULL];
+    START_SET("S-NET-404 algorithms a server is limited to, after asking")
+    NSString *kexLine = @"Unable to negotiate with 192.168.178.24 port 22: no matching key "
+                        @"exchange method found. Their offer: diffie-hellman-group1-sha1,"
+                        @"diffie-hellman-group14-sha1,kexguess2@matt.ucc.asn.au";
+    NSString *cipherLine = @"Unable to negotiate with 192.168.178.24 port 22: no matching cipher "
+                           @"found. Their offer: aes128-cbc,3des-cbc";
+    NSDictionary *failure = [GWNetworkMounter
+        negotiationFailureIn:
+            [@"Warning: Permanently added '192.168.178.24' (RSA) to the list of known hosts.\n"
+                stringByAppendingString:kexLine]];
+    PASS([[failure objectForKey:@"option"] isEqual:@"KexAlgorithms"] &&
+             [[failure objectForKey:@"query"] isEqual:@"kex"] &&
+             [[failure objectForKey:@"offer"]
+                 isEqual:(@[
+                   @"diffie-hellman-group1-sha1", @"diffie-hellman-group14-sha1",
+                   @"kexguess2@matt.ucc.asn.au"
+                 ])] &&
+             [[failure objectForKey:@"line"] isEqual:kexLine],
+         "ssh's line on a key exchange gives the option and the server's offer");
+    failure = [GWNetworkMounter
+        negotiationFailureIn:@"Unable to negotiate with 10.0.0.1 port 2222: no matching host key "
+                             @"type found. Their offer: ssh-rsa,ssh-dss\n"];
+    PASS([[failure objectForKey:@"option"] isEqual:@"HostKeyAlgorithms"] &&
+             [[failure objectForKey:@"offer"] isEqual:(@[ @"ssh-rsa", @"ssh-dss" ])],
+         "and on a host key type");
+    failure = [GWNetworkMounter negotiationFailureIn:cipherLine];
+    PASS([[failure objectForKey:@"option"] isEqual:@"Ciphers"] &&
+             [[failure objectForKey:@"offer"] isEqual:(@[ @"aes128-cbc", @"3des-cbc" ])],
+         "and on a cipher");
+    failure = [GWNetworkMounter
+        negotiationFailureIn:@"Unable to negotiate with 10.0.0.1 port 22: no matching MAC found. "
+                             @"Their offer: hmac-md5,hmac-sha1"];
+    PASS([[failure objectForKey:@"option"] isEqual:@"MACs"] &&
+             [[failure objectForKey:@"query"] isEqual:@"mac"] &&
+             [[failure objectForKey:@"offer"] isEqual:(@[ @"hmac-md5", @"hmac-sha1" ])],
+         "and on a MAC");
+    failure = [GWNetworkMounter
+        negotiationFailureIn:@"no matching cipher found: client aes128-ctr,aes256-ctr server "
+                             @"aes128-cbc,3des-cbc"];
+    PASS([[failure objectForKey:@"offer"] isEqual:(@[ @"aes128-cbc", @"3des-cbc" ])],
+         "and in the words of clients before OpenSSH 7.0");
+    PASS([GWNetworkMounter negotiationFailureIn:@"ada@h: Permission denied (publickey)."] == nil &&
+             [GWNetworkMounter negotiationFailureIn:nil] == nil,
+         "another reason is no failure to agree");
+
+    PASS_EQUAL([GWNetworkMounter questionForServer:@"RitaSchlafzimmer.local"
+                                        algorithms:@{
+                                          @"KexAlgorithms" : @[ @"diffie-hellman-group14-sha1" ]
+                                        }],
+               @"The server \"RitaSchlafzimmer.local\" only supports the older key exchange "
+               @"method diffie-hellman-group14-sha1, which is less secure.  Do you want to "
+               @"connect using it?",
+               "one algorithm is asked about by name");
+    NSDictionary *several = @{
+      @"Ciphers" : @[ @"aes128-cbc", @"3des-cbc" ],
+      @"KexAlgorithms" : @[ @"diffie-hellman-group1-sha1" ]
+    };
+    PASS_EQUAL([GWNetworkMounter questionForServer:@"box" algorithms:several],
+               @"The server \"box\" only supports older methods, which are less secure: the "
+               @"key exchange method diffie-hellman-group1-sha1, the ciphers aes128-cbc, "
+               @"3des-cbc.  Do you want to connect using them?",
+               "several are asked about together, in the order of ssh's options");
+
     Answer(@"ssh", @[]);
-    GWNetworkMounter *modern = Mounter(GWSystemLinux, root, @[]);
-    modern.runner = FakeSSH();
+    __block NSDictionary *stored = nil;
+    GWNetworkMounter *asking = Mounter(GWSystemLinux, root, @[]);
+    asking.runner = FakeServer();
+    asking.approvalReader = [[^NSDictionary *(void) {
+      return stored;
+    } copy] autorelease];
+    asking.approvalWriter = [[^(NSDictionary *all) {
+      [stored release];
+      stored = [all copy];
+    } copy] autorelease];
     sshLists = @{
-      @"kex" : @"curve25519-sha256\ndiffie-hellman-group1-sha1\ndiffie-hellman-group14-sha1\n",
+      @"kex" : @"curve25519-sha256\ndiffie-hellman-group14-sha1\ndiffie-hellman-group1-sha1\n",
       @"key" : @"ssh-ed25519\nssh-rsa\n",
-      @"cipher" : @"aes128-ctr\n3des-cbc\naes128-cbc\n",
+      @"cipher" : @"aes128-ctr\naes128-cbc\n",
       @"mac" : @"hmac-sha2-256\nhmac-sha1\n"
     };
-    sshKnowsAlgorithmsName = YES;
-    sshTakesOptions = YES;
-    sshCalls = 0;
-    NSArray *arguments = [modern sshfsArgumentsFor:old mountPoint:@"/m" withPassword:NO];
-    PASS_EQUAL(SSHCommand(arguments),
-               @"/usr/bin/ssh -o KexAlgorithms=+diffie-hellman-group14-sha1\\,"
-               @"diffie-hellman-group1-sha1 -o HostKeyAlgorithms=+ssh-rsa -o "
-               @"PubkeyAcceptedAlgorithms=+ssh-rsa -o Ciphers=+aes128-cbc\\,3des-cbc -o "
-               @"MACs=+hmac-sha1",
-               "the legacy algorithms the client has are appended with +, in order of strength, "
-               "the ones it lacks left out, the commas escaped for sshfs");
-    PASS([arguments containsObject:@"StrictHostKeyChecking=accept-new"] &&
-             [arguments containsObject:@"BatchMode=yes"],
-         "the host key checking stays as it was (S-NET-401)");
-    NSUInteger probed = sshCalls;
-    arguments = [modern sshfsArgumentsFor:old mountPoint:@"/m" withPassword:YES];
-    PASS(probed > 0 && sshCalls == probed && SSHCommand(arguments) != nil &&
-             [arguments containsObject:@"StrictHostKeyChecking=yes"],
-         "the client is asked once, not at every mount");
+    sshCommands = [NSMutableArray array];
+    serverSays = [NSMutableArray arrayWithObjects:kexLine, cipherLine, nil];
+    GWServerAddress *box = [GWServerAddress addressWithString:@"sftp://ada@192.168.178.24/srv"
+                                                        error:NULL];
+    NSDictionary *proposal = nil;
+    NSString *said = nil, *mountedAt = nil;
+    GWMountResult asked = [asking mount:box
+                                   user:nil
+                               password:nil
+                                  guest:NO
+                             algorithms:nil
+                               remember:NO
+                               proposal:&proposal
+                             mountPoint:&mountedAt
+                                  error:&said];
+    PASS(asked == GWMountNeedsAlgorithms &&
+             [proposal isEqual:(@{
+                         @"KexAlgorithms" :
+                             @[ @"diffie-hellman-group1-sha1", @"diffie-hellman-group14-sha1" ]
+                       })] &&
+             [said isEqual:kexLine],
+         "a server offering only older key exchanges the client has asks about those, in the "
+         "server's order, the ones the client lacks left out");
+    PASS([[sshCommands objectAtIndex:0] rangeOfString:@"KexAlgorithms"].location == NSNotFound &&
+             stored == nil && ![files fileExistsAtPath:[asking mountPointFor:box]],
+         "nothing is weakened, remembered or left behind before the user agreed");
+    asked = [asking mount:box
+                     user:nil
+                 password:nil
+                    guest:NO
+               algorithms:proposal
+                 remember:YES
+                 proposal:&proposal
+               mountPoint:&mountedAt
+                    error:&said];
+    PASS(
+        [[sshCommands objectAtIndex:1] hasSuffix:@" -o KexAlgorithms=+diffie-hellman-group1-sha1\\,"
+                                                 @"diffie-hellman-group14-sha1"],
+        "the retry appends exactly those to the defaults (%s)",
+        [[sshCommands objectAtIndex:1] UTF8String]);
+    PASS(asked == GWMountNeedsAlgorithms &&
+             [proposal isEqual:(@{
+                         @"KexAlgorithms" :
+                             @[ @"diffie-hellman-group1-sha1", @"diffie-hellman-group14-sha1" ],
+                         @"Ciphers" : @[ @"aes128-cbc" ]
+                       })] &&
+             stored == nil,
+         "a cipher found missing next is asked about with what was allowed so far");
+    asked = [asking mount:box
+                     user:nil
+                 password:nil
+                    guest:NO
+               algorithms:proposal
+                 remember:YES
+                 proposal:&proposal
+               mountPoint:&mountedAt
+                    error:&said];
+    PASS(asked == GWMountDone &&
+             [[[asking approvedAlgorithmsFor:box] objectForKey:@"Ciphers"]
+                 isEqual:@[ @"aes128-cbc" ]] &&
+             [[stored allKeys] isEqual:@[ @"192.168.178.24:22" ]],
+         "allowed and remembered, it mounts and is kept for that server and port");
+    [files removeItemAtPath:mountedAt error:NULL];
+    proposal = nil;
+    asked = [asking mount:box user:nil password:nil guest:NO mountPoint:&mountedAt error:&said];
+    PASS(asked == GWMountDone &&
+             [[sshCommands lastObject]
+                 hasSuffix:@" -o KexAlgorithms=+diffie-hellman-group1-sha1\\,"
+                           @"diffie-hellman-group14-sha1 -o Ciphers=+aes128-cbc"],
+         "the next connection uses them without asking");
+    [files removeItemAtPath:mountedAt error:NULL];
+    GWServerAddress *other = [GWServerAddress addressWithString:@"sftp://192.168.178.24:2222/srv"
+                                                          error:NULL];
+    asked = [asking mount:other user:nil password:nil guest:NO mountPoint:&mountedAt error:&said];
+    PASS(asked == GWMountDone &&
+             [[sshCommands lastObject] rangeOfString:@"Algorithms"].location == NSNotFound,
+         "another port of the host gets none of them");
+    [files removeItemAtPath:mountedAt error:NULL];
 
-    GWNetworkMounter *older = Mounter(GWSystemFreeBSD, root, @[]);
-    older.runner = FakeSSH();
-    sshLists = @{
-      @"kex" : @"diffie-hellman-group-exchange-sha1\ndiffie-hellman-group14-sha1\n",
-      @"key" : @"ssh-rsa\nssh-dss\n",
-      @"cipher" : @"aes256-cbc\n",
-      @"mac" : @"hmac-sha2-256\n"
-    };
-    sshKnowsAlgorithmsName = NO;
-    PASS_EQUAL(SSHCommand([older sshfsArgumentsFor:old mountPoint:@"/m" withPassword:NO]),
-               @"/usr/bin/ssh -o KexAlgorithms=+diffie-hellman-group14-sha1\\,"
-               @"diffie-hellman-group-exchange-sha1 -o HostKeyAlgorithms=+ssh-rsa\\,ssh-dss -o "
-               @"PubkeyAcceptedKeyTypes=+ssh-rsa\\,ssh-dss -o Ciphers=+aes256-cbc",
-               "a client before OpenSSH 8.5 gets the older option name, and no MACs it lacks");
+    [serverSays addObject:@"@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\n"
+                          @"Host key verification failed.\n"];
+    asked = [asking mount:box user:nil password:nil guest:NO mountPoint:&mountedAt error:&said];
+    PASS(asked == GWMountFailed && [asking approvedAlgorithmsFor:box] == nil,
+         "a changed host key forgets what was allowed for the server");
 
-    GWNetworkMounter *ancient = Mounter(GWSystemOpenBSD, root, @[]);
-    ancient.runner = FakeSSH();
-    sshTakesOptions = NO;
-    arguments = [ancient sshfsArgumentsFor:old mountPoint:@"/m" withPassword:NO];
-    PASS(SSHCommand(arguments) == nil && [arguments containsObject:@"BatchMode=yes"],
-         "a client that does not take the options gets none");
+    [serverSays addObject:@"Unable to negotiate with 192.168.178.24 port 22: no matching key "
+                          @"exchange method found. Their offer: kexguess2@matt.ucc.asn.au\n"];
+    proposal = nil;
+    asked = [asking mount:box
+                     user:nil
+                 password:nil
+                    guest:NO
+               algorithms:nil
+                 remember:YES
+                 proposal:&proposal
+               mountPoint:&mountedAt
+                    error:&said];
+    PASS(asked == GWMountFailed && proposal == nil &&
+             [said rangeOfString:@"no key exchange method in common"].location != NSNotFound &&
+             [said rangeOfString:@"Their offer: kexguess2@matt.ucc.asn.au"].location != NSNotFound,
+         "with nothing in common there is no question, and the reason says so (%s)",
+         [said UTF8String]);
 
-    GWNetworkMounter *none = Mounter(GWSystemLinux, root, @[]);
-    none.runner = FakeSSH();
-    none.toolLocator = [[^NSString *(NSString *name) {
-      return [name isEqual:@"ssh"] ? nil : [@"/usr/bin" stringByAppendingPathComponent:name];
-    } copy] autorelease];
-    sshTakesOptions = YES;
-    sshCalls = 0;
-    PASS(SSHCommand([none sshfsArgumentsFor:old mountPoint:@"/m" withPassword:NO]) == nil &&
-             sshCalls == 0,
-         "without an ssh client nothing is asked or added");
+    [serverSays addObject:kexLine];
+    asked = [asking mount:box
+                     user:nil
+                 password:nil
+                    guest:NO
+               algorithms:@{
+                 @"KexAlgorithms" : @[ @"diffie-hellman-group14-sha1" ]
+               }
+                 remember:NO
+                 proposal:&proposal
+               mountPoint:&mountedAt
+                    error:&said];
+    PASS(asked == GWMountNeedsAlgorithms &&
+             [[proposal objectForKey:@"KexAlgorithms"]
+                 isEqual:(@[ @"diffie-hellman-group14-sha1", @"diffie-hellman-group1-sha1" ])],
+         "what was allowed and did not do is not asked about again");
+    [serverSays removeAllObjects];
+    asked = [asking mount:box
+                     user:nil
+                 password:nil
+                    guest:NO
+               algorithms:proposal
+                 remember:NO
+                 proposal:&proposal
+               mountPoint:&mountedAt
+                    error:&said];
+    PASS(asked == GWMountDone && [asking approvedAlgorithmsFor:box] == nil,
+         "allowed once without remembering, it is not kept");
+    [files removeItemAtPath:mountedAt error:NULL];
+    [stored release];
     [answers removeObjectForKey:@"ssh"];
-    END_SET("S-NET-404 legacy algorithms are appended to the defaults")
+    END_SET("S-NET-404 algorithms a server is limited to, after asking")
 
     START_SET("S-NET-503 the reason ssh gave is shown")
     Answer(@"ssh", @[]);

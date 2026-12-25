@@ -179,11 +179,13 @@ static NSString *SMBServer(GWServerAddress *address)
   return address.address ?: address.host;
 }
 
+NSString *const GWApprovedAlgorithmsKey = @"GWSFTPApprovedAlgorithms";
+
 @implementation GWNetworkMounter {
   GWSystem _system;
-  /* S-NET-404: what the ssh client is given on top of its defaults, found
-   * once; nil until then. */
-  NSArray *_sshAlgorithmOptions;
+  /* S-NET-404: what the ssh client lists for each query (ssh -Q kex, key,
+   * cipher, mac), asked once; nil until then. */
+  NSDictionary *_sshLists;
 }
 
 + (void)initialize
@@ -221,6 +223,15 @@ static NSString *SMBServer(GWServerAddress *address)
     _configurationFolder = [base stringByAppendingPathComponent:@"SMB"];
     _knownHostsFile = [base stringByAppendingPathComponent:@"known_hosts"];
     _mountDeadline = MountDeadline;
+    /* S-NET-404: the algorithms allowed per server, in the defaults. */
+    _approvalReader = ^NSDictionary *(void) {
+      return [[NSUserDefaults standardUserDefaults] dictionaryForKey:GWApprovedAlgorithmsKey];
+    };
+    _approvalWriter = ^(NSDictionary *all) {
+      NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+      [defaults setObject:all forKey:GWApprovedAlgorithmsKey];
+      [defaults synchronize];
+    };
   }
   return self;
 }
@@ -246,60 +257,133 @@ static NSString *SMBServer(GWServerAddress *address)
   return address.user != nil ? [NSString stringWithFormat:@"%@@%@", address.user, remote] : remote;
 }
 
-#pragma mark Legacy algorithms (S-NET-404)
+#pragma mark Algorithms a server is limited to (S-NET-404)
 
-/* The algorithms old embedded servers (Dropbear on routers, NAS boxes and
- * printers) may offer as their only choice, which current OpenSSH clients no
- * longer offer by default, each list strongest first.  They are appended to
- * the client's defaults with "+", so they rank last: a server that speaks any
- * modern algorithm still gets that one, and these come into play only with a
- * server that offers nothing else. */
-static NSArray *LegacyAlgorithms(void)
+/* Old embedded servers (Dropbear on routers, NAS boxes and printers) may
+ * offer only algorithms a current OpenSSH client no longer offers by default,
+ * and ssh then fails to agree with them.  Nothing is weakened silently: the
+ * user is asked about the algorithms the server named (S-NET-404), and what
+ * was allowed is added for that server only, appended to the client's
+ * defaults with "+" so that it ranks last. */
+
+/* The algorithm kinds ssh can fail to agree on: the phrase of its message,
+ * its query (ssh -Q) and its option, in the order the options are given. */
+static NSArray *AlgorithmKinds(void)
 {
   return @[
-    @[
-      @"KexAlgorithms", @"kex",
-      @[
-        @"diffie-hellman-group14-sha1", @"diffie-hellman-group1-sha1",
-        @"diffie-hellman-group-exchange-sha1"
-      ]
-    ],
-    @[ @"HostKeyAlgorithms", @"key", @[ @"ssh-rsa", @"ssh-dss" ] ],
-    /* The name changed in OpenSSH 8.5; the older one is tried second. */
-    @[ @"PubkeyAcceptedAlgorithms", @"key", @[ @"ssh-rsa", @"ssh-dss" ] ],
-    @[ @"Ciphers", @"cipher", @[ @"aes128-cbc", @"aes256-cbc", @"3des-cbc" ] ],
-    @[ @"MACs", @"mac", @[ @"hmac-sha1" ] ]
+    @[ @"key exchange method", @"kex", @"KexAlgorithms" ],
+    @[ @"host key type", @"key", @"HostKeyAlgorithms" ], @[ @"cipher", @"cipher", @"Ciphers" ],
+    @[ @"MAC", @"mac", @"MACs" ]
   ];
 }
 
-/* The ssh options appending the legacy algorithms the client lists for each
- * query (ssh -Q), pubkeyName naming the option for the client's own key
- * algorithms.  An ssh that meets a name it does not know refuses to run, so
- * only the names it listed are used. */
-static NSArray *LegacyAlgorithmOptions(NSDictionary *lists, NSString *pubkeyName)
++ (NSDictionary *)negotiationFailureIn:(NSString *)log
+{
+  for (NSString *line in [log componentsSeparatedByString:@"\n"]) {
+    NSString *trimmed =
+        [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+
+    for (NSArray *kind in AlgorithmKinds()) {
+      NSString *phrase =
+          [NSString stringWithFormat:@"no matching %@ found", [kind objectAtIndex:0]];
+      NSRange found = [trimmed rangeOfString:phrase];
+      NSString *rest, *list = nil;
+      NSRange offer;
+
+      if (found.location == NSNotFound) {
+        continue;
+      }
+      rest = [trimmed substringFromIndex:NSMaxRange(found)];
+      /* "Their offer: a,b" (OpenSSH 7.0 and later), or "client x server
+       * a,b" before. */
+      offer = [rest rangeOfString:@"Their offer:"];
+      if (offer.location == NSNotFound) {
+        offer = [rest rangeOfString:@" server "];
+      }
+      if (offer.location != NSNotFound) {
+        list = [[rest substringFromIndex:NSMaxRange(offer)]
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        list = [[list componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]
+            firstObject];
+      }
+      return @{
+        @"option" : [kind objectAtIndex:2],
+        @"query" : [kind objectAtIndex:1],
+        @"offer" : [list length] > 0 ? [list componentsSeparatedByString:@","] : @[],
+        @"line" : trimmed
+      };
+    }
+  }
+  return nil;
+}
+
++ (NSDictionary *)algorithms:(NSDictionary *)algorithms
+                      adding:(NSArray *)names
+                          to:(NSString *)option
+{
+  NSMutableDictionary *all = [NSMutableDictionary dictionaryWithDictionary:algorithms ?: @{}];
+  NSMutableArray *list = [NSMutableArray arrayWithArray:[all objectForKey:option] ?: @[]];
+
+  for (NSString *name in names) {
+    if (![list containsObject:name]) {
+      [list addObject:name];
+    }
+  }
+  [all setObject:list forKey:option];
+  return all;
+}
+
+/* The ssh options appending algorithms (option -> names) to the client's
+ * defaults, in a fixed order. */
+static NSArray *AlgorithmOptions(NSDictionary *algorithms)
 {
   NSMutableArray *options = [NSMutableArray array];
 
-  for (NSArray *entry in LegacyAlgorithms()) {
-    NSArray *known = [lists objectForKey:[entry objectAtIndex:1]];
-    NSMutableArray *names = [NSMutableArray array];
-    NSString *option = [entry objectAtIndex:0];
+  for (NSArray *kind in AlgorithmKinds()) {
+    NSArray *names = [algorithms objectForKey:[kind objectAtIndex:2]];
 
-    for (NSString *name in [entry objectAtIndex:2]) {
-      if ([known containsObject:name]) {
-        [names addObject:name];
-      }
-    }
-    if ([option isEqual:@"PubkeyAcceptedAlgorithms"]) {
-      option = pubkeyName;
-    }
     if ([names count] > 0) {
       [options addObjectsFromArray:@[
-        @"-o", [NSString stringWithFormat:@"%@=+%@", option, [names componentsJoinedByString:@","]]
+        @"-o", [NSString stringWithFormat:@"%@=+%@", [kind objectAtIndex:2],
+                                          [names componentsJoinedByString:@","]]
       ]];
     }
   }
   return options;
+}
+
++ (NSString *)questionForServer:(NSString *)server algorithms:(NSDictionary *)algorithms
+{
+  NSDictionary *nouns = @{
+    @"KexAlgorithms" : @"key exchange method",
+    @"HostKeyAlgorithms" : @"host key type",
+    @"Ciphers" : @"cipher",
+    @"MACs" : @"message authentication method"
+  };
+  NSMutableArray *parts = [NSMutableArray array];
+  NSUInteger count = 0;
+
+  for (NSArray *kind in AlgorithmKinds()) {
+    NSArray *names = [algorithms objectForKey:[kind objectAtIndex:2]];
+    NSString *noun = [nouns objectForKey:[kind objectAtIndex:2]];
+
+    if ([names count] == 0) {
+      continue;
+    }
+    count += [names count];
+    [parts
+        addObject:[NSString stringWithFormat:@"the %@%@ %@", noun, [names count] > 1 ? @"s" : @"",
+                                             [names componentsJoinedByString:@", "]]];
+  }
+  if ([parts count] == 1) {
+    return [NSString stringWithFormat:@"The server \"%@\" only supports the older %@, which %@ "
+                                      @"less secure.  Do you want to connect using %@?",
+                                      server, [[parts firstObject] substringFromIndex:4],
+                                      count > 1 ? @"are" : @"is", count > 1 ? @"them" : @"it"];
+  }
+  return [NSString stringWithFormat:@"The server \"%@\" only supports older methods, which are "
+                                    @"less secure: %@.  Do you want to connect using them?",
+                                    server, [parts componentsJoinedByString:@", "]];
 }
 
 /* Whether ssh takes options: ssh -G only prints the configuration they make
@@ -313,48 +397,71 @@ static NSArray *LegacyAlgorithmOptions(NSDictionary *lists, NSString *pubkeyName
   return _runner(ssh, arguments, nil, AliveDeadline, NULL) == 0;
 }
 
-/* The ssh options for the legacy algorithms the installed client supports,
- * asked once.  Empty without an ssh client (Windows has none we run) or with
- * one that takes none of them, which then still has these by default. */
-- (NSArray *)sshAlgorithmOptionsOf:(NSString *)ssh
+/* What the client lists for query, asked once for all queries. */
+- (NSArray *)ssh:(NSString *)ssh supports:(NSString *)query
 {
   @synchronized(self) {
-    if (_sshAlgorithmOptions == nil) {
+    if (_sshLists == nil) {
       NSMutableDictionary *lists = [NSMutableDictionary dictionary];
-      NSArray *options = @[];
 
-      for (NSString *query in @[ @"kex", @"key", @"cipher", @"mac" ]) {
+      for (NSArray *kind in AlgorithmKinds()) {
         NSString *output = nil;
 
-        if (_runner(ssh, @[ @"-Q", query ], nil, AliveDeadline, &output) == 0) {
+        if (_runner(ssh, @[ @"-Q", [kind objectAtIndex:1] ], nil, AliveDeadline, &output) == 0) {
           [lists setObject:[output componentsSeparatedByCharactersInSet:
                                        [NSCharacterSet whitespaceAndNewlineCharacterSet]]
-                    forKey:query];
+                    forKey:[kind objectAtIndex:1]];
         }
       }
-      for (NSString *pubkeyName in @[ @"PubkeyAcceptedAlgorithms", @"PubkeyAcceptedKeyTypes" ]) {
-        NSArray *candidate = LegacyAlgorithmOptions(lists, pubkeyName);
-
-        if ([candidate count] > 0 && [self ssh:ssh takesOptions:candidate]) {
-          options = candidate;
-          break;
-        }
-      }
-      _sshAlgorithmOptions = options;
+      _sshLists = lists;
     }
-    return _sshAlgorithmOptions;
+    return [_sshLists objectForKey:query] ?: @[];
   }
 }
 
-/* sshfs passes only the ssh options it knows itself (not
- * PubkeyAcceptedAlgorithms), so they go into the ssh command it runs, which
- * also makes it the client that was asked.  log, when given, is where ssh
- * writes what it says (-E): sshfs does not pass ssh's messages on, and
- * says only "read: Connection reset by peer" (S-NET-503).  sshfs splits
- * the command at spaces and its option parser at commas, so commas are
- * escaped; the log goes to the application's own folder, whose path has
- * no spaces. */
-- (NSArray *)sshCommandArgumentsWithLog:(NSString *)log
+#pragma mark Allowed algorithms, per server
+
+- (NSString *)approvalKeyFor:(GWServerAddress *)address
+{
+  return [NSString stringWithFormat:@"%@:%ld", [address.host lowercaseString],
+                                    (long)(address.port > 0 ? address.port : 22)];
+}
+
+- (NSDictionary *)approvedAlgorithmsFor:(GWServerAddress *)address
+{
+  NSDictionary *all = _approvalReader();
+  id entry = [all isKindOfClass:[NSDictionary class]]
+                 ? [all objectForKey:[self approvalKeyFor:address]]
+                 : nil;
+
+  return [entry isKindOfClass:[NSDictionary class]] ? entry : nil;
+}
+
+- (void)setApprovedAlgorithms:(NSDictionary *)algorithms for:(GWServerAddress *)address
+{
+  @synchronized(self) {
+    NSDictionary *all = _approvalReader();
+    NSMutableDictionary *changed = [NSMutableDictionary
+        dictionaryWithDictionary:[all isKindOfClass:[NSDictionary class]] ? all : @{}];
+
+    if ([algorithms count] > 0) {
+      [changed setObject:algorithms forKey:[self approvalKeyFor:address]];
+    }
+    else {
+      [changed removeObjectForKey:[self approvalKeyFor:address]];
+    }
+    _approvalWriter(changed);
+  }
+}
+
+/* sshfs passes only the ssh options it knows itself, so they go into the
+ * ssh command it runs, which also makes it the client that was asked.  log,
+ * when given, is where ssh writes what it says (-E): sshfs does not pass
+ * ssh's messages on, and says only "read: Connection reset by peer"
+ * (S-NET-503).  sshfs splits the command at spaces and its option parser at
+ * commas, so commas are escaped; the log goes to the application's own
+ * folder, whose path has no spaces. */
+- (NSArray *)sshCommandArgumentsWithLog:(NSString *)log algorithms:(NSDictionary *)algorithms
 {
   NSString *ssh = _toolLocator(@"ssh");
   NSMutableArray *words;
@@ -367,7 +474,7 @@ static NSArray *LegacyAlgorithmOptions(NSDictionary *lists, NSString *pubkeyName
   if (log != nil) {
     [words addObjectsFromArray:@[ @"-E", log ]];
   }
-  [words addObjectsFromArray:[self sshAlgorithmOptionsOf:ssh]];
+  [words addObjectsFromArray:AlgorithmOptions(algorithms)];
   if ([words count] == 1) {
     return @[];
   }
@@ -383,13 +490,18 @@ static NSArray *LegacyAlgorithmOptions(NSDictionary *lists, NSString *pubkeyName
                     mountPoint:(NSString *)mountPoint
                   withPassword:(BOOL)password
 {
-  return [self sshfsArgumentsFor:address mountPoint:mountPoint withPassword:password sshLog:nil];
+  return [self sshfsArgumentsFor:address
+                      mountPoint:mountPoint
+                    withPassword:password
+                          sshLog:nil
+                      algorithms:nil];
 }
 
 - (NSArray *)sshfsArgumentsFor:(GWServerAddress *)address
                     mountPoint:(NSString *)mountPoint
                   withPassword:(BOOL)password
                         sshLog:(NSString *)sshLog
+                    algorithms:(NSDictionary *)algorithms
 {
   BOOL byAddress = [self usesAddressFor:address];
   NSMutableArray *arguments = [NSMutableArray
@@ -418,7 +530,7 @@ static NSArray *LegacyAlgorithmOptions(NSDictionary *lists, NSString *pubkeyName
       @"-o", @"BatchMode=yes", @"-o", @"StrictHostKeyChecking=accept-new"
     ]];
   }
-  [arguments addObjectsFromArray:[self sshCommandArgumentsWithLog:sshLog]];
+  [arguments addObjectsFromArray:[self sshCommandArgumentsWithLog:sshLog algorithms:algorithms]];
   return arguments;
 }
 
@@ -582,9 +694,15 @@ static GWMountResult Failed(NSString **message, NSString *text)
 
 - (GWMountResult)mountSFTP:(GWServerAddress *)address
                   password:(NSString *)password
+                algorithms:(NSDictionary *)allowed
+                  remember:(BOOL)remember
+                  proposal:(NSDictionary **)proposal
                 mountPoint:(NSString **)mountPoint
                      error:(NSString **)message
 {
+  NSDictionary *approved = [self approvedAlgorithmsFor:address];
+  NSDictionary *algorithms = approved ?: @{};
+  NSDictionary *failure;
   NSString *sshfs = _toolLocator(@"sshfs");
   GWMountEntry *existing = [self existingMountOf:address];
   NSString *point, *output = nil, *sshLog, *sshSaid, *said;
@@ -604,6 +722,11 @@ static GWMountResult Failed(NSString **message, NSString *text)
     return Failed(message, @"Connecting to SFTP servers needs the program sshfs, which is not "
                            @"installed.");
   }
+  for (NSString *option in allowed) {
+    algorithms = [GWNetworkMounter algorithms:algorithms
+                                       adding:[allowed objectForKey:option]
+                                           to:option];
+  }
   point = [self mountPointFor:address];
   [[NSFileManager defaultManager] createDirectoryAtPath:point
                             withIntermediateDirectories:YES
@@ -621,13 +744,17 @@ static GWMountResult Failed(NSString **message, NSString *text)
                    [self sshfsArgumentsFor:address
                                 mountPoint:point
                               withPassword:password != nil
-                                    sshLog:sshLog],
+                                    sshLog:sshLog
+                                algorithms:algorithms],
                    password != nil ? [password stringByAppendingString:@"\n"] : nil, MountDeadline,
                    &output);
   sshSaid = [NSString stringWithContentsOfFile:sshLog encoding:NSUTF8StringEncoding error:NULL];
   /* A mounted ssh keeps the file open; it only loses its name. */
   [[NSFileManager defaultManager] removeItemAtPath:sshLog error:NULL];
   if (status == 0) {
+    if (remember && [allowed count] > 0) {
+      [self setApprovedAlgorithms:algorithms for:address];
+    }
     if (mountPoint != NULL) {
       *mountPoint = point;
     }
@@ -639,7 +766,38 @@ static GWMountResult Failed(NSString **message, NSString *text)
     return Failed(message, @"The server did not answer.");
   }
   said = [NSString stringWithFormat:@"%@\n%@", sshSaid ?: @"", output ?: @""];
+  failure = [GWNetworkMounter negotiationFailureIn:sshSaid];
+  if (failure != nil && proposal != NULL) {
+    /* S-NET-404: what the server offers that the client has, unless it was
+     * allowed already and still did not do. */
+    NSString *ssh = _toolLocator(@"ssh");
+    NSArray *supported = ssh != nil ? [self ssh:ssh supports:[failure objectForKey:@"query"]] : @[];
+    NSArray *tried = [algorithms objectForKey:[failure objectForKey:@"option"]] ?: @[];
+    NSMutableArray *common = [NSMutableArray array];
+
+    for (NSString *name in [failure objectForKey:@"offer"]) {
+      if ([supported containsObject:name] && ![tried containsObject:name]) {
+        [common addObject:name];
+      }
+    }
+    if ([common count] > 0) {
+      NSDictionary *asked = [GWNetworkMounter algorithms:allowed ?: @{}
+                                                  adding:common
+                                                      to:[failure objectForKey:@"option"]];
+      if ([self ssh:ssh takesOptions:AlgorithmOptions(asked)]) {
+        *proposal = asked;
+        if (message != NULL) {
+          *message = [failure objectForKey:@"line"];
+        }
+        return GWMountNeedsAlgorithms;
+      }
+    }
+  }
   if (Says(said, @"IDENTIFICATION HAS CHANGED") || Says(said, @"Host key verification failed")) {
+    /* What was allowed for the server that was is not for this one. */
+    if (approved != nil) {
+      [self setApprovedAlgorithms:nil for:address];
+    }
     return Failed(message, [NSString stringWithFormat:@"The identity of the server \"%@\" changed "
                                                       @"since the last connection, so no password "
                                                       @"was sent.",
@@ -855,11 +1013,38 @@ static void EndSMBMount(id<GWNetworkProcess> process, NSString *mountPoint, NSSt
             mountPoint:(NSString **)mountPoint
                  error:(NSString **)message
 {
+  return [self mount:address
+                user:user
+            password:password
+               guest:guest
+          algorithms:nil
+            remember:NO
+            proposal:NULL
+          mountPoint:mountPoint
+               error:message];
+}
+
+- (GWMountResult)mount:(GWServerAddress *)address
+                  user:(NSString *)user
+              password:(NSString *)password
+                 guest:(BOOL)guest
+            algorithms:(NSDictionary *)algorithms
+              remember:(BOOL)remember
+              proposal:(NSDictionary **)proposal
+            mountPoint:(NSString **)mountPoint
+                 error:(NSString **)message
+{
   if (address.protocol == GWNetworkProtocolSFTP) {
     if (user != nil && address.user == nil) {
       address = [address addressWithUser:user];
     }
-    return [self mountSFTP:address password:password mountPoint:mountPoint error:message];
+    return [self mountSFTP:address
+                  password:password
+                algorithms:algorithms
+                  remember:remember
+                  proposal:proposal
+                mountPoint:mountPoint
+                     error:message];
   }
   if (address.protocol != GWNetworkProtocolSMB) {
     return Failed(message, @"WebDAV servers are listed, but connecting to them is not "

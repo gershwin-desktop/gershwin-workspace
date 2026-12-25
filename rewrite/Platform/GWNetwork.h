@@ -227,8 +227,10 @@ typedef int (^GWNetworkRunner)(NSString *tool, NSArray *arguments, NSString *inp
 
 typedef NS_ENUM(NSInteger, GWMountResult) {
   GWMountDone = 0,
-  GWMountNeedsPassword, /* refused without one: ask, then call again */
-  GWMountNeedsShare,    /* an SMB address without a share */
+  GWMountNeedsPassword,   /* refused without one: ask, then call again */
+  GWMountNeedsShare,      /* an SMB address without a share */
+  GWMountNeedsAlgorithms, /* the server offers only algorithms not allowed yet: ask
+                             (S-NET-404), then call again with the proposal */
   GWMountFailed
 };
 
@@ -245,6 +247,12 @@ typedef NS_ENUM(NSInteger, GWMountResult) {
  * nil when it could not start. */
 typedef id<GWNetworkProcess> (^GWNetworkStarter)(NSString *tool, NSArray *arguments,
                                                  NSDictionary *environment, NSString *outputFile);
+
+/* The defaults key of the algorithms allowed per server (S-NET-404): a
+ * dictionary from "host:port" to a dictionary from ssh option
+ * (KexAlgorithms, HostKeyAlgorithms, Ciphers, MACs) to algorithm names.
+ * Removing it forgets every server. */
+extern NSString *const GWApprovedAlgorithmsKey;
 
 /* S-NET-301 to S-NET-308, S-NET-401, S-NET-402, S-NET-404. */
 @interface GWNetworkMounter : NSObject
@@ -265,6 +273,10 @@ typedef id<GWNetworkProcess> (^GWNetworkStarter)(NSString *tool, NSArray *argume
 @property (nonatomic, copy) NSString *knownHostsFile;
 /* How long a mount may take to come up: 60 s (S-NET-307). */
 @property (nonatomic) NSTimeInterval mountDeadline;
+/* The algorithms allowed per server (S-NET-404), as GWApprovedAlgorithmsKey
+ * describes; they default to the user defaults. */
+@property (nonatomic, copy) NSDictionary * (^approvalReader)(void);
+@property (nonatomic, copy) void (^approvalWriter)(NSDictionary *all);
 
 /* Mounts address and answers the folder to open in mountPoint.  user and
  * password are nil on the first attempt (S-NET-401, S-NET-402); guest asks
@@ -275,6 +287,37 @@ typedef id<GWNetworkProcess> (^GWNetworkStarter)(NSString *tool, NSArray *argume
                  guest:(BOOL)guest
             mountPoint:(NSString **)mountPoint
                  error:(NSString **)message;
+
+/* The same, for an SFTP server, with the algorithms (ssh option -> names)
+ * the user allowed for this attempt added to those allowed for the server
+ * before, kept for it on success when remember is set.  GWMountNeedsAlgorithms
+ * answers in proposal the algorithms to ask about (all allowed for this
+ * attempt and the ones the server needs next), ssh's line in message
+ * (S-NET-404). */
+- (GWMountResult)mount:(GWServerAddress *)address
+                  user:(NSString *)user
+              password:(NSString *)password
+                 guest:(BOOL)guest
+            algorithms:(NSDictionary *)algorithms
+              remember:(BOOL)remember
+              proposal:(NSDictionary **)proposal
+            mountPoint:(NSString **)mountPoint
+                 error:(NSString **)message;
+
+/* S-NET-404: the algorithms allowed for the server of address, nil when
+ * none; nil algorithms forget them. */
+- (NSDictionary *)approvedAlgorithmsFor:(GWServerAddress *)address;
+- (void)setApprovedAlgorithms:(NSDictionary *)algorithms for:(GWServerAddress *)address;
+/* S-NET-404: ssh's line saying it found no algorithm in common, as
+ * @{option, query (of ssh -Q), offer (the server's names), line}; nil when
+ * log has none. */
++ (NSDictionary *)negotiationFailureIn:(NSString *)log;
+/* algorithms with names added to option, each name once. */
++ (NSDictionary *)algorithms:(NSDictionary *)algorithms
+                      adding:(NSArray *)names
+                          to:(NSString *)option;
+/* The question asked about algorithms for server (S-NET-404). */
++ (NSString *)questionForServer:(NSString *)server algorithms:(NSDictionary *)algorithms;
 
 /* S-NET-204: the shares of an SMB server, nil when they cannot be listed. */
 - (NSArray *)sharesOfServer:(GWServerAddress *)address;
@@ -287,17 +330,18 @@ typedef id<GWNetworkProcess> (^GWNetworkStarter)(NSString *tool, NSArray *argume
 /* S-NET-305: unmounts a share this mounter would have made. */
 - (BOOL)unmountPath:(NSString *)path error:(NSString **)message;
 
-/* The commands, for tests and for the unmount route.  The first sshfs
- * command asks the ssh client which legacy algorithms it has (S-NET-404),
- * which blocks: off the main thread. */
+/* The commands, for tests and for the unmount route. */
 - (NSArray *)sshfsArgumentsFor:(GWServerAddress *)address
                     mountPoint:(NSString *)mountPoint
                   withPassword:(BOOL)password;
-/* The same with ssh's messages written to sshLog (S-NET-503). */
+/* The same with ssh's messages written to sshLog (S-NET-503) and
+ * algorithms (ssh option -> names) appended to the client's defaults
+ * (S-NET-404). */
 - (NSArray *)sshfsArgumentsFor:(GWServerAddress *)address
                     mountPoint:(NSString *)mountPoint
                   withPassword:(BOOL)password
-                        sshLog:(NSString *)sshLog;
+                        sshLog:(NSString *)sshLog
+                    algorithms:(NSDictionary *)algorithms;
 /* S-NET-308: the smbnetfs configuration for user (nil or empty: the
  * guest), nil with the reason in message when a value cannot be passed. */
 - (NSString *)smbnetfsConfigurationFor:(GWServerAddress *)address

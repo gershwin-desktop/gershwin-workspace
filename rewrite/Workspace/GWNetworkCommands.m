@@ -292,6 +292,51 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
                          picture:nil];
 }
 
+/* S-NET-404: whether to connect with the older algorithms the server is
+ * limited to; remember says whether to keep them for the server.  Remember
+ * starts checked, as the record of a host key does: the question is about
+ * this server, and asking at every connection would only teach to click
+ * Connect. */
++ (BOOL)askAlgorithms:(NSDictionary *)algorithms
+            forServer:(GWServerAddress *)address
+             remember:(BOOL *)remember
+{
+  CGFloat width = GWMetricsWindowMinWidth;
+  CGFloat textWidth = width - GWMetricsContentSideMargin - GWMetricsTextLeft;
+  CGFloat y = GWMetricsContentBottomMargin + GWMetricsButtonHeight + GWMetricsGroupGap;
+  NSButton *keep = [[NSButton alloc]
+      initWithFrame:NSMakeRect(GWMetricsTextLeft, y, textWidth, GWMetricsRadioButtonSize)];
+  NSMutableArray *controls = [NSMutableArray arrayWithObject:keep];
+  NSImageView *icon;
+  CGFloat height;
+
+  [keep setButtonType:NSSwitchButton];
+  [keep setFont:[NSFont systemFontOfSize:GWMetricsSystemFontSize]];
+  [keep setTitle:@"Remember for this server"];
+  [keep setState:NSOnState];
+  y += GWMetricsRadioButtonSize + GWMetricsControlGap;
+  /* Up to four lines: the algorithms are named. */
+  [controls addObject:Caption(NSMakeRect(GWMetricsTextLeft, y, textWidth, 2 * MessageHeight),
+                              [GWNetworkMounter questionForServer:[address displayName]
+                                                       algorithms:algorithms],
+                              NSLeftTextAlignment)];
+  y += 2 * MessageHeight;
+  height = MAX(y + GWMetricsContentTopMargin, GWMetricsIconTop + GWMetricsIconSide +
+                                                  GWMetricsContentBottomMargin +
+                                                  GWMetricsButtonHeight + GWMetricsGroupGap);
+  icon = [[NSImageView alloc]
+      initWithFrame:NSMakeRect(GWMetricsIconLeft, height - GWMetricsIconTop - GWMetricsIconSide,
+                               GWMetricsIconSide, GWMetricsIconSide)];
+  [icon setImage:GWNetworkPicture(GWNetworkEntryHost, GWNetworkDeviceComputer)];
+  [icon setImageScaling:NSImageScaleProportionallyUpOrDown];
+  [controls addObject:icon];
+  if (!RunDialog(@"Connect to Server", controls, @"Connect", height, nil)) {
+    return NO;
+  }
+  *remember = [keep state] == NSOnState;
+  return YES;
+}
+
 /* S-NET-204: the share to connect to; nil when cancelled. */
 + (NSString *)askShareOf:(GWServerAddress *)address among:(NSArray *)shares
 {
@@ -336,14 +381,22 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
   @autoreleasepool {
     GWServerAddress *address = [request objectForKey:@"address"];
     NSString *point = nil, *message = nil;
+    NSDictionary *proposal = nil;
     GWMountResult result = [[self mounter] mount:address
                                             user:[request objectForKey:@"user"]
                                         password:[request objectForKey:@"password"]
                                            guest:[[request objectForKey:@"guest"] boolValue]
+                                      algorithms:[request objectForKey:@"algorithms"]
+                                        remember:[[request objectForKey:@"remember"] boolValue]
+                                        proposal:&proposal
                                       mountPoint:&point
                                            error:&message];
     NSMutableDictionary *answer = [NSMutableDictionary dictionary];
-    for (NSString *key in @[ @"attempt", @"server" ]) {
+    if (proposal != nil) {
+      [answer setObject:proposal forKey:@"proposal"];
+    }
+    /* What was allowed goes on to the attempt with a password. */
+    for (NSString *key in @[ @"attempt", @"server", @"algorithms", @"remember" ]) {
       if ([request objectForKey:key] != nil) {
         [answer setObject:[request objectForKey:key] forKey:key];
       }
@@ -433,7 +486,7 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
         NSMutableDictionary *request = [NSMutableDictionary dictionaryWithObject:address
                                                                           forKey:@"address"];
         [request setObject:@(guest) forKey:@"guest"];
-        for (NSString *key in @[ @"attempt", @"server" ]) {
+        for (NSString *key in @[ @"attempt", @"server", @"algorithms", @"remember" ]) {
           if ([answer objectForKey:key] != nil) {
             [request setObject:[answer objectForKey:key] forKey:key];
           }
@@ -448,6 +501,25 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
         [self startAttempt:request];
       }
       break;
+    case GWMountNeedsAlgorithms: {
+      /* S-NET-404: asked, then tried again with what was allowed. */
+      NSDictionary *proposal = [answer objectForKey:@"proposal"];
+      BOOL remember = YES;
+      if ([self askAlgorithms:proposal forServer:address remember:&remember]) {
+        NSMutableDictionary *request = [NSMutableDictionary dictionaryWithDictionary:@{
+          @"address" : address,
+          @"algorithms" : proposal,
+          @"remember" : @(remember)
+        }];
+        for (NSString *key in @[ @"attempt", @"server" ]) {
+          if ([answer objectForKey:key] != nil) {
+            [request setObject:[answer objectForKey:key] forKey:key];
+          }
+        }
+        [self startAttempt:request];
+      }
+      break;
+    }
     case GWMountNeedsShare:
       share = [self askShareOf:address among:[answer objectForKey:@"shares"]];
       if ([share length] > 0) {

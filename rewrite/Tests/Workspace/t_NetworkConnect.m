@@ -108,9 +108,13 @@ static GWNetworkMounter *Stub;
 static volatile BOOL Ended;
 static volatile BOOL EndedOnMain;
 
+static NSDictionary *LastRequest;
+
 static void CountAttempt(id self, SEL _cmd, NSDictionary *request)
 {
   Attempts++;
+  [LastRequest release];
+  LastRequest = [request retain];
 }
 
 static GWNetworkMounter *GiveStub(id self, SEL _cmd)
@@ -135,6 +139,9 @@ static void NoteEnded(id self, SEL _cmd, NSDictionary *result)
                   user:(NSString *)user
               password:(NSString *)password
                  guest:(BOOL)guest
+            algorithms:(NSDictionary *)algorithms
+              remember:(BOOL)remember
+              proposal:(NSDictionary **)proposal
             mountPoint:(NSString **)mountPoint
                  error:(NSString **)message
 {
@@ -268,6 +275,40 @@ int main(void)
   PASS(Attempts == 0, "after Cancel no new attempt starts");
   ShimRestore(NSSelectorFromString(@"startAttempt:"));
   END_SET("S-NET-403 Cancel in the credentials panel ends the attempt quietly")
+
+  START_SET("S-NET-404 the question about older algorithms")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  Attempts = 0;
+  ShimReplace(NSSelectorFromString(@"startAttempt:"), (IMP)CountAttempt);
+  [Seen removeAllObjects];
+  NSDictionary *proposal = @{@"KexAlgorithms" : @[ @"diffie-hellman-group14-sha1" ]};
+  NSDictionary *limited = @{
+    @"address" : [GWServerAddress addressWithString:@"sftp://old.example/srv" error:NULL],
+    @"result" : @(GWMountNeedsAlgorithms),
+    @"proposal" : proposal,
+    @"attempt" : @7
+  };
+  WithDriver(YES, ^{
+    [commands performSelector:NSSelectorFromString(@"attemptEnded:") withObject:limited];
+  });
+  NSArray *buttons = [[Seen firstObject] objectForKey:@"buttons"];
+  PASS([Seen count] == 1 && [buttons containsObject:@"Connect"] &&
+           [buttons containsObject:@"Cancel"] &&
+           [buttons containsObject:@"Remember for this server"],
+       "a server limited to older algorithms asks first, with Connect, Cancel and Remember");
+  PASS(Attempts == 0, "Cancel connects no more");
+  [Seen removeAllObjects];
+  WithDriver(NO, ^{
+    [commands performSelector:NSSelectorFromString(@"attemptEnded:") withObject:limited];
+  });
+  PASS(Attempts == 1 && [[LastRequest objectForKey:@"algorithms"] isEqual:proposal] &&
+           [[LastRequest objectForKey:@"remember"] boolValue] &&
+           [[LastRequest objectForKey:@"attempt"] isEqual:@7],
+       "Connect tries again with them, remembered by default");
+  ShimRestore(NSSelectorFromString(@"startAttempt:"));
+  END_SET("S-NET-404 the question about older algorithms")
 
   START_SET("S-NET-306 the worker hands the result to the main thread")
   if (!StartApplicationServer()) {

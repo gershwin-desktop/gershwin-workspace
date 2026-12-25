@@ -13,8 +13,13 @@
  * The test runs its own sshd as the test user on a free high port of
  * 127.0.0.1, restricted to those algorithms, with a key of its own for the
  * login (put in ~/.ssh only when the user has no key there, and removed
- * again).  It types the address into Go > Connect to Server..., presses
- * Connect and waits for a viewer showing the server's folder.  It dashes
+ * again).  It types the address into Go > Connect to Server... and presses
+ * Connect.  Nothing is weakened silently: the application first asks
+ * whether to use the older algorithms the server named.  Cancel mounts and
+ * remembers nothing (the next connection asks again); Connect, with
+ * "Remember for this server" left checked, answers each question (key
+ * exchange, then host key type, then cipher) until the server's folder
+ * opens; a second connection then opens it without asking.  It dashes
  * where sshd, ssh-keygen or sshfs is not installed or FUSE cannot be used by
  * this user (CI containers without /dev/fuse).
  *
@@ -213,20 +218,104 @@ static void Unmount(NSString *path)
   rmdir([path fileSystemRepresentation]);
 }
 
-/* Types address into Go > Connect to Server..., presses Connect and waits
- * for a viewer showing an item named marker (in viewer) or an alert (its
- * text in alert). */
-static void Connect(WTPClient *client, NSString *address, NSString *marker,
-                    NSDictionary **viewer, NSString **alert)
+/* The question about older algorithms (a modal window with "Remember for
+ * this server"), its window number in window and its text; nil when none. */
+static NSString *Question(WTPClient *client, NSNumber **window)
 {
-  NSDictionary *volatile shown = nil;
-  NSString *volatile said = nil;
+  NSArray *all = ShWindows(client);
+  NSUInteger i, j;
+
+  for (i = 0; i < [all count]; i++)
+    {
+      NSDictionary *w = [all objectAtIndex: i];
+      NSMutableArray *texts = [NSMutableArray array];
+      NSArray *controls;
+      BOOL remember = NO;
+
+      if (![[w objectForKey: WTPWindowVisible] boolValue]
+          || ![[w objectForKey: WTPWindowModal] boolValue])
+        {
+          continue;
+        }
+      controls = WTPPlain([client.app controlsInWindow: [w objectForKey: WTPWindowNumber]]);
+      for (j = 0; j < [controls count]; j++)
+        {
+          NSDictionary *c = [controls objectAtIndex: j];
+          NSString *title = [c objectForKey: WTPControlTitle];
+
+          /* By its title: whether the protocol reports it as a checkbox
+           * depends on the picture the theme gives it. */
+          if ([title isEqual: @"Remember for this server"])
+            {
+              remember = YES;
+            }
+          if ([[c objectForKey: WTPControlKind] isEqual: @"label"] && [title length] > 0)
+            {
+              [texts addObject: title];
+            }
+        }
+      if (remember)
+        {
+          *window = [w objectForKey: WTPWindowNumber];
+          return [texts componentsJoinedByString: @" "];
+        }
+    }
+  return nil;
+}
+
+/* What a connection led to, waited for up to 70 s (sshfs is given 60):
+ * a viewer showing an item named marker, an alert (its text), or the
+ * question (its text, its window in questionWindow). */
+typedef struct
+{
+  NSDictionary *viewer;
+  NSString *alert;
+  NSString *question;
+  NSNumber *questionWindow;
+} Outcome;
+
+static Outcome Await(WTPClient *client, NSString *marker)
+{
+  Outcome volatile seen = { nil, nil, nil, nil };
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 70.0];
 
   ShSetReplyTimeout(client, 5.0);
   NS_DURING
     {
+      while (seen.viewer == nil && seen.alert == nil && seen.question == nil
+             && [deadline timeIntervalSinceNow] > 0)
+        {
+          NSNumber *window = nil;
+
+          [NSThread sleepForTimeInterval: 0.5];
+          seen.viewer = marker != nil ? ViewerWith(client, marker) : nil;
+          if (seen.viewer == nil)
+            {
+              seen.question = Question(client, &window);
+              seen.questionWindow = window;
+            }
+          if (seen.viewer == nil && seen.question == nil)
+            {
+              seen.alert = AlertText(client);
+            }
+        }
+    }
+  NS_HANDLER
+    {
+    }
+  NS_ENDHANDLER
+  ShSetReplyTimeout(client, 30.0);
+  return seen;
+}
+
+/* Types address into Go > Connect to Server..., presses Connect and waits
+ * for what it leads to. */
+static Outcome Connect(WTPClient *client, NSString *address, NSString *marker)
+{
+  ShSetReplyTimeout(client, 5.0);
+  NS_DURING
+    {
       NSDictionary *window = nil;
-      NSDate *deadline;
       int tries;
 
       [client.app performMenuItem: @"Go > Connect to Server..."];
@@ -244,25 +333,20 @@ static void Connect(WTPClient *client, NSString *address, NSString *marker,
           [client waitUntilIdle: 10.0];
           [client.app pressButton: @"Connect" inWindow: number];
         }
-      /* sshfs is given up to 60 s by the application. */
-      deadline = [NSDate dateWithTimeIntervalSinceNow: 70.0];
-      while (shown == nil && said == nil && [deadline timeIntervalSinceNow] > 0)
-        {
-          [NSThread sleepForTimeInterval: 0.5];
-          shown = marker != nil ? ViewerWith(client, marker) : nil;
-          if (shown == nil)
-            {
-              said = AlertText(client);
-            }
-        }
     }
   NS_HANDLER
     {
     }
   NS_ENDHANDLER
   ShSetReplyTimeout(client, 30.0);
-  *viewer = shown;
-  *alert = said;
+  return Await(client, marker);
+}
+
+/* Whether a mount of path is in the mount table. */
+static BOOL Mounted(NSString *path)
+{
+  return [ShRun([NSArray arrayWithObject: @"mount"], NULL) rangeOfString: path].location
+         != NSNotFound;
 }
 
 /* Closes what Connect left: the alert, the window, the mount. */
@@ -389,10 +473,10 @@ int main(void)
   volatile BOOL madeSSHDir = NO, madeKey = NO;
   volatile int port = 0;
 
-  START_SET("S-NET-404 Connect to Server reaches a server with only legacy algorithms")
-    NSDictionary *viewer = nil;
-    NSString *alert = nil;
-    NSString *share;
+  START_SET("S-NET-404 a server limited to older algorithms, after asking")
+    Outcome seen;
+    NSString *share, *address;
+    int questions = 0;
     struct passwd *pw = getpwuid(getuid());
 
     client = [WTPClient connectWithTimeout: 3.0];
@@ -463,19 +547,49 @@ int main(void)
         SKIP("sshd does not start with only the legacy algorithms")
       }
 
-    Connect(client, [NSString stringWithFormat: @"sftp://127.0.0.1:%d%@", port, share], marker,
-            &viewer, &alert);
-
-    WTP_PASS_FIXED(viewer != nil, "S-NET-404",
-                   "a server offering only legacy algorithms is mounted and its folder opens "
-                   "(%s)", alert != nil ? [alert UTF8String] : "no alert");
-
-    CloseUp(client, viewer, alert);
-  END_SET("S-NET-404 Connect to Server reaches a server with only legacy algorithms")
+    address = [NSString stringWithFormat: @"sftp://127.0.0.1:%d%@", port, share];
+    seen = Connect(client, address, marker);
+    WTP_PASS_FIXED(seen.question != nil
+                   && [seen.question rangeOfString: @"diffie-hellman-group14-sha1"].location
+                      != NSNotFound,
+                   "S-NET-404", "the first connection asks whether to use the older key "
+                   "exchange the server named (%s)",
+                   seen.question != nil ? [seen.question UTF8String]
+                   : seen.alert != nil ? [seen.alert UTF8String] : "nothing");
+    if (seen.question != nil)
+      {
+        [client.app pressButton: @"Cancel" inWindow: seen.questionWindow];
+        [NSThread sleepForTimeInterval: 3.0];
+        [client waitUntilIdle: 10.0];
+        PASS(ViewerWith(client, marker) == nil && !Mounted(share)
+             && AlertText(client) == nil,
+             "S-NET-404 Cancel mounts nothing and says nothing more");
+        seen = Connect(client, address, marker);
+        PASS(seen.question != nil,
+             "S-NET-404 after Cancel nothing was remembered: the next connection asks again");
+      }
+    while (seen.question != nil && questions < 4)
+      {
+        questions++;
+        [client.app pressButton: @"Connect" inWindow: seen.questionWindow];
+        seen = Await(client, marker);
+      }
+    WTP_PASS_FIXED(seen.viewer != nil, "S-NET-404",
+                   "Connect to each question (%d) mounts the server and opens its folder (%s)",
+                   questions, seen.alert != nil ? [seen.alert UTF8String] : "no alert");
+    CloseUp(client, seen.viewer, seen.alert);
+    if (seen.viewer != nil)
+      {
+        seen = Connect(client, address, marker);
+        PASS(seen.viewer != nil && seen.question == nil,
+             "S-NET-404 a second connection uses what was allowed without asking (%s)",
+             seen.question != nil ? [seen.question UTF8String] : "no question");
+        CloseUp(client, seen.viewer, seen.alert);
+      }
+  END_SET("S-NET-404 a server limited to older algorithms, after asking")
 
   START_SET("S-NET-503 a failed negotiation says why")
-    NSDictionary *viewer = nil;
-    NSString *alert = nil;
+    Outcome seen;
     int fakePort = 0;
     pid_t fake;
 
@@ -493,19 +607,20 @@ int main(void)
       {
         SKIP("no port to listen on")
       }
-    Connect(client, [NSString stringWithFormat: @"sftp://127.0.0.1:%d/srv", fakePort], nil,
-            &viewer, &alert);
+    seen = Connect(client, [NSString stringWithFormat: @"sftp://127.0.0.1:%d/srv", fakePort],
+                   nil);
     kill(fake, SIGTERM);
     waitpid(fake, NULL, 0);
-    WTP_PASS_FIXED(alert != nil
-                   && [alert rangeOfString: @"no key exchange method in common"].location
+    WTP_PASS_FIXED(seen.question == nil && seen.alert != nil
+                   && [seen.alert rangeOfString: @"no key exchange method in common"].location
                       != NSNotFound
-                   && [alert rangeOfString: @"kexguess2@matt.ucc.asn.au"].location
+                   && [seen.alert rangeOfString: @"kexguess2@matt.ucc.asn.au"].location
                       != NSNotFound,
-                   "S-NET-503", "the alert says in plain words that no key exchange matched, "
-                   "with ssh's line and the server's offer (%s)",
-                   alert != nil ? [alert UTF8String] : "no alert");
-    CloseUp(client, viewer, alert);
+                   "S-NET-503", "with nothing in common there is no question: the alert says "
+                   "in plain words that no key exchange matched, with ssh's line and the "
+                   "server's offer (%s)",
+                   seen.alert != nil ? [seen.alert UTF8String] : "no alert");
+    CloseUp(client, seen.viewer, seen.alert);
   END_SET("S-NET-503 a failed negotiation says why")
 
   if (port != 0)
