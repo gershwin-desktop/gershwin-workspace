@@ -75,6 +75,19 @@ static XImage *GrabArea(NSRect r)
                    (unsigned)NSWidth(r), (unsigned)NSHeight(r), AllPlanes, ZPixmap);
 }
 
+/* The pixel at x, y; read straight from the image where it is plain 32-bit
+ * words, as XGetPixel is slow enough over the wide area to let the few
+ * frames of a fast animation go by unseen on a loaded CI machine. */
+static inline unsigned long Pixel(XImage *img, int x, int y)
+{
+  if (img->bits_per_pixel == 32 && img->byte_order == LSBFirst
+      && (*(const unsigned short *)"\1\0") == 1)
+    {
+      return ((const unsigned int *)(img->data + y * img->bytes_per_line))[x] & 0xffffff;
+    }
+  return XGetPixel(img, x, y);
+}
+
 /* Bounding box (top left origin) of the pixels of img inside r that are
  * magenta, and when base is given, were not so in base. */
 static NSRect MagentaBoxOf(XImage *base, XImage *img, NSRect r, BOOL (*magenta)(unsigned long))
@@ -87,9 +100,9 @@ static NSRect MagentaBoxOf(XImage *base, XImage *img, NSRect r, BOOL (*magenta)(
     {
       for (x = xa; x < xb; x++)
         {
-          unsigned long p = XGetPixel(img, x, y);
+          unsigned long p = Pixel(img, x, y);
 
-          if (magenta(p) && (base == NULL || p != XGetPixel(base, x, y)))
+          if (magenta(p) && (base == NULL || p != Pixel(base, x, y)))
             {
               x0 = MIN(x0, x);
               y0 = MIN(y0, y);
