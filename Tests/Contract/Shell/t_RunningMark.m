@@ -51,14 +51,14 @@ int main(void)
     [NSThread sleepForTimeInterval: 1.5];
     /* The Dock rests on the screen's edge once a stop or a bounce from an
      * earlier file is over: two reads of the tile agree and it sits at the
-     * bottom; read once, it did not pass for a strip at the bottom in CI. */
+     * bottom, give or take the pixel of a scaled frame's rounding. */
     frame = NSZeroRect;
     for (i = 0; i < 50; i++)
       {
         NSRect was = frame;
 
         frame = NSRectFromString([ShTileNamed(client, @"TextEdit") objectForKey: WTPTileFrame]);
-        if (i > 0 && NSEqualRects(frame, was) && !NSIsEmptyRect(frame) && NSMinY(frame) < 1)
+        if (i > 0 && NSEqualRects(frame, was) && !NSIsEmptyRect(frame) && NSMinY(frame) < 2)
           {
             break;
           }
@@ -72,8 +72,12 @@ int main(void)
     r.x = (int)NSMinX(frame);
     r.w = (int)NSWidth(frame);
     r.h = (int)(12 * scale);
-    r.y = height - (int)NSMinY(frame) - r.h;
-    if (!NSIsEmptyRect(frame) && NSMinY(frame) < 1)
+    /* The strip ends at the screen's edge, where the mark is measured
+     * from: the frame the old application reports for the tile can stand a
+     * pixel off the edge at a scale factor (after the clicks of
+     * t_ScaledDockClick) while the Dock itself rests on it. */
+    r.y = height - r.h;
+    if (!NSIsEmptyRect(frame) && NSMinY(frame) < 2)
       {
         before = LBGrab(d, r);
         ShX([NSString stringWithFormat: @"mousemove %d %d click 1 mousemove 400 300",
