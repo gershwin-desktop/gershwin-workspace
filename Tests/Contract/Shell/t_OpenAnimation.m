@@ -38,7 +38,9 @@ static int IgnoreErrors(Display *d, XErrorEvent *e)
 
 static Display *X;
 static int SW, SH;
-/* The top of the Dock: a launch bounces a magenta tile there. */
+/* Half a tile's height above the top of the Dock: a launch bounces a
+ * magenta tile up from there (a fifth of its height on WorkspaceNext), on
+ * a busy machine while the picture still grows. */
 static CGFloat DockTop;
 
 static BOOL MagentaAbove(unsigned long p, int least)
@@ -447,6 +449,7 @@ int main(void)
     NSArray *tiles;
     NSNumber *win, *mwin, *desk;
     NSUInteger t;
+    CGFloat bounce = 0;
     int i;
     __block NSRect icon;
 
@@ -470,7 +473,9 @@ int main(void)
         NSRect r = NSRectFromString([[tiles objectAtIndex: t] objectForKey: WTPTileFrame]);
 
         DockTop = MIN(DockTop, NSMinY(TopLeft(r)));
+        bounce = MAX(bounce, NSHeight(r) / 2);
       }
+    DockTop -= bounce;
 
     /* Documents of an application that gives them its icon, registered
      * first so the application under test knows them when it shows them. */
@@ -556,13 +561,14 @@ int main(void)
      * factor: how far it grows is not seen whole here. */
     PASS(WatchOne(icon, ^{ DoubleClick(icon); }, &why),
          "S-PLAT-311 in a window that was moved, the item grows from its icon (%s)", WTPStr(why))
-    MoveWindow(client, second, -210, 0);
+    /* Up as well, so the picture has room above the Dock. */
+    MoveWindow(client, second, -210, -40);
     icon = Ready(client, win, [NSArray arrayWithObject: @"Sq7.app"]);
     PASS(NSMinX(icon) > 0 && WatchOne(icon, ^{ DoubleClick(icon); }, &why),
          "S-PLAT-311 in a window partly off the screen, the item grows from its icon (%s)",
          WTPStr(why))
     GROWN("in a window partly off the screen,");
-    MoveWindow(client, second, 150, -50);
+    MoveWindow(client, second, 150, -10);
 
     /* The small icon of a list row and of a column cell. */
     [client.app setViewType: WTPViewTypeList ofWindow: win];
@@ -604,6 +610,17 @@ int main(void)
     mwin = [ShViewerFor(client, many, 20.0) objectForKey: WTPWindowNumber];
     [client waitUntilIdle: 20.0];
     WaitItem(client, mwin, @"zz.app");
+    /* Its bottom well above the Dock, so the picture of the last row has
+     * room to grow below it. */
+    {
+      NSRect frame = NSRectFromString([ShViewerFor(client, many, 1) objectForKey: WTPWindowFrame]);
+      CGFloat cut = MIN(150, NSHeight(frame) / 3);
+
+      frame.origin.y += cut;
+      frame.size.height -= cut;
+      [client.app setFrame: NSStringFromRect(frame) ofWindow: mwin];
+      [client waitUntilIdle: 20.0];
+    }
     [client.app scrollWindow: mwin toOffset: @"{0, 10000}"];
     [client waitUntilIdle: 20.0];
     icon = Ready(client, mwin, [NSArray arrayWithObject: @"zz.app"]);
