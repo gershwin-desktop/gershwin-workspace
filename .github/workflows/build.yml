@@ -123,21 +123,68 @@ jobs:
             pkg install -y xorg-server xf86-video-dummy xrandr xwininfo xdpyinfo
             MULTIHEAD_REQUIRE=1 sh "$BASE/gershwin-workspace/Tests/run-multihead.sh"
 
-  build-archlinux-x86_64:
-    name: Arch x86_64
+  # Arch and Debian: one job per distribution builds the stack, the old
+  # app, the window manager, theme and kept applications, ItemFlow and
+  # WorkspaceNext, and hands the installed /System (in layers, see
+  # Tests/ci-system-layer.sh) and the built checkout to the jobs that test
+  # it side by side: the unit suites and multi-monitor checks of each app,
+  # and the contract suites of each app cut into shards of about equal time
+  # (Tests/contract-shard.sh).  "Linux summary" is the one result of all.
+  linux-build:
+    name: ${{ matrix.name }} build
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 120
     container:
-      image: archlinux:latest
+      image: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [archlinux, debian]
+        include:
+          - distro: archlinux
+            name: Arch x86_64
+            image: archlinux:latest
+            prep: pacman -Syu --noconfirm && pacman -S --noconfirm base-devel git zstd
+          - distro: debian
+            name: Debian x86_64
+            image: debian:bookworm
+            prep: apt-get update && apt-get -y install git zstd
+    outputs:
+      # The same in both legs: they build the same checkout.
+      units: ${{ steps.plan.outputs.units }}
+      shards: ${{ steps.plan.outputs.shards }}
     steps:
       - name: Install git
-        run: |
-          pacman -Syu --noconfirm
-          pacman -S --noconfirm base-devel git
+        run: ${{ matrix.prep }}
 
       - uses: actions/checkout@v4
         with:
           path: gershwin-workspace
+
+      - name: Plan the test jobs
+        # The rewrite and the contract suites exist on the rewrite branch
+        # only; on dev the jobs that need them are not planned.  The shard
+        # counts give each shard about 8 to 9 minutes of tests.
+        id: plan
+        run: |
+          rewrite=no; contract=no
+          [ -d gershwin-workspace/rewrite ] && rewrite=yes
+          [ -f gershwin-workspace/Tests/run-contract.sh ] && contract=yes
+          units='["old"]'
+          [ $rewrite = yes ] && units='["old","next"]'
+          shards=""
+          if [ $contract = yes ]; then
+            for i in 1 2 3 4 5 6; do shards="$shards{\"app\":\"old\",\"shard\":$i,\"of\":6},"; done
+            if [ $rewrite = yes ]; then
+              for i in 1 2 3 4 5; do shards="$shards{\"app\":\"new\",\"shard\":$i,\"of\":5},"; done
+            fi
+          fi
+          shards="[${shards%,}]"
+          echo "rewrite=$rewrite" >>"$GITHUB_OUTPUT"
+          echo "contract=$contract" >>"$GITHUB_OUTPUT"
+          echo "units=$units" >>"$GITHUB_OUTPUT"
+          echo "shards=$shards" >>"$GITHUB_OUTPUT"
+          echo "units $units, contract shards $shards"
 
       - name: Clone gershwin-developer
         # $BRANCH comes from the workflow env above: "dev" on a dev run, empty
@@ -165,17 +212,16 @@ jobs:
         working-directory: gershwin-developer
         run: make workspace
 
-      - name: Run the unit suites
-        # Each Tests/ directory with a TestInfo marker, against the installed
-        # build, on a private Xvfb started by the script.
+      - name: Install the Gershwin fonts and save /System for the unit suites
+        # The unit suites run against what make workspace installed.
         run: |
-          pacman -S --noconfirm xorg-server-xvfb
           sh gershwin-workspace/Tests/ci-install-gershwin-fonts.sh gershwin-developer
-          sh gershwin-workspace/Tests/run-suites.sh
+          sh gershwin-workspace/Tests/ci-system-layer.sh save "$GITHUB_WORKSPACE/ci-system/base.tar.zst"
 
       - name: Build the window manager, theme and kept applications for the contract suites
         # Before the rewrite's unit suites: the sidebar's pictures and colors
         # come from the session's theme, Eau.
+        if: steps.plan.outputs.contract == 'yes' || steps.plan.outputs.rewrite == 'yes'
         working-directory: gershwin-developer
         run: make windowmanager eau-theme terminal textedit
 
@@ -183,264 +229,293 @@ jobs:
         # WorkspaceNext builds its Item Flow view in when the ItemFlow
         # framework of gershwin-components is installed (S-VIEW-344,
         # rewrite/Workspace/GNUmakefile); the contract suites drive it.
+        if: steps.plan.outputs.rewrite == 'yes'
         working-directory: gershwin-developer/Library/Sources/gershwin-components/ItemFlow
         run: |
           . /System/Library/Makefiles/GNUstep.sh
           make
           make install
 
-      - name: Build and test the rewrite
-        # rewrite/ builds on its own against the installed GNUstep; its unit
-        # suites need no display.
+      - name: Save what the contract suites add to /System
+        run: sh gershwin-workspace/Tests/ci-system-layer.sh save "$GITHUB_WORKSPACE/ci-system/apps.tar.zst"
+
+      - name: Build the rewrite
+        # rewrite/ builds on its own against the installed GNUstep.
+        if: steps.plan.outputs.rewrite == 'yes'
         run: |
           . /System/Library/Makefiles/GNUstep.sh
           make -C gershwin-workspace/rewrite
+
+      - name: Save the built checkout
+        # The unit suites link against the frameworks built in the tree.
+        run: |
+          mkdir -p ci-tree
+          tar -C "$GITHUB_WORKSPACE" --exclude=gershwin-workspace/.git -cf - gershwin-workspace |
+            zstd -q -T0 -3 >ci-tree/tree.tar.zst
+          du -h ci-tree/tree.tar.zst
+
+      - name: Install the rewrite and save it
+        # WorkspaceNext installs beside the old app (it has its own
+        # application and framework names).
+        if: steps.plan.outputs.rewrite == 'yes'
+        run: |
+          . /System/Library/Makefiles/GNUstep.sh
+          make -C gershwin-workspace/rewrite install
+          sh gershwin-workspace/Tests/ci-system-layer.sh save "$GITHUB_WORKSPACE/ci-system/next.tar.zst"
+
+      - name: Upload /System
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-system-${{ matrix.distro }}
+          path: ci-system
+          compression-level: 0
+          retention-days: 3
+
+      - name: Upload the built checkout
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-tree-${{ matrix.distro }}
+          path: ci-tree
+          compression-level: 0
+          retention-days: 3
+
+  linux-unit:
+    name: ${{ matrix.name }} unit suites, ${{ matrix.app }} app
+    needs: linux-build
+    # Not only when both builds passed: a distribution whose build failed
+    # fails here when its /System is missing, and the other one is still
+    # tested.
+    if: ${{ !cancelled() && needs.linux-build.outputs.units != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [archlinux, debian]
+        app: ${{ fromJSON(needs.linux-build.outputs.units) }}
+        include:
+          - distro: archlinux
+            name: Arch x86_64
+            image: archlinux:latest
+            prep: pacman -Syu --noconfirm && pacman -S --noconfirm base-devel git zstd
+            install: pacman -S --noconfirm
+            unit-packages: xorg-server-xvfb
+            multihead-packages: xorg-server xf86-video-dummy xorg-xrandr xorg-xwininfo xorg-xdpyinfo
+          - distro: debian
+            name: Debian x86_64
+            image: debian:bookworm
+            prep: apt-get update && apt-get -y install git zstd
+            install: apt-get -y install
+            unit-packages: xvfb libarchive-tools
+            multihead-packages: xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils x11-utils
+    steps:
+      - name: Install git
+        run: ${{ matrix.prep }}
+
+      - name: Download the built checkout
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-tree-${{ matrix.distro }}
+          path: ci-tree
+
+      - name: Download /System
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-system-${{ matrix.distro }}
+          path: ci-system
+
+      - name: Unpack the checkout and the stack
+        run: |
+          zstd -q -d -c ci-tree/tree.tar.zst | tar -C "$GITHUB_WORKSPACE" -xpf -
+          sh gershwin-workspace/Tests/ci-system-layer.sh load ci-system/base.tar.zst
+          ${{ matrix.install }} ${{ matrix.unit-packages }}
+
+      - name: Install the build and runtime packages
+        # The suites are compiled as they run, so they need what the stack
+        # was built with.
+        run: |
+          git clone --depth 1 ${BRANCH:+--branch "$BRANCH"} https://github.com/gershwin-desktop/gershwin-developer.git
+          cd gershwin-developer && ./Library/Scripts/bootstrap.sh
+
+      - name: Run the unit suites
+        # Each Tests/ directory with a TestInfo marker, against the installed
+        # build, on a private Xvfb started by the script.
+        if: matrix.app == 'old'
+        run: sh gershwin-workspace/Tests/run-suites.sh
+
+      - name: Test the rewrite
+        # Its unit suites need no display; the window manager, theme and
+        # ItemFlow are installed, WorkspaceNext not yet.
+        if: matrix.app == 'next'
+        run: |
+          sh gershwin-workspace/Tests/ci-system-layer.sh load ci-system/apps.tar.zst
+          . /System/Library/Makefiles/GNUstep.sh
           . gershwin-workspace/Tests/ci-font-env.sh
           cd gershwin-workspace/rewrite/Tests && { gnustep-tests CoreServices Core Platform Workspace Extensions ||
             { sh ../../Tests/print-failed-tests.sh; exit 1; }; }
 
       - name: Multi-monitor tests (Xorg dummy driver)
         # Desktop suites and a live unplug check on a private Xorg with 16
-        # RandR outputs; see gershwin-workspace/Tests/run-multihead.sh.  The
-        # fonts were installed by the step above.
+        # RandR outputs; see gershwin-workspace/Tests/run-multihead.sh.
+        if: matrix.app == 'old'
         run: |
-          pacman -S --noconfirm xorg-server xf86-video-dummy xorg-xrandr xorg-xwininfo xorg-xdpyinfo
+          sh gershwin-workspace/Tests/ci-system-layer.sh load ci-system/apps.tar.zst
+          ${{ matrix.install }} ${{ matrix.multihead-packages }}
           MULTIHEAD_REQUIRE=1 MULTIHEAD_KEEP="$GITHUB_WORKSPACE/multihead-logs" \
+            sh gershwin-workspace/Tests/run-multihead.sh
+
+      - name: Multi-monitor check of the rewrite
+        # The live check of run-multihead.sh (the desktop covers both
+        # monitors and follows an unplug) against WorkspaceNext.
+        if: matrix.app == 'next'
+        run: |
+          sh gershwin-workspace/Tests/ci-system-layer.sh load ci-system/next.tar.zst
+          ${{ matrix.install }} ${{ matrix.multihead-packages }}
+          . /System/Library/Makefiles/GNUstep.sh
+          MULTIHEAD_REQUIRE=1 MULTIHEAD_KEEP="$GITHUB_WORKSPACE/multihead-logs" \
+            MULTIHEAD_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext \
             sh gershwin-workspace/Tests/run-multihead.sh
 
       - name: Upload multi-monitor logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: multihead-logs-archlinux-x86_64
+          name: multihead-logs${{ matrix.app == 'next' && '-next' || '' }}-${{ matrix.distro }}-x86_64
           path: multihead-logs
           if-no-files-found: ignore
 
-      - name: Contract suites against the old app
-        # Tests/Contract drives the installed Workspace over its test
-        # protocol, one fresh application per suite; see
-        # gershwin-workspace/Tests/run-contract.sh.  The suites change files
-        # in the home directory, so they run as a scratch account.
-        run: |
-          pacman -S --noconfirm xdotool xorg-xwininfo xorg-xprop xorg-setxkbmap imagemagick unzip dbus libxfixes libxtst xorg-xclock xorg-xeyes xorg-xmessage xterm
-          # /bin/sh as on Debian: Arch's /etc/bash.bashrc retitles a terminal
-          # with its prompt, and the Dock checks find xterm by its -title.
-          useradd -m -s /bin/sh -d /home/contract contract
-          touch /home/contract/.contract-scratch
-          mkdir -p "$GITHUB_WORKSPACE/contract-logs"
-          chmod a+rwx "$GITHUB_WORKSPACE/contract-logs"
-          # Xvfb on Arch misreports its monitor; a dummy Xorg is the one
-          # 800x600 monitor instead (Tests/ci-contract-xorg.sh).
-          display=$(sh gershwin-workspace/Tests/ci-contract-xorg.sh "$GITHUB_WORKSPACE/contract-logs")
-          runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs" \
-            CONTRACT_DISPLAY="$display" sh gershwin-workspace/Tests/run-contract.sh
-
-      - name: Upload contract logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: contract-logs-archlinux-x86_64
-          path: contract-logs
-          if-no-files-found: ignore
-
-      - name: Contract suites against the rewrite
-        # The same suites against WorkspaceNext, installed beside the old app
-        # (it has its own application and framework names): parity means
-        # every check passes here (PLAN section 8, P8).
-        run: |
-          # A hook of the package (loading kernel modules) fails in a
-          # container although gdb is installed.
-          pacman -S --noconfirm gdb || command -v gdb
-          . /System/Library/Makefiles/GNUstep.sh
-          make -C gershwin-workspace/rewrite install
-          mkdir -p "$GITHUB_WORKSPACE/contract-logs-next"
-          chmod a+rwx "$GITHUB_WORKSPACE/contract-logs-next"
-          display=$(sh gershwin-workspace/Tests/ci-contract-xorg.sh "$GITHUB_WORKSPACE/contract-logs-next")
-          runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs-next" \
-            CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext CONTRACT_APP=new CONTRACT_GDB=1 \
-            CONTRACT_DISPLAY="$display" sh gershwin-workspace/Tests/run-contract.sh
-
-      - name: Multi-monitor check of the rewrite
-        # The live check of run-multihead.sh (the desktop covers both
-        # monitors and follows an unplug) against WorkspaceNext, installed
-        # by the contract step above.
-        run: |
-          . /System/Library/Makefiles/GNUstep.sh
-          MULTIHEAD_REQUIRE=1 MULTIHEAD_KEEP="$GITHUB_WORKSPACE/multihead-logs-next" \
-            MULTIHEAD_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext \
-            sh gershwin-workspace/Tests/run-multihead.sh
-
-      - name: Upload rewrite multi-monitor logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: multihead-logs-next-archlinux-x86_64
-          path: multihead-logs-next
-          if-no-files-found: ignore
-
-      - name: Upload rewrite contract logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: contract-logs-next-archlinux-x86_64
-          path: contract-logs-next
-          if-no-files-found: ignore
-
-  build-debian-x86_64:
-    name: Debian x86_64
+  linux-contract:
+    name: ${{ matrix.name }} contract, ${{ matrix.run.app }} app ${{ matrix.run.shard }}/${{ matrix.run.of }}
+    needs: linux-build
+    if: ${{ !cancelled() && needs.linux-build.outputs.shards != '' && needs.linux-build.outputs.shards != '[]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 60
     container:
-      image: debian:bookworm
+      image: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [archlinux, debian]
+        run: ${{ fromJSON(needs.linux-build.outputs.shards) }}
+        include:
+          - distro: archlinux
+            name: Arch x86_64
+            image: archlinux:latest
+            prep: pacman -Syu --noconfirm && pacman -S --noconfirm base-devel git zstd
+            install: pacman -S --noconfirm
+            # Everything the one long job had installed before its contract
+            # steps: the unit suites' and multi-monitor checks' packages too.
+            packages: >-
+              xorg-server-xvfb xorg-server xf86-video-dummy xorg-xrandr xorg-xwininfo xorg-xdpyinfo
+              xdotool xorg-xprop xorg-setxkbmap imagemagick unzip dbus libxfixes libxtst
+              xorg-xclock xorg-xeyes xorg-xmessage xterm
+            # /bin/sh as on Debian: Arch's /etc/bash.bashrc retitles a terminal
+            # with its prompt, and the Dock checks find xterm by its -title.
+            useradd: useradd -m -s /bin/sh -d /home/contract contract
+          - distro: debian
+            name: Debian x86_64
+            image: debian:bookworm
+            prep: apt-get update && apt-get -y install git zstd
+            install: apt-get -y install
+            # archivemount: Mount of an archive (S-OPS-707), tried where FUSE is.
+            packages: >-
+              xvfb libarchive-tools xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils
+              x11-utils xdotool imagemagick unzip dbus libxfixes-dev libxtst-dev x11-apps xterm
+              archivemount
+            useradd: useradd -m -d /home/contract contract
     steps:
       - name: Install git
-        run: |
-          apt-get update
-          apt-get -y install git
+        run: ${{ matrix.prep }}
 
       - uses: actions/checkout@v4
         with:
           path: gershwin-workspace
 
-      - name: Clone gershwin-developer
-        # $BRANCH comes from the workflow env above: "dev" on a dev run, empty
-        # otherwise, in which case this is the plain default-branch clone.
-        run: git clone --depth 1 ${BRANCH:+--branch "$BRANCH"} https://github.com/gershwin-desktop/gershwin-developer.git
-
-      - name: Bootstrap
-        working-directory: gershwin-developer
-        run: ./Library/Scripts/bootstrap.sh
-
-      - name: Checkout sources (skip workspace and sibling apps)
-        working-directory: gershwin-developer
-        # SKIP_REPOS and BRANCH are both inherited from the workflow env above.
-        run: ./Library/Scripts/checkout.sh
-
-      - name: Link workspace source under test
-        working-directory: gershwin-developer
-        run: ln -sfn "$GITHUB_WORKSPACE/gershwin-workspace" Library/Sources/gershwin-workspace
-
-      - name: Build core libraries
-        working-directory: gershwin-developer
-        run: make corelibs
-
-      - name: Build workspace
-        working-directory: gershwin-developer
-        run: make workspace
-
-      - name: Run the unit suites
-        # Each Tests/ directory with a TestInfo marker, against the installed
-        # build, on a private Xvfb started by the script.
-        run: |
-          apt-get -y install xvfb libarchive-tools
-          sh gershwin-workspace/Tests/ci-install-gershwin-fonts.sh gershwin-developer
-          sh gershwin-workspace/Tests/run-suites.sh
-
-      - name: Build the window manager, theme and kept applications for the contract suites
-        # Before the rewrite's unit suites: the sidebar's pictures and colors
-        # come from the session's theme, Eau.
-        working-directory: gershwin-developer
-        run: make windowmanager eau-theme terminal textedit
-
-      - name: Build the ItemFlow framework for the rewrite
-        # WorkspaceNext builds its Item Flow view in when the ItemFlow
-        # framework of gershwin-components is installed (S-VIEW-344,
-        # rewrite/Workspace/GNUmakefile); the contract suites drive it.
-        working-directory: gershwin-developer/Library/Sources/gershwin-components/ItemFlow
-        run: |
-          . /System/Library/Makefiles/GNUstep.sh
-          make
-          make install
-
-      - name: Build and test the rewrite
-        # rewrite/ builds on its own against the installed GNUstep; its unit
-        # suites need no display.
-        run: |
-          . /System/Library/Makefiles/GNUstep.sh
-          make -C gershwin-workspace/rewrite
-          . gershwin-workspace/Tests/ci-font-env.sh
-          cd gershwin-workspace/rewrite/Tests && { gnustep-tests CoreServices Core Platform Workspace Extensions ||
-            { sh ../../Tests/print-failed-tests.sh; exit 1; }; }
-
-      - name: Multi-monitor tests (Xorg dummy driver)
-        # Desktop suites and a live unplug check on a private Xorg with 16
-        # RandR outputs; see gershwin-workspace/Tests/run-multihead.sh.  The
-        # fonts were installed by the step above.
-        run: |
-          apt-get -y install xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils x11-utils
-          MULTIHEAD_REQUIRE=1 MULTIHEAD_KEEP="$GITHUB_WORKSPACE/multihead-logs" \
-            sh gershwin-workspace/Tests/run-multihead.sh
-
-      - name: Upload multi-monitor logs
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Download /System
+        uses: actions/download-artifact@v4
         with:
-          name: multihead-logs-debian-x86_64
-          path: multihead-logs
-          if-no-files-found: ignore
+          name: ci-system-${{ matrix.distro }}
+          path: ci-system
 
-      - name: Contract suites against the old app
-        # Tests/Contract drives the installed Workspace over its test
+      - name: Install the build and runtime packages
+        # gnustep-tests compiles the suites as they run, so they need what
+        # the stack was built with.
+        run: |
+          git clone --depth 1 ${BRANCH:+--branch "$BRANCH"} https://github.com/gershwin-desktop/gershwin-developer.git
+          (cd gershwin-developer && ./Library/Scripts/bootstrap.sh)
+          ${{ matrix.install }} ${{ matrix.packages }}
+          if [ "${{ matrix.run.app }}" = new ]; then
+            # A hook of the package (loading kernel modules) fails in a
+            # container on Arch although gdb is installed.
+            ${{ matrix.install }} gdb || command -v gdb
+          fi
+
+      - name: Unpack the stack
+        # The old app's suites ran before WorkspaceNext was installed.
+        run: |
+          sh gershwin-workspace/Tests/ci-system-layer.sh load ci-system/base.tar.zst ci-system/apps.tar.zst
+          if [ "${{ matrix.run.app }}" = new ]; then
+            sh gershwin-workspace/Tests/ci-system-layer.sh load ci-system/next.tar.zst
+          fi
+          # The font cache the unit suites' font setup left for every account.
+          (. /System/Library/Makefiles/GNUstep.sh && . gershwin-workspace/Tests/ci-font-env.sh)
+
+      - name: Contract suites, ${{ matrix.run.app }} app, shard ${{ matrix.run.shard }} of ${{ matrix.run.of }}
+        # Tests/Contract drives the installed application over its test
         # protocol, one fresh application per suite; see
         # gershwin-workspace/Tests/run-contract.sh.  The suites change files
-        # in the home directory, so they run as a scratch account.
+        # in the home directory, so they run as a scratch account.  Against
+        # WorkspaceNext parity means every check passes (PLAN section 8, P8).
         run: |
-          # archivemount: Mount of an archive (S-OPS-707), tried where FUSE is.
-          apt-get -y install xdotool x11-utils imagemagick unzip dbus libxfixes-dev libxtst-dev x11-apps xterm archivemount
-          useradd -m -d /home/contract contract
+          ${{ matrix.useradd }}
           touch /home/contract/.contract-scratch
-          mkdir -p "$GITHUB_WORKSPACE/contract-logs"
-          chmod a+rwx "$GITHUB_WORKSPACE/contract-logs"
-          runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs" \
+          logs="$GITHUB_WORKSPACE/contract-logs"
+          mkdir -p "$logs"
+          chmod a+rwx "$logs"
+          display=""
+          if [ "${{ matrix.distro }}" = archlinux ]; then
+            # Xvfb on Arch misreports its monitor; a dummy Xorg is the one
+            # 800x600 monitor instead (Tests/ci-contract-xorg.sh).
+            display=$(sh gershwin-workspace/Tests/ci-contract-xorg.sh "$logs")
+          fi
+          if [ "${{ matrix.run.app }}" = new ]; then
+            set -- CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext CONTRACT_APP=new CONTRACT_GDB=1
+          else
+            set -- CONTRACT_APP=old
+          fi
+          runuser -u contract -- env CONTRACT_KEEP="$logs" CONTRACT_DISPLAY="$display" \
+            CONTRACT_SHARD="${{ matrix.run.shard }}/${{ matrix.run.of }}" "$@" \
             sh gershwin-workspace/Tests/run-contract.sh
 
       - name: Upload contract logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: contract-logs-debian-x86_64
+          name: contract-logs${{ matrix.run.app == 'new' && '-next' || '' }}-${{ matrix.distro }}-x86_64-${{ matrix.run.shard }}of${{ matrix.run.of }}
           path: contract-logs
           if-no-files-found: ignore
 
-      - name: Contract suites against the rewrite
-        # The same suites against WorkspaceNext, installed beside the old app
-        # (it has its own application and framework names): parity means
-        # every check passes here (PLAN section 8, P8).
+  linux-summary:
+    name: Linux summary
+    needs: [linux-build, linux-unit, linux-contract]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every Linux build, unit suite and contract shard passed
+        # The contract jobs are skipped only where there are no contract
+        # suites (dev); anything else that did not pass fails this check.
+        env:
+          BUILD: ${{ needs.linux-build.result }}
+          UNIT: ${{ needs.linux-unit.result }}
+          CONTRACT: ${{ needs.linux-contract.result }}
+          SHARDS: ${{ needs.linux-build.outputs.shards }}
         run: |
-          apt-get -y install gdb
-          . /System/Library/Makefiles/GNUstep.sh
-          make -C gershwin-workspace/rewrite install
-          mkdir -p "$GITHUB_WORKSPACE/contract-logs-next"
-          chmod a+rwx "$GITHUB_WORKSPACE/contract-logs-next"
-          runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs-next" \
-            CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext CONTRACT_APP=new CONTRACT_GDB=1 \
-            sh gershwin-workspace/Tests/run-contract.sh
-
-      - name: Multi-monitor check of the rewrite
-        # The live check of run-multihead.sh (the desktop covers both
-        # monitors and follows an unplug) against WorkspaceNext, installed
-        # by the contract step above.
-        run: |
-          . /System/Library/Makefiles/GNUstep.sh
-          MULTIHEAD_REQUIRE=1 MULTIHEAD_KEEP="$GITHUB_WORKSPACE/multihead-logs-next" \
-            MULTIHEAD_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext \
-            sh gershwin-workspace/Tests/run-multihead.sh
-
-      - name: Upload rewrite multi-monitor logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: multihead-logs-next-debian-x86_64
-          path: multihead-logs-next
-          if-no-files-found: ignore
-
-      - name: Upload rewrite contract logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: contract-logs-next-debian-x86_64
-          path: contract-logs-next
-          if-no-files-found: ignore
+          echo "build: $BUILD, unit suites: $UNIT, contract shards: $CONTRACT"
+          [ "$BUILD" = success ] && [ "$UNIT" = success ] || exit 1
+          [ "$CONTRACT" = success ] || { [ "$CONTRACT" = skipped ] && [ "$SHARDS" = "[]" ]; } || exit 1
 
   build-openbsd-78-amd64:
     name: OpenBSD x86_64
