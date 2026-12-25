@@ -57,6 +57,7 @@ int main(void)
     NSString *root;
     NSFileManager *fm = [NSFileManager defaultManager];
     NSNumber *win;
+    NSArray *labels;
 
     client = [WTPClient connectWithTimeout: 3.0];
     if (client == nil)
@@ -104,6 +105,12 @@ int main(void)
     [client waitUntilIdle: 20.0];
     win = [[client windowForPath: root] objectForKey: WTPWindowNumber];
     PASS(win != nil, "a viewer window opens (%s)", WTPStr([answer objectForKey: WTPKeyError]))
+    labels = [WTPPlain([client.app toolbarItemsInWindow: win]) valueForKey: WTPToolbarLabel];
+    PASS([labels containsObject: @"Aktion"] && [labels containsObject: @"Ansicht"],
+         "S-SHELL-405 the toolbar labels Action and View read Aktion and Ansicht (%s)",
+         WTPStr(labels))
+    WTP_PASS_FIXED([labels containsObject: DE("Zur\xc3\xbc" "ck")], "S-SHELL-405",
+                   "Back reads Zurueck, as Go > Back (%s)", WTPStr(labels));
     answer = [client.app performMenuItem: @"View > as List"];
     [client waitUntilIdle: 20.0];
     PASS([WTPClient succeeded: answer]

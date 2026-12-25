@@ -957,3 +957,14 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   of their parts, so a language words and inflects each its own way.
   Test: unit `rewrite/Tests/Workspace/t_GermanStrings.m` (the question in
   German); contract `Tests/Contract/German/t_GermanAlerts.m`.
+- **S-SHELL-405** Viewer windows are localized: toolbar labels and
+  segments (as reported to WTP too), the search field, the status bar
+  ("%lu of %lu selected", ", %@ available"), the Trash bar, the sidebar
+  section titles and its Trash and System Disk rows, list column titles
+  and label names, the facts of the preview column, View Options, and the
+  rename questions about dots and extensions.  Folder names on disk stay
+  as they are.  GWCore words sizes, item counts and Today/Yesterday in
+  the user's language and writes the decimal separator of the current
+  locale, as the dates use its formats.  Test: unit
+  `rewrite/Tests/Workspace/t_GermanStrings.m`; contract
+  `Tests/Contract/German/t_GermanMenus.m` (toolbar labels).

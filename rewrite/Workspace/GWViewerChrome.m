@@ -6,6 +6,7 @@
 #import "GWViewerChrome.h"
 #import "GWInspector.h"
 #import "GWLayoutHost.h"
+#import "GWLocalization.h"
 #import "GWLookInsidePreview.h"
 #import <GNUstepGUI/GSTheme.h>
 #import <GNUstepGUI/GSToolbarView.h>
@@ -32,7 +33,7 @@ const CGFloat GWToolbarSearchMaxWidth = 240;
 /* The field shrinks to this in the palette and grows to the maximum in a
  * wide window, as in the old application. */
 const CGFloat GWToolbarSearchMinWidth = 97;
-NSString *const GWToolbarBackForwardLabel = @"Back";
+NSString *const GWToolbarBackForwardLabel = GWLocalizedNoop(@"Back", @"toolbar item");
 
 /* The pictures are the old application's own 16-point TIFFs, drawn at
  * their size (the Action picture is 24 points wide); the palette copies the
@@ -123,14 +124,29 @@ NSDictionary *GWToolbarButtonSpecs(void)
   static NSDictionary *specs;
   if (specs == nil) {
     specs = @{
-      @"GWToolbarLookInsideItem" : @[ @"Look Inside", @"GWToolbarLookInside", @57, @"lookInside:" ],
-      @"GWToolbarActionItem" : @[ @"Action", @"GWToolbarAction", @57, @"showActionMenu:" ],
-      PathItem : @[ @"Path", @"GWToolbarPath", @44, @"showPathMenu:" ],
-      @"GWToolbarNewFolderItem" : @[ @"New Folder", @"GWToolbarNewFolder", @58, @"newFolder:" ],
-      @"GWToolbarDeleteItem" : @[ @"Delete", @"GWToolbarDelete", @40, @"moveToTrash:" ],
-      @"GWToolbarGetInfoItem" : @[ @"Get Info", @"GWToolbarGetInfo", @40, @"getInfo:" ],
-      @"GWToolbarEjectItem" : @[ @"Eject", @"GWToolbarEject", @40, @"ejectSelection:" ],
-      @"GWToolbarConnectItem" : @[ @"Connect", @"GWToolbarConnect", @40, @"connectToServer:" ]
+      @"GWToolbarLookInsideItem" : @[
+        GWLocalizedNoop(@"Look Inside", @"toolbar item"), @"GWToolbarLookInside", @57,
+        @"lookInside:"
+      ],
+      @"GWToolbarActionItem" : @[
+        GWLocalizedNoop(@"Action", @"toolbar item"), @"GWToolbarAction", @57, @"showActionMenu:"
+      ],
+      PathItem :
+          @[ GWLocalizedNoop(@"Path", @"toolbar item"), @"GWToolbarPath", @44, @"showPathMenu:" ],
+      @"GWToolbarNewFolderItem" : @[
+        GWLocalizedNoop(@"New Folder", @"toolbar item"), @"GWToolbarNewFolder", @58, @"newFolder:"
+      ],
+      @"GWToolbarDeleteItem" : @[
+        GWLocalizedNoop(@"Delete", @"toolbar item"), @"GWToolbarDelete", @40, @"moveToTrash:"
+      ],
+      @"GWToolbarGetInfoItem" :
+          @[ GWLocalizedNoop(@"Get Info", @"toolbar item"), @"GWToolbarGetInfo", @40, @"getInfo:" ],
+      @"GWToolbarEjectItem" : @[
+        GWLocalizedNoop(@"Eject", @"toolbar item"), @"GWToolbarEject", @40, @"ejectSelection:"
+      ],
+      @"GWToolbarConnectItem" : @[
+        GWLocalizedNoop(@"Connect", @"toolbar item"), @"GWToolbarConnect", @40, @"connectToServer:"
+      ]
     };
   }
   return specs;
@@ -141,15 +157,15 @@ static NSArray *SegmentSpecs(NSString *identifier)
 {
   if ([identifier isEqual:BackForwardItem]) {
     return @[
-      @[ @"Back", @"GWToolbarBack", @"goBack:" ],
-      @[ @"Forward", @"GWToolbarForward", @"goForward:" ]
+      @[ GWLocalizedNoop(@"Back", @"toolbar segment"), @"GWToolbarBack", @"goBack:" ],
+      @[ GWLocalizedNoop(@"Forward", @"toolbar segment"), @"GWToolbarForward", @"goForward:" ]
     ];
   }
   return @[
-    @[ @"Icons", @"GWToolbarIconView", @"viewAsIcons:" ],
-    @[ @"List", @"GWToolbarListView", @"viewAsList:" ],
-    @[ @"Columns", @"GWToolbarColumnView", @"viewAsColumns:" ],
-    @[ @"Item Flow", @"GWToolbarItemFlowView", @"viewAsFlow:" ]
+    @[ GWLocalizedNoop(@"Icons", @"toolbar segment"), @"GWToolbarIconView", @"viewAsIcons:" ],
+    @[ GWLocalizedNoop(@"List", @"toolbar segment"), @"GWToolbarListView", @"viewAsList:" ],
+    @[ GWLocalizedNoop(@"Columns", @"toolbar segment"), @"GWToolbarColumnView", @"viewAsColumns:" ],
+    @[ GWLocalizedNoop(@"Item Flow", @"toolbar segment"), @"GWToolbarItemFlowView", @"viewAsFlow:" ]
   ];
 }
 
@@ -240,7 +256,7 @@ NSArray *GWToolbarAllowedIdentifiers(void)
     [button setAction:@selector(buttonClicked:)];
     ((GWToolbarButton *)button).opensOnPress = GWToolbarActionOpensOnPress([spec objectAtIndex:3]);
     view = button;
-    label = [spec objectAtIndex:0];
+    label = GWLocalizedKey([spec objectAtIndex:0]);
   }
   else if ([identifier isEqual:BackForwardItem] || [identifier isEqual:ViewModeItem]) {
     NSArray *segments = SegmentSpecs(identifier);
@@ -258,15 +274,16 @@ NSArray *GWToolbarAllowedIdentifiers(void)
     [control setTarget:self];
     [control setAction:@selector(segmentClicked:)];
     view = control;
-    label = [identifier isEqual:BackForwardItem] ? GWToolbarBackForwardLabel : @"View";
+    label = [identifier isEqual:BackForwardItem] ? GWLocalizedKey(GWToolbarBackForwardLabel)
+                                                 : GWLocalized(@"View", @"toolbar item");
     if ([identifier isEqual:BackForwardItem]) {
-      paletteLabel = @"Back/Forward";
+      paletteLabel = GWLocalized(@"Back/Forward", @"toolbar item in the palette");
     }
   }
   else if ([identifier isEqual:SearchItem]) {
     NSSearchField *search = [[GWToolbarSearchField alloc]
         initWithFrame:NSMakeRect(0, 0, GWToolbarSearchMaxWidth, ToolbarControlHeight)];
-    [[search cell] setPlaceholderString:@"Search"];
+    [[search cell] setPlaceholderString:GWLocalized(@"Search", @"toolbar item")];
     /* The cell sends its action on every key; the window pauses before
      * searching (Q-C-0171). */
     [search setTarget:self];
@@ -278,7 +295,7 @@ NSArray *GWToolbarAllowedIdentifiers(void)
     [cancel setTarget:self];
     [cancel setAction:@selector(cancelSearch:)];
     view = search;
-    label = @"Search";
+    label = GWLocalized(@"Search", @"toolbar item");
   }
   else if (![identifier isEqual:NSToolbarCustomizeToolbarItemIdentifier] &&
            ![identifier isEqual:NSToolbarSeparatorItemIdentifier] &&
@@ -497,7 +514,7 @@ NSArray *GWToolbarAllowedIdentifiers(void)
           NSRect part = NSMakeRect(NSMinX(frame) + SegmentWidth * i, NSMinY(frame), SegmentWidth,
                                    NSHeight(frame));
           [items addObject:@{
-            @"label" : [[segments objectAtIndex:(NSUInteger)i] objectAtIndex:0],
+            @"label" : GWLocalizedKey([[segments objectAtIndex:(NSUInteger)i] objectAtIndex:0]),
             @"enabled" : @([control isEnabledForSegment:i]),
             @"frame" : [NSValue valueWithRect:part]
           }];
@@ -505,7 +522,7 @@ NSArray *GWToolbarAllowedIdentifiers(void)
       }
       if (whole) {
         [items addObject:@{
-          @"label" : @"View",
+          @"label" : GWLocalized(@"View", @"toolbar item"),
           @"enabled" : @(any),
           @"frame" : [NSValue valueWithRect:frame]
         }];
@@ -545,13 +562,14 @@ static NSNumber *FreeSizeOfFolder(NSString *folder)
 
 static NSString *StatusText(NSUInteger count, NSUInteger selected, NSNumber *free)
 {
-  NSString *text = selected > 0
-                       ? [NSString stringWithFormat:@"%lu of %lu selected", (unsigned long)selected,
-                                                    (unsigned long)count]
-                       : GWItemCountText(count);
+  NSString *text =
+      selected > 0 ? [NSString stringWithFormat:GWLocalized(@"%lu of %lu selected", @"status bar"),
+                                                (unsigned long)selected, (unsigned long)count]
+                   : GWItemCountText(count);
   if (free != nil) {
-    text =
-        [text stringByAppendingFormat:@", %@ available", GWSizeText([free unsignedLongLongValue])];
+    text = [text
+        stringByAppendingFormat:GWLocalized(@", %@ available", @"status bar: after the item count"),
+                                GWSizeText([free unsignedLongLongValue])];
   }
   return text;
 }
@@ -567,8 +585,8 @@ static NSString *StatusText(NSUInteger count, NSUInteger selected, NSNumber *fre
 + (NSString *)textForResultCount:(NSUInteger)count selected:(NSUInteger)selected
 {
   if (selected > 0) {
-    return [NSString
-        stringWithFormat:@"%lu of %lu selected", (unsigned long)selected, (unsigned long)count];
+    return [NSString stringWithFormat:GWLocalized(@"%lu of %lu selected", @"status bar"),
+                                      (unsigned long)selected, (unsigned long)count];
   }
   return GWResultCountText(count);
 }
@@ -603,7 +621,7 @@ static NSString *StatusText(NSUInteger count, NSUInteger selected, NSNumber *fre
 
 - (void)showLoading
 {
-  [self setText:@"Loading..."];
+  [self setText:GWLocalized(@"Loading...", @"status bar")];
 }
 
 /* The view is not the thread's target: the last reference to it must
@@ -681,7 +699,7 @@ static const CGFloat EmptyButtonRightInset = 9;
   self = [super initWithFrame:frame];
   if (self != nil) {
     _empty = [[NSButton alloc] initWithFrame:NSZeroRect];
-    [_empty setTitle:@"Empty"];
+    [_empty setTitle:GWLocalized(@"Empty", @"button of the Trash bar")];
     [_empty setBezelStyle:NSRoundedBezelStyle];
     [_empty setFont:ChromeFont()];
     [_empty setAction:@selector(emptyTrash:)];
@@ -709,9 +727,10 @@ static const CGFloat EmptyButtonRightInset = 9;
   [[NSColor colorWithCalibratedWhite:0.33 alpha:1] set];
   NSRectFill(NSMakeRect(0, 0, NSWidth([self bounds]), 1));
   NSDictionary *attributes = @{ NSFontAttributeName : [NSFont boldSystemFontOfSize:11] };
-  CGFloat height = [@"Trash" sizeWithAttributes:attributes].height;
-  [@"Trash" drawAtPoint:NSMakePoint(TrashTitleX, floor((NSHeight([self bounds]) - height) / 2))
-         withAttributes:attributes];
+  NSString *title = GWLocalized(@"Trash", @"title of the Trash bar");
+  CGFloat height = [title sizeWithAttributes:attributes].height;
+  [title drawAtPoint:NSMakePoint(TrashTitleX, floor((NSHeight([self bounds]) - height) / 2))
+      withAttributes:attributes];
 }
 
 @end
@@ -776,7 +795,7 @@ static const CGFloat EmptyButtonRightInset = 9;
   }
   if (_moreInfo == nil) {
     _moreInfo = [[NSButton alloc] initWithFrame:NSZeroRect];
-    [_moreInfo setTitle:@"More Info..."];
+    [_moreInfo setTitle:GWLocalized(@"More Info...", @"button of the preview pane")];
     [_moreInfo setFont:ChromeFont()];
     [_moreInfo setBezelStyle:NSRoundedBezelStyle];
     [_moreInfo setTarget:self];
@@ -818,7 +837,8 @@ static const CGFloat EmptyButtonRightInset = 9;
   /* Several items get no preview, only their count. */
   NSMutableParagraphStyle *centred = [[NSMutableParagraphStyle alloc] init];
   [centred setAlignment:NSCenterTextAlignment];
-  NSString *text = [NSString stringWithFormat:@"%lu items", (unsigned long)_count];
+  NSString *text =
+      [NSString stringWithFormat:GWLocalized(@"%lu items", @"preview pane"), (unsigned long)_count];
   [text drawInRect:NSMakeRect(8, floor(NSHeight([self bounds]) / 2) - 8,
                               NSWidth([self bounds]) - 16, 18)
       withAttributes:@{

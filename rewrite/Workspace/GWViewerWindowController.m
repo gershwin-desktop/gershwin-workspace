@@ -18,6 +18,7 @@
 #import "GWKeyHandover.h"
 #import "GWLauncher.h"
 #import "GWListLayout.h"
+#import "GWLocalization.h"
 #import "GWLookInsidePanel.h"
 #import "GWNetworkCommands.h"
 #import "GWNetworkHeader.h"
@@ -617,7 +618,7 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   }
   /* Never the hidden folder that holds the Trash (S-VIEW-306). */
   if ([path isEqualToString:[[[GWOperations sharedOperations] queue] trash].path]) {
-    return @"Trash";
+    return GWLocalized(@"Trash", @"title of the Trash window");
   }
   return [[NSFileManager defaultManager] displayNameAtPath:path];
 }
@@ -1916,7 +1917,8 @@ static BOOL ItemFlowBuiltIn(void)
                                                              firstObject] name]]];
   }
   else if (sel_isEqual(action, @selector(toggleToolbar:))) {
-    [item setTitle:_spatial ? @"Show Toolbar" : @"Hide Toolbar"];
+    [item setTitle:_spatial ? GWLocalized(@"Show Toolbar", @"menu item")
+                            : GWLocalized(@"Hide Toolbar", @"menu item")];
   }
   else if (sel_isEqual(action, @selector(togglePreview:))) {
     state = [self previewShown];
@@ -1931,7 +1933,8 @@ static BOOL ItemFlowBuiltIn(void)
     state = [item tag] == [self checkedSortTag];
   }
   else if (sel_isEqual(action, @selector(toggleViewerFullScreen:))) {
-    [item setTitle:_fullScreen ? @"Exit Full Screen" : @"Enter Full Screen"];
+    [item setTitle:_fullScreen ? GWLocalized(@"Exit Full Screen", @"menu item")
+                               : GWLocalized(@"Enter Full Screen", @"menu item")];
   }
   else if (sel_isEqual(action, @selector(moveToTrash:))) {
     /* Inside the Trash the command puts back, and only when every item
@@ -1940,7 +1943,8 @@ static BOOL ItemFlowBuiltIn(void)
     NSString *first = [[[_collection selectedItemsUpTo:1] firstObject] path];
     BOOL inTrash = first != nil && [operations isInTrash:first] &&
                    ![first isEqual:[[operations queue] trash].path];
-    [item setTitle:inTrash ? @"Put Back" : @"Move to Trash"];
+    [item setTitle:inTrash ? GWLocalized(@"Put Back", @"menu item")
+                           : GWLocalized(@"Move to Trash", @"menu item")];
     if (inTrash) {
       return [operations canPutBackPaths:[self selectedPaths]];
     }

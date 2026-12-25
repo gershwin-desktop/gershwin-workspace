@@ -7,6 +7,7 @@
 #import "GWExtensionsManager.h"
 #import "GWImageDrawing.h"
 #import "GWItemCollectionController.h"
+#import "GWLocalization.h"
 #import "GWLookInsidePreview.h"
 #import "GWOperations.h"
 
@@ -740,9 +741,13 @@ static const CGFloat DragThreshold = 3;
     return @[];
   }
   return @[
-    @[ @"Name", item.name ?: @"" ], @[ @"Kind", item.kindDescription ?: @"" ],
-    @[ @"Size", GWSizeText(item.spaceTaken) ], @[ @"Created", GWDateText(item.creationDate, NO) ],
-    @[ @"Modified", GWDateText(item.modificationDate, NO) ]
+    @[ GWLocalized(@"Name", @"list column title"), item.name ?: @"" ],
+    @[ GWLocalized(@"Kind", @"list column title"), item.kindDescription ?: @"" ],
+    @[ GWLocalized(@"Size", @"list column title"), GWSizeText(item.spaceTaken) ],
+    @[ GWLocalized(@"Created", @"fact in the preview column"), GWDateText(item.creationDate, NO) ],
+    @[
+      GWLocalized(@"Modified", @"fact in the preview column"), GWDateText(item.modificationDate, NO)
+    ]
   ];
 }
 
@@ -750,7 +755,8 @@ static const CGFloat DragThreshold = 3;
 {
   NSMutableArray *lines = [NSMutableArray array];
   for (NSArray *fact in [self previewFacts]) {
-    [lines addObject:[NSString stringWithFormat:@"%@: %@", [fact firstObject], [fact lastObject]]];
+    [lines addObject:[NSString stringWithFormat:GWLocalized(@"%@: %@", @"a fact: title and value"),
+                                                [fact firstObject], [fact lastObject]]];
   }
   return lines;
 }

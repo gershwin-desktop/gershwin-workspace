@@ -4,6 +4,7 @@
  */
 
 #import "GWCollectionRules.h"
+#import "GWLocalization.h"
 #import "GWSort.h"
 
 #include <math.h>
@@ -219,16 +220,30 @@ NSUInteger GWNearestRectInDirection(NSArray *rects, NSUInteger from, NSInteger d
 
 @end
 
+/* A number with one decimal or none, with the decimal separator of the
+ * user's locale, as the dates use its formats. */
+static NSString *DecimalText(NSString *format, double value)
+{
+  NSString *text = [NSString stringWithFormat:format, value];
+  NSString *separator = [[NSLocale currentLocale] objectForKey:NSLocaleDecimalSeparator];
+  if ([separator length] == 0 || [separator isEqualToString:@"."]) {
+    return text;
+  }
+  return [text stringByReplacingOccurrencesOfString:@"." withString:separator];
+}
+
 NSString *GWSizeText(unsigned long long bytes)
 {
   if (bytes < 1000) {
     if (bytes == 0) {
-      return @"Zero bytes"; /* worded like an empty count (S-VIEW-121) */
+      return GWLocalized(@"Zero bytes",
+                         @"size of an empty file"); /* worded like an empty count (S-VIEW-121) */
     }
-    return bytes == 1 ? @"1 byte" : [NSString stringWithFormat:@"%llu bytes", bytes];
+    return bytes == 1 ? GWLocalized(@"1 byte", @"size")
+                      : [NSString stringWithFormat:GWLocalized(@"%llu bytes", @"size"), bytes];
   }
   if (bytes < 1000000) {
-    return [NSString stringWithFormat:@"%.0f KB", round(bytes / 1000.0)];
+    return [DecimalText(@"%.0f", round(bytes / 1000.0)) stringByAppendingString:@" KB"];
   }
   NSArray *units = @[ @"MB", @"GB", @"TB", @"PB" ];
   double value = bytes / 1e6;
@@ -239,9 +254,11 @@ NSString *GWSizeText(unsigned long long bytes)
   }
   double tenths = round(value * 10) / 10;
   if (tenths < 10 && fmod(tenths, 1.0) != 0) {
-    return [NSString stringWithFormat:@"%.1f %@", tenths, [units objectAtIndex:unit]];
+    return [NSString
+        stringWithFormat:@"%@ %@", DecimalText(@"%.1f", tenths), [units objectAtIndex:unit]];
   }
-  return [NSString stringWithFormat:@"%.0f %@", round(value), [units objectAtIndex:unit]];
+  return [NSString
+      stringWithFormat:@"%@ %@", DecimalText(@"%.0f", round(value)), [units objectAtIndex:unit]];
 }
 
 BOOL GWNameIsUsable(NSString *name)
@@ -260,14 +277,18 @@ BOOL GWNameIsUsable(NSString *name)
 NSString *GWItemCountText(NSUInteger count)
 {
   if (count == 0) {
-    return @"Zero items";
+    return GWLocalized(@"Zero items", @"item count");
   }
-  return count == 1 ? @"1 item" : [NSString stringWithFormat:@"%lu items", (unsigned long)count];
+  return count == 1 ? GWLocalized(@"1 item", @"item count")
+                    : [NSString stringWithFormat:GWLocalized(@"%lu items", @"item count"),
+                                                 (unsigned long)count];
 }
 
 NSString *GWResultCountText(NSUInteger count)
 {
-  return count == 1 ? @"1 item" : [NSString stringWithFormat:@"%lu items", (unsigned long)count];
+  return count == 1 ? GWLocalized(@"1 item", @"item count")
+                    : [NSString stringWithFormat:GWLocalized(@"%lu items", @"item count"),
+                                                 (unsigned long)count];
 }
 
 /* The formatter of a short time (time YES) or a short date.  Making one
@@ -312,10 +333,10 @@ static NSString *DateTextWithTime(NSDate *date, BOOL relative, BOOL withTime)
     NSTimeInterval since = [date timeIntervalSinceDate:today];
     NSString *word = nil;
     if (since >= 0 && since < 86400) {
-      word = @"Today";
+      word = GWLocalized(@"Today", @"relative date");
     }
     else if (since < 0 && since >= -86400) {
-      word = @"Yesterday";
+      word = GWLocalized(@"Yesterday", @"relative date");
     }
     if (word != nil) {
       return withTime ? [NSString stringWithFormat:@"%@ %@", word, time] : word;

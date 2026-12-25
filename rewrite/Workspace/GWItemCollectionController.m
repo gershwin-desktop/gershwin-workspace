@@ -8,6 +8,7 @@
 #import "GWDragPicture.h"
 #import "GWImageWriteOperation.h" /* (T-035) */
 #import "GWInteractionRules.h"
+#import "GWLocalization.h"
 #import "GWOpenAnimation.h"
 #import "GWOperations.h"
 #import "GWSpringLoader.h"
@@ -836,11 +837,11 @@ static __weak GWItemCollectionController *Highlighting;
    * newline is its text (S-CORE-080). */
   NSRange split = [text rangeOfString:@"\n"];
   if (split.location == NSNotFound) {
-    NSRunAlertPanel(text, @"", @"OK", nil, nil);
+    NSRunAlertPanel(text, @"", GWLocalized(@"OK", @"button"), nil, nil);
     return;
   }
-  NSRunAlertPanel([text substringToIndex:split.location], @"%@", @"OK", nil, nil,
-                  [text substringFromIndex:NSMaxRange(split)]);
+  NSRunAlertPanel([text substringToIndex:split.location], @"%@", GWLocalized(@"OK", @"button"), nil,
+                  nil, [text substringFromIndex:NSMaxRange(split)]);
 }
 
 - (void)renamePath:(NSString *)path toName:(NSString *)name
@@ -875,37 +876,50 @@ static __weak GWItemCollectionController *Highlighting;
   NSString *oldName = [path lastPathComponent];
   const unichar open = 0x201C, close = 0x201D;
   if ((questions & GWRenameQuestionHidden) &&
-      NSRunAlertPanel(@"Rename",
-                      @"Are you sure you want to use a name that begins with a dot? Such names "
+      NSRunAlertPanel(
+          GWLocalized(@"Rename", @"alert title"),
+          GWLocalized(@"Are you sure you want to use a name that begins with a dot? Such names "
                       @"are hidden, so %C%@%C will no longer be shown.",
-                      @"Cancel", @"Use Name", nil, open, name, close) != NSAlertAlternateReturn) {
+                      @"rename question"),
+          GWLocalized(@"Cancel", @"button"), GWLocalized(@"Use Name", @"button"), nil, open, name,
+          close) != NSAlertAlternateReturn) {
     return;
   }
   if (questions & GWRenameQuestionExtension) {
     NSString *before = GWNameExtension(oldName);
     NSString *after = GWNameExtension(name);
-    NSString *keep = [NSString stringWithFormat:@"Keep .%@", before];
+    NSString *keep =
+        [NSString stringWithFormat:GWLocalized(@"Keep .%@", @"button: keep the extension"), before];
     NSInteger answer =
         [after length] > 0
-            ? NSRunAlertPanel(@"Rename",
-                              @"Are you sure you want to change the extension from %C.%@%C to "
+            ? NSRunAlertPanel(
+                  GWLocalized(@"Rename", @"alert title"),
+                  GWLocalized(@"Are you sure you want to change the extension from %C.%@%C to "
                               @"%C.%@%C? The item may then open in a different application.",
-                              keep, [NSString stringWithFormat:@"Use .%@", after], nil, open,
-                              before, close, open, after, close)
-            : NSRunAlertPanel(@"Rename",
-                              @"Are you sure you want to remove the extension %C.%@%C? The item "
+                              @"rename question"),
+                  keep,
+                  [NSString
+                      stringWithFormat:GWLocalized(@"Use .%@", @"button: use the new extension"),
+                                       after],
+                  nil, open, before, close, open, after, close)
+            : NSRunAlertPanel(
+                  GWLocalized(@"Rename", @"alert title"),
+                  GWLocalized(@"Are you sure you want to remove the extension %C.%@%C? The item "
                               @"may then open in a different application.",
-                              keep, @"Remove", nil, open, before, close);
+                              @"rename question"),
+                  keep, GWLocalized(@"Remove", @"button"), nil, open, before, close);
     if (answer == NSAlertDefaultReturn) {
       name = GWNameWithExtension(name, before);
     }
   }
   if ((questions & GWRenameQuestionFolderExtension) &&
-      NSRunAlertPanel(@"Rename",
-                      @"Are you sure you want to add the extension %C.%@%C to the end of the "
+      NSRunAlertPanel(
+          GWLocalized(@"Rename", @"alert title"),
+          GWLocalized(@"Are you sure you want to add the extension %C.%@%C to the end of the "
                       @"name? The folder may then appear as a single file.",
-                      @"Cancel", @"Add", nil, open, GWNameExtension(name),
-                      close) != NSAlertAlternateReturn) {
+                      @"rename question"),
+          GWLocalized(@"Cancel", @"button"), GWLocalized(@"Add", @"button"), nil, open,
+          GWNameExtension(name), close) != NSAlertAlternateReturn) {
     return;
   }
   if (![name isEqualToString:oldName]) {

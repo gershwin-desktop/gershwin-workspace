@@ -6,6 +6,7 @@
 #import "GWSidebar.h"
 #import "GWExtensionsManager.h"
 #import "GWLayoutHost.h"
+#import "GWLocalization.h"
 #import "GWPlaceCounterpart.h"
 #import "GWSavedSearchCommands.h"
 #import "GWSidebarSearches.h"
@@ -57,7 +58,7 @@ NSArray *GWSidebarSharedRows(NSArray *servers, NSArray *volumes)
     [claimed addObjectsFromArray:mounts ?: @[]];
     if ([rows count] == SharedRowsShown) {
       [rows addObject:@{
-        @"title" : @"All...",
+        @"title" : GWLocalized(@"All...", @"sidebar row: all shared servers"),
         @"path" : [[GWNetworkFolder sharedFolder] path],
         @"all" : @YES
       }];
@@ -96,9 +97,7 @@ static NSFont *PlaceFont(void)
 
 NSString *GWSystemDiskTitle(void)
 {
-  return [[NSBundle mainBundle] localizedStringForKey:@"System Disk"
-                                                value:@"System Disk"
-                                                table:nil];
+  return GWLocalized(@"System Disk", @"name of the disk the system runs from");
 }
 
 BOOL GWIsTrashFolder(NSString *path)
@@ -109,7 +108,7 @@ BOOL GWIsTrashFolder(NSString *path)
 static NSString *PlaceTitle(NSString *path)
 {
   if (GWIsTrashFolder(path)) {
-    return @"Trash";
+    return GWLocalized(@"Trash", @"sidebar row");
   }
   return [path isEqualToString:@"/"] ? GWSystemDiskTitle() : [path lastPathComponent];
 }
@@ -238,13 +237,14 @@ NSArray *GWSidebarSections(void)
     }];
   }
   return @[
-    @{ @"title" : @"LOCAL USER", @"rows" : user }, @{ @"title" : @"DOMAINS", @"rows" : domains },
-    @{ @"title" : @"VOLUMES", @"rows" : volumes }, @{
-      @"title" : @"SHARED",
+    @{ @"title" : GWLocalized(@"LOCAL USER", @"sidebar section"), @"rows" : user },
+    @{ @"title" : GWLocalized(@"DOMAINS", @"sidebar section"), @"rows" : domains },
+    @{ @"title" : GWLocalized(@"VOLUMES", @"sidebar section"), @"rows" : volumes }, @{
+      @"title" : GWLocalized(@"SHARED", @"sidebar section"),
       @"rows" : GWSidebarSharedRows([[GWNetworkFolder sharedFolder] hostEntries],
                                     [[GWVolumes systemVolumes] currentVolumes])
     },
-    @{ @"title" : @"SEARCH FOR", @"rows" : searches }
+    @{ @"title" : GWLocalized(@"SEARCH FOR", @"sidebar section"), @"rows" : searches }
   ];
 }
 
@@ -487,9 +487,10 @@ static NSMutableSet *FoldedSections(void)
     return nil;
   }
   NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
-  NSMenuItem *remove = [[NSMenuItem alloc] initWithTitle:@"Remove from Sidebar"
-                                                  action:@selector(removeSavedSearch:)
-                                           keyEquivalent:@""];
+  NSMenuItem *remove =
+      [[NSMenuItem alloc] initWithTitle:GWLocalized(@"Remove from Sidebar", @"context menu item")
+                                 action:@selector(removeSavedSearch:)
+                          keyEquivalent:@""];
   [remove setTarget:self];
   [remove setRepresentedObject:[row objectForKey:@"path"]];
   [menu addItem:remove];

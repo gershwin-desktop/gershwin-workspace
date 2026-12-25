@@ -4,6 +4,7 @@
  */
 
 #import "GWViewOptionsPanel.h"
+#import "GWLocalization.h"
 #import "GWViewerWindowController.h"
 
 NSString *const GWViewOptionsPanelPlacementKey = @"GWViewOptionsPanelPlacement";
@@ -30,22 +31,32 @@ static const CGFloat LabelWidth = 110;
 static NSArray *OptionalColumns(void)
 {
   return @[
-    @[ @"dateModified", @"Date Modified" ], @[ @"dateCreated", @"Date Created" ],
-    @[ @"dateLastOpened", @"Date Last Opened" ], @[ @"size", @"Size" ], @[ @"kind", @"Kind" ],
-    @[ @"label", @"Label" ], @[ @"version", @"Version" ], @[ @"comments", @"Comments" ]
+    @[ @"dateModified", GWLocalizedNoop(@"Date Modified", @"view options") ],
+    @[ @"dateCreated", GWLocalizedNoop(@"Date Created", @"view options") ],
+    @[ @"dateLastOpened", GWLocalizedNoop(@"Date Last Opened", @"view options") ],
+    @[ @"size", GWLocalizedNoop(@"Size", @"view options") ],
+    @[ @"kind", GWLocalizedNoop(@"Kind", @"view options") ],
+    @[ @"label", GWLocalizedNoop(@"Label", @"view options") ],
+    @[ @"version", GWLocalizedNoop(@"Version", @"view options") ],
+    @[ @"comments", GWLocalizedNoop(@"Comments", @"view options") ]
   ];
 }
 
 /* Stored value and title of each arrangement (S-PREF-301, S-PREF-303). */
 static NSArray *Arrangements(BOOL grid)
 {
-  NSMutableArray *all = [NSMutableArray arrayWithObject:@[ @"none", @"None" ]];
+  NSMutableArray *all =
+      [NSMutableArray arrayWithObject:@[ @"none", GWLocalizedNoop(@"None", @"view options") ]];
   if (grid) {
-    [all addObject:@[ @"grid", @"Snap to Grid" ]];
+    [all addObject:@[ @"grid", GWLocalizedNoop(@"Snap to Grid", @"view options") ]];
   }
   [all addObjectsFromArray:@[
-    @[ @"name", @"Name" ], @[ @"kind", @"Kind" ], @[ @"dateModified", @"Date Modified" ],
-    @[ @"dateCreated", @"Date Created" ], @[ @"size", @"Size" ], @[ @"label", @"Label" ]
+    @[ @"name", GWLocalizedNoop(@"Name", @"view options") ],
+    @[ @"kind", GWLocalizedNoop(@"Kind", @"view options") ],
+    @[ @"dateModified", GWLocalizedNoop(@"Date Modified", @"view options") ],
+    @[ @"dateCreated", GWLocalizedNoop(@"Date Created", @"view options") ],
+    @[ @"size", GWLocalizedNoop(@"Size", @"view options") ],
+    @[ @"label", GWLocalizedNoop(@"Label", @"view options") ]
   ]];
   return all;
 }
@@ -155,7 +166,7 @@ void GWSetColumnViewDefault(NSString *key, id value)
 {
   self = [super initWithContentRect:rect styleMask:style backing:backing defer:defer];
   if (self != nil) {
-    [self setTitle:@"View Options"];
+    [self setTitle:GWLocalized(@"View Options", @"window title")];
     [self setReleasedWhenClosed:NO];
     [self setFloatingPanel:YES];
     [self setBecomesKeyOnlyIfNeeded:YES];
@@ -263,7 +274,7 @@ void GWSetColumnViewDefault(NSString *key, id value)
 - (NSTextField *)labelAt:(CGFloat)x width:(CGFloat)width text:(NSString *)text
 {
   NSTextField *label = [[NSTextField alloc] initWithFrame:NSMakeRect(x, _y + 2, width, 18)];
-  [label setStringValue:text];
+  [label setStringValue:GWLocalizedKey(text)];
   [label setEditable:NO];
   [label setSelectable:NO];
   [label setBordered:NO];
@@ -281,7 +292,7 @@ void GWSetColumnViewDefault(NSString *key, id value)
 {
   NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(x, _y, width, 22)];
   [button setButtonType:type];
-  [button setTitle:title];
+  [button setTitle:GWLocalizedKey(title)];
   [button setTarget:self];
   [button setAction:action];
   [_content addSubview:button];
@@ -330,7 +341,9 @@ void GWSetColumnViewDefault(NSString *key, id value)
   NSPopUpButton *popUp =
       [[NSPopUpButton alloc] initWithFrame:NSMakeRect(Margin + LabelWidth, _y, 160, 24)
                                  pullsDown:NO];
-  [popUp addItemsWithTitles:titles];
+  for (NSString *title in titles) {
+    [popUp addItemWithTitle:GWLocalizedKey(title)];
+  }
   [popUp setTarget:self];
   [popUp setAction:action];
   [_content addSubview:popUp];
@@ -376,7 +389,8 @@ void GWSetColumnViewDefault(NSString *key, id value)
 {
   NSMutableArray *titles = [NSMutableArray array];
   for (int size = 10; size <= 16; size++) {
-    [titles addObject:[NSString stringWithFormat:@"%d pt", size]];
+    [titles
+        addObject:[NSString stringWithFormat:GWLocalized(@"%d pt", @"text size in points"), size]];
   }
   return titles;
 }
@@ -384,12 +398,12 @@ void GWSetColumnViewDefault(NSString *key, id value)
 - (NSString *)viewName
 {
   NSDictionary *names = @{
-    @"icon" : @"icon view",
-    @"list" : @"list view",
-    @"column" : @"column view",
-    @"flow" : @"Item Flow view"
+    @"icon" : GWLocalized(@"icon view", @"in: Always open in %@"),
+    @"list" : GWLocalized(@"list view", @"in: Always open in %@"),
+    @"column" : GWLocalized(@"column view", @"in: Always open in %@"),
+    @"flow" : GWLocalized(@"Item Flow view", @"in: Always open in %@")
   };
-  return [names objectForKey:_viewer.viewType] ?: @"icon view";
+  return [names objectForKey:_viewer.viewType] ?: [names objectForKey:@"icon"];
 }
 
 - (void)followViewer:(GWViewerWindowController *)viewer
@@ -407,14 +421,20 @@ void GWSetColumnViewDefault(NSString *key, id value)
   [[self contentView] addSubview:_content];
   _y = Margin;
   if (viewer == nil) {
-    [self setTitle:@"View Options"];
-    [self labelAt:Margin width:[self contentWidth] - 2 * Margin text:@"Nothing to edit"];
+    [self setTitle:GWLocalized(@"View Options", @"window title")];
+    [self labelAt:Margin
+            width:[self contentWidth] - 2 * Margin
+             text:GWLocalizedNoop(@"Nothing to edit", @"view options")];
     _y += 30;
     [self fitHeight:_y];
     return;
   }
-  [self setTitle:[NSString stringWithFormat:@"%@ View Options", [[viewer window] title]]];
-  [self checkbox:[NSString stringWithFormat:@"Always open in %@", [self viewName]]
+  [self setTitle:[NSString stringWithFormat:GWLocalized(@"%@ View Options",
+                                                        @"window title: name of the folder"),
+                                            [[viewer window] title]]];
+  [self checkbox:[NSString
+                     stringWithFormat:GWLocalized(@"Always open in %@", @"view options checkbox"),
+                                      [self viewName]]
           action:@selector(alwaysOpenChanged:)
             name:@"always"];
   [self separator];
@@ -436,28 +456,41 @@ void GWSetColumnViewDefault(NSString *key, id value)
 
 - (void)buildIconPane
 {
-  [self slider:@"Icon size:" min:16 max:512 action:@selector(iconSizeChanged:) name:@"iconSize"];
-  [self slider:@"Grid spacing:"
+  [self slider:GWLocalizedNoop(@"Icon size:", @"view options")
+           min:16
+           max:512
+        action:@selector(iconSizeChanged:)
+          name:@"iconSize"];
+  [self slider:GWLocalizedNoop(@"Grid spacing:", @"view options")
            min:54
            max:100
         action:@selector(gridSpacingChanged:)
           name:@"gridSpacing"];
   [self popUp:[self textSizeTitles]
-        label:@"Text size:"
+        label:GWLocalizedNoop(@"Text size:", @"view options")
        action:@selector(textSizeChanged:)
          name:@"textSize"];
-  [self popUp:@[ @"Bottom", @"Right" ]
-        label:@"Label position:"
+  [self popUp:@[
+    GWLocalizedNoop(@"Bottom", @"view options"), GWLocalizedNoop(@"Right", @"view options")
+  ]
+        label:GWLocalizedNoop(@"Label position:", @"view options")
        action:@selector(labelPositionChanged:)
          name:@"label"];
-  [self checkbox:@"Show item info" action:@selector(itemInfoChanged:) name:@"itemInfo"];
-  [self checkbox:@"Show icon preview" action:@selector(iconPreviewChanged:) name:@"iconPreview"];
+  [self checkbox:GWLocalizedNoop(@"Show item info", @"view options")
+          action:@selector(itemInfoChanged:)
+            name:@"itemInfo"];
+  [self checkbox:GWLocalizedNoop(@"Show icon preview", @"view options")
+          action:@selector(iconPreviewChanged:)
+            name:@"iconPreview"];
   [self popUp:Column(Arrangements(YES), 1)
-        label:@"Arrange by:"
+        label:GWLocalizedNoop(@"Arrange by:", @"view options")
        action:@selector(arrangeChanged:)
          name:@"arrange"];
-  [self popUp:@[ @"White", @"Color", @"Picture" ]
-        label:@"Background:"
+  [self popUp:@[
+    GWLocalizedNoop(@"White", @"view options"), GWLocalizedNoop(@"Color", @"view options"),
+    GWLocalizedNoop(@"Picture", @"view options")
+  ]
+        label:GWLocalizedNoop(@"Background:", @"view options")
        action:@selector(backgroundChanged:)
          name:@"background"];
   /* The colour and the picture are offered once the background is not white, so the panel of a
@@ -476,7 +509,7 @@ void GWSetColumnViewDefault(NSString *key, id value)
   [picture setImageScaling:NSImageScaleProportionallyDown];
   [_content addSubview:picture];
   [_controls setObject:picture forKey:@"picture"];
-  [self button:@"Choose..."
+  [self button:GWLocalizedNoop(@"Choose...", @"view options")
           type:NSMomentaryPushInButton
             at:x + 116
          width:100
@@ -488,14 +521,16 @@ void GWSetColumnViewDefault(NSString *key, id value)
 - (void)buildListPane
 {
   [self popUp:[self textSizeTitles]
-        label:@"Text size:"
+        label:GWLocalizedNoop(@"Text size:", @"view options")
        action:@selector(textSizeChanged:)
          name:@"textSize"];
-  [self radios:@[ @"Small", @"Large" ]
-         label:@"Icon size:"
+  [self radios:@[
+    GWLocalizedNoop(@"Small", @"view options"), GWLocalizedNoop(@"Large", @"view options")
+  ]
+         label:GWLocalizedNoop(@"Icon size:", @"view options")
         action:@selector(listIconSizeChanged:)
           name:@"listIcon"];
-  [self labelAt:Margin width:LabelWidth text:@"Show columns:"];
+  [self labelAt:Margin width:LabelWidth text:GWLocalizedNoop(@"Show columns:", @"view options")];
   _y += 22;
   NSInteger tag = 0;
   for (NSArray *column in OptionalColumns()) {
@@ -508,25 +543,31 @@ void GWSetColumnViewDefault(NSString *key, id value)
     [box setFrame:frame];
   }
   [self separator];
-  [self checkbox:@"Use relative dates" action:@selector(relativeDatesChanged:) name:@"relative"];
-  [self checkbox:@"Calculate all sizes" action:@selector(calculateSizesChanged:) name:@"sizes"];
+  [self checkbox:GWLocalizedNoop(@"Use relative dates", @"view options")
+          action:@selector(relativeDatesChanged:)
+            name:@"relative"];
+  [self checkbox:GWLocalizedNoop(@"Calculate all sizes", @"view options")
+          action:@selector(calculateSizesChanged:)
+            name:@"sizes"];
 }
 
 - (void)buildColumnPane
 {
   [self popUp:[self textSizeTitles]
-        label:@"Text size:"
+        label:GWLocalizedNoop(@"Text size:", @"view options")
        action:@selector(columnTextSizeChanged:)
          name:@"textSize"];
-  [self checkbox:@"Show icons" action:@selector(columnIconsChanged:) name:@"showIcons"];
-  [self checkbox:@"Show icon preview"
+  [self checkbox:GWLocalizedNoop(@"Show icons", @"view options")
+          action:@selector(columnIconsChanged:)
+            name:@"showIcons"];
+  [self checkbox:GWLocalizedNoop(@"Show icon preview", @"view options")
           action:@selector(columnIconPreviewChanged:)
             name:@"iconPreview"];
-  [self checkbox:@"Show preview column"
+  [self checkbox:GWLocalizedNoop(@"Show preview column", @"view options")
           action:@selector(previewColumnChanged:)
             name:@"previewColumn"];
   [self popUp:Column(Arrangements(NO), 1)
-        label:@"Arrange by:"
+        label:GWLocalizedNoop(@"Arrange by:", @"view options")
        action:@selector(columnArrangeChanged:)
          name:@"arrange"];
 }
@@ -579,7 +620,8 @@ void GWSetColumnViewDefault(NSString *key, id value)
     [[self control:@"iconSize"] setDoubleValue:iconSize];
     [[self control:@"iconSize.label"]
         setStringValue:[NSString
-                           stringWithFormat:@"Icon size: %d x %d", (int)iconSize, (int)iconSize]];
+                           stringWithFormat:GWLocalized(@"Icon size: %d x %d", @"view options"),
+                                            (int)iconSize, (int)iconSize]];
     double spacing = MIN(100, MAX(54, [[self icon:@"gridSpacing"] doubleValue]));
     [[self control:@"gridSpacing"] setDoubleValue:spacing];
     [self selectTextSize:[[self icon:@"textSize"] doubleValue]];

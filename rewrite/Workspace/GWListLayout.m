@@ -7,6 +7,7 @@
 #import "GWExtensionsManager.h"
 #import "GWImageDrawing.h"
 #import "GWItemCollectionController.h"
+#import "GWLocalization.h"
 #import "GWOperations.h"
 #import <GNUstepGUI/GSTheme.h>
 #import <GWCore/GWStallGuard.h>
@@ -40,15 +41,19 @@ static NSArray *ColumnTable(void)
   static NSArray *table;
   if (table == nil) {
     table = @[
-      @[ @"name", @"Name", @201, @YES ], @[ @"dateModified", @"Date Modified", @126, @NO ],
-      @[ @"dateCreated", @"Date Created", @126, @NO ], @[ @"size", @"Size", @90, @NO ],
-      @[ @"kind", @"Kind", @101, @YES ],
+      @[ @"name", GWLocalizedNoop(@"Name", @"list column title"), @201, @YES ],
+      @[ @"dateModified", GWLocalizedNoop(@"Date Modified", @"list column title"), @126, @NO ],
+      @[ @"dateCreated", GWLocalizedNoop(@"Date Created", @"list column title"), @126, @NO ],
+      @[ @"size", GWLocalizedNoop(@"Size", @"list column title"), @90, @NO ],
+      @[ @"kind", GWLocalizedNoop(@"Kind", @"list column title"), @101, @YES ],
       /* The comment under its own title, blank when none (S-VIEW-101). */
-      @[ @"description", @"Description", @100, @YES ], @[ @"label", @"Label", @80, @YES ],
-      @[ @"version", @"Version", @80, @YES ], @[ @"comments", @"Comments", @200, @YES ],
-      @[ @"dateLastOpened", @"Date Last Opened", @126, @NO ],
+      @[ @"description", GWLocalizedNoop(@"Description", @"list column title"), @100, @YES ],
+      @[ @"label", GWLocalizedNoop(@"Label", @"list column title"), @80, @YES ],
+      @[ @"version", GWLocalizedNoop(@"Version", @"list column title"), @80, @YES ],
+      @[ @"comments", GWLocalizedNoop(@"Comments", @"list column title"), @200, @YES ],
+      @[ @"dateLastOpened", GWLocalizedNoop(@"Date Last Opened", @"list column title"), @126, @NO ],
       /* Search results only: the folder that holds the item (S-SRCH-400). */
-      @[ @"where", @"Where", @200, @YES ]
+      @[ @"where", GWLocalizedNoop(@"Where", @"list column title"), @200, @YES ]
     ];
   }
   return table;
@@ -96,8 +101,13 @@ static BOOL IsDateColumn(NSString *column)
 
 static NSString *LabelName(GWLabel label)
 {
-  NSArray *names = @[ @"--", @"Gray", @"Green", @"Purple", @"Blue", @"Yellow", @"Red", @"Orange" ];
-  return [names objectAtIndex:label & 7];
+  NSArray *names = @[
+    @"--", GWLocalizedNoop(@"Gray", @"label color"), GWLocalizedNoop(@"Green", @"label color"),
+    GWLocalizedNoop(@"Purple", @"label color"), GWLocalizedNoop(@"Blue", @"label color"),
+    GWLocalizedNoop(@"Yellow", @"label color"), GWLocalizedNoop(@"Red", @"label color"),
+    GWLocalizedNoop(@"Orange", @"label color")
+  ];
+  return GWLocalizedKey([names objectAtIndex:label & 7]);
 }
 
 @interface GWListLayout ()
@@ -1055,8 +1065,8 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
                            centerX:NSMaxX(frame) - SortArrowRightInset - 4
                            centerY:floor(HeaderHeight / 2)];
     }
-    DrawCellText([ColumnRow(column) objectAtIndex:1], text, [column isEqualToString:@"size"],
-                 attributes);
+    DrawCellText(GWLocalizedKey([ColumnRow(column) objectAtIndex:1]), text,
+                 [column isEqualToString:@"size"], attributes);
   }
   if (right < NSMaxX([header bounds])) {
     [cell setHighlighted:NO];

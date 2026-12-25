@@ -1,6 +1,6 @@
 /***
 English.lproj/Localizable.strings
-updated by make_strings 2026-12-25 20:49:22 +0000
+updated by make_strings 2026-12-25 20:57:29 +0000
 add comments above this one
 ***/
 
@@ -33,6 +33,37 @@ add comments above this one
 /* File: GWArchiving.m:261 */
 /* Comment: alert */
 "The archive may be damaged, or in a format that cannot be read." = "The archive may be damaged, or in a format that cannot be read.";
+
+
+/*** Strings from GWCollectionRules.m ***/
+/* File: GWCollectionRules.m:243 */
+/* Comment: size */
+"%llu bytes" = "%llu bytes";
+/* File: GWCollectionRules.m:283 */
+/* Comment: item count */
+/* File: GWCollectionRules.m:290 */
+/* Comment: item count */
+"%lu items" = "%lu items";
+/* File: GWCollectionRules.m:242 */
+/* Comment: size */
+"1 byte" = "1 byte";
+/* File: GWCollectionRules.m:282 */
+/* Comment: item count */
+/* File: GWCollectionRules.m:289 */
+/* Comment: item count */
+"1 item" = "1 item";
+/* File: GWCollectionRules.m:336 */
+/* Comment: relative date */
+"Today" = "Today";
+/* File: GWCollectionRules.m:339 */
+/* Comment: relative date */
+"Yesterday" = "Yesterday";
+/* File: GWCollectionRules.m:240 */
+/* Comment: size of an empty file */
+"Zero bytes" = "Zero bytes";
+/* File: GWCollectionRules.m:280 */
+/* Comment: item count */
+"Zero items" = "Zero items";
 
 
 /*** Strings from GWExecutableRole.m ***/
