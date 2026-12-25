@@ -280,8 +280,12 @@ static NSArray *Watch(NSArray *icons, void (^trigger)(void), NSString **why)
         {
           NSRect box = [[seen objectAtIndex: s] rectValue];
 
-          /* Within a pixel: the centre of the icon may lie on half a one. */
-          if (fabs(NSMidX(box) - NSMidX(icon)) > 1 || fabs(NSMidY(box) - NSMidY(icon)) > 1)
+          /* Within two pixels: the centre of the icon may lie on half a
+           * one, and at a scale factor a large frame of the picture is
+           * rounded a pixel more on one side (1.5 off on Arch at 9d8c9413,
+           * for a square 3.4 times the icon).  The squares of an item next
+           * to it are an icon's width away. */
+          if (fabs(NSMidX(box) - NSMidX(icon)) > 2 || fabs(NSMidY(box) - NSMidY(icon)) > 2)
             {
               off++;
               worst = box;
