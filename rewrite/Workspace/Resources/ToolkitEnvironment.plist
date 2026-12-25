@@ -23,13 +23,13 @@
      (gershwin-components Menu/ToolkitModules).  gad only starts the menu
      module and leaves the theme to the next name of the list. */
   {
-    Requires = ("/System/Library/Libraries/appmenu-do");
+    Requires = ("/System/Library/Libraries/MenuIntegration");
     Lists = {
-      GTK_PATH = "/System/Library/Libraries/appmenu-do";
+      GTK_PATH = "/System/Library/Libraries/MenuIntegration";
       GTK_MODULES = "gtk-appmenu-do";
-      QT_PLUGIN_PATH = "/System/Library/Libraries/appmenu-do";
+      QT_PLUGIN_PATH = "/System/Library/Libraries/MenuIntegration";
       QT_QPA_PLATFORMTHEME = "gad";
-      GIO_EXTRA_MODULES = "/System/Library/Libraries/appmenu-do/gio/modules";
+      GIO_EXTRA_MODULES = "/System/Library/Libraries/MenuIntegration/gio/modules";
     };
   },
   /* The next three are looked for by the program itself, because Workspace
@@ -37,23 +37,23 @@
      one.  In any other program they are a few kilobytes that do nothing. */
   /* PhotoCraft, VectorCraft, WordCraft and GridCraft (ToolkitModules/egui) */
   {
-    Requires = ("/System/Library/Libraries/appmenu-do/lib/libgad-egui.so");
+    Requires = ("/System/Library/Libraries/MenuIntegration/lib/libgad-egui.so");
     Lists = {
-      LD_PRELOAD = "/System/Library/Libraries/appmenu-do/lib/libgad-egui.so";
+      LD_PRELOAD = "/System/Library/Libraries/MenuIntegration/lib/libgad-egui.so";
     };
   },
   /* Programs with a Tk menu bar: IDLE, git gui, gitk (ToolkitModules/tk) */
   {
-    Requires = ("/System/Library/Libraries/appmenu-do/lib/libgad-tk.so");
+    Requires = ("/System/Library/Libraries/MenuIntegration/lib/libgad-tk.so");
     Lists = {
-      LD_PRELOAD = "/System/Library/Libraries/appmenu-do/lib/libgad-tk.so";
+      LD_PRELOAD = "/System/Library/Libraries/MenuIntegration/lib/libgad-tk.so";
     };
   },
   /* Java programs with Swing windows (ToolkitModules/java) */
   {
-    Requires = ("/System/Library/Libraries/appmenu-do/lib/libgad-java.so");
+    Requires = ("/System/Library/Libraries/MenuIntegration/lib/libgad-java.so");
     Lists = {
-      LD_PRELOAD = "/System/Library/Libraries/appmenu-do/lib/libgad-java.so";
+      LD_PRELOAD = "/System/Library/Libraries/MenuIntegration/lib/libgad-java.so";
     };
   },
   /* GTK 3 windows with a header bar get the window manager's title bar

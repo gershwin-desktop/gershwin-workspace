@@ -146,8 +146,8 @@ int main(void)
      * the egui preload and the header-bar preload are installed. */
     NSArray *shipped =
         [NSArray arrayWithContentsOfFile:@"../../Workspace/Resources/ToolkitEnvironment.plist"];
-    NSString *modules = @"/System/Library/Libraries/appmenu-do";
-    NSString *egui = @"/System/Library/Libraries/appmenu-do/lib/libgad-egui.so";
+    NSString *modules = @"/System/Library/Libraries/MenuIntegration";
+    NSString *egui = @"/System/Library/Libraries/MenuIntegration/lib/libgad-egui.so";
     NSString *nocsd = @"/System/Library/Libraries/libgershwin-gtk-nocsd.so";
     NSSet *installed = [NSSet setWithObjects:modules, egui, nocsd, nil];
     GWPathExists exists = ^BOOL(NSString *path) {
@@ -161,7 +161,7 @@ int main(void)
       @"GTK_MODULES" : @"gtk-appmenu-do",
       @"QT_PLUGIN_PATH" : modules,
       @"QT_QPA_PLATFORMTHEME" : @"gad:kde",
-      @"GIO_EXTRA_MODULES" : @"/System/Library/Libraries/appmenu-do/gio/modules",
+      @"GIO_EXTRA_MODULES" : @"/System/Library/Libraries/MenuIntegration/gio/modules",
       @"LD_PRELOAD" : [NSString stringWithFormat:@"%@:%@", nocsd, egui],
       @"MOZ_DEFAULT_PREFS" : @"pref(\"widget.gtk.global-menu.enabled\", true);",
     };

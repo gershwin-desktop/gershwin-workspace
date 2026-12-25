@@ -25,7 +25,7 @@
 #import "ShellHelpers.h"
 #import "AppImageFixture.h"
 
-#define MODULES @"/System/Library/Libraries/appmenu-do"
+#define MODULES @"/System/Library/Libraries/MenuIntegration"
 
 /* The variables Menu depends on; every one is compared. */
 static NSArray *MenuVariables(void)
