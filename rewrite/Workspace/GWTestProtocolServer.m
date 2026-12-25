@@ -405,10 +405,31 @@ static NSString *ControlKind(NSView *view)
   if ([view isKindOfClass:[NSTableView class]]) {
     return @"table";
   }
+  if ([view isKindOfClass:[NSSegmentedControl class]]) {
+    return @"segmentedControl";
+  }
   if ([view isKindOfClass:[NSImageView class]]) {
     return @"image";
   }
   return nil;
+}
+
+/* What a control says: a button's title, a field's text, the labels of a
+ * segmented control joined by "|". */
+static NSString *ControlTitle(NSControl *control)
+{
+  if ([control isKindOfClass:[NSButton class]]) {
+    return [(NSButton *)control title] ?: @"";
+  }
+  if ([control isKindOfClass:[NSSegmentedControl class]]) {
+    NSSegmentedControl *segments = (NSSegmentedControl *)control;
+    NSMutableArray *labels = [NSMutableArray array];
+    for (NSInteger i = 0; i < [segments segmentCount]; i++) {
+      [labels addObject:[segments labelForSegment:i] ?: @""];
+    }
+    return [labels componentsJoinedByString:@"|"];
+  }
+  return [control stringValue] ?: @"";
 }
 
 static void CollectControls(NSView *view, NSView *content, NSMutableArray *found)
@@ -434,8 +455,7 @@ static void CollectControls(NSView *view, NSView *content, NSMutableArray *found
         NSControl *control = (NSControl *)sub;
         BOOL button = [control isKindOfClass:[NSButton class]];
         [d setObject:@([control isEnabled]) forKey:WTPControlEnabled];
-        [d setObject:(button ? [(NSButton *)control title] : [control stringValue]) ?: @""
-              forKey:WTPControlTitle];
+        [d setObject:ControlTitle(control) forKey:WTPControlTitle];
         [d setObject:@(button && [[(NSButton *)control keyEquivalent] isEqual:@"\r"])
               forKey:WTPControlDefault];
       }

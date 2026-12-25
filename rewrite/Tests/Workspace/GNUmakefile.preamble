@@ -248,7 +248,9 @@ Support/DockControllerStubs.m_FILE_FLAGS += -fobjc-arc
 # (S-SRCH-004, S-SRCH-010, S-SRCH-011, S-SRCH-013, S-SRCH-015) The search bar
 # is built in as it is, with ARC like the application; the test stands in for
 # the saving of a search.
-t_SearchBar_OBJC_FILES += GWSearchController.m
+t_SearchBar_OBJC_FILES += GWSearchController.m GWSearchBarLayout.m
+# (S-SRCH-017) The layout of the bar, the routine on its own and the bar.
+t_SearchBarLayout_OBJC_FILES += GWSearchController.m GWSearchBarLayout.m
 ../../Workspace/GWSearchController.m_FILE_FLAGS += -fobjc-arc
 
 # (S-LOOK-100 to S-LOOK-111, S-LOOK-301) The previews are built in as they are,
@@ -289,7 +291,7 @@ t_DragPicture_OBJC_FILES += GWDragPicture.m \
 
 # (S-SRCH-231) The search controller is built in as it is, with ARC like the
 # application; the test stands in for the saving of a search.
-t_SearchSnapshot_OBJC_FILES += GWSearchController.m Support/ChangeNotice.m
+t_SearchSnapshot_OBJC_FILES += GWSearchController.m GWSearchBarLayout.m Support/ChangeNotice.m
 Support/ChangeNotice.m_FILE_FLAGS += -fobjc-arc
 
 # (S-LOOK-303) The thumbnail reader is built in as it is, with ARC like the

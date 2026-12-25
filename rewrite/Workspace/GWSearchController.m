@@ -5,16 +5,101 @@
 
 #import "GWSearchController.h"
 #import "GWSavedSearchCommands.h"
+#import "GWSearchBarLayout.h"
 
 /* Typing waits for this pause before a search starts (S-SRCH-201). */
 static const NSTimeInterval TypingPause = 0.4;
-static const CGFloat TopLine = 30;
-static const CGFloat RowHeight = 26;
-static const CGFloat Gap = 6;
+/* The widths of a criteria row's pop-ups and value controls. */
+static const CGFloat CriterionWidth = 130;
+static const CGFloat SpanWidth = 140;
+static const CGFloat ValueWidth = 160;
+static const CGFloat MinimumRemoveWidth = 24;
+static const CGFloat SpinnerSide = 16;
 
 static NSFont *BarFont(void)
 {
   return [NSFont systemFontOfSize:11];
+}
+
+/* A text field draws its text at the top of its frame; a button centres
+ * its title.  The labels of the bar centre theirs the way a button does,
+ * so a label as tall as the controls has its text on their centre line at
+ * any scale (S-SRCH-017). */
+@interface GWSearchBarLabelCell : NSTextFieldCell
+@end
+
+@implementation GWSearchBarLabelCell
+
+- (NSRect)titleRectForBounds:(NSRect)bounds
+{
+  NSRect title = [super titleRectForBounds:bounds];
+  CGFloat height = [[self attributedStringValue] size].height;
+  if (height > 0 && height < NSHeight(title)) {
+    title.origin.y = NSMidY(title) - height / 2;
+    title.size.height = height;
+  }
+  return title;
+}
+
+@end
+
+static NSTextField *BarLabel(NSString *text, NSFont *font)
+{
+  NSTextField *label = [[NSTextField alloc] initWithFrame:NSZeroRect];
+  [label setCell:[[GWSearchBarLabelCell alloc] initTextCell:text]];
+  [label setStringValue:text];
+  [label setFont:font];
+  [label setEditable:NO];
+  [label setSelectable:NO];
+  [label setBordered:NO];
+  [label setBezeled:NO];
+  [label setDrawsBackground:NO];
+  return label;
+}
+
+/* What a widget needs on a line.  Labels are measured from their text,
+ * controls keep the width they were built with. */
+static GWSearchBarItem LineItem(NSView *view, BOOL right, int givesWay)
+{
+  GWSearchBarItem item = { NSWidth([view frame]), GWSearchBarControlHeight, right, givesWay };
+  if ([view isKindOfClass:[NSTextField class]]) {
+    NSTextField *field = (NSTextField *)view;
+    if ([field isEditable]) {
+      item.height = GWMetricsTextFieldHeight;
+    }
+    else {
+      item.width = ceil([[field cell] cellSize].width);
+    }
+  }
+  else if ([view isKindOfClass:[NSProgressIndicator class]]) {
+    item.width = SpinnerSide;
+    item.height = SpinnerSide;
+  }
+  return item;
+}
+
+/* Puts a widget where the layout says, hiding it for an empty frame.
+ * Nothing is touched that is already right, so resizing redraws only what
+ * moved and nothing flickers. */
+static void Place(NSView *view, NSRect frame, CGFloat y)
+{
+  BOOL hidden = NSIsEmptyRect(frame);
+  if (!hidden) {
+    frame.origin.y += y;
+    if (!NSEqualRects([view frame], frame)) {
+      [view setFrame:frame];
+    }
+  }
+  if ([view isHidden] != hidden) {
+    [view setHidden:hidden];
+  }
+}
+
+/* The scale of the device pixels the bar is drawn on. */
+static CGFloat ScaleOf(NSView *view)
+{
+  NSWindow *window = [view window];
+  return window != nil ? [window userSpaceScaleFactor] : 1;
 }
 
 static NSString *Quoted(NSString *text)
@@ -45,6 +130,13 @@ static NSString *Quoted(NSString *text)
   return YES;
 }
 
+/* Pixel rounding follows the scale of the window the bar is put in. */
+- (void)viewDidMoveToWindow
+{
+  [super viewDidMoveToWindow];
+  [_controller layOutBarInWidth:NSWidth([self frame])];
+}
+
 - (void)drawRect:(NSRect)dirty
 {
   [[NSColor colorWithCalibratedWhite:0.9 alpha:1] set];
@@ -65,6 +157,7 @@ static NSString *Quoted(NSString *text)
   NSTimer *_pause;
   NSMutableArray *_items;
   /* Controls of the top line. */
+  NSTextField *_label;
   NSSegmentedControl *_scope;
   NSSegmentedControl *_match;
   NSProgressIndicator *_spinner;
@@ -72,6 +165,8 @@ static NSString *Quoted(NSString *text)
   NSButton *_stop;
   NSButton *_save;
   NSButton *_add;
+  /* Whether the scope line was last laid out with the spinner spinning. */
+  BOOL _laidOutRunning;
   NSMutableArray *_rowViews;
   /* The name of the saved search shown, nil for a search typed here. */
   NSString *_savedTitle;
@@ -174,7 +269,7 @@ static NSString *Quoted(NSString *text)
 
 - (CGFloat)barHeight
 {
-  return _active ? TopLine + [_spec.rows count] * RowHeight + (_barField != nil ? RowHeight : 0)
+  return _active ? GWSearchBarLineHeight * (1 + [_spec.rows count] + (_barField != nil ? 1 : 0))
                  : 0;
 }
 
@@ -204,6 +299,7 @@ static NSString *Quoted(NSString *text)
   [button setTarget:self];
   [button setAction:action];
   [button sizeToFit];
+  [button setFrameSize:NSMakeSize(NSWidth([button frame]), GWSearchBarControlHeight)];
   return button;
 }
 
@@ -223,7 +319,7 @@ static NSString *Quoted(NSString *text)
   [control setFont:BarFont()];
   [control setTarget:self];
   [control setAction:action];
-  [control setFrame:NSMakeRect(0, 0, total + 8, 22)];
+  [control setFrame:NSMakeRect(0, 0, total + 8, GWSearchBarControlHeight)];
   return control;
 }
 
@@ -232,13 +328,8 @@ static NSString *Quoted(NSString *text)
   GWSearchBarView *bar = [[GWSearchBarView alloc] initWithFrame:NSMakeRect(0, 0, 600, 40)];
   bar.controller = self;
   _bar = bar;
-  NSTextField *label = [[NSTextField alloc] initWithFrame:NSMakeRect(8, 6, 52, 18)];
-  [label setStringValue:@"Search:"];
-  [label setFont:BarFont()];
-  [label setEditable:NO];
-  [label setBordered:NO];
-  [label setDrawsBackground:NO];
-  [_bar addSubview:label];
+  _label = BarLabel(@"Search:", [NSFont boldSystemFontOfSize:[BarFont() pointSize]]);
+  [_bar addSubview:_label];
   _scope = [self segments:@[
     @"This Computer", Quoted([[NSFileManager defaultManager] displayNameAtPath:_folder])
   ]
@@ -248,16 +339,13 @@ static NSString *Quoted(NSString *text)
   _match = [self segments:GWSearchMatchSegmentTitles() action:@selector(matchChanged:)];
   [_match setSelectedSegment:GWSearchSegmentForMatch(_spec.match)];
   [_bar addSubview:_match];
-  _spinner = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(0, 0, 16, 16)];
+  _spinner = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(0, 0, SpinnerSide, SpinnerSide)];
   [_spinner setStyle:NSProgressIndicatorSpinningStyle];
   [_spinner setDisplayedWhenStopped:NO];
   [_spinner setIndeterminate:YES];
   [_bar addSubview:_spinner];
-  _count = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 70, 18)];
-  [_count setFont:BarFont()];
-  [_count setEditable:NO];
-  [_count setBordered:NO];
-  [_count setDrawsBackground:NO];
+  _count = BarLabel(@"", BarFont());
+  [_count setAlignment:NSRightTextAlignment];
   [_bar addSubview:_count];
   _stop = [self button:@"Stop" action:@selector(stop:)];
   [_bar addSubview:_stop];
@@ -269,33 +357,42 @@ static NSString *Quoted(NSString *text)
   [self updateState];
 }
 
-/* Placed by hand on every width change; the controls on the right keep
- * to the right edge. */
+/* The one place the bar is laid out (S-SRCH-017), once per size and in
+ * one pass: the scope line left to right as the classic scope bar has it,
+ * then the field and the criteria rows, each a line of the same height. */
 - (void)layOutBarInWidth:(CGFloat)width
 {
-  CGFloat x = 64;
-  [_scope setFrameOrigin:NSMakePoint(x, 4)];
-  x = NSMaxX([_scope frame]) + Gap;
-  [_match setFrameOrigin:NSMakePoint(x, 4)];
-  CGFloat right = width - 8;
-  for (NSView *view in @[ _add, _save, _stop ]) {
-    NSRect frame = [view frame];
-    frame.size.height = 22;
-    frame.origin = NSMakePoint(right - NSWidth(frame), 4);
-    [view setFrame:frame];
-    right = NSMinX(frame) - 4;
+  CGFloat scale = ScaleOf(_bar);
+  NSArray *line = @[ _label, _scope, _match, _spinner, _count, _stop, _save, _add ];
+  /* The count gives way first, then the spinner. */
+  GWSearchBarItem items[] = {
+    LineItem(_label, NO, 0),    LineItem(_scope, NO, 0),  LineItem(_match, NO, 0),
+    LineItem(_spinner, YES, 2), LineItem(_count, YES, 1), LineItem(_stop, YES, 0),
+    LineItem(_save, YES, 0),    LineItem(_add, YES, 0),
+  };
+  /* The spinner takes room only while it spins (S-SRCH-015). */
+  _laidOutRunning = [_query isGathering];
+  if (!_laidOutRunning) {
+    items[3].width = 0;
   }
-  [_count setFrameOrigin:NSMakePoint(right - 70, 7)];
-  [_spinner setFrameOrigin:NSMakePoint(right - 92, 7)];
-  CGFloat y = TopLine;
+  NSRect frames[8];
+  GWSearchBarLayOutLine(width, scale, items, [line count], frames);
+  for (NSUInteger i = 0; i < [line count]; i++) {
+    Place([line objectAtIndex:i], frames[i], 0);
+  }
+  CGFloat y = GWSearchBarLineHeight;
   if (_barField != nil) {
-    [_barField setFrame:NSMakeRect(64, y, MAX(120, width - 72), 22)];
-    y += RowHeight;
+    GWSearchBarItem field = { MAX(0, width - 2 * GWSearchBarMargin), GWMetricsTextFieldHeight, NO,
+                              0 };
+    NSRect frame;
+    GWSearchBarLayOutLine(width, scale, &field, 1, &frame);
+    Place(_barField, frame, y);
+    y += GWSearchBarLineHeight;
   }
   for (NSView *row in _rowViews) {
-    [row setFrame:NSMakeRect(0, y, width, RowHeight)];
+    Place(row, NSMakeRect(0, 0, width, GWSearchBarLineHeight), y);
     [self layOutRow:row width:width];
-    y += RowHeight;
+    y += GWSearchBarLineHeight;
   }
 }
 
@@ -304,11 +401,12 @@ static NSString *Quoted(NSString *text)
   if (_barField != nil) {
     return;
   }
-  _barField = [[NSTextField alloc] initWithFrame:NSMakeRect(64, TopLine, 200, 22)];
+  _barField = [[NSTextField alloc] initWithFrame:NSZeroRect];
   [_barField setFont:BarFont()];
   [_barField setDelegate:self];
   [_bar addSubview:_barField];
   [_bar setFrameSize:NSMakeSize(NSWidth([_bar frame]), [self barHeight])];
+  [self layOutBarInWidth:NSWidth([_bar frame])];
 }
 
 #pragma mark - Rows
@@ -316,8 +414,9 @@ static NSString *Quoted(NSString *text)
 - (NSView *)rowViewFor:(GWSearchRow *)row index:(NSUInteger)index
 {
   GWSearchCriterion *criterion = [GWSearchCriterion criterionWithIdentifier:row.criterion];
-  NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 600, RowHeight)];
-  NSPopUpButton *which = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(8, 2, 130, 22)];
+  NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 600, GWSearchBarLineHeight)];
+  NSPopUpButton *which = [[NSPopUpButton alloc]
+      initWithFrame:NSMakeRect(0, 0, CriterionWidth, GWSearchBarControlHeight)];
   [which setFont:BarFont()];
   NSSet *used = [NSSet setWithArray:[_spec.rows valueForKey:@"criterion"]];
   for (GWSearchCriterion *c in [GWSearchCriterion allCriteria]) {
@@ -333,7 +432,8 @@ static NSString *Quoted(NSString *text)
   [which setTarget:self];
   [which setAction:@selector(criterionChanged:)];
   [view addSubview:which];
-  NSPopUpButton *op = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(142, 2, 130, 22)];
+  NSPopUpButton *op = [[NSPopUpButton alloc]
+      initWithFrame:NSMakeRect(0, 0, CriterionWidth, GWSearchBarControlHeight)];
   [op setFont:BarFont()];
   [op addItemsWithTitles:criterion.operatorTitles];
   NSUInteger opIndex = [criterion.operators indexOfObject:row.op];
@@ -344,7 +444,8 @@ static NSString *Quoted(NSString *text)
   [view addSubview:op];
   GWSearchValueType type = [criterion valueTypeForOperator:row.op];
   if ([row.op isEqualToString:GWSearchWithin]) {
-    NSPopUpButton *span = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(276, 2, 140, 22)];
+    NSPopUpButton *span =
+        [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, SpanWidth, GWSearchBarControlHeight)];
     [span setFont:BarFont()];
     [span addItemsWithTitles:GWSearchSpanTitles()];
     NSUInteger at = [GWSearchSpanCodes() indexOfObject:row.value ?: @""];
@@ -355,7 +456,8 @@ static NSString *Quoted(NSString *text)
     [view addSubview:span];
   }
   else if (type == GWSearchValueChoice) {
-    NSPopUpButton *choice = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(276, 2, 160, 22)];
+    NSPopUpButton *choice = [[NSPopUpButton alloc]
+        initWithFrame:NSMakeRect(0, 0, ValueWidth, GWSearchBarControlHeight)];
     [choice setFont:BarFont()];
     [choice addItemsWithTitles:criterion.choiceTitles];
     NSUInteger at = row.value != nil ? [criterion.choices indexOfObject:row.value] : 0;
@@ -366,7 +468,8 @@ static NSString *Quoted(NSString *text)
     [view addSubview:choice];
   }
   else if (type != GWSearchValueNone) {
-    NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(276, 2, 160, 22)];
+    NSTextField *field =
+        [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, ValueWidth, GWMetricsTextFieldHeight)];
     [field setFont:BarFont()];
     [field setTag:(NSInteger)index];
     [field setDelegate:self];
@@ -387,29 +490,34 @@ static NSString *Quoted(NSString *text)
     }
     [view addSubview:field];
     if (type == GWSearchValueSize) {
-      NSTextField *unit = [[NSTextField alloc] initWithFrame:NSMakeRect(440, 5, 24, 18)];
-      [unit setStringValue:@"KB"];
-      [unit setFont:BarFont()];
-      [unit setEditable:NO];
-      [unit setBordered:NO];
-      [unit setDrawsBackground:NO];
-      [view addSubview:unit];
+      [view addSubview:BarLabel(@"KB", BarFont())];
     }
   }
   NSButton *remove = [self button:@"-" action:@selector(removeRow:)];
+  [remove setFrameSize:NSMakeSize(MAX(NSWidth([remove frame]), MinimumRemoveWidth),
+                                  GWSearchBarControlHeight)];
   [remove setTag:(NSInteger)index];
   [view addSubview:remove];
   return view;
 }
 
+/* A criteria row is a line of its own: its controls from the left, the
+ * remove button at the right edge. */
 - (void)layOutRow:(NSView *)row width:(CGFloat)width
 {
-  for (NSView *sub in [row subviews]) {
-    if ([sub isKindOfClass:[NSButton class]] && ![sub isKindOfClass:[NSPopUpButton class]]) {
-      NSRect frame = [sub frame];
-      [sub
-          setFrame:NSMakeRect(width - 8 - MAX(NSWidth(frame), 24), 2, MAX(NSWidth(frame), 24), 22)];
-    }
+  NSArray *views = [row subviews];
+  NSUInteger count = [views count];
+  GWSearchBarItem items[count];
+  NSRect frames[count];
+  for (NSUInteger i = 0; i < count; i++) {
+    NSView *view = [views objectAtIndex:i];
+    BOOL remove =
+        [view isKindOfClass:[NSButton class]] && ![view isKindOfClass:[NSPopUpButton class]];
+    items[i] = LineItem(view, remove, 0);
+  }
+  GWSearchBarLayOutLine(width, ScaleOf(_bar), items, count, frames);
+  for (NSUInteger i = 0; i < count; i++) {
+    Place([views objectAtIndex:i], frames[i], 0);
   }
 }
 
@@ -740,7 +848,13 @@ static NSString *Quoted(NSString *text)
                     [GWSavedSearch rawQueryOfSpec:_spec error:NULL] != nil];
   [_add setEnabled:[self unusedCriterion] != nil];
   NSUInteger count = [_resultItems count];
-  [_count setStringValue:GWResultCountText(count)];
+  NSString *text = GWResultCountText(count);
+  /* A longer count, or the spinner, needs more room, which may leave too
+   * little for the count. */
+  if (![[_count stringValue] isEqualToString:text] || running != _laidOutRunning) {
+    [_count setStringValue:text];
+    [self layOutBarInWidth:NSWidth([_bar frame])];
+  }
 }
 
 @end

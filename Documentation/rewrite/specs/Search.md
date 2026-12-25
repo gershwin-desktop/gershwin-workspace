@@ -147,6 +147,36 @@ interface.
   stable numbers (S-SRCH-115) and the kind choices under stable kind ids
   (S-SRCH-110), so a saved search written in one language or on one system
   reads right on another.  Cards: Q-C-0182.  Test: unit `rewrite/Tests/Core/t_SearchCriteria.m`.
+- **S-SRCH-017** The bar is laid out by one routine, once per size and in
+  one pass, on whole device pixels at any scale.  Each line (the scope line,
+  the field of a window without a toolbar, each criteria row) is 30 points
+  tall; every control on it is 20 points tall (the push button of the
+  classic dialogs, a text field 22) and centred on the line, and the labels
+  ("Search:", the count, a unit) are as tall as the controls and centre
+  their text the way a button centres its title, so all text shares one
+  centre line.  The scope line runs, left to right: the label "Search:" in
+  bold, the scope control, the match control, a flexible space, then the
+  spinner (only while the search runs), the count, Stop, Save and the add
+  button at the right edge.  Margins and the gap between widgets of a group
+  are 8 points; at least 16 points separate the left group from the right
+  one.  A criteria row has its pop-ups and value from the left and its
+  remove button at the right edge.  Nothing ever overlaps: when the line is
+  too narrow the count gives way first, then the spinner; after that the
+  right group stays 16 points after the match control and the window's
+  edge clips it.  Each widget is hidden at the width it is shown again at,
+  so resizing never toggles one back and forth, and a resize moves each
+  widget one way only; widgets already in place are not touched, so
+  nothing redraws or flickers (S-SRCH-010).  The list and its column
+  header start under the bar.  Decided: the old app shows no count in the
+  bar and lets Stop, Save and its plus sign overlap the scope control in a
+  narrow window.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_SearchBarLayout.m` (the routine at scales 1,
+  1.5 and 2 and widths 0 to 1400, the bar resized point by point, text tops
+  measured in a drawing within a pixel, the rows); contract
+  `Tests/Contract/Viewers/t_SearchBarLayout.m` and
+  `Tests/Contract/Scale/t_ScaledSearchBarLayout.m` (frames at four window
+  widths and in 16 steps; dashed on the old app, which does not report its
+  controls).
 
 ### 1.3 Criteria
 
