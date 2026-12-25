@@ -61,4 +61,19 @@ NSArray *GWMainModes(void);
  * pending). */
 - (void)endWithoutRunning;
 
+/* For the work of the worker thread, also in other files. */
+- (void)setCurrentPath:(NSString *)path;
+- (void)setTotalObjects:(unsigned long long)objects bytes:(unsigned long long)bytes;
+- (void)addBytes:(unsigned long long)bytes;
+- (void)addObjects:(unsigned long long)objects visible:(unsigned long long)visible;
+- (void)recordFrom:(NSString *)from to:(NSString *)to;
+/* The error the operation ends with (S-OPS-113). */
+- (void)setFinalError:(NSError *)error;
+
+@end
+
+/* Compress and Extract, on the worker thread (GWOperationArchive.m). */
+@interface GWOperation (Archive)
+- (void)runCompress;
+- (void)runExtract;
 @end

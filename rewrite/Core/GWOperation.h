@@ -25,7 +25,13 @@ typedef NS_ENUM(NSInteger, GWOperationKind) {
   GWOperationKindRename,
   GWOperationKindNewFolder,
   GWOperationKindNewFile,
-  GWOperationKindAlias /* Make Alias and the alias drop (S-ALIAS-201, S-ALIAS-203) */
+  GWOperationKindAlias, /* Make Alias and the alias drop (S-ALIAS-201, S-ALIAS-203) */
+  /* Compress: the items of source go into one zip archive in destination,
+   * named by GWArchiveNameForItems (S-OPS-701). */
+  GWOperationKindCompress,
+  /* Extract: the one archive named in source is extracted into
+   * destination (S-OPS-702). */
+  GWOperationKindExtract
 };
 
 /* What the test protocol's operations query reports (S-OPS-803).  Pending
@@ -113,7 +119,13 @@ typedef NS_ENUM(NSInteger, GWOperationErrorCode) {
   GWOperationErrorDeviceFlush,
   GWOperationErrorSourceNotDeleted,
   GWOperationErrorReadOnlyVolume, /* S-OPS-012 */
-  GWOperationErrorInTrash         /* S-CORE-079: nothing inside the Trash is renamed */
+  GWOperationErrorInTrash,        /* S-CORE-079: nothing inside the Trash is renamed */
+  /* (S-OPS-705) Compress or Extract failed: the description is the
+   * alert's title, the recovery suggestion its text.  Nothing of the
+   * failed output is left. */
+  GWOperationErrorArchiveToolMissing,
+  GWOperationErrorArchiveFailed,
+  GWOperationErrorArchiveUnsafeMember /* S-OPS-704 */
 };
 
 /* The path an error is about, in the error's info. */

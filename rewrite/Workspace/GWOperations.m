@@ -695,6 +695,10 @@ static NSString *ProtocolType(GWOperationKind kind)
       return @"newfile";
     case GWOperationKindAlias:
       return @"alias";
+    case GWOperationKindCompress:
+      return @"compress";
+    case GWOperationKindExtract:
+      return @"extract";
   }
   return @"unknown";
 }

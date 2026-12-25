@@ -165,6 +165,11 @@ static NSString *ScanRequest(GWOperationRequest *request, GWTrash *trash)
     case GWOperationKindNewFile:
       [receivers addObject:source];
       break;
+    case GWOperationKindCompress:
+    case GWOperationKindExtract:
+      /* Never run as the administrator: a folder the user may not change
+       * is an error of the tool (S-OPS-705). */
+      break;
   }
   for (NSString *folder in receivers) {
     /* A rename stays where it is: the item is named, below. */

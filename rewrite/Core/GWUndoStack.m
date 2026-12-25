@@ -85,6 +85,11 @@ static GWItemIdentity *IdentityOf(NSString *path)
     case GWOperationKindEmptyTrash:
       /* Nothing is left to restore (S-OPS-502). */
       return nil;
+    case GWOperationKindCompress:
+    case GWOperationKindExtract:
+      /* The original items stay as they were; the archive or folder
+       * made is moved to the Trash like any item (S-OPS-701). */
+      return nil;
     default:
       break;
   }

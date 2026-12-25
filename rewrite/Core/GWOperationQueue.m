@@ -371,6 +371,11 @@ static BOOL IsFolder(NSString *path)
     return Refuse(error, GWOperationErrorMissingItem, request.destination,
                   @"the destination folder does not exist");
   }
+  if ((kind == GWOperationKindCompress || kind == GWOperationKindExtract) &&
+      !facts.destinationIsFolder) {
+    return Refuse(error, GWOperationErrorMissingItem, request.destination,
+                  @"the destination folder does not exist");
+  }
   if (kind == GWOperationKindRename && !facts.destinationIsFolder) {
     return Refuse(error, GWOperationErrorMissingItem, request.destination,
                   @"the destination folder does not exist");
@@ -429,6 +434,11 @@ static BOOL IsFolder(NSString *path)
     case GWOperationKindNewFolder:
     case GWOperationKindNewFile:
       [exclusive addObjectsFromArray:items];
+      break;
+    case GWOperationKindCompress:
+    case GWOperationKindExtract:
+      /* Read while a new name appears beside them (S-OPS-701). */
+      shared = items;
       break;
     case GWOperationKindAlias:
       /* Only new names appear: beside the originals nothing else changes,

@@ -104,6 +104,9 @@ NSString *GWOperationNameForKind(GWOperationKind kind)
       return @"rename";
     case GWOperationKindNewFolder:
     case GWOperationKindNewFile:
+    case GWOperationKindCompress:
+    case GWOperationKindExtract:
+      /* Their only change is the new archive or folder. */
       return @"create";
   }
   return @"unknown";
@@ -635,6 +638,24 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   }
 }
 
+- (void)setTotalObjects:(unsigned long long)objects bytes:(unsigned long long)bytes
+{
+  [_condition lock];
+  _totalObjects = objects;
+  _totalVisible = objects;
+  _totalBytes = bytes;
+  [self updateProgressLocked];
+  [_condition unlock];
+  [self noteProgress];
+}
+
+- (void)setFinalError:(NSError *)error
+{
+  [_condition lock];
+  _error = error;
+  [_condition unlock];
+}
+
 - (void)recordSkipped:(NSString *)path
 {
   [_condition lock];
@@ -716,8 +737,12 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   switch (_kind) {
     case GWOperationKindCopy:
     case GWOperationKindDuplicate:
+    case GWOperationKindCompress:
       _dataMoves = YES;
       break;
+    case GWOperationKindExtract:
+      /* The archive's listing gives the totals, once it is read. */
+      return;
     case GWOperationKindMove:
       _dataMoves = [self movesAcrossVolumesFrom:_request.source toFolder:_request.destination];
       break;
@@ -1857,6 +1882,12 @@ static int OpenFolderNoFollow(NSString *path)
         break;
       case GWOperationKindAlias:
         [self runAlias];
+        break;
+      case GWOperationKindCompress:
+        [self runCompress];
+        break;
+      case GWOperationKindExtract:
+        [self runExtract];
         break;
     }
   }

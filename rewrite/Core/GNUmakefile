@@ -38,6 +38,7 @@ GWCore_HEADER_FILES = \
 	GWMetadataQuery.h \
 	GWThumbnailStore.h \
 	GWAppImage.h \
+	GWArchiving.h \
 	GWDecorationQueue.h \
 	GWLookInsideModel.h \
 	GWDestination.h \
