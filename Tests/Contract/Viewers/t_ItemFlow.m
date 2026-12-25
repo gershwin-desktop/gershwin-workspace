@@ -72,6 +72,20 @@ static void IFDragDivider(WTPClient *c, NSNumber *w, CGFloat dy)
   [c waitUntilIdle: 20.0];
 }
 
+/* Turns the path bar and the status bar back on if they were on: the
+ * setting is the application's, and the tests after this one expect it. */
+static void IFRestoreBars(WTPClient *c, BOOL pathBar, BOOL statusBar)
+{
+  if (pathBar)
+    {
+      VMenu(c, @"View > Show Path Bar");
+    }
+  if (statusBar)
+    {
+      VMenu(c, @"View > Show Status Bar");
+    }
+}
+
 static BOOL IFNear(CGFloat a, CGFloat b, CGFloat slack)
 {
   return fabs(a - b) <= slack;
@@ -134,6 +148,7 @@ int main(void)
     [client waitUntilIdle: 20.0];
     if (![WTPClient succeeded: a])
       {
+        IFRestoreBars(client, pathBar, statusBar);
         VClose(client, w);
         VRemove(root);
         SKIP("this build has no Item Flow view")
@@ -144,6 +159,7 @@ int main(void)
                    "the window reports its Item Flow pane (%s)", [NSStringFromRect(flow) UTF8String]);
     if (NSIsEmptyRect(flow))
       {
+        IFRestoreBars(client, pathBar, statusBar);
         VClose(client, w);
         VRemove(root);
         SKIP("the pane cannot be measured")
@@ -272,14 +288,7 @@ int main(void)
                       isEqualToString: VCanon([d stringByAppendingPathComponent: @"sub"])]),
          "Q-C-0108 a double click on the front item opens it, here in the window")
 
-    if (pathBar)
-      {
-        VMenu(client, @"View > Show Path Bar");
-      }
-    if (statusBar)
-      {
-        VMenu(client, @"View > Show Status Bar");
-      }
+    IFRestoreBars(client, pathBar, statusBar);
     VClose(client, w);
     VCloseAllUnder(client, root);
     VRemove(root);
