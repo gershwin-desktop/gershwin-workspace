@@ -104,3 +104,8 @@ t_DockHide_OBJC_FILES += ../WTPClient.m
 
 # (S-SHELL-340) A window the window manager focuses becomes key.
 t_KeyFocus_OBJC_FILES += ../WTPClient.m
+
+# (S-SHELL-103) The launch environment test writes an AppImage with
+# ../AppImageFixture.h, which uses zlib.
+t_LaunchEnvironment_OBJC_FILES += ../WTPClient.m
+t_LaunchEnvironment_TOOL_LIBS += -lz -lgnustep-gui

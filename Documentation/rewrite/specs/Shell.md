@@ -61,9 +61,18 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   met".  A value of `Lists` goes in front of the colon-separated list the
   variable holds unless it is in it, so several groups can each add to
   `LD_PRELOAD`; one of `Variables` is set when the name is not set.  Entries
-  of any other shape are ignored.  The table is read once per run.  Cards:
+  of any other shape are ignored.  The table is read once per run.  The
+  groups name the menu modules of Menu (GTK, GIO, Qt) and four preloads,
+  each applied only when installed: egui (PhotoCraft, VectorCraft,
+  WordCraft, GridCraft), Tk, Java and the GTK header-bar library.  As in
+  the old app (seen running, Dec 25) the preloads stand in front of the
+  application's own `LD_PRELOAD` in the order header bar, Java, Tk, egui;
+  `QT_QPA_PLATFORMTHEME` gets `gad` in front of the user's theme.  Cards:
   Q-B-0082.  Test: Platform/t_LaunchEnvironment.m ("environment", "the table
-  of the application").
+  of the application"), Contract Shell/t_LaunchEnvironment.m (each launch
+  path, both applications; the expected values are worked out from the
+  files the system has, so a system without the modules checks that
+  nothing is preloaded).
 - **S-SHELL-104** Launch paths.  These end in the launcher and nowhere
   else: opening a file or an application bundle from a viewer, the desktop,
   the Dock (its tiles and its stacks), Look Inside's Open button, Open
