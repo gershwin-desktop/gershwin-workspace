@@ -375,6 +375,22 @@ static NSDictionary *SystemMIMEExtensions(void)
   }
 }
 
+NSDictionary *GWFilePanelPreparedRequest(id request)
+{
+  NSDictionary *normalized = GWFilePanelNormalizedRequest(request);
+  NSMutableDictionary *resolved;
+
+  if ([[[normalized objectForKey:@"Filters"] valueForKeyPath:@"@unionOfArrays.MIMETypes"] count] ==
+      0) {
+    return normalized;
+  }
+  resolved = [normalized mutableCopy];
+  [resolved setObject:GWFilePanelResolvedFilters([normalized objectForKey:@"Filters"],
+                                                 SystemMIMEExtensions())
+               forKey:@"Filters"];
+  return resolved;
+}
+
 /* S-PLAT-712: the reply as it goes back.  The documented protocol asks
  * for a bycopy result, but the Distributed Objects of the toolkit send a
  * returned dictionary by reference whatever the declaration says, and every
@@ -596,7 +612,7 @@ static NSDictionary *SystemMIMEExtensions(void)
 
 - (bycopy NSDictionary *)runFilePanel:(bycopy NSDictionary *)request
 {
-  NSDictionary *normalized = GWFilePanelNormalizedRequest(request);
+  NSDictionary *normalized = GWFilePanelPreparedRequest(request);
   GWFilePanelPending *pending;
   NSString *identifier;
   NSDictionary *reply;
@@ -605,14 +621,6 @@ static NSDictionary *SystemMIMEExtensions(void)
 
   if (normalized == nil || _stopped) {
     return [[GWFilePanelReply alloc] initWithReply:GWFilePanelNormalizedReply(nil)];
-  }
-  if ([[[normalized objectForKey:@"Filters"] valueForKeyPath:@"@unionOfArrays.MIMETypes"] count] >
-      0) {
-    NSMutableDictionary *resolved = [normalized mutableCopy];
-    [resolved setObject:GWFilePanelResolvedFilters([normalized objectForKey:@"Filters"],
-                                                   SystemMIMEExtensions())
-                 forKey:@"Filters"];
-    normalized = resolved;
   }
   identifier = [normalized objectForKey:@"RequestID"];
   pid = [[normalized objectForKey:@"PID"] intValue];

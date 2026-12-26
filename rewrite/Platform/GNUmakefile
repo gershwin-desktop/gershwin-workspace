@@ -108,6 +108,11 @@ endif
 GWPlatform_HEADER_FILES += GWFilePanelProtocol.h GWFilePanelServer.h
 GWPlatform_OBJC_FILES += GWFilePanelServer.m
 
+# The same panels for programs that ask through the FileChooser portal on
+# the session bus (S-PLAT-720 to S-PLAT-725).
+GWPlatform_HEADER_FILES += GWFileChooserPortal.h
+GWPlatform_OBJC_FILES += GWFileChooserPortal.m
+
 # Which launch notices belong to this session (S-DOCK-023).
 GWPlatform_HEADER_FILES += GWProcessOwnership.h
 GWPlatform_OBJC_FILES += GWProcessOwnership.m

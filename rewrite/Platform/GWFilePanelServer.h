@@ -19,6 +19,11 @@
  * Save.  nil when RequestID or Mode is missing or Mode is unknown. */
 NSDictionary *GWFilePanelNormalizedRequest(id request);
 
+/* S-PLAT-716: the normalized request with the patterns of its MIME types
+ * added from the system's table, as the presenter gets it.  Reads that
+ * table the first time: not for the main thread. */
+NSDictionary *GWFilePanelPreparedRequest(id request);
+
 /* S-PLAT-712: the reply a caller gets: Result is "OK" only with at least
  * one absolute path, otherwise the reply is a plain Cancel. */
 NSDictionary *GWFilePanelNormalizedReply(id reply);

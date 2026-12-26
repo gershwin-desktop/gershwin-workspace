@@ -8,6 +8,7 @@
 #import "GWPanelMetrics.h"
 
 #import <GNUstepGUI/GSTheme.h>
+#import <GWPlatform/GWFileChooserPortal.h>
 #import <GWPlatform/GWWindowServer.h>
 
 /* What runModalForDirectory:file: does before it shows the panel: loads
@@ -391,6 +392,7 @@ static NSTextField *Label(NSString *text)
 
 @implementation GWFilePanels {
   GWFilePanelServer *_server;
+  GWFileChooserPortal *_portal;
   /* RequestID -> GWFilePanelSession */
   NSMutableDictionary *_sessions;
 }
@@ -406,11 +408,19 @@ static NSTextField *Label(NSString *text)
     _server = nil;
     return NO;
   }
+  /* Programs that ask only through the portal get the same panels
+   * (S-PLAT-720); a portal of another process keeps its name. */
+  _portal = [[GWFileChooserPortal alloc] initWithPresenter:self];
+  if (![_portal registerAtAddress:nil]) {
+    _portal = nil;
+  }
   return YES;
 }
 
 - (void)stop
 {
+  [_portal unregister];
+  _portal = nil;
   [_server stop];
   _server = nil;
 }

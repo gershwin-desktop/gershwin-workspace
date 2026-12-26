@@ -1854,7 +1854,8 @@ shape.
   still running) the service is not registered and the application goes on
   without it.  Cards: Q-B-0025, Q-B-0026.  Test: Shell/t_Services.m, unit
   `rewrite/Tests/Platform/t_Services.m` (the name taken).
-- **S-PLAT-702** The bus is served from the run loop: messages are read when
+- **S-PLAT-702** The bus services (S-PLAT-701, S-PLAT-720) share one way of
+  being served from the run loop: messages are read when
   the socket becomes readable, replies are flushed explicitly (nothing polls
   for them), and thread support of the bus library is turned on before the
   connection is used from more than one thread.  Calls the application does
@@ -2002,6 +2003,46 @@ shape.
   carries what they show when the panel closes.  Escape and Cancel answer
   Cancel; the window's close button too.  Test: Shell/t_FilePanels.m (the
   old application has no such service and dashes).
+- **S-PLAT-720** The same panels for programs that ask only through the
+  desktop portal: the application serves `org.freedesktop.portal.Desktop`,
+  object `/org/freedesktop/portal/desktop`, interface
+  `org.freedesktop.portal.FileChooser` on the session bus, using only what
+  minibus's bus library implements.  It serves nothing else of the portal:
+  no other interface and no introspection.  When the name has an owner
+  already (a portal of another process), that owner keeps it and the
+  application goes on without it; nothing in the environment of launched
+  programs sends them to the portal (S-SHELL-103).  Test: unit
+  `rewrite/Tests/Platform/t_FileChooserPortal.m` (against minibus where it
+  is installed, else the system's bus daemon).
+- **S-PLAT-721** `OpenFile`, `SaveFile` and `SaveFiles` (parent window,
+  title, options) answer at once with the request's object path,
+  `/org/freedesktop/portal/desktop/request/SENDER/TOKEN`, SENDER the
+  caller's unique name without its colon and with dots as underscores,
+  TOKEN its `handle_token` (one of its own when that is missing or not a
+  valid path element).  The call becomes a file panel request (S-PLAT-711):
+  `OpenFile` opens (`multiple`, `directory` chooses folders), `SaveFile`
+  saves (`current_name`, `current_file`), `SaveFiles` chooses a folder for
+  the named `files`; `current_folder`, `accept_label` as the prompt,
+  `filters` (globs and MIME types) with `current_filter` (added when it is
+  not in the list), `choices`, and `x11:HEX` as the parent window.  A call
+  without its three arguments gets an error.
+- **S-PLAT-722** The answer is the `Response` signal of
+  `org.freedesktop.portal.Request` on that object, sent to the caller:
+  0 with `uris` (file URIs, bytes escaped), `choices` and `current_filter`
+  when chosen; 1 when cancelled; 2 when there is no panel to show.  `uris`
+  is always there, empty when nothing was chosen, because toolkits read it
+  without asking.  For `SaveFiles` the URIs are the named files in the
+  chosen folder, names with a slash left out.
+- **S-PLAT-723** `org.freedesktop.DBus.Properties` `Get` and `GetAll` answer
+  the interface's `version`, 4, which toolkits read before using it.
+- **S-PLAT-724** `Close` on a request's object closes its panel; no
+  `Response` follows.  When the application quits, the open requests
+  close the same way and the name is given up.
+- **S-PLAT-725** The request is turned into a panel request off the main
+  thread (a MIME type reads the system's table); the panel then opens as
+  any other (S-PLAT-716, S-PLAT-717).  Verified by hand with GTK 3
+  (`GtkFileChooserNative` with `GTK_USE_PORTAL=1`) and GTK 4
+  (`GtkFileDialog` with `GDK_DEBUG=portals`): open, save and cancel.
 
 ## 3.9 Windows stubs (8xx)
 

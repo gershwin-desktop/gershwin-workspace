@@ -11,6 +11,7 @@
 #import "GWApplicationWindows.h"
 #import "GWDiskImages.h"
 #import "GWDockIcon.h"
+#import "GWFileChooserPortal.h"
 #import "GWFilePanelServer.h"
 #import "GWGeometry.h"
 #import "GWIdleHeapTrim.h"
