@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+/* Copyright (c) 2026 Simon Peter */
+/* The types and services the earlier application's installed Info plist
+ * declares (release 20261215), as data: t_InfoDeclarations.m checks that
+ * WorkspaceNextInfo.plist declares each of them too. */
+{
+  NSServices = (
+    {
+      NSMenuItem = {
+        default = "Open in Workspace";
+        English = "Open in Workspace";
+        French = "Ouvrir dans Workspace";
+        German = "In Workspace \U00F6ffnen";
+        Italian = "Aprire in Workspace";
+      };
+      NSMessage = openInWorkspace;
+      NSPortName = Workspace;
+      NSSendTypes = (NSStringPboardType);
+    }
+  );
+  NSTypes = (
+    {
+      NSIcon = "SmartFolder.tiff";
+      NSUnixExtensions = (savedSearch);
+    },
+    {
+      NSIcon = "FileIcon_WebLink.tiff";
+      NSUnixExtensions = (webloc);
+    }
+  );
+}

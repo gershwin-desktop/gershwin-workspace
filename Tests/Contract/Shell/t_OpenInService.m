@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* t_OpenInService.m - S-SHELL-160: the Services menu of any application
+/* t_OpenInService.m - S-SHELL-160, S-SHELL-161: the Services menu of any application
  * offers Open in Workspace for a selected path.  The test is that other
  * application: it registers the application under test's bundle the way
  * an installed one is found, rebuilds the services cache and asks for the
@@ -54,6 +54,19 @@ static NSString *LinkApplication(void)
   return link;
 }
 
+/* Whether the application list of the services cache has application
+ * (a bundle name) claim files with extension (lower case). */
+static BOOL Claims(NSString *application, NSString *extension)
+{
+  NSData *data = [NSData dataWithContentsOfFile: [ShHome()
+      stringByAppendingPathComponent: @"Library/Services/.GNUstepAppList"]];
+  NSDictionary *list = data == nil ? nil
+    : [NSDeserializer deserializePropertyListFromData: data mutableContainers: NO];
+  NSDictionary *byExtension = [list objectForKey: @"GSExtensionsMap"];
+
+  return [[byExtension objectForKey: extension] objectForKey: application] != nil;
+}
+
 static BOOL WaitFile(NSString *path, NSTimeInterval timeout)
 {
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
@@ -92,6 +105,27 @@ int main(void)
                                    options: 0
                                      range: NSMakeRange(0, [cache length])].location != NSNotFound,
          "S-SHELL-160 the services cache lists the application's Open in Workspace")
+
+    /* S-SHELL-161: both applications share one bundle identifier, so the
+     * cache builder reads the bundle it finds first, here the one under
+     * test, for the other one installed as well; neither may lose a type
+     * the earlier application declares. */
+    {
+      NSString *name = [link lastPathComponent];
+      NSString *twin = [name isEqual: @"Workspace.app"] ? @"WorkspaceNext.app" : @"Workspace.app";
+      NSString *extensions[] = { @"savedsearch", @"webloc" };
+      BOOL installed = [fm fileExistsAtPath:
+                             [@"/System/Applications" stringByAppendingPathComponent: twin]];
+      int i;
+
+      for (i = 0; i < 2; i++)
+        {
+          PASS(Claims(name, extensions[i]), "S-SHELL-161 the application claims .%s files",
+               [extensions[i] UTF8String])
+          PASS(!installed || Claims(twin, extensions[i]),
+               "S-SHELL-161 so does %s installed beside it", [twin UTF8String])
+        }
+    }
 
     root = ShFixture(@"openin");
     dir = [root stringByAppendingPathComponent: @"Folder A"];

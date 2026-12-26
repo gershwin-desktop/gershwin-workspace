@@ -495,8 +495,25 @@ file but the first without a word, a defect of the old application.
   folder in its window, anything else as a double click opens it.  When
   nothing opens, the asking application reports "<text> does not exist."
   (the earlier application opens only one plain path and is silent
-  otherwise).  Test: Platform/t_Services.m, Workspace/t_ServicesEntry.m,
+  otherwise).  Test: Platform/t_Services.m, Workspace/t_InfoDeclarations.m,
   Contract Shell/t_OpenInService.m.
+- **S-SHELL-161** Declarations shared with the earlier application.  Both
+  applications carry the bundle identifier `org.gnustep.Workspace`, and the
+  services cache builder (`make_services`) then reads the first of the two
+  bundles it finds for both, so whatever the other one declares is lost.
+  The Info plist therefore declares every type and service the earlier
+  application's installed plist declares, with the same extensions, picture
+  names, menu titles, message and port: saved searches (`savedSearch`,
+  SmartFolder.tiff), web location files (`webloc`, FileIcon_WebLink.tiff,
+  which opens the link it holds, S-SHELL-141) and Open in Workspace
+  (S-SHELL-160); its own additions (sftp links, selected files for the
+  service) come on top.  This bundle ships no FileIcon_WebLink.tiff, so in
+  it such files keep the plain document picture; the name is declared for
+  the earlier bundle's sake.  Test: Workspace/t_InfoDeclarations.m (against
+  a snapshot of the earlier declarations in
+  Workspace/Support/EarlierAppDeclarations.plist), Contract
+  Shell/t_OpenInService.m (the cache built with the application under test
+  found first lists both bundles for both types).
 
 ## Cards covered and left out
 

@@ -17,11 +17,22 @@
   ApplicationIcon = "Workspace.png";
   NSIcon = "Workspace.png";
   NSRole = Viewer;
-  /* Saved searches open as smart folders in a viewer. */
+  /* Both applications share one bundle identifier, and the services cache
+   * builder then reads the first of the two bundles it finds for both, so
+   * this plist declares every type and service the earlier one declares
+   * (Workspace/t_InfoDeclarations.m holds the list).  Saved searches open
+   * as smart folders in a viewer; web location files open the link they
+   * hold (S-SHELL-141).  The earlier application ships the web location
+   * picture under this name; this bundle has none, so its files keep the
+   * plain document picture here. */
   NSTypes = (
     {
       NSIcon = "SmartFolder.tiff";
       NSUnixExtensions = (savedSearch);
+    },
+    {
+      NSIcon = "FileIcon_WebLink.tiff";
+      NSUnixExtensions = (webloc);
     }
   );
   /* Open in Workspace in the Services menu of every application
