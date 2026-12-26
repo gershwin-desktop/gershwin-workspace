@@ -4,13 +4,12 @@
  */
 
 /* The modal questions of the operations (S-OPS-009, S-OPS-101, S-OPS-109,
- * S-OPS-113) and the refusals before one starts (S-OPS-004 to S-OPS-007).
- * They are the toolkit's alert panel, the one Help > Workspace Help shows;
- * only a question the alert cannot hold, the conflict question with its
- * five choices and checkbox (S-OPS-101), has a panel of its own, and so do
- * the notices, which the alert panel cannot show without a modal session.
- * Questions are shown one at a time, in the order they were asked; an
- * answer is given to the asker's block exactly once. */
+ * S-OPS-113), the refusals before one starts (S-OPS-004 to S-OPS-007) and
+ * the notices (S-DESK-049).  They are the toolkit's alert (GWAlert.h); only
+ * a question the alert cannot hold, the conflict question with its five
+ * choices and checkbox (S-OPS-101), has a panel of its own.  Questions are
+ * shown one at a time, in the order they were asked; an answer is given to
+ * the asker's block exactly once. */
 
 #import <AppKit/AppKit.h>
 
@@ -49,9 +48,8 @@
 /* An alert with one OK button (S-OPS-004 to S-OPS-007, S-OPS-113). */
 + (void)tellTitle:(NSString *)title text:(NSString *)text;
 
-/* A notice that nothing waits for, in a panel of its own laid out as the
- * alert panel is: it is not queued with the questions, holds up no
- * operation and leaves the key window alone (S-DESK-049). */
+/* A warning with one OK button under the system's caution sign, queued
+ * with the questions; the caller does not wait for it (S-DESK-049). */
 + (void)noteTitle:(NSString *)title text:(NSString *)text;
 
 /* YES while a panel is up or waiting to be shown. */

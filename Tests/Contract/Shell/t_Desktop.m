@@ -160,8 +160,7 @@ int main(void)
         /* The theme logs the text of every alert to the application's log,
          * which the runner keeps: the disk is named as shown, never by its
          * path. */
-        NSString *said = ShSh(@"grep -a 'EauAlertPanel runModal' "
-                              @"\"$CONTRACT_KEEP\"/Contract-Shell-app.log | tail -n 1", NULL);
+        NSString *said = ShLastAlertText();
         if ([said length] > 0)
           {
             PASS([said rangeOfString: @"\"/\""].location == NSNotFound

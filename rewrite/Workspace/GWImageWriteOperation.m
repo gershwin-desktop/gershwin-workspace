@@ -4,6 +4,7 @@
  */
 
 #import "GWImageWriteOperation.h"
+#import "GWAlert.h"
 #import "GWLocalization.h"
 #import "GWOperationsProgress.h"
 #import "GWOperationsQuestion.h"
@@ -408,7 +409,6 @@ static const double VerifyShare = 0.05;
   NSString *helper = [[NSBundle mainBundle] pathForResource:@"gwimagewrite" ofType:nil];
   NSString *elevator = GWElevationToolPath(); /* (T-036) shared lookup */
   NSString *volumeNames, *message = nil;
-  NSAlert *alert;
   GWDisk *disk;
   BOOL verify = YES;
 
@@ -426,19 +426,22 @@ static const double VerifyShare = 0.05;
   }
   if ([usable count] == 0) {
     /* S-ISO-004: one alert, every disk and why. */
-    NSRunAlertPanel(
-        GWLocalized(@"No Disk Can Take the Image", @"alert title"),
-        GWLocalized(@"No connected disk can take \"%@\".\n\n%@", @"alert: image, reasons"),
-        GWLocalized(@"OK", @"button"), nil, nil, name,
-        [refused length] > 0 ? refused : GWLocalized(@"No disks were found.", @"alert"));
+    GWShowAlert(GWLocalized(@"No Disk Can Take the Image", @"alert title"),
+                [NSString stringWithFormat:GWLocalized(@"No connected disk can take \"%@\".\n\n%@",
+                                                       @"alert: image, reasons"),
+                                           name,
+                                           [refused length] > 0
+                                               ? refused
+                                               : GWLocalized(@"No disks were found.", @"alert")]);
     return;
   }
   if (helper == nil || elevator == nil) {
-    NSRunAlertPanel(
-        GWLocalized(@"Write Image to Disk", @"window and alert title"),
-        GWLocalized(@"Writing images needs %@, which is not installed.", @"alert: program"),
-        GWLocalized(@"OK", @"button"), nil, nil,
-        helper == nil ? @"the helper gwimagewrite of Workspace" : @"sudo");
+    GWShowAlert(GWLocalized(@"Write Image to Disk", @"window and alert title"),
+                [NSString stringWithFormat:GWLocalized(@"Writing images needs %@, which is not "
+                                                       @"installed.",
+                                                       @"alert: program"),
+                                           helper == nil ? @"the helper gwimagewrite of Workspace"
+                                                         : @"sudo"]);
     return;
   }
   disk = [self chooseDiskFrom:usable forImage:name verify:&verify];
@@ -446,38 +449,37 @@ static const double VerifyShare = 0.05;
     return;
   }
   volumeNames = [[disk.volumes valueForKey:@"name"] componentsJoinedByString:@"\", \""];
-  alert = [[NSAlert alloc] init];
-  [alert setAlertStyle:NSCriticalAlertStyle];
-  [alert
-      setMessageText:[NSString stringWithFormat:GWLocalized(@"Erase \"%@\" and write \"%@\" to it?",
-                                                            @"question: disk, image"),
-                                                disk.model ?: disk.name, name]];
-  [alert
-      setInformativeText:
-          [disk.volumes count] > 0
-              ? [NSString
-                    stringWithFormat:GWLocalized(
-                                         @"Everything on the disk %@ will be erased, including "
-                                         @"the volumes \"%@\".  This cannot be undone.",
-                                         @"question: disk, volumes"),
-                                     [disk title], volumeNames]
-              : [NSString
-                    stringWithFormat:GWLocalized(@"Everything on the disk %@ will be erased.  This "
-                                                 @"cannot be undone.",
-                                                 @"question: disk"),
-                                     [disk title]]];
-  /* S-ISO-101: Return cancels. */
-  [alert addButtonWithTitle:GWLocalized(@"Cancel", @"button")];
-  [alert addButtonWithTitle:GWLocalized(@"Erase and Write", @"button")];
-  if ([alert runModal] != NSAlertSecondButtonReturn) {
+  NSString *question =
+      [NSString stringWithFormat:GWLocalized(@"Erase \"%@\" and write \"%@\" to it?",
+                                             @"question: disk, image"),
+                                 disk.model ?: disk.name, name];
+  NSString *consequence =
+      [disk.volumes count] > 0
+          ? [NSString
+                stringWithFormat:GWLocalized(@"Everything on the disk %@ will be erased, including "
+                                             @"the volumes \"%@\".  This cannot be undone.",
+                                             @"question: disk, volumes"),
+                                 [disk title], volumeNames]
+          : [NSString
+                stringWithFormat:GWLocalized(@"Everything on the disk %@ will be erased.  This "
+                                             @"cannot be undone.",
+                                             @"question: disk"),
+                                 [disk title]];
+  /* S-ISO-101: Return cancels; the caution sign, as erasing cannot be undone. */
+  if (GWRunAlertWithPicture(
+          question, consequence,
+          @[ GWLocalized(@"Cancel", @"button"), GWLocalized(@"Erase and Write", @"button") ], 0,
+          [NSImage imageNamed:@"NSCaution"]) != 1) {
     return;
   }
   if (!GWUnmountDiskForWriting([GWVolumes systemVolumes], disk, &message)) {
-    NSRunAlertPanel(GWLocalized(@"Write Image to Disk", @"window and alert title"),
-                    GWLocalized(@"%@ Nothing was written.", @"alert: reason"),
-                    GWLocalized(@"OK", @"button"), nil, nil,
-                    message
-                        ?: GWLocalized(@"A volume of the disk could not be unmounted.", @"alert"));
+    GWShowAlert(
+        GWLocalized(@"Write Image to Disk", @"window and alert title"),
+        [NSString stringWithFormat:GWLocalized(@"%@ Nothing was written.", @"alert: reason"),
+                                   message
+                                       ?: GWLocalized(@"A volume of the disk could not "
+                                                      @"be unmounted.",
+                                                      @"alert")]);
     return;
   }
   [[[GWImageWriteOperation alloc] initWithImage:path

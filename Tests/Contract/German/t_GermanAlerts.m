@@ -6,8 +6,9 @@
 /* t_GermanAlerts.m - with NSLanguages (German) the questions, windows and
  * the names an operation gives read German (S-SHELL-403, S-SHELL-404):
  * the question of Delete Immediately and its buttons, the name of a new
- * folder and the Connect to Server window.  Where the old application
- * words them otherwise, the check is dashed. */
+ * folder, the Connect to Server window and the alerts of Workspace Help
+ * and of a crashed application (Programmfehler).  Where the old
+ * application words them otherwise, the check is dashed. */
 
 #import <Foundation/Foundation.h>
 #import "Testing.h"
@@ -251,6 +252,76 @@ int main(void)
         [C waitUntilIdle: 20.0];
       }
   END_SET("German: Preferences")
+
+  START_SET("German: the alerts are the toolkit's alert")
+    NSString *root, *app, *texts;
+    NSNumber *win, *modal;
+
+    C = [WTPClient connectWithTimeout: 3.0];
+    if (C == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    /* Help > Workspace Help: the alert reads German and OK closes it. */
+    Menu(@"Help > Workspace Help");
+    modal = Modal(5.0);
+    PASS(modal != nil, "S-DESK-048 Workspace Help is a modal alert")
+    texts = modal != nil ? Texts(modal) : @"";
+    WTP_PASS_FIXED([texts rangeOfString: @"Workspace-Hilfe"].location != NSNotFound,
+                   "S-SHELL-403", "headed Workspace-Hilfe (%s)", [texts UTF8String]);
+    PASS(modal != nil && [WTPClient succeeded: [C.app pressButton: @"OK" inWindow: modal]],
+         "S-DESK-048 its OK button is pressed")
+    [C waitUntilIdle: 20.0];
+
+    /* S-SHELL-123: an application that crashes at once is told of in the
+     * toolkit's alert, headed Programmfehler. */
+    root = [[NSTemporaryDirectory() stringByAppendingPathComponent: @"wtp-german-crash"]
+             stringByResolvingSymlinksInPath];
+    app = [root stringByAppendingPathComponent: @"WtpCrash.app"];
+    [fm removeItemAtPath: root error: NULL];
+    [fm createDirectoryAtPath: [app stringByAppendingPathComponent: @"Resources"]
+  withIntermediateDirectories: YES attributes: nil error: NULL];
+    [@"{NSExecutable = WtpCrash;}" writeToFile: [app stringByAppendingPathComponent:
+                                                   @"Resources/Info-gnustep.plist"]
+                                    atomically: NO encoding: NSUTF8StringEncoding error: NULL];
+    [@"#!/bin/sh\necho oops >&2\nkill -SEGV $$\n"
+      writeToFile: [app stringByAppendingPathComponent: @"WtpCrash"]
+       atomically: NO encoding: NSUTF8StringEncoding error: NULL];
+    [fm setAttributes: [NSDictionary dictionaryWithObject: [NSNumber numberWithShort: 0755]
+                                                   forKey: NSFilePosixPermissions]
+         ofItemAtPath: [app stringByAppendingPathComponent: @"WtpCrash"] error: NULL];
+    [C.app openFolder: root newBrowser: YES];
+    [C waitUntilIdle: 20.0];
+    win = [[C windowForPath: root] objectForKey: WTPWindowNumber];
+    [C.app selectItems: [NSArray arrayWithObject: @"WtpCrash.app"] inWindow: win];
+    [C waitUntilIdle: 20.0];
+    Menu(@"File > Open");
+    modal = Modal(10.0);
+    PASS(modal != nil, "S-SHELL-123 the crash raises a modal alert")
+    texts = modal != nil ? Texts(modal) : @"";
+    WTP_PASS_FIXED([texts rangeOfString: @"Programmfehler"].location != NSNotFound
+                   && [texts rangeOfString: @"durch Signal 11 beendet"].location != NSNotFound,
+                   "S-SHELL-403",
+                   "headed Programmfehler, saying how it ended (%s)", [texts UTF8String]);
+    PASS(modal != nil && [WTPClient succeeded: [C.app pressButton: @"OK" inWindow: modal]],
+         "S-SHELL-124 its OK button closes it")
+    [C waitUntilIdle: 20.0];
+    {
+      NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 5.0];
+
+      while (Modal(0.2) != nil && [deadline timeIntervalSinceNow] > 0)
+        {
+          [NSThread sleepForTimeInterval: 0.2];
+        }
+      PASS(Modal(0.2) == nil, "S-SHELL-124 and nothing stays modal")
+    }
+    if (win != nil)
+      {
+        [C.app closeWindow: win];
+        [C waitUntilIdle: 20.0];
+      }
+    [fm removeItemAtPath: root error: NULL];
+  END_SET("German: the alerts are the toolkit's alert")
 
   [pool release];
   return 0;

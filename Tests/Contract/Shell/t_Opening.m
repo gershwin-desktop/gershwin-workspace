@@ -389,6 +389,7 @@ int main(void)
     NSString *root, *app;
     NSDictionary *w;
     NSNumber *n;
+    NSString *said;
 
     client = [WTPClient connectWithTimeout: 3.0];
     if (client == nil)
@@ -419,14 +420,32 @@ int main(void)
       NS_ENDHANDLER
       [NSThread sleepForTimeInterval: 6.0];
       PASS(ShXWindowCount() > before, "S-SHELL-123 an application that crashes raises an alert")
-      /* The old alert window has no title to read. */
-      if (!WTPTargetIsOldApp())
-        {
-          PASS([ShX(@"search --onlyvisible --name '^Application Error$'") length] > 0,
-               "S-SHELL-123 titled as the classic one")
-        }
+      /* It is the toolkit's alert, which the theme logs, headed as the
+       * classic one; its window has no title of its own. */
+      said = ShLastAlertText();
+      PASS([said rangeOfString: @"title=\"Application Error\""].location != NSNotFound
+           && [said rangeOfString: @"\"WtpCrash\" was ended by signal 11"].location != NSNotFound,
+           "S-SHELL-123 the alert is headed as the classic one and says how it ended (%s)",
+           WTPStr(said))
       ShX(@"key Return");
-      [NSThread sleepForTimeInterval: 1.0];
+      {
+        NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 5.0];
+        BOOL modal = YES;
+
+        while (modal && [deadline timeIntervalSinceNow] > 0)
+          {
+            NSArray *all = ShWindows(client);
+            NSUInteger i;
+
+            [NSThread sleepForTimeInterval: 0.2];
+            modal = NO;
+            for (i = 0; i < [all count]; i++)
+              {
+                modal = modal || [[[all objectAtIndex: i] objectForKey: WTPWindowModal] boolValue];
+              }
+          }
+        PASS(!modal, "S-SHELL-123 Return dismisses it")
+      }
       ShSetReplyTimeout(client, 60.0);
       [client waitUntilIdle: 10.0];
     }

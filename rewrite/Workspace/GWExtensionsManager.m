@@ -4,6 +4,7 @@
  */
 
 #import "GWExtensionsManager.h"
+#import "GWAlert.h"
 #import "GWAppDelegate.h"
 #import "GWExtensionRules.h"
 #import "GWLauncher.h"
@@ -244,7 +245,7 @@ static const NSUInteger FailureLimit = 3;
 
 - (void)extensionShowError:(NSString *)message title:(NSString *)title
 {
-  NSRunAlertPanel(title ?: @"Workspace", @"%@", @"OK", nil, nil, message ?: @"");
+  GWShowAlert(title ?: @"Workspace", message);
 }
 
 - (BOOL)extensionOpenURL:(NSURL *)url

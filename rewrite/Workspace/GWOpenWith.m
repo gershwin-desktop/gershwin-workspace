@@ -4,6 +4,7 @@
  */
 
 #import "GWOpenWith.h"
+#import "GWAlert.h"
 #import "GWInteractionRules.h"
 #import "GWItemCollectionController.h"
 #import "GWLauncher.h"
@@ -311,8 +312,7 @@ static BOOL IsDocument(NSString *path)
   if ([always state] == NSOnState) {
     NSString *error = nil;
     if (![GWOpenWith bindPath:[paths firstObject] toApplication:application error:&error]) {
-      NSRunAlertPanel(GWLocalized(@"Open With", @"menu item and alert title"), @"%@",
-                      GWLocalized(@"OK", @"button"), nil, nil, error);
+      GWShowAlert(GWLocalized(@"Open With", @"menu item and alert title"), error);
     }
   }
   [GWOpenWith openPaths:paths withApplication:application];
@@ -569,10 +569,8 @@ static NSTextField *NoteLabel(NSString *text, NSRect frame)
   NSString *application = [Workspace() fullPathForApplication:name];
   NSString *error = nil;
   if (application == nil || ![GWOpenWith bindPath:_path toApplication:application error:&error]) {
-    NSRunAlertPanel(GWLocalized(@"Open With", @"menu item and alert title"), @"%@",
-                    GWLocalized(@"OK", @"button"), nil, nil,
-                    error
-                        ?: GWLocalized(@"The application cannot be found.", @"Open With refusal"));
+    GWShowAlert(GWLocalized(@"Open With", @"menu item and alert title"),
+                error ?: GWLocalized(@"The application cannot be found.", @"Open With refusal"));
   }
   [_changeAll setEnabled:YES];
 }
@@ -583,13 +581,13 @@ static NSTextField *NoteLabel(NSString *text, NSRect frame)
   if (name == nil) {
     return;
   }
-  NSInteger answer =
-      NSRunAlertPanel(GWLocalized(@"Change All", @"alert title"),
-                      GWLocalized(@"Open all documents with the extension %C.%@%C with %@?",
-                                  @"question: extension, application"),
-                      GWLocalized(@"Continue", @"button"), GWLocalized(@"Cancel", @"button"), nil,
-                      (unichar)0x201C, [_path pathExtension], (unichar)0x201D, name);
-  if (answer == NSAlertDefaultReturn) {
+  NSString *question = [NSString
+      stringWithFormat:GWLocalized(@"Open all documents with the extension %C.%@%C with %@?",
+                                   @"question: extension, application"),
+                       (unichar)0x201C, [_path pathExtension], (unichar)0x201D, name];
+  if (GWRunAlert(GWLocalized(@"Change All", @"alert title"), question,
+                 @[ GWLocalized(@"Continue", @"button"), GWLocalized(@"Cancel", @"button") ],
+                 1) == 0) {
     [GWOpenWith changeAllLike:_path toApplication:name];
   }
 }

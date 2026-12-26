@@ -4,6 +4,7 @@
  */
 
 #import "GWShellServices.h"
+#import "GWAlert.h"
 #import "GWDesktopWindowController.h"
 #import "GWDockWindowController.h"
 #import "GWFilePanels.h"
@@ -144,9 +145,11 @@ static GWShellServices *Shared;
   NSString *program = GWTerminalProgramName(preference);
   NSString *launchPath = GWTerminalProgram(preference);
   if (launchPath == nil) {
-    NSRunAlertPanel(GWLocalized(@"Open in Terminal", @"alert title"),
-                    GWLocalized(@"The terminal program \"%@\" cannot be found.", @"alert: program"),
-                    GWLocalized(@"OK", @"button"), nil, nil, program);
+    GWShowAlert(GWLocalized(@"Open in Terminal", @"alert title"),
+                [NSString stringWithFormat:GWLocalized(@"The terminal program \"%@\" cannot be "
+                                                       @"found.",
+                                                       @"alert: program"),
+                                           program]);
     return;
   }
   GWLaunchOutcome outcome = [GWLauncher
@@ -155,10 +158,11 @@ static GWShellServices *Shared;
                 directory:folder];
   /* A refused binary has told the user why already. */
   if (outcome == GWLaunchFailed) {
-    NSRunAlertPanel(
-        GWLocalized(@"Open in Terminal", @"alert title"),
-        GWLocalized(@"The terminal program \"%@\" cannot be started.", @"alert: program"),
-        GWLocalized(@"OK", @"button"), nil, nil, program);
+    GWShowAlert(GWLocalized(@"Open in Terminal", @"alert title"),
+                [NSString stringWithFormat:GWLocalized(@"The terminal program \"%@\" cannot be "
+                                                       @"started.",
+                                                       @"alert: program"),
+                                           program]);
   }
 }
 

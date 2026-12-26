@@ -4,6 +4,7 @@
  */
 
 #import "GWLauncher.h"
+#import "GWAlert.h"
 #import "GWAppIdentity.h"
 #import "GWLocalization.h"
 #import "GWOpenQueue.h"
@@ -50,75 +51,6 @@ static NSDictionary *URLEnvironment = nil;
 
 @implementation GWLaunchWatch
 @synthesize task, name, logPath, started, logOffset;
-@end
-
-/* The alert of a failed launch.  It is an ordinary panel, not a modal
- * alert: the user may be busy with something else when it appears, and a
- * modal alert would hold up the whole application until dismissed
- * (S-SHELL-123).  The system's alert panel is not used because its buttons
- * only end a modal session. */
-@interface GWLaunchAlert : NSObject
-+ (void)showTitle:(NSString *)title message:(NSString *)message;
-@end
-
-@implementation GWLaunchAlert
-
-+ (NSMutableSet *)open
-{
-  static NSMutableSet *panels;
-  if (panels == nil) {
-    panels = [[NSMutableSet alloc] init];
-  }
-  return panels;
-}
-
-+ (void)showTitle:(NSString *)title message:(NSString *)message
-{
-  const CGFloat width = 440, margin = 20, textHeight = 150, buttonWidth = 80, buttonHeight = 24;
-  NSRect frame = NSMakeRect(0, 0, width, margin * 3 + textHeight + buttonHeight);
-  NSPanel *panel = [[NSPanel alloc] initWithContentRect:frame
-                                              styleMask:NSTitledWindowMask | NSClosableWindowMask
-                                                backing:NSBackingStoreBuffered
-                                                  defer:NO];
-  [panel setTitle:title];
-  [panel setReleasedWhenClosed:NO];
-
-  NSScrollView *scroll = [[NSScrollView alloc]
-      initWithFrame:NSMakeRect(margin, margin * 2 + buttonHeight, width - 2 * margin, textHeight)];
-  [scroll setHasVerticalScroller:YES];
-  [scroll setBorderType:NSBezelBorder];
-  NSTextView *text = [[NSTextView alloc] initWithFrame:[[scroll contentView] bounds]];
-  [text setEditable:NO];
-  [text setSelectable:YES];
-  [text setVerticallyResizable:YES];
-  [text setAutoresizingMask:NSViewWidthSizable];
-  [text setString:message ?: @""];
-  [scroll setDocumentView:text];
-  [[panel contentView] addSubview:scroll];
-
-  NSButton *ok = [[NSButton alloc]
-      initWithFrame:NSMakeRect(width - margin - buttonWidth, margin, buttonWidth, buttonHeight)];
-  [ok setTitle:GWLocalized(@"OK", @"button")];
-  [ok setBezelStyle:NSRoundedBezelStyle];
-  [ok setKeyEquivalent:@"\r"];
-  [ok setTarget:self];
-  [ok setAction:@selector(dismiss:)];
-  [[panel contentView] addSubview:ok];
-  [panel setDefaultButtonCell:[ok cell]];
-
-  [[self open] addObject:panel];
-  [panel center];
-  [panel makeKeyAndOrderFront:nil];
-}
-
-/* Closing is all OK does; the panel is released with it. */
-+ (void)dismiss:(id)sender
-{
-  NSWindow *window = [sender window];
-  [window close];
-  [[self open] removeObject:window];
-}
-
 @end
 
 @interface GWLauncher ()
@@ -244,7 +176,7 @@ static NSDictionary *URLEnvironment = nil;
     AlertHandler([info objectForKey:@"title"], [info objectForKey:@"message"]);
     return;
   }
-  [GWLaunchAlert showTitle:[info objectForKey:@"title"] message:[info objectForKey:@"message"]];
+  GWShowAlert([info objectForKey:@"title"], [info objectForKey:@"message"]);
 }
 
 #pragma mark - Programs without their bit
@@ -273,15 +205,13 @@ static NSDictionary *URLEnvironment = nil;
     agreed = QuestionHandler(title, message, GWCoreLocalizedString(GWMarkExecutableButton));
   }
   else {
-    NSAlert *alert = [[NSAlert alloc] init];
-    [alert setAlertStyle:NSWarningAlertStyle];
-    [alert setMessageText:title];
-    [alert setInformativeText:message];
     /* Cancel comes first, so it is the default: the safe answer is the
      * one Return gives. */
-    [alert addButtonWithTitle:GWLocalized(@"Cancel", @"button")];
-    [alert addButtonWithTitle:GWCoreLocalizedString(GWMarkExecutableButton)];
-    agreed = [alert runModal] == NSAlertSecondButtonReturn;
+    agreed =
+        GWRunAlert(
+            title, message,
+            @[ GWLocalized(@"Cancel", @"button"), GWCoreLocalizedString(GWMarkExecutableButton) ],
+            0) == 1;
   }
   if (!agreed) {
     return;

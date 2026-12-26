@@ -4,6 +4,7 @@
  */
 
 #import "GWConnectToServerPanel.h"
+#import "GWAlert.h"
 #import "GWLocalization.h"
 #import "GWPanelMetrics.h"
 #import "GWServerStore.h"
@@ -271,9 +272,8 @@ static NSImage *ClockPicture(void)
   NSString *error = nil;
   NSString *address = GWNormalizedServerAddress([_field stringValue], &error);
   if (address == nil) {
-    NSRunAlertPanel(GWLocalized(@"Connect to Server", @"window title"), @"%@",
-                    GWLocalized(@"OK", @"button"), nil, nil,
-                    error ?: GWLocalized(@"The address names no server.", @"alert"));
+    GWShowAlert(GWLocalized(@"Connect to Server", @"window title"),
+                error ?: GWLocalized(@"The address names no server.", @"alert"));
   }
   return address;
 }

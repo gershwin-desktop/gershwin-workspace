@@ -4,6 +4,7 @@
  */
 
 #import "GWRewindWindow.h"
+#import "GWAlert.h"
 #import "GWAppDelegate.h"
 #import "GWLocalization.h"
 #import "GWPanelMetrics.h"
@@ -63,8 +64,7 @@ static NSTableView *MakeList(NSRect frame, NSString *heading, id owner, NSScroll
 
 static void RunRewindAlert(NSString *text)
 {
-  NSRunAlertPanel(GWLocalized(@"Rewind", @"window and alert title"), @"%@",
-                  GWLocalized(@"OK", @"button"), nil, nil, text);
+  GWShowAlert(GWLocalized(@"Rewind", @"window and alert title"), text);
 }
 
 /* The Go menu's delegate: Recent Folders first, then the Rewind items. */

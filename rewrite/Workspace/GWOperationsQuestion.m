@@ -4,9 +4,9 @@
  */
 
 #import "GWOperationsQuestion.h"
+#import "GWAlert.h"
 #import "GWLocalization.h"
 #import "GWPanelMetrics.h"
-#import "GWQuestionRules.h"
 
 static const CGFloat IconSide = 48;
 static const CGFloat MinimumWidth = 500;
@@ -36,7 +36,7 @@ static NSArray *QuestionModes(void)
 @implementation GWQuestion
 @end
 
-/* The panel's buttons end its session with their index. */
+/* The panel's buttons end its session with their tag. */
 @interface GWQuestionTarget : NSObject
 - (void)answer:(id)sender;
 @end
@@ -48,39 +48,17 @@ static NSArray *QuestionModes(void)
 }
 @end
 
-/* A notice's panel: pressed with the pointer, never key, so the window the
- * user types in keeps the keyboard (S-DESK-049). */
-@interface GWNoticePanel : NSPanel
-@end
-
-@implementation GWNoticePanel
-- (BOOL)canBecomeKeyWindow
-{
-  return NO;
-}
-@end
-
-/* Closes a notice, which no modal session waits for. */
-@interface GWNoticeTarget : NSObject
-@property (nonatomic, strong) NSPanel *panel;
-- (void)answer:(id)sender;
-@end
-
-/* The notices on screen, kept until their OK is pressed. */
-static NSMutableSet *Notices;
-
-@implementation GWNoticeTarget
-- (void)answer:(id)sender
-{
-  [_panel orderOut:nil];
-  [Notices removeObject:self];
-}
-@end
-
 static NSMutableArray *Pending;
 static BOOL Showing;
 
 @implementation GWOperationsQuestion
+
++ (void)initialize
+{
+  if (Pending == nil) {
+    Pending = [NSMutableArray array];
+  }
+}
 
 + (BOOL)isAsking
 {
@@ -123,9 +101,6 @@ static BOOL Showing;
   question.checkboxes = checkboxes;
   question.states = states;
   question.reply = reply;
-  if (Pending == nil) {
-    Pending = [NSMutableArray array];
-  }
   [Pending addObject:question];
   [self scheduleNext];
 }
@@ -188,19 +163,8 @@ static BOOL Showing;
   notice.cancelIndex = 0;
   /* A notice warns; the system's caution sign says so. */
   notice.picture = [NSImage imageNamed:@"NSCaution"];
-  GWNoticeTarget *target = [[GWNoticeTarget alloc] init];
-  target.panel = [self panelOfClass:[GWNoticePanel class]
-                                for:notice
-                             target:target
-                         checkboxes:[NSMutableArray array]];
-  if (Notices == nil) {
-    Notices = [NSMutableSet set];
-  }
-  [Notices addObject:target];
-  [target.panel center];
-  /* Above the windows opened after it, as an alert is. */
-  [target.panel setLevel:NSModalPanelWindowLevel];
-  [target.panel orderFront:nil];
+  [Pending addObject:notice];
+  [self scheduleNext];
 }
 
 + (void)scheduleNext
@@ -240,17 +204,7 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
   return field;
 }
 
-+ (NSPanel *)panelFor:(GWQuestion *)question
-               target:(id)target
-           checkboxes:(NSMutableArray *)boxes
-{
-  return [self panelOfClass:[NSPanel class] for:question target:target checkboxes:boxes];
-}
-
-+ (NSPanel *)panelOfClass:(Class)panelClass
-                      for:(GWQuestion *)question
-                   target:(id)target
-               checkboxes:(NSMutableArray *)boxes
++ (NSPanel *)panelFor:(GWQuestion *)question target:(id)target checkboxes:(NSMutableArray *)boxes
 {
   NSFont *titleFont = [NSFont boldSystemFontOfSize:13];
   NSFont *textFont = [NSFont systemFontOfSize:11];
@@ -276,7 +230,7 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
   CGFloat height =
       GWPanelMargin + MAX(IconSide, textBlock) + 20 + GWPanelButtonHeight + GWPanelMargin;
 
-  NSPanel *panel = [[panelClass alloc] initWithContentRect:NSMakeRect(0, 0, width, height)
+  NSPanel *panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, width, height)
                                               styleMask:NSTitledWindowMask
                                                 backing:NSBackingStoreBuffered
                                                   defer:NO];
@@ -322,8 +276,7 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
    * in the order given, so a destructive choice listed later never sits
    * beside the default (S-OPS-101). */
   CGFloat x = width - GWPanelMargin;
-  NSInteger cancel =
-      question.cancelIndex >= 0 ? question.cancelIndex : (NSInteger)[question.buttons count] - 1;
+  NSUInteger cancel = GWAlertCancelIndex([question.buttons count], question.cancelIndex);
   for (NSUInteger i = 0; i < [question.buttons count]; i++) {
     CGFloat w = [[widths objectAtIndex:i] doubleValue];
     x -= w;
@@ -332,44 +285,20 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
     [button setTitle:[question.buttons objectAtIndex:i]];
     [button setFont:buttonFont];
     [button setBezelStyle:NSRoundedBezelStyle];
-    [button setTag:(NSInteger)i];
+    /* Answered as the alert's buttons are, so one mapping serves both. */
+    [button setTag:NSAlertFirstButtonReturn + (NSInteger)i];
     [button setTarget:target];
     [button setAction:@selector(answer:)];
     if (i == 0) {
       [button setKeyEquivalent:@"\r"];
     }
-    else if ((NSInteger)i == cancel) {
+    else if (i == cancel) {
       [button setKeyEquivalent:@"\e"];
     }
     [content addSubview:button];
     x -= GWPanelGap;
   }
   return panel;
-}
-
-/* The toolkit's alert panel, the one Help > Workspace Help shows, so every
- * question and alert of the application looks and answers the same way:
- * the theme sizes and places it, and Return presses the default. */
-+ (NSUInteger)runAlertFor:(GWQuestion *)question
-{
-  NSAlert *alert = [[NSAlert alloc] init];
-  [alert setMessageText:question.title ?: @""];
-  [alert setInformativeText:question.text ?: @""];
-  /* The application's icon, as on the alert panel of Workspace Help; the
-   * alert would otherwise wear the caution sign. */
-  [alert setIcon:question.picture ?: [NSApp applicationIconImage]];
-  NSUInteger count = [question.buttons count];
-  NSUInteger cancel = GWQuestionCancelIndex(count, question.cancelIndex);
-  for (NSUInteger i = 0; i < count; i++) {
-    NSButton *button = [alert addButtonWithTitle:[question.buttons objectAtIndex:i]];
-    /* Escape presses the cancel choice whatever it is called; the alert
-     * itself gives it only to a button titled Cancel. */
-    if (i == cancel && i > 0) {
-      [button setKeyEquivalent:@"\e"];
-      [button setKeyEquivalentModifierMask:0];
-    }
-  }
-  return GWQuestionIndexForAlertReturn([alert runModal], count, question.cancelIndex);
 }
 
 + (void)showNext:(id)unused
@@ -380,8 +309,9 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
   GWQuestion *question = [Pending firstObject];
   [Pending removeObjectAtIndex:0];
   Showing = YES;
-  if (GWQuestionFitsAlert([question.buttons count], [question.checkboxes count])) {
-    NSUInteger index = [self runAlertFor:question];
+  if (GWAlertHolds([question.buttons count], [question.checkboxes count])) {
+    NSUInteger index = GWRunAlertWithPicture(question.title, question.text, question.buttons,
+                                             question.cancelIndex, question.picture);
     Showing = NO;
     if (question.reply != nil) {
       question.reply(index, @[]);
@@ -400,21 +330,16 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
   else {
     [panel center];
   }
-  NSInteger answer = [NSApp runModalForWindow:panel];
+  NSUInteger answer = GWAlertIndexForReturn([NSApp runModalForWindow:panel],
+                                            [question.buttons count], question.cancelIndex);
   NSMutableArray *checked = [NSMutableArray array];
   for (NSButton *box in boxes) {
     [checked addObject:@([box state] == NSOnState)];
   }
   [panel orderOut:nil];
   Showing = NO;
-  if (answer < 0 || answer >= (NSInteger)[question.buttons count]) {
-    /* A session ended by anything but a button counts as the cancel
-     * choice, never as the default. */
-    answer =
-        question.cancelIndex >= 0 ? question.cancelIndex : (NSInteger)[question.buttons count] - 1;
-  }
   if (question.reply != nil) {
-    question.reply((NSUInteger)answer, checked);
+    question.reply(answer, checked);
   }
   [self scheduleNext];
 }

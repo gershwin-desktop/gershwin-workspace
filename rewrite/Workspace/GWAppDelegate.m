@@ -4,6 +4,7 @@
  */
 
 #import "GWAppDelegate.h"
+#import "GWAlert.h"
 #import "GWCommandTable.h"
 #import "GWDesktopArea.h"
 #import "GWDesktopWindowController.h"
@@ -233,8 +234,11 @@ static void CreateStandardFolders(void)
   NSString *failed = GWDesktopEnsureFolders(NSHomeDirectory(), @[ @"Desktop", @".Trash" ]);
   if (failed != nil) {
     /* Without these folders there is nothing to show (S-DESK-014). */
-    NSRunAlertPanel(@"Workspace", GWLocalized(@"The folder %@ cannot be created.", @"alert"),
-                    GWLocalized(@"Quit", @"button"), nil, nil, failed);
+    GWRunAlert(
+        @"Workspace",
+        [NSString
+            stringWithFormat:GWLocalized(@"The folder %@ cannot be created.", @"alert"), failed],
+        @[ GWLocalized(@"Quit", @"button") ], 0);
     [NSApp terminate:nil];
     return NO;
   }
@@ -819,13 +823,11 @@ static void GWTakeOffForReplacement(GWViewerWindowController *viewer)
 
 - (void)runWorkspaceHelpAlert
 {
-  NSRunAlertPanel(
-      GWLocalized(@"Workspace Help", @"alert title"), @"%@", GWLocalized(@"OK", @"button"), nil,
-      nil,
-      GWLocalized(@"You can get help on any part of a window by holding down the Help key "
-                  @"(the Super key on most keyboards; the pointer becomes a question mark) "
-                  @"and clicking it.",
-                  @"help"));
+  GWShowAlert(GWLocalized(@"Workspace Help", @"alert title"),
+              GWLocalized(@"You can get help on any part of a window by holding down the Help key "
+                          @"(the Super key on most keyboards; the pointer becomes a question mark) "
+                          @"and clicking it.",
+                          @"help"));
 }
 
 /* The toolkit asks the clicked view and then its window for help, so each

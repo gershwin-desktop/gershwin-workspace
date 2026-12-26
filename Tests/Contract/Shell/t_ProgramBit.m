@@ -51,36 +51,6 @@ static NSNumber *WaitModal(WTPClient *client, NSTimeInterval timeout)
   return nil;
 }
 
-/* The window whose title is title, polling. */
-static NSNumber *WaitTitled(WTPClient *client, NSString *title, NSTimeInterval timeout)
-{
-  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
-
-  do
-    {
-      NSArray *all = ShWindows(client);
-      NSUInteger i;
-
-      for (i = 0; i < [all count]; i++)
-        {
-          if ([[[all objectAtIndex: i] objectForKey: WTPWindowTitle] isEqual: title])
-            {
-              return [[all objectAtIndex: i] objectForKey: WTPWindowNumber];
-            }
-        }
-      [NSThread sleepForTimeInterval: 0.2];
-    }
-  while ([deadline timeIntervalSinceNow] > 0);
-  return nil;
-}
-
-/* The text of the last alert the theme logged, "" when none. */
-static NSString *LastAlertText(void)
-{
-  return ShSh(@"grep -a 'EauAlertPanel runModal' \"$CONTRACT_KEEP\"/Contract-Shell-app.log "
-              @"| tail -n 1", NULL);
-}
-
 static BOOL Says(NSString *text, NSString *part)
 {
   return [text rangeOfString: part].location != NSNotFound;
@@ -222,7 +192,7 @@ int main(void)
     OpenSelected(client, n, @"wtpunmarked");
     modal = WaitModal(client, 10.0);
     PASS(modal != nil, "S-SHELL-117 opening a program without its bit asks")
-    said = LastAlertText();
+    said = ShLastAlertText();
     WTP_PASS_FIXED(Says(said, @"not marked as executable"), "S-SHELL-117",
                    "and says it cannot be opened because it is not marked as executable (%s)",
                    WTPStr(said));
@@ -258,21 +228,18 @@ int main(void)
           NSString *title = [name stringByAppendingString: @" could not be opened"];
 
           OpenSelected(client, n, name);
-          told = WaitTitled(client, title, 10.0);
-          WTP_PASS_FIXED(told != nil && WaitModal(client, 1.0) == nil, "S-SHELL-118",
-                         "opening %s tells it cannot be opened and asks nothing", [name UTF8String]);
-          if (told != nil)
-            {
-              NSString *text = ShX([NSString stringWithFormat: @"search --name '^%@$'", title]);
-
-              PASS([text length] > 0, "S-SHELL-118 the alert of %s is shown", [name UTF8String])
-              [client.app pressButton: @"OK" inWindow: told];
-            }
+          told = WaitModal(client, 10.0);
+          said = ShLastAlertText();
+          /* A message has one OK button; a question has none. */
+          WTP_PASS_FIXED(told != nil && Says(said, title)
+                         && [WTPClient succeeded: [client.app pressButton: @"OK" inWindow: told]],
+                         "S-SHELL-118", "opening %s tells it cannot be opened and asks nothing (%s)",
+                         [name UTF8String], WTPStr(said));
           CancelAnyModal(client);
           PASS(Mode(path) == before, "S-SHELL-118 %s keeps its mode (%o)", [name UTF8String], Mode(path))
-          WTP_PASS_FIXED(WaitTitled(client, @"Application Error", 4.0) == nil, "S-SHELL-118",
+          told = WaitModal(client, 4.0);
+          WTP_PASS_FIXED(told == nil || !Says(ShLastAlertText(), @"Application Error"), "S-SHELL-118",
                          "%s is never run", [name UTF8String]);
-          told = WaitTitled(client, @"Application Error", 0.5);
           if (told != nil)
             {
               [client.app pressButton: @"OK" inWindow: told];
@@ -311,7 +278,7 @@ int main(void)
           DoubleClick(client, dn, @"wtpdeskprog");
           modal = WaitModal(client, 10.0);
           PASS(modal != nil, "S-SHELL-117 a double click on it on the Desktop asks")
-          said = LastAlertText();
+          said = ShLastAlertText();
           WTP_PASS_FIXED(Says(said, @"not marked as executable"), "S-SHELL-117",
                          "with the same question (%s)", WTPStr(said));
           if (modal != nil)

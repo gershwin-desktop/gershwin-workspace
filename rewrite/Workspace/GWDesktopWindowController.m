@@ -4,6 +4,7 @@
  */
 
 #import "GWDesktopWindowController.h"
+#import "GWAlert.h"
 #import "GWAliasCommands.h"
 #import "GWCommandTable.h"
 #import "GWDesktopArea.h"
@@ -587,8 +588,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)warnRemoval:(NSString *)name
 {
-  NSRunAlertPanel(GWLocalized(@"Volume Removed Unexpectedly", @"alert title"), @"%@",
-                  GWLocalized(@"OK", @"button"), nil, nil, GWRemovalWarningText(name));
+  GWShowAlert(GWLocalized(@"Volume Removed Unexpectedly", @"alert title"),
+              GWRemovalWarningText(name));
 }
 
 - (BOOL)isDisk:(GWItem *)item
@@ -1212,8 +1213,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 {
   for (NSString *path in paths) {
     if ([path isEqualToString:@"/"]) {
-      NSRunAlertPanel(GWLocalized(@"Eject", @"alert title"), @"%@", GWLocalized(@"OK", @"button"),
-                      nil, nil, GWRootEjectRefusalText(GWSystemDiskTitle()));
+      GWShowAlert(GWLocalized(@"Eject", @"alert title"),
+                  GWRootEjectRefusalText(GWSystemDiskTitle()));
       continue;
     }
     GWVolume *volume = [_volumes volumeAtPath:path];

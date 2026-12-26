@@ -464,3 +464,11 @@ static inline void ShSetReplyTimeout(WTPClient *c, NSTimeInterval t)
 {
   [[(NSDistantObject *)c.app connectionForProxy] setReplyTimeout: t];
 }
+
+/* The text of the last alert the theme logged, "" when none: the theme
+ * logs the message and information of every alert it runs. */
+static inline NSString *ShLastAlertText(void)
+{
+  return ShSh(@"grep -a 'EauAlertPanel runModal' \"$CONTRACT_KEEP\"/Contract-Shell-app.log "
+              @"| tail -n 1", NULL);
+}

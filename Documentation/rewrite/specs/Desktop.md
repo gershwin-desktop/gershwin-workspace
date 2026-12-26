@@ -482,13 +482,13 @@ Dock and the menu bar.
   "Low Disk Space" says "The startup disk has less than 3% free space." and
   "Only 2.3% (5881 MB) available." with the share to one decimal and the
   megabytes (1024 x 1024 bytes) left, under the system's caution sign, with
-  one OK button, at launch.  It floats above the windows like an alert but
-  holds up nothing: no operation, question or window waits for it, and it
-  never becomes the key window, so typing and menu commands keep going to
-  the window the user works in.  A read-only root, or an overlay root over
+  one OK button, at launch.  It is the toolkit's alert (S-OPS-009), queued
+  with the operations' questions; the launch does not wait for it.
+  Decision (the user asked for the standard alert for every message): it
+  replaces the non-modal panel of its own used before.  A read-only root, or an overlay root over
   read-only layers (live and install media), gets no notice.  Cards: Q-B-0121
   (and the old application's A/B shots).  Test: unit
-  `rewrite/Tests/Workspace/t_LowDiskWarning.m`.
+  `rewrite/Tests/Workspace/t_LowDiskWarning.m`, `t_Alerts.m`.
 
 ### 1.9 Refresh and settings notices
 

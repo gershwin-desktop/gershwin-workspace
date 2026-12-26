@@ -4,6 +4,7 @@
  */
 
 #import "GWNetworkCommands.h"
+#import "GWAlert.h"
 #import "GWConnectToServerPanel.h"
 #import "GWImageWriteOperation.h"
 #import "GWItemCollectionController.h"
@@ -541,10 +542,11 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
       break;
     case GWMountFailed:
       /* S-NET-501: one alert, after every route was tried. */
-      NSRunAlertPanel(GWLocalized(@"Connect to Server", @"window title"),
-                      GWLocalized(@"The server \"%@\" cannot be connected: %@", @"alert"),
-                      GWLocalized(@"OK", @"button"), nil, nil, [address displayName],
-                      [answer objectForKey:@"message"] ?: @"");
+      GWShowAlert(
+          GWLocalized(@"Connect to Server", @"window title"),
+          [NSString
+              stringWithFormat:GWLocalized(@"The server \"%@\" cannot be connected: %@", @"alert"),
+                               [address displayName], [answer objectForKey:@"message"] ?: @""]);
       break;
   }
 }
@@ -866,8 +868,7 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
 
 + (void)showRefusedLink:(NSString *)reason
 {
-  NSRunAlertPanel(GWLocalized(@"Connect to Server", @"window title"), @"%@",
-                  GWLocalized(@"OK", @"button"), nil, nil, reason ?: @"");
+  GWShowAlert(GWLocalized(@"Connect to Server", @"window title"), reason);
 }
 
 + (void)showLinkDialog:(NSString *)text

@@ -144,11 +144,22 @@ history.
   application's icon: the confirmations above, the refusals and errors
   (S-OPS-004 to S-OPS-007, S-OPS-113), the "could not be ejected" alert and
   the other alerts of the application, so they all look and answer alike.
-  Escape presses the question's cancel choice, whatever it is called.  Only
-  the conflict question (S-OPS-101), with more choices and a checkbox than
-  the alert panel holds, and the notices that hold nothing up (S-DESK-049,
-  S-SHELL-123), which the alert panel cannot show without a modal session,
-  are panels of their own laid out the same way.  Every question panel is
+  Escape presses the question's cancel choice, whatever it is called.  This
+  holds for every message of the application and its extensions (the
+  launcher's, S-SHELL-123, the low disk notice, S-DESK-049, Connect to
+  Server, Open With, Rename, Rewind, Preferences, Git and Cloud): all run
+  through one inline helper (`GWAlert.h`) that builds an NSAlert, and no
+  source runs one any other way (no NSRunAlertPanel family, no message
+  window of its own).  The theme shows an alert as a sheet of its window
+  where it does so.  Only the conflict question (S-OPS-101), with more
+  choices and a checkbox than the alert holds (the toolkit's NSAlert has no
+  room for more than three buttons, a suppression checkbox or an accessory
+  view), is a panel of its own laid out the same way.  Dialogs that take
+  input (Go to Folder, Run, the server's name and password, Write Image to
+  Disk's disk choice, Git's branch and commit message, Add Storage) and
+  windows that are no dialogs (Progress, Info, Preferences, Connect to
+  Server, Look Inside, the Cloud sign-in notice that closes by itself)
+  stay windows of their own.  Every question panel is
   500 wide with no title text.  The alert panel is placed where the theme
   places Workspace Help's, centred just below the menu bar like the small
   dialogs, which is where a confirmation before the work starts (the three
@@ -156,7 +167,7 @@ history.
   screen.  The Progress window does not show behind a question while the
   operation waits for the answer (S-OPS-201).  Cards: Q-A-0112,
   Q-A-0005.  Test: unit `rewrite/Tests/Workspace/t_OperationWords.m`,
-  `rewrite/Tests/Workspace/t_QuestionRules.m`, Misc/t_QuestionPlacement.m
+  `rewrite/Tests/Workspace/t_QuestionRules.m`, `rewrite/Tests/Workspace/t_Alerts.m`, Misc/t_QuestionPlacement.m
   (width and place, no Progress window).
 - **S-OPS-010** A caller that has already asked the user (the data-trash
   dialog of S-OPS-408, an external Trash request with its confirmed flag,

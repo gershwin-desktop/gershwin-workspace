@@ -6,10 +6,10 @@
 /* What the Cloud extension's actions do (S-EXT-207, S-EXT-208) and that its
  * work keeps off the main thread while what the user sees stays on it
  * (S-EXT-013).  The daemon client and the host are stand-ins, the
- * question panel is replaced by one that records what was asked and
- * answers as the test says. */
+ * question alert is recorded and answered as the test says. */
 
 #import "../Platform/ApplicationTestSupport.h"
+#import "../Workspace/Support/AlertRecorder.h"
 #import "CloudRCClient.h"
 #import "GWExtension.h"
 #import "Testing.h"
@@ -17,31 +17,6 @@
 #import <objc/runtime.h>
 
 extern Class ShimCloudExtensionClass(void);
-
-/* The question panel: what was asked, and the button the test presses. */
-static NSString *AskedTitle;
-static NSString *AskedText;
-static NSArray *AskedButtons;
-static NSInteger Answer;
-static int Asked;
-
-NSInteger NSRunAlertPanel(NSString *title, NSString *msg, NSString *defaultButton,
-                          NSString *alternateButton, NSString *otherButton, ...)
-{
-  va_list arguments;
-  va_start(arguments, otherButton);
-  NSString *text = [[[NSString alloc] initWithFormat:msg arguments:arguments] autorelease];
-  va_end(arguments);
-  [AskedTitle release];
-  [AskedText release];
-  [AskedButtons release];
-  AskedTitle = [title copy];
-  AskedText = [text copy];
-  AskedButtons =
-      [[NSArray alloc] initWithObjects:defaultButton ?: @"", alternateButton ?: @"", nil];
-  Asked++;
-  return Answer;
-}
 
 /* The calls the extension made on the client, with the thread of each. */
 static NSMutableArray *Calls;
@@ -169,6 +144,7 @@ int main(void)
   if (!StartApplicationServer()) {
     SKIP("no Xvfb could start")
   }
+  RecordAlerts();
   Class extensionClass = ShimCloudExtensionClass();
   class_replaceMethod(extensionClass, NSSelectorFromString(@"client"), (IMP)GiveClient, "@@:");
   class_replaceMethod(extensionClass, NSSelectorFromString(@"refresh"), (IMP)CountRefresh, "v@:");
@@ -182,19 +158,22 @@ int main(void)
   Refreshes = 0;
 
   /* S-EXT-207: asks first. */
-  Answer = NSAlertDefaultReturn;
+  RecordedAnswer = NSAlertFirstButtonReturn;
   RemoveStorage(extension, @"Drive", NO);
-  PASS(Asked == 1 && [AskedTitle isEqual:@"Remove Storage"], "Remove Storage asks first");
-  PASS([AskedText rangeOfString:@"Drive"].location != NSNotFound &&
-           [AskedText rangeOfString:@"files stay in the cloud"].location != NSNotFound,
-       "the question names the storage and says that the files stay in the cloud");
-  PASS([[AskedButtons objectAtIndex:0] isEqual:@"Cancel"] &&
-           [[AskedButtons objectAtIndex:1] isEqual:@"Remove"],
-       "Cancel is the default button, Remove the other");
+  NSDictionary *asked = [RecordedAlerts lastObject];
+  PASS([RecordedAlerts count] == 1 && [[asked objectForKey:@"message"] isEqual:@"Remove Storage"],
+       "Remove Storage asks first");
+  PASS(
+      [[asked objectForKey:@"information"] rangeOfString:@"Drive"].location != NSNotFound &&
+          [[asked objectForKey:@"information"] rangeOfString:@"files stay in the cloud"].location !=
+              NSNotFound,
+      "the question names the storage and says that the files stay in the cloud");
+  PASS_EQUAL([asked objectForKey:@"buttons"], (@[ @"Cancel", @"Remove" ]),
+             "Cancel is the default button, Remove the other");
   PASS([Calls count] == 0 && Refreshes == 0, "Cancel changes nothing");
 
   /* A storage that is not open is only forgotten. */
-  Answer = NSAlertAlternateReturn;
+  RecordedAnswer = NSAlertSecondButtonReturn;
   RemoveStorage(extension, @"Drive", YES);
   PASS_EQUAL(Calls, (@[ @"remove Drive" ]), "Remove forgets the storage's settings");
   PASS(!CallOnMain, "the daemon is asked off the main thread (S-EXT-013)");

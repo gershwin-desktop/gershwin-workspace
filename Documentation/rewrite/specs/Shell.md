@@ -212,8 +212,8 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
      bit, a volume mounted without programs): "\"<name>\" is a program,
      but you are not allowed to run it, or the volume it is on does not
      allow programs to run."
-  Cases 4 to 6 use the non-modal alert of S-SHELL-123 with the title of
-  case 3.  Decision (differs from the old application, which asked "Trust
+  Cases 4 to 6 use the alert of S-SHELL-123 with the message of case 3
+  and one OK button.  Decision (differs from the old application, which asked "Trust
   This Application?" for every ELF file, libraries, core dumps and
   foreign programs included, and gave every user the bit): the user asked
   for the classic handling.  Test: Core/t_ExecutableRole.m ("what opening
@@ -221,14 +221,14 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   executable bit"), Contract Shell/t_ProgramBit.m.
 - **S-SHELL-118** Not programs.  A shared library, an object file or a core
   dump is never run and never offered a mark, whatever its bits.  When an
-  application claims it, it opens there; otherwise the non-modal alert says
+  application claims it, it opens there; otherwise the alert of S-SHELL-123 says
   "\"<name>\" is a shared library, not a program, and cannot be opened."
   (or "an object file", "a core dump").  They are not "programs" for the
   Dock either (S-DOCK-070).  Test: as S-SHELL-117.
 - **S-SHELL-119** Marking.  After the user agreed, the file is read again;
   when it is still a program, the owner's executable bit is added to the
   mode it has then, and nothing else changes (no group or other bit).  When
-  that fails the non-modal alert says "\"<name>\" could not be marked as
+  that fails the alert of S-SHELL-123 says "\"<name>\" could not be marked as
   executable: <reason>." and nothing runs.  Then it is run as any program
   (S-SHELL-100), foreign check included.  The bit is never set without the
   question.  Test: Core/t_ExecutableRole.m ("facts and marking"),
@@ -257,7 +257,8 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   launch.  QUIT is counted as deliberate because a user can send it from a
   terminal.  Card: Q-B-0066.  Test: Platform/t_LaunchEnvironment.m, Workspace
   /t_Launcher.m.
-- **S-SHELL-123** Alert text (shown as a non-modal panel, S-SHELL-124).  The title is "Application Error".
+- **S-SHELL-123** Alert text (shown as the toolkit's alert, S-SHELL-124).  The bold message is "Application Error"
+  ("Programmfehler" in German), the text below it the message here.
   The message says 'The application "<name>" exited with status N.' or 'The
   application "<name>" was ended by signal N.', then a blank line and
   the tail of the stderr: the last 20 lines, at most 4000 bytes, starting
@@ -269,14 +270,16 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   could not be opened".  Test: Platform/t_LaunchEnvironment.m ("stderr tail",
   "alert texts"), Contract Shell/t_Opening.m.
 - **S-SHELL-124** The alert is scheduled from a timer in the default mode
-  on the main thread, not sent as a performer.  Card: Q-B-0067.  Decision
-  (differs from the card): the alert is not modal.  It is an ordinary panel
-  with a scrolling, selectable text and an OK button that only closes the
-  panel; the application stays usable while it is open, several can be open
-  at once, and no modal session is started (the system's alert panel is
-  not used, since its buttons only end a modal session).  Test:
-  Workspace/t_Launcher.m (the text seam); the panel itself by the Shell
-  contract suite.
+  on the main thread, not sent as a performer.  Card: Q-B-0067.  It is the
+  toolkit's alert (NSAlert, GWAlert.h), as every message of the application
+  is (Operations.md, S-OPS-009): application-modal, with one OK button that
+  Return presses; a long stderr tail scrolls inside the alert and can be
+  copied.  Several failures are told one after another.  Decision (the user
+  asked for the standard alert; the old application, run Dec 26, shows the
+  same modal alert headed "Application Error"): it replaces the non-modal
+  panel of its own used before.  Test: Workspace/t_Launcher.m (the text
+  seam), Workspace/t_Alerts.m (an NSAlert, no window of its own), Contract
+  Shell/t_Opening.m, Shell/t_ProgramBit.m, German/t_GermanAlerts.m.
 - **S-SHELL-125** Preloads and the program.  A program with the
   set-user-ID or set-group-ID bit gets none of the table's variables of the
   `LD_` family (its loader ignores them, and desktop libraries have no

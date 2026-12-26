@@ -6,6 +6,7 @@
 #import "GWCloudExtension.h"
 #import "CloudRCClient.h"
 #import "CloudSignIn.h"
+#import "GWAlert.h"
 #import "GWCloudRules.h"
 #import "GWLocalization.h"
 #import <GWCoreServices/GWCoreServices.h>
@@ -609,12 +610,14 @@ static NSDictionary *CheckedRemote(CloudRCClient *client, NSString *name)
 - (void)removeRemote:(NSMenuItem *)sender
 {
   NSString *remote = [sender representedObject];
-  if (NSRunAlertPanel(GWLocalized(@"Remove Storage", @"alert title"),
-                      GWLocalized(@"Remove the storage %@? Its files stay in the cloud; only this "
-                                  @"computer's connection to it is removed.",
-                                  @"question"),
-                      GWLocalized(@"Cancel", @"button"), GWLocalized(@"Remove", @"button"), nil,
-                      remote) != NSAlertAlternateReturn) {
+  if (GWRunAlert(GWLocalized(@"Remove Storage", @"alert title"),
+                 [NSString stringWithFormat:GWLocalized(@"Remove the storage %@? Its files stay in "
+                                                        @"the cloud; only this computer's "
+                                                        @"connection to it is removed.",
+                                                        @"question"),
+                                            remote],
+                 @[ GWLocalized(@"Cancel", @"button"), GWLocalized(@"Remove", @"button") ],
+                 0) != 1) {
     return;
   }
   CloudRCClient *client = [self client];
@@ -715,11 +718,12 @@ static NSDictionary *CheckedRemote(CloudRCClient *client, NSString *name)
     return;
   }
   if (message != nil &&
-      NSRunAlertPanel(GWLocalized(@"Add Storage", @"window and alert title"),
-                      GWLocalized(@"The storage %@ cannot be reached: %@\nKeep it anyway?",
-                                  @"question: name, reason"),
-                      GWLocalized(@"Remove", @"button"), GWLocalized(@"Keep", @"button"), nil, name,
-                      message) != NSAlertAlternateReturn) {
+      GWRunAlert(GWLocalized(@"Add Storage", @"window and alert title"),
+                 [NSString stringWithFormat:GWLocalized(@"The storage %@ cannot be reached: "
+                                                        @"%@\nKeep it anyway?",
+                                                        @"question: name, reason"),
+                                            name, message],
+                 @[ GWLocalized(@"Remove", @"button"), GWLocalized(@"Keep", @"button") ], 0) != 1) {
     [self
         runAndReport:^id {
           NSError *error = nil;

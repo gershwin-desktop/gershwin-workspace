@@ -4,6 +4,7 @@
  */
 
 #import "GWPreferencesWindow.h"
+#import "GWAlert.h"
 #import "GWDesktopBackground.h"
 #import "GWLocalization.h"
 #import "GWPanelMetrics.h"
@@ -928,9 +929,8 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   _updating = NO;
   if (!taken) {
     [field setStringValue:[GWPreferencesDescriptions valueOf:setting in:[self defaults]] ?: @""];
-    NSRunAlertPanel(GWLocalized(@"Workspace Preferences", @"window title"),
-                    GWLocalized(@"%@ is not valid.", @"Preferences"), GWLocalized(@"OK", @"button"),
-                    nil, nil, text);
+    GWShowAlert(GWLocalized(@"Workspace Preferences", @"window title"),
+                [NSString stringWithFormat:GWLocalized(@"%@ is not valid.", @"Preferences"), text]);
   }
 }
 
@@ -958,9 +958,10 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   NSString *path = [panel filename];
   NSBundle *bundle = [NSBundle bundleWithPath:path];
   if (bundle == nil || [bundle executablePath] == nil) {
-    NSRunAlertPanel(GWLocalized(@"Workspace Preferences", @"window title"),
-                    GWLocalized(@"%@ is not a valid application!", @"Preferences"),
-                    GWLocalized(@"OK", @"button"), nil, nil, [path lastPathComponent]);
+    GWShowAlert(
+        GWLocalized(@"Workspace Preferences", @"window title"),
+        [NSString stringWithFormat:GWLocalized(@"%@ is not a valid application!", @"Preferences"),
+                                   [path lastPathComponent]]);
     return;
   }
   [GWPreferencesDescriptions setValue:[[path lastPathComponent] stringByDeletingPathExtension]
