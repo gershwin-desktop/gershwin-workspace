@@ -3,10 +3,19 @@
 # Copyright (c) 2026 Simon Peter
 #
 
-# Tests of the command-line tools (S-PLAT-730).  Each test includes the one
-# source file it covers.  Manual reference counting, as the ObjectTesting
-# macros use.
+# Tests of the command-line tools (S-PLAT-730, S-VIEW-390).  Each test
+# includes the one source file it covers; dsutil's links the built GWCore
+# framework (build ../../Core first).  Manual reference counting, as the
+# ObjectTesting macros use.
 ADDITIONAL_INCLUDE_DIRS += -I../../Tools
+FRAMEWORK_DIR = $(CURDIR)/../../Core/GWCore.framework/Versions/1
+EVENTS_DIR = $(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1
+ADDITIONAL_LIB_DIRS += -L$(FRAMEWORK_DIR)
+t_StoreCommand_TOOL_LIBS += -lGWCore
+# The RPATH tag (not RUNPATH) also serves what GWCore loads in turn; the
+# built frameworks win over installed ones at link time.
+ADDITIONAL_LDFLAGS += -Wl,-rpath,$(FRAMEWORK_DIR) -Wl,-rpath,$(EVENTS_DIR) \
+  -L$(FRAMEWORK_DIR) -L$(EVENTS_DIR) -Wl,--disable-new-dtags
 
 # The tree's headers before installed ones.
 include ../../LocalHeaders.make

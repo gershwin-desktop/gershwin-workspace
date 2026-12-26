@@ -1525,6 +1525,77 @@ is persisted; everything else is shared.
   changed.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_FlowSplit.m`,
   Viewers/t_ItemFlow.m (a real pointer drag), Scale/t_ScaledItemFlow.m.
 
+### 4.7a The dsutil command
+
+Purpose.  Read and change a folder's store file (`.DS_Store`, S-VIEW-325)
+from a shell, for scripts and for finding out why a folder looks the way it
+does.  The command uses the application's own reader and writer
+(`GWDSStore`), so what it writes is what the windows read, and records it
+does not know are carried over untouched.  Observed of the shipping
+`dsutil`: the same command names (below) and a usage listing them; its
+background commands write the older `BKGD` record, which WorkspaceNext's
+windows do not read, and its `get-view` reports the icon style after
+`set-view list`.
+
+- **S-VIEW-390** `dsutil <command> [arguments]`.  A store argument is a
+  store file or the folder that holds it; relative paths are taken from the
+  current folder.  `dsutil <folder>` alone is `summary`.  `-h`/`--help`
+  print the usage on the standard output and exit 0, no command prints it
+  on the error output with status 1 (installed as S-PLAT-734 says), `-v`
+  is accepted and changes nothing.  An unknown command, too few arguments, a
+  store that does not exist (for reading) or a value of the wrong kind
+  prints `dsutil: ...` on the error output with status 1.  A file that is
+  no store is never written over.  The folder's own settings are the
+  records of the name `.` in the store.  Cards: none.  Test: unit
+  `rewrite/Tests/Tools/t_StoreCommand.m`.
+- **S-VIEW-391** The file commands: `create` writes an empty store;
+  `list [store]` names each record (name, code, type), the current folder's
+  store by default; `dump [store]` adds each value as a person reads it
+  (numbers, codes, strings, positions as `(x, y)`, property lists on one
+  line, other data in hex); `info` gives the size, date, counts of records
+  and names, the background and the view style; `validate` says whether the
+  file is a store (status 1 when not) and counts the records by type;
+  `files` lists each name with its number of records; `summary` gives the
+  window bounds, view style, icon size, background and every icon
+  position.  Cards: none.  Test: unit `rewrite/Tests/Tools/t_StoreCommand.m`,
+  Items/t_DsutilCommand.m (the strict reader accepts what it writes).
+- **S-VIEW-392** `get-pos <store> <name>` and `set-pos <store> <name> <x>
+  <y>` read and write an icon position (`Iloc`): the icon's center, from
+  the top left of the window's items, y down, in whole points.  The window
+  shows the icon there.  Cards: none.  Test: unit
+  `rewrite/Tests/Tools/t_StoreCommand.m` (the folder state reads it),
+  Items/t_DsutilCommand.m.
+- **S-VIEW-393** `get-bg`, `set-bg-color <r> <g> <b>` (0.0 to 1.0),
+  `set-bg-image <picture>` and `remove-bg` read and write the background in
+  the icon view record (`icvp`: `backgroundType` 0 default, 1 color with
+  its three components, 2 picture with `backgroundImageAlias`, an alias
+  record of the picture), the record the windows read.  A record made new
+  gets the full default key set (S-VIEW-328).  Writing drops an older
+  `BKGD` record of the folder, so no reader finds two answers; reading
+  falls back to `BKGD` when there is no icon view record.  Decision: the
+  shipping tool writes only `BKGD`.  Cards: none.  Test: unit
+  `rewrite/Tests/Tools/t_StoreCommand.m`.
+- **S-VIEW-394** `get-view` and `set-view icon|list|column|gallery|flow`
+  read and write the folder's view style (`vstl`).  `get-`/`set-` options
+  of the view records: `iconsize` (16 to 512), `gridspacing`, `textsize`,
+  `labelpos` (bottom, right), `arrangement` (none, grid), `sortby` (name,
+  date, size, kind, label, none; the icon view's arrangement),
+  `showinfo`, `preview` (icvp); `sidebar-width`, `toolbar`, `sidebar`,
+  `pathbar`, `statusbar` (bwsp); `relative-dates` (lsvp); switches are 0
+  and 1.  `get-column-width`/`set-column-width` and
+  `get-column-visible`/`set-column-visible` take a column (name, date,
+  size, kind, label, version, comments) of the list record.  A value of a
+  record's default reads as stored.  Cards: none.  Test: unit
+  `rewrite/Tests/Tools/t_StoreCommand.m` (the folder state reads the style,
+  icon size and column width).
+- **S-VIEW-395** The records of a name: `get-comment`/`set-comment` (the
+  `cmmt` string), `fields <store> <name>` (codes and types), `get <store>
+  <name> <code>`, `set <store> <name> <code> <type> <value>` (types bool,
+  long, shor, comp, dutc, type, ustr, and blob given as hex digits) and
+  `remove <store> <name> <code>`.  Decision: the shipping tool's label
+  commands are left out: labels are kept with the item (S-CORE-026), not
+  in the store.  Cards: none.  Test: unit `rewrite/Tests/Tools/t_StoreCommand.m`.
+
 ### 4.8 Rewind
 
 Purpose.  Let the user see the past versions of a folder that file system

@@ -106,6 +106,10 @@ extern NSString *const GWViewRecordList;   /* lsvp */
  * folder that had none. */
 @property (nonatomic) BOOL alwaysOpensInViewType;
 
+/* The full record of code (bwsp, icvp or lsvp) as a new folder gets it:
+ * every key the format's readers need (S-VIEW-328). */
++ (NSDictionary *)defaultRecordForCode:(NSString *)code;
+
 /* One value of a view options record (icvp or lsvp), stored or default. */
 - (id)option:(NSString *)key ofRecord:(NSString *)code;
 - (void)setOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code;

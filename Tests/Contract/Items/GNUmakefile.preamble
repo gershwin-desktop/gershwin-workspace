@@ -19,4 +19,6 @@ ITEMS_TESTS += BusyItems
 ITEMS_TESTS += CommentRecord
 # (S-INSP-104) What Get Info counts.
 ITEMS_TESTS += InfoCount
+# (S-VIEW-391, S-VIEW-392) The dsutil command.
+ITEMS_TESTS += DsutilCommand
 $(foreach t,$(ITEMS_TESTS),$(eval t_$(t)_OBJC_FILES += ../WTPClient.m))

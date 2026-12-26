@@ -2295,7 +2295,8 @@ for a missing path or when no application runs) and always exits 0.
   the System tools folder as `wopen`, the shipping application's copy's
   path, as eject and umount are (S-DESK-043): the two copies send the same
   request to the same name, so either serves either application, and
-  whichever was installed last is the one scripts run.  Cards: none.  Test: an install
+  whichever was installed last is the one scripts run.  `dsutil`
+  (S-VIEW-390) is installed the same way.  Cards: none.  Test: an install
   check.
 
 ## 3.9 Windows stubs (8xx)

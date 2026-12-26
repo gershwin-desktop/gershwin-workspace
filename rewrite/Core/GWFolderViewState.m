@@ -141,6 +141,11 @@ static BOOL DirectoryIsWritable(NSString *path)
 
 @synthesize viewType = _viewType;
 
++ (NSDictionary *)defaultRecordForCode:(NSString *)code
+{
+  return DefaultRecord(code);
+}
+
 + (NSString *)defaultsKeyForPath:(NSString *)path spatial:(BOOL)spatial
 {
   return [GWFolderViewState defaultsKeyForPath:path spatial:spatial uniqueNumber:0];
