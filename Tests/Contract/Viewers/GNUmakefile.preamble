@@ -72,5 +72,5 @@ t_LookInsideFirstFrame_TOOL_LIBS += -lX11 -lgnustep-gui
 # (S-SRCH-017) The search bar's layout at several window widths.
 t_SearchBarLayout_OBJC_FILES += ../WTPClient.m
 
-# (S-PREF-300) Show View Options reads Hide View Options while the panel is up.
+# (S-PREF-300, S-VIEW-304) Show/Hide View Options and a quick switch to Spatial.
 t_ViewToggles_OBJC_FILES += ../WTPClient.m

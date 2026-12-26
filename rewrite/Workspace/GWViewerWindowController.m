@@ -416,6 +416,11 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   _frameChanged = YES;
 }
 
+- (void)noteKindChosen
+{
+  [_state noteKindChosen];
+}
+
 #pragma mark - Chrome
 
 - (BOOL)toolbarShown

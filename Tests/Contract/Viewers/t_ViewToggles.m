@@ -5,7 +5,9 @@
 
 /* t_ViewToggles.m - View menu state that has to follow what the user just
  * did: Show View Options reads Hide View Options while the panel is up, in
- * the View menu and in the empty-space context menu (S-PREF-300). */
+ * the View menu and in the empty-space context menu (S-PREF-300), and a
+ * window switched to Spatial and closed at once opens spatial again
+ * (S-VIEW-304). */
 
 #import "ViewersCommon.h"
 
@@ -94,6 +96,37 @@ int main(void)
     VCloseAllUnder(client, root);
     VRemove(root);
   END_SET("Viewers: Show View Options becomes Hide View Options")
+
+  START_SET("Viewers: a window switched to Spatial and closed at once")
+    NSString *root, *d;
+    NSNumber *w;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    root = VTempRoot(@"spatialquick");
+    d = VMkdir(root, @"Quick");
+    VTouch(d, @"one.txt");
+    /* The folder first keeps a browsing window's record: a switch that
+     * changes nothing else must still replace its ShowToolbar. */
+    w = VOpen(client, d, YES);
+    [client.app setFrame: @"{{120, 300}, {700, 500}}" ofWindow: w];
+    [client waitUntilIdle: 20.0];
+    VClose(client, w);
+    w = VOpenSpatial(client, d);
+    PASS(w != nil && VFlag(client, w, WTPWindowSpatial), "S-VIEW-304 the window turned spatial")
+    /* No pause: the switch alone has to be kept. */
+    VClose(client, w);
+    PASS(VViewersShowing(client, d).count == 0, "and it closed")
+    w = VOpen(client, d, NO);
+    PASS(w != nil && VFlag(client, w, WTPWindowSpatial),
+         "S-VIEW-304 opened again, the folder comes back in a spatial window")
+    VClose(client, w);
+    VCloseAllUnder(client, root);
+    VRemove(root);
+  END_SET("Viewers: a window switched to Spatial and closed at once")
 
   [pool release];
   return 0;

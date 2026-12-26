@@ -113,6 +113,8 @@ extern NSString *const GWViewTypeFlow;
 
 /* The frame was set as the user would set it (the test protocol). */
 - (void)noteUserFrameChange;
+/* This window replaces one of the other kind at the user's choice. */
+- (void)noteKindChosen;
 /* Where a window of the other kind that replaces this one opens: the place
  * the folder's record held for state, else the default of that kind. */
 - (NSValue *)placeForReplacementState:(GWFolderViewState *)state spatial:(BOOL)spatial;

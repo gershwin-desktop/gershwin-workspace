@@ -924,7 +924,11 @@ is persisted; everything else is shared.
   just before the replacement shows, so the focus it held has moved on when
   the replacement maps and the replacement is key, whatever lies under the
   pointer.  It also keeps the items
-  selected in the window it replaces (Viewers/t_ViewSwitchParity.m).  Cards: Q-C-0140.  Test:
+  selected in the window it replaces (Viewers/t_ViewSwitchParity.m).  The
+  replacement's ShowToolbar is written when it closes even if nothing else
+  changed, so a window switched and closed at once opens as the chosen kind
+  again (Viewers/t_ViewToggles.m, unit `rewrite/Tests/Core/t_FolderViewState.m`).
+  Cards: Q-C-0140.  Test:
   Viewers/t_FrontWindow.m.  View > Hide Toolbar is a kind change of another
   sort, measured on the old application: the window turns into a spatial
   window of the same folder and View > Show Toolbar (the item's title in a

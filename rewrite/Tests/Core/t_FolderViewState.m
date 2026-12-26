@@ -129,6 +129,16 @@ int main(void)
     [again saveWithBarSnapshot:nil];
     PASS([before isEqual:[NSData dataWithContentsOfFile:Store(root)]],
          "an untouched save leaves the bytes")
+    GWFolderViewState *switched = [[[GWFolderViewState alloc] initWithFolder:k1
+                                                                     spatial:YES
+                                                                    defaults:defaults] autorelease];
+    [switched setWindowFrame:NSMakeRect(60, 100, 420, 300)];
+    PASS(![switched isDirty], "the same frame alone changes nothing")
+    [switched noteKindChosen];
+    [switched saveWithBarSnapshot:nil];
+    PASS([[[[GWFolderViewState alloc] initWithFolder:k1 spatial:NO
+                                            defaults:defaults] autorelease] storedShowToolbar] == 0,
+         "S-VIEW-304 a window switched to spatial stores ShowToolbar 0 with nothing else changed")
     END_SET("the parent's store")
 
     START_SET("read-only parent")

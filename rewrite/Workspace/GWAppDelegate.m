@@ -438,6 +438,7 @@ static void GWTakeOffForReplacement(GWViewerWindowController *viewer)
                    frame:[NSValue valueWithRect:[[viewer window] frame]]
                 viewType:viewer.viewType];
   [replacement noteUserFrameChange];
+  [replacement noteKindChosen];
   CarrySelection(viewer, replacement);
   [[viewer window] close];
 }
@@ -459,6 +460,7 @@ static void GWTakeOffForReplacement(GWViewerWindowController *viewer)
                                                        frame:place
                                                     viewType:viewer.viewType];
   [replacement noteUserFrameChange];
+  [replacement noteKindChosen];
   CarrySelection(viewer, replacement);
   [[viewer window] close];
 }

@@ -73,6 +73,10 @@ extern NSString *const GWViewRecordList;   /* lsvp */
 /* ShowToolbar of the window record: 1 browsing, 0 spatial, -1 none stored
  * (S-VIEW-302). */
 @property (nonatomic, readonly) NSInteger storedShowToolbar;
+/* The user chose this kind of window for the folder: the next save writes
+ * ShowToolbar even when nothing else changed, so a window switched and
+ * closed at once still opens as that kind (S-VIEW-304). */
+- (void)noteKindChosen;
 @property (nonatomic) CGFloat sidebarWidth;
 
 /* "icon", "list", "column" or "flow"; nil when nothing chose one. */

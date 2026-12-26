@@ -533,6 +533,12 @@ static NSString *FileSystemTypeOfPath(NSString *path)
   [self setOption:bounds forKey:@"WindowBounds" ofRecord:GWViewRecordWindow];
 }
 
+- (void)noteKindChosen
+{
+  [[_values objectForKey:GWViewRecordWindow] setObject:@(!_spatial) forKey:@"ShowToolbar"];
+  [[_changedKeys objectForKey:GWViewRecordWindow] addObject:@"ShowToolbar"];
+}
+
 - (NSInteger)storedShowToolbar
 {
   if (!_haveWindowRecord) {
