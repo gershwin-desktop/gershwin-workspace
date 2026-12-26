@@ -56,8 +56,15 @@ void GWTrashFlightPlace(NSRect icon, NSRect frame, CGFloat scale, NSRect *shape,
 + (void)flyPaths:(NSArray *)paths fromSources:(NSArray *)sources toRect:(NSRect)target;
 @end
 
-/* The flight's progress, 0 on the icon to 1 on the Trash, at now.  began
- * is 0 until the first frame drawn once the overlay is shown, which starts
- * the clock: a slow start (the window shown late, the run loop held by the
- * move itself) skips no part of the path, the icon leaves from its place. */
-CGFloat GWTrashFlightProgress(NSTimeInterval *began, NSTimeInterval now, BOOL shown);
+/* The flight's clock. */
+typedef struct {
+  BOOL started;
+  NSTimeInterval last;  /* when the last frame was drawn */
+  NSTimeInterval flown; /* flight time shown so far */
+} GWTrashFlightClock;
+
+/* The flight's progress, 0 on the icon to 1 on the Trash, at now.  The
+ * clock starts at the first frame drawn once the overlay is shown: a slow
+ * start (the window shown late, the run loop held by the move itself)
+ * skips no part of the path, the icon leaves from its place. */
+CGFloat GWTrashFlightProgress(GWTrashFlightClock *clock, NSTimeInterval now, BOOL shown);

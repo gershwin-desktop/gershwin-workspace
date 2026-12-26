@@ -721,8 +721,11 @@ history.
   again after the flight whatever the outcome.  The flight's position comes
   from elapsed time, never a frame count, counted from the first frame drawn
   once the overlay is on the screen (a slow start skips no part of the path:
-  the icon leaves from its place), follows a curve bowed upward that
-  ends exactly on the target, and never waits on a cancelled operation.  No
+  the icon leaves from its place); a late frame moves it on by four frames'
+  time at most, so a run loop held mid-flight on a busy machine skips no
+  part of it either, and the last frame shows the icons on the target before
+  the overlay goes.  The flight follows a curve bowed upward that ends
+  exactly on the target, and never waits on a cancelled operation.  No
   flight plays when there is nothing visible to animate from.  Cards:
   Q-B-0101 to Q-B-0103, Q-B-0248.  Test: unit `rewrite/Tests/Workspace/t_TrashFlightPath.m`, `rewrite/Tests/Workspace/t_TrashFlight.m`.  The overlay window is
   in S-PLAT-312.

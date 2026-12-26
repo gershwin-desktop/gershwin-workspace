@@ -125,18 +125,45 @@ int main(void)
 
   START_SET("S-OPS-409 the flight's clock starts at its first frame on screen")
   {
-    NSTimeInterval began = 0;
-    PASS(GWTrashFlightProgress(&began, 100.0, NO) == 0 && began == 0,
+    GWTrashFlightClock clock = { 0 };
+    NSTimeInterval now = 100.25;
+    CGFloat t = 0;
+    PASS(GWTrashFlightProgress(&clock, 100.0, NO) == 0 && !clock.started,
          "the frame drawn before the overlay shows is the icon's place and starts no clock");
     /* A slow start: the overlay was shown, then the move itself held the
      * run loop before the first frame. */
-    PASS(GWTrashFlightProgress(&began, 100.25, YES) == 0 && began == 100.25,
+    PASS(GWTrashFlightProgress(&clock, now, YES) == 0 && clock.started,
          "the first frame on screen is still the icon's place, and starts the clock");
-    PASS(fabs(GWTrashFlightProgress(&began, 100.55, YES) - 0.5) < 0.001,
-         "then the flight goes on from there");
-    PASS(GWTrashFlightProgress(&began, 100.9, YES) >= 1, "and lands after its full duration");
+    while (now < 100.549) {
+      now += 1.0 / 60;
+      t = GWTrashFlightProgress(&clock, now, YES);
+    }
+    PASS(fabs(t - 0.5) < 0.001, "then the flight goes on from there (%.3f)", (double)t);
+    while (now < 100.86) {
+      now += 1.0 / 60;
+      t = GWTrashFlightProgress(&clock, now, YES);
+    }
+    PASS(t >= 1, "and lands after its full duration (%.3f)", (double)t);
   }
   END_SET("S-OPS-409 the flight's clock starts at its first frame on screen")
+
+  START_SET("S-OPS-409 a late frame skips no part of the flight")
+  {
+    GWTrashFlightClock clock = { 0 };
+    NSTimeInterval now = 100.0;
+    CGFloat t = GWTrashFlightProgress(&clock, now, YES);
+    while (now < 100.399) {
+      now += 1.0 / 60;
+      t = GWTrashFlightProgress(&clock, now, YES);
+    }
+    /* The run loop held for a second mid-flight on a busy machine: the
+     * icon was last shown 0.4 s in and would have landed unseen, halfway
+     * to the Trash (column view on Debian at ca29e21a). */
+    CGFloat late = GWTrashFlightProgress(&clock, now + 1, YES);
+    PASS(late < 1 && late - t <= 4.0 / 60 / 0.6 + 0.001,
+         "the icon moves on by a few frames' time at most (%.3f to %.3f)", (double)t, (double)late);
+  }
+  END_SET("S-OPS-409 a late frame skips no part of the flight")
 
   [pool release];
   return 0;

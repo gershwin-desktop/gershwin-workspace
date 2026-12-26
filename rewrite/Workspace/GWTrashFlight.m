@@ -12,6 +12,8 @@
 
 static const NSTimeInterval FlightDuration = 0.6;
 static const NSTimeInterval FrameInterval = 1.0 / 60;
+/* The most flight time one frame shows. */
+static const NSTimeInterval LongestFrame = 4 * FrameInterval;
 /* Samples of the curve that bound the overlay window. */
 static const int BoundSamples = 24;
 
@@ -92,16 +94,22 @@ void GWTrashFlightPlace(NSRect icon, NSRect frame, CGFloat scale, NSRect *shape,
   *drawn = GWScaledRect(local, 1 / scale);
 }
 
-CGFloat GWTrashFlightProgress(NSTimeInterval *began, NSTimeInterval now, BOOL shown)
+CGFloat GWTrashFlightProgress(GWTrashFlightClock *clock, NSTimeInterval now, BOOL shown)
 {
   if (!shown) {
     return 0;
   }
-  if (*began <= 0) {
-    *began = now;
+  if (!clock->started) {
+    clock->started = YES;
+    clock->last = now;
     return 0;
   }
-  return (CGFloat)((now - *began) / FlightDuration);
+  /* A late frame (the run loop held mid-flight on a busy machine) moves
+   * the icon on by a few frames only: counted by the time elapsed alone,
+   * the flight landed unseen from halfway to the Trash. */
+  clock->flown += MIN(now - clock->last, LongestFrame);
+  clock->last = now;
+  return (CGFloat)(clock->flown / FlightDuration);
 }
 
 @interface GWTrashFlightView : NSView
@@ -129,7 +137,8 @@ CGFloat GWTrashFlightProgress(NSTimeInterval *began, NSTimeInterval now, BOOL sh
   NSWindow *_overlay;
   GWTrashFlightView *_view;
   NSTimer *_timer;
-  NSTimeInterval _began;
+  GWTrashFlightClock _clock;
+  BOOL _arrived;
   /* The flight keeps itself until it has landed. */
   GWTrashFlight *_keepAlive;
 }
@@ -190,7 +199,7 @@ CGFloat GWTrashFlightProgress(NSTimeInterval *began, NSTimeInterval now, BOOL sh
   _view.images = images;
   [_overlay setContentView:_view];
   _keepAlive = self;
-  _began = 0;
+  _clock = (GWTrashFlightClock){ 0 };
   /* Shaped before the first display: unshaped, the whole window would
    * show for a moment. */
   [self step:nil];
@@ -210,12 +219,16 @@ CGFloat GWTrashFlightProgress(NSTimeInterval *began, NSTimeInterval now, BOOL sh
 
 - (void)step:(NSTimer *)timer
 {
-  /* The position comes from the time elapsed, so a slow frame never
-   * slows the flight down. */
-  CGFloat t = GWTrashFlightProgress(&_began, [NSDate timeIntervalSinceReferenceDate], timer != nil);
-  if (t >= 1) {
+  /* The icons are shown on the Trash for a frame before they go, so the
+   * flight is seen to arrive. */
+  if (_arrived) {
     [self land];
     return;
+  }
+  CGFloat t = GWTrashFlightProgress(&_clock, [NSDate timeIntervalSinceReferenceDate], timer != nil);
+  if (t >= 1) {
+    t = 1;
+    _arrived = YES;
   }
   NSRect frame = [_overlay frame];
   CGFloat scale = [_overlay userSpaceScaleFactor] > 0 ? [_overlay userSpaceScaleFactor] : 1;
