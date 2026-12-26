@@ -9,6 +9,16 @@
 #include "GWLowDiskWarning.m"
 #import "Testing.h"
 
+/* What the disk reads, one entry per reading, and where it was read. */
+static NSMutableArray *Readings;
+static BOOL ReadOnMain;
+static NSUInteger Reads;
+
+static void RunFor(NSTimeInterval seconds)
+{
+  [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -30,6 +40,47 @@ int main(void)
   PASS(!GWStartupDiskIsWatched(@"overlay", NO),
        "nor a writable overlay, whose lower layers are read-only media");
   END_SET("Q-B-0121 live and install media are not watched")
+
+  START_SET("S-DESK-049 once each time the disk falls below the line")
+  GWLowDiskWatch *watch = [[GWLowDiskWatch alloc] init];
+  PASS([watch noticeForText:nil] == nil, "a disk with room gets nothing");
+  PASS_EQUAL([watch noticeForText:@"low"], @"low", "falling below the line warns");
+  PASS([watch noticeForText:@"lower"] == nil, "staying below it does not warn again");
+  PASS([watch noticeForText:nil] == nil, "room again gets nothing");
+  PASS_EQUAL([watch noticeForText:@"low again"], @"low again",
+             "falling below the line once more warns once more");
+  [watch release];
+  END_SET("S-DESK-049 once each time the disk falls below the line")
+
+  START_SET("S-DESK-049 the disk is read again while the session lasts")
+  GWLowDiskWatch *watch = [[GWLowDiskWatch alloc] init];
+  NSMutableArray *shown = [NSMutableArray array];
+  Readings = [NSMutableArray arrayWithObjects:@"", @"low 1", @"low 2", @"", @"low 3", nil];
+  watch.reader = ^NSString *(void) {
+    NSString *text = nil;
+    @synchronized(Readings) {
+      if ([Readings count] > 0) {
+        text = [[[Readings objectAtIndex:0] retain] autorelease];
+        [Readings removeObjectAtIndex:0];
+      }
+      Reads++;
+      ReadOnMain = ReadOnMain || [NSThread isMainThread];
+    }
+    return [text length] > 0 ? text : nil;
+  };
+  [watch startEvery:0.2
+            showing:^(NSString *text) {
+              [shown addObject:text];
+            }];
+  RunFor(1.6);
+  [watch stop];
+  PASS(Reads >= 5, "the disk is read at launch and again on every interval (%lu reads)",
+       (unsigned long)Reads);
+  PASS(!ReadOnMain, "never on the main thread, which a slow disk would stall");
+  PASS_EQUAL(shown, (@[ @"low 1", @"low 3" ]),
+             "a disk that fills up during the session warns, once per fall below the line");
+  [watch release];
+  END_SET("S-DESK-049 the disk is read again while the session lasts")
 
   [pool release];
   return 0;

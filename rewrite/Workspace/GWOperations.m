@@ -155,6 +155,7 @@ NSString *const GWOperationsActivityNotification = @"GWOperationsActivity";
   /* When the last operation ended: its changes reach the views through
    * the folder models' change sources a moment later. */
   NSTimeInterval _lastEnd;
+  GWLowDiskWatch *_startupDisk;
 }
 
 + (instancetype)sharedOperations
@@ -756,12 +757,17 @@ static NSString *ProtocolState(GWOperationState state)
   return result;
 }
 
-- (void)warnIfStartupDiskIsLow
+/* Every two minutes, as the old application did. */
+static const NSTimeInterval StartupDiskInterval = 120;
+
+- (void)watchStartupDisk
 {
-  NSString *text = GWStartupDiskLowText();
-  if (text != nil) {
-    [GWOperationsQuestion noteTitle:GWLocalized(@"Low Disk Space", @"alert") text:text];
-  }
+  _startupDisk = [[GWLowDiskWatch alloc] init];
+  [_startupDisk startEvery:StartupDiskInterval
+                   showing:^(NSString *text) {
+                     [GWOperationsQuestion noteTitle:GWLocalized(@"Low Disk Space", @"alert")
+                                                text:text];
+                   }];
 }
 
 - (BOOL)isIdle

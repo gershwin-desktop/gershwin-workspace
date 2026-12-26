@@ -35,9 +35,9 @@ extern NSString *const GWOperationsActivityNotification;
 @interface GWOperations : NSObject <GWOperationDelegate>
 
 + (instancetype)sharedOperations;
-/* Tells the user when the startup disk has less than 3 percent free
- * (S-DESK-049); called at launch. */
-- (void)warnIfStartupDiskIsLow;
+/* Tells the user when the startup disk has less than 3 percent free, at
+ * launch and whenever it falls below that later (S-DESK-049). */
+- (void)watchStartupDisk;
 
 @property (nonatomic, readonly, strong) GWOperationQueue *queue;
 @property (nonatomic, weak) id<GWOperationsHost> host;

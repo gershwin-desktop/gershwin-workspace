@@ -194,7 +194,7 @@ static void CreateStandardFolders(void)
   [_termination startWithAction:^(int signalNumber) {
     [NSApp terminate:nil];
   }];
-  [[GWOperations sharedOperations] warnIfStartupDiskIsLow];
+  [[GWOperations sharedOperations] watchStartupDisk];
   [[NSNotificationCenter defaultCenter] addObserver:self
                                            selector:@selector(volumesChanged:)
                                                name:GWSidebarVolumesDidChangeNotification

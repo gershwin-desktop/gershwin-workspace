@@ -89,7 +89,7 @@ NSMutableArray *GWStubNotedApplications(void)
 {
 }
 
-- (void)warnIfStartupDiskIsLow
+- (void)watchStartupDisk
 {
 }
 - (void)duplicatePaths:(NSArray *)paths

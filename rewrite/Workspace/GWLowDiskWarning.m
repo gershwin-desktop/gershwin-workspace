@@ -40,3 +40,75 @@ NSString *GWStartupDiskLowText(void)
   return GWLowDiskText([[disk objectForKey:NSFileSystemSize] unsignedLongLongValue],
                        [[disk objectForKey:NSFileSystemFreeSize] unsignedLongLongValue]);
 }
+
+@implementation GWLowDiskWatch {
+  BOOL _low;
+  BOOL _reading;
+  NSTimer *_timer;
+  void (^_show)(NSString *text);
+}
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil) {
+    _reader = ^NSString *(void) {
+      return GWStartupDiskLowText();
+    };
+  }
+  return self;
+}
+
+- (NSString *)noticeForText:(NSString *)text
+{
+  BOOL wasLow = _low;
+  _low = text != nil;
+  return wasLow ? nil : text;
+}
+
+- (void)startEvery:(NSTimeInterval)interval showing:(void (^)(NSString *text))show
+{
+  [self stop];
+  _show = [show copy];
+  _timer = [NSTimer scheduledTimerWithTimeInterval:interval
+                                            target:self
+                                          selector:@selector(check:)
+                                          userInfo:nil
+                                           repeats:YES];
+  [self check:nil];
+}
+
+- (void)stop
+{
+  [_timer invalidate];
+  _timer = nil;
+  _show = nil;
+}
+
+- (void)check:(NSTimer *)timer
+{
+  /* A disk that answers slowly is not asked twice at once. */
+  if (_reading) {
+    return;
+  }
+  _reading = YES;
+  [NSThread detachNewThreadSelector:@selector(read) toTarget:self withObject:nil];
+}
+
+- (void)read
+{
+  @autoreleasepool {
+    [self performSelectorOnMainThread:@selector(took:) withObject:_reader() waitUntilDone:NO];
+  }
+}
+
+- (void)took:(NSString *)text
+{
+  _reading = NO;
+  NSString *notice = [self noticeForText:text];
+  if (notice != nil && _show != nil) {
+    _show(notice);
+  }
+}
+
+@end

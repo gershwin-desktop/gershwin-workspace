@@ -40,7 +40,7 @@ NSMutableArray *GWStubRenameRequests(void)
   return shared;
 }
 
-- (void)warnIfStartupDiskIsLow
+- (void)watchStartupDisk
 {
 }
 - (BOOL)transferPaths:(NSArray *)paths

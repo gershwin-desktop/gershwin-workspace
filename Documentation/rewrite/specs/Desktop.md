@@ -483,10 +483,17 @@ Dock and the menu bar.
   "Low Disk Space" says "The startup disk has less than 3% free space." and
   "Only 2.3% (5881 MB) available." with the share to one decimal and the
   megabytes (1024 x 1024 bytes) left, under the system's caution sign, with
-  one OK button, at launch.  It is the toolkit's alert (S-OPS-009), queued
-  with the operations' questions; the launch does not wait for it.
-  Decision (the user asked for the standard alert for every message): it
-  replaces the non-modal panel of its own used before.  A read-only root, or an overlay root over
+  one OK button, at launch and whenever the disk falls below the line later:
+  the disk is read again every two minutes, each time on a thread of its own
+  so a slow disk never stalls the main thread.  The notice comes once each
+  time the free space falls below 3%, not again while it stays below, also
+  after OK (the old application, run with a starved disk: one notice at the
+  first reading below the line, none at the readings after it, open or
+  dismissed), so the alert never nags.  It is the toolkit's alert
+  (S-OPS-009), queued with the operations' questions; the launch does not
+  wait for it.  Decision (the user asked for the standard alert for every
+  message): it replaces the non-modal panel of its own used before.  A
+  read-only root, or an overlay root over
   read-only layers (live and install media), gets no notice.  Cards: Q-B-0121
   (and the old application's A/B shots).  Test: unit
   `rewrite/Tests/Workspace/t_LowDiskWarning.m`, `t_Alerts.m`.
