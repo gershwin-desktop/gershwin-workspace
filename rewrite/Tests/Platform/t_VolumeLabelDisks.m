@@ -49,6 +49,32 @@ static NSString *Quoted(NSString *path)
   return [NSString stringWithFormat:@"'%@'", path];
 }
 
+/* Whether this machine really attaches and mounts a loop device: tried once
+ * with a small ext4 image in work, since a container run as root may list
+ * loop devices (losetup -f answers) and still refuse to attach or mount. */
+static BOOL LoopMountWorks(NSString *work)
+{
+  NSString *image = Quoted([work stringByAppendingPathComponent:@"probe.img"]);
+  NSString *point = Quoted([work stringByAppendingPathComponent:@"probe"]);
+  int status = 1;
+
+  if (geteuid() != 0) {
+    return NO;
+  }
+  [[NSFileManager defaultManager] createDirectoryAtPath:work
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  Sh([NSString stringWithFormat:@"mkdir -p %@ && truncate -s 8M %@ && mkfs.ext4 -q -F %@ && "
+                                @"d=$(losetup -f --show %@) && { mount $d %@; r=$?; "
+                                @"umount %@; losetup -d $d; exit $r; }",
+                                point, image, image, image, point, point],
+     &status);
+  rmdir([[work stringByAppendingPathComponent:@"probe"] fileSystemRepresentation]);
+  unlink([[work stringByAppendingPathComponent:@"probe.img"] fileSystemRepresentation]);
+  return status == 0;
+}
+
 /* One file system: how it is made, with which first label, which name the
  * user types, and how its own tool reads the label back. */
 typedef struct Case {
@@ -81,18 +107,16 @@ int main(void)
   NSString *work = [NSTemporaryDirectory()
       stringByAppendingPathComponent:[NSString stringWithFormat:@"gwlabeldisks-%d", (int)getpid()]];
   NSString *media = @"/run/media/root";
+  BOOL loops = LoopMountWorks(work);
 
   START_SET("S-PLAT-611 a renamed disk carries its new label")
 #if !defined(__linux__)
   SKIP("loop devices are attached the Linux way only")
 #else
   int status = 0;
-  if (geteuid() != 0) {
-    SKIP("making and attaching file systems needs root")
-  }
-  Sh(@"losetup -f", &status);
-  if (status != 0 || ![manager isExecutableFileAtPath:helper]) {
-    SKIP("no loop device can be attached here, or the helper is not built")
+  if (!loops || ![manager isExecutableFileAtPath:helper]) {
+    SKIP("no loop device can be attached and mounted here (it needs root and a kernel that "
+         "allows it), or the helper is not built")
   }
   [manager createDirectoryAtPath:work withIntermediateDirectories:YES attributes:nil error:NULL];
   [manager createDirectoryAtPath:media withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -198,9 +222,8 @@ int main(void)
   int status = 0;
   int busy;
 
-  Sh(@"command -v mkfs.ext4 && losetup -f", &status);
-  if (geteuid() != 0 || status != 0) {
-    SKIP("making and attaching file systems needs root and mkfs.ext4")
+  if (!loops) {
+    SKIP("no loop device can be attached and mounted here")
   }
   offline.labelOffline = 1;
   [manager createDirectoryAtPath:old withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -237,6 +260,7 @@ int main(void)
   [manager removeItemAtPath:work error:NULL];
 #endif
   END_SET("S-PLAT-611 a disk unmounted for its label comes back under its new name")
+  [manager removeItemAtPath:work error:NULL];
 
   [pool release];
   return 0;
