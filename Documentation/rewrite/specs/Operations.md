@@ -248,7 +248,11 @@ history.
   The default is Merge for two folders and Keep Both otherwise.  Replace is
   never the default and never sits next to the default button, because it
   deletes what is there.  The dialog has five choices and an "Apply to All"
-  checkbox, so it cannot be a plain alert.  Cards: Q-A-0106, Q-A-0062.
+  checkbox.  It is a panel of its own laid out as the alert is, not an
+  NSAlert with "Apply to All" as its suppression button, only because the
+  toolkit's NSAlert here (GNUstep) has no suppression button, no accessory
+  view and room for three buttons; once it has them, this question becomes
+  an NSAlert like every other (S-OPS-009).  Cards: Q-A-0106, Q-A-0062.
   Test: unit `rewrite/Tests/Core/t_OpsConflicts.m`.
 - **S-OPS-102** Wording, in English.  Two folders: "A folder named "name"
   already exists in this location. Do you want to merge it with the one
@@ -662,8 +666,9 @@ history.
   dot-separated part; nothing is found by scanning, and nothing is offered
   for a path that is not a bundle).  Each entry has a checkbox; preference
   files start unchecked, everything else checked; toggling a box does not
-  close the dialog.  The dialog is a window of its own (an alert cannot hold
-  the list), beeps when shown like an alert, wraps its message to the wrapped
+  close the dialog.  The dialog is a window of its own laid out as the alert
+  is (the toolkit's NSAlert here has no accessory view to hold the list),
+  beeps when shown like an alert, wraps its message to the wrapped
   height and sizes its buttons to their titles so translations never clip.
   What is confirmed goes to the Trash with the bundle; a missing or failing
   item is skipped without stopping the others or the bundle; a name clash

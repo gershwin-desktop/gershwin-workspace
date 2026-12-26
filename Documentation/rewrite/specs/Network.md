@@ -460,7 +460,10 @@ progress window with Stop, and ends with one alert.
   that qualifies, the first preselected) and whether to verify (on by
   default).  Then a critical alert asks once more, naming the image, the
   disk, its size, its device and the volumes on it that will be erased;
-  its default button is Cancel, the other "Erase and Write".  Cards:
+  its default button is Cancel, the other "Erase and Write".  The alert is
+  an NSAlert (S-OPS-009); the disk choice stays a panel of its own because
+  the toolkit's NSAlert here has no accessory view for the disk menu and
+  the verify checkbox.  Cards:
   none.  Test: missing (modal panel and alert over the real disks).
 - **S-ISO-102** After the confirmation every volume on the disk is unmounted,
   not ejected, so the disk stays there to be written.  A volume whose
