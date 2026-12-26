@@ -34,7 +34,10 @@ Tests create their fixtures under `$TMPDIR` and remove them again.
 - `WTP.h` - the protocol; the one thing both applications implement.
 - `WTPClient.h/.m` - connects with a timeout and has typed helpers
   (`windowForPath:`, `itemNamed:inWindow:`, ...).  It names no class of
-  either application.
+  either application.  A call gets no answer for more than two minutes
+  (`waitUntilIdle:` its timeout on top) raises, so a test against an
+  application that hangs fails instead of waiting until the CI job's time
+  limit; the tests after it then find no application that answers.
 - `WTPExpect.h` - `WTP_PASS_FIXED` for known bugs of the old app: the
   test asserts the correct behaviour; against the old app (`WTP_APP=old`)
   a failure is an expected failure, against any other app a hard one.
