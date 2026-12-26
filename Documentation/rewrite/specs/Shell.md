@@ -294,6 +294,49 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   Platform/t_LaunchEnvironment.m ("the menu modules on a given system",
   "set-ID programs").
 
+- **S-SHELL-126** Missing libraries.  When a program that failed inside
+  the watch (S-SHELL-122, not by a signal) left the loader's message that a
+  library was not found in its stderr, there is no crash alert
+  (S-SHELL-123): the program never ran.  The messages are those of glibc
+  ("error while loading shared libraries: X: cannot open shared object
+  file"), musl ("Error loading shared library X: No such file or
+  directory"), the FreeBSD loader ('Shared object "X" not found') and the
+  OpenBSD loader ("can't load library 'X'"); every library named is taken,
+  each once.  A library that is there but cannot be used (wrong class, a
+  missing symbol) is no missing library and keeps the crash alert.  The
+  exit status is not used, since the loaders differ in it.  Instead an
+  alert (the toolkit's NSAlert, from a timer as in S-SHELL-124) says
+  '"<name>" cannot be opened because software it needs is missing.' and
+  'It needs <libraries>, which cannot be found on this computer.', then
+  'PackageManager can install <packages>.' with Install (the default) and
+  Cancel, or, when no package is known, 'No package that provides it is
+  known.' with OK.  This holds for every launch (Dock, viewers, Open With,
+  documents, Run), since all of them start programs here.  Decision
+  (differs from the old app, seen Dec 26: it shows its crash alert with the
+  loader's message and offers nothing).  Test: Platform/t_MissingLibraries.m
+  ("loader messages"), Workspace/t_Launcher.m ("missing libraries"),
+  Contract Shell/t_MissingLibrary.m.
+- **S-SHELL-127** The packages.  An application bundle's
+  `Resources/Dependencies.plist`, the file PackageManager reads when an
+  application starts, names them; the application cannot start to read it
+  itself, so the launcher does.  Without one, the system's file search is
+  asked on a worker thread, at most 60 seconds a library: `apt-file search
+  -l -x '/X$'` on Debian and its descendants, `pacman -Fq X` on Arch,
+  `pkg provides '/X$'` on FreeBSD, `pkg_locate /X-with-its-major-version.`
+  on OpenBSD (any minor version serves).  Names only, without version or
+  repository, each once.  A system without the tool knows no package.
+  Test: Platform/t_MissingLibraries.m ("the providing package").
+- **S-SHELL-128** The hand-off.  Install writes a request in the shape of a
+  Dependencies.plist (the bundle's own file with its per-system entries,
+  plus the packages found) to `<temporary folder>/WorkspacePackageRequests/
+  <name>.plist` and starts PackageManager's installer, the application
+  OnDemand, with the file as its argument; OnDemand installs what a .plist
+  argument lists and names the install after the file.  When OnDemand
+  cannot be started, an alert says 'PackageManager cannot be found.'
+  Test: Platform/t_MissingLibraries.m ("the request PackageManager gets"),
+  Workspace/t_Launcher.m, Contract Shell/t_MissingLibrary.m (a stand-in
+  OnDemand in ~/Applications records the request).
+
 ## 1.4 Out-of-memory score (13x)
 
 - **S-SHELL-130** On Linux, a program the launcher starts has its

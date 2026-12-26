@@ -14,3 +14,8 @@ NSString *GWFindTool(NSString *name);
 /* Runs tool with arguments for at most limit seconds; YES when it ended
  * with status 0.  Blocks, so call it off the main thread. */
 BOOL GWRunTool(NSString *tool, NSArray *arguments, NSTimeInterval limit);
+
+/* The same, answering what the tool printed on its standard output (empty
+ * when it printed nothing or did not end in time), whatever its status:
+ * a search that finds nothing ends with a status other than 0. */
+NSString *GWToolOutput(NSString *tool, NSArray *arguments, NSTimeInterval limit);

@@ -2238,3 +2238,32 @@ add comments above this one
 ", removable" = ", removable";
 "Format" = "Format";
 "%@ Nothing was erased." = "%@ Nothing was erased.";
+
+/*** Strings from GWLibraryOffer.m ***/
+/* File: GWLibraryOffer.m */
+/* Comment: alert: program name */
+"\"%@\" cannot be opened because software it needs is missing." = "\"%@\" cannot be opened because software it needs is missing.";
+
+/* File: GWLibraryOffer.m */
+/* Comment: alert: the missing libraries */
+"It needs %@, which cannot be found on this computer." = "It needs %@, which cannot be found on this computer.";
+
+/* File: GWLibraryOffer.m */
+/* Comment: alert */
+"No package that provides it is known." = "No package that provides it is known.";
+
+/* File: GWLibraryOffer.m */
+/* Comment: alert: package names */
+"PackageManager can install %@." = "PackageManager can install %@.";
+
+/* File: GWLibraryOffer.m */
+/* Comment: button */
+"Install" = "Install";
+
+/* File: GWLibraryOffer.m */
+/* Comment: alert */
+"PackageManager cannot be found." = "PackageManager cannot be found.";
+
+/* File: GWLibraryOffer.m */
+/* Comment: alert */
+"Its installer, OnDemand, is not installed on this computer." = "Its installer, OnDemand, is not installed on this computer.";

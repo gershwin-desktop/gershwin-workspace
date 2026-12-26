@@ -18,6 +18,7 @@
 #import "GWImageWrite.h"
 #import "GWLaunchEnvironment.h"
 #import "GWLiveMiniatures.h"
+#import "GWMissingLibraries.h"
 #import "GWMonitors.h"
 #import "GWNetwork.h"
 #import "GWProcessOwnership.h"

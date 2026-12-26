@@ -704,6 +704,14 @@ t_LookInsidePanel_OBJC_FILES += GWOpenQueue.m
 t_LookInsideSelection_OBJC_FILES += GWOpenQueue.m
 t_LookInsideZoom_OBJC_FILES += GWOpenQueue.m
 
+# (S-SHELL-126 to S-SHELL-128) The launcher hands a program that misses a
+# library to GWLibraryOffer, so every test that builds the launcher builds
+# the offer too.
+../../Workspace/GWLibraryOffer.m_FILE_FLAGS += -fobjc-arc
+$(foreach t,Alerts OpenQueue Launcher DockController DockLabel ExtensionBadges ExtensionsManager \
+  GlobalShortcutsManager InfoSummary InfoWindowFollow InfoWindowOpen InfoWindowSections \
+  LookInsidePanel LookInsideSelection LookInsideZoom,$(eval t_$(t)_OBJC_FILES += GWLibraryOffer.m))
+
 # (S-CORE-035) Thousands of rows in the list and column views.
 t_BulkRows_OBJC_FILES += GWListLayout.m GWColumnLayout.m \
   GWIconLayout.m Support/IconLayoutStubs.m

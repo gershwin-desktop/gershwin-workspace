@@ -6,6 +6,7 @@
 #import "GWLauncher.h"
 #import "GWAlert.h"
 #import "GWAppIdentity.h"
+#import "GWLibraryOffer.h"
 #import "GWLocalization.h"
 #import "GWOpenQueue.h"
 #import "GWStationery.h"
@@ -411,6 +412,14 @@ static NSDictionary *URLEnvironment = nil;
   if (GWLaunchFailureWanted(elapsed, status, signalled)) {
     NSData *captured = [self logDataOfWatch:watch];
     NSString *tail = GWStderrTail(captured, TailLines, TailBytes);
+    NSArray *libraries = signalled ? nil : GWMissingLibrariesInLoaderOutput(tail);
+    if ([libraries count] > 0) {
+      /* The program never ran, so this is no crash: the user is offered
+       * what is missing instead (S-SHELL-126). */
+      [GWLibraryOffer offerLibraries:libraries forProgram:watch.name atPath:[task launchPath]];
+      [self endWatch:watch keepLog:YES];
+      return;
+    }
     [self scheduleAlertWithTitle:GWLocalized(@"Application Error", @"alert title")
                          message:GWLaunchFailureMessage(watch.name, status, signalled, tail)];
     [self endWatch:watch keepLog:YES];

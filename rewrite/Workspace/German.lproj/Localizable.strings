@@ -2236,3 +2236,32 @@ add comments above this one
 ", removable" = ", wechselbar";
 "Format" = "Formatieren";
 "%@ Nothing was erased." = "%@ Es wurde nichts gelöscht.";
+
+/*** Strings from GWLibraryOffer.m ***/
+/* File: GWLibraryOffer.m */
+/* Comment: alert: program name */
+"\"%@\" cannot be opened because software it needs is missing." = "„%@“ kann nicht geöffnet werden, weil Software fehlt, die es benötigt.";
+
+/* File: GWLibraryOffer.m */
+/* Comment: alert: the missing libraries */
+"It needs %@, which cannot be found on this computer." = "Es benötigt %@, das auf diesem Computer nicht gefunden wird.";
+
+/* File: GWLibraryOffer.m */
+/* Comment: alert */
+"No package that provides it is known." = "Es ist kein Paket bekannt, das es bereitstellt.";
+
+/* File: GWLibraryOffer.m */
+/* Comment: alert: package names */
+"PackageManager can install %@." = "Die Paketverwaltung kann %@ installieren.";
+
+/* File: GWLibraryOffer.m */
+/* Comment: button */
+"Install" = "Installieren";
+
+/* File: GWLibraryOffer.m */
+/* Comment: alert */
+"PackageManager cannot be found." = "Die Paketverwaltung wurde nicht gefunden.";
+
+/* File: GWLibraryOffer.m */
+/* Comment: alert */
+"Its installer, OnDemand, is not installed on this computer." = "Ihr Installationsprogramm OnDemand ist auf diesem Computer nicht installiert.";

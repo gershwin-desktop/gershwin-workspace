@@ -46,6 +46,11 @@ GWPlatform_OBJC_FILES += GWShellPaths.m
 GWPlatform_HEADER_FILES += GWLaunchEnvironment.h
 GWPlatform_OBJC_FILES += GWLaunchEnvironment.m
 
+# A program that cannot start for want of a library, and the request
+# PackageManager gets for it (S-SHELL-126 to S-SHELL-128).
+GWPlatform_HEADER_FILES += GWMissingLibraries.h
+GWPlatform_OBJC_FILES += GWMissingLibraries.m
+
 # The Dock icon service: badges, progress and urgency of tiles (T-029).
 GWPlatform_HEADER_FILES += GWDockIcon.h
 GWPlatform_OBJC_FILES += GWDockIcon.m

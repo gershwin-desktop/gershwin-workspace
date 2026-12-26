@@ -71,6 +71,8 @@ WorkspaceNext_OBJC_FILES += GWDesktopBackground.m GWAppIcon.m GWRunPanel.m GWRun
 WorkspaceNext_OBJC_FILES += GWLauncher.m
 # Files that wait for an application that is starting (S-SHELL-150).
 WorkspaceNext_OBJC_FILES += GWOpenQueue.m
+# The offer to install the libraries a program misses (S-SHELL-126).
+WorkspaceNext_OBJC_FILES += GWLibraryOffer.m
 # The font cache watcher (S-SHELL-280 to S-SHELL-289).
 WorkspaceNext_OBJC_FILES += GWFontWatcher.m
 # The global shortcuts (S-SHELL-210 to S-SHELL-225).

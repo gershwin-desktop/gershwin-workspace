@@ -9,6 +9,7 @@
  * S-SHELL-132). */
 
 #import "GWLauncher.h"
+#import "GWLibraryOffer.h"
 #import "Testing.h"
 #import <AppKit/AppKit.h>
 #import <GWCore/GWCore.h>
@@ -407,6 +408,112 @@ int main(void)
     PASS((info.st_mode & 07777) == 0644, "and it is left as it was");
     [GWLauncher setQuestionHandler:nil];
     END_SET("programs without the executable bit (S-SHELL-117 to S-SHELL-119)")
+
+    START_SET("missing libraries (S-SHELL-126 to S-SHELL-128)")
+    NSMutableArray *offers = [NSMutableArray array];
+    NSMutableArray *searched = [NSMutableArray array];
+    NSMutableArray *handed = [NSMutableArray array];
+    __block BOOL install = YES;
+    __block NSArray *providers = @[ @"wtp-provider" ];
+    [GWLibraryOffer
+        setQuestionHandler:^BOOL(NSString *message, NSString *information, NSString *action) {
+          [offers addObject:@[ message, information, action ?: @"" ]];
+          return install;
+        }];
+    [GWLibraryOffer setResolver:^NSArray *(NSString *library) {
+      [searched addObject:library];
+      return providers;
+    }];
+    [GWLibraryOffer setHandOffHandler:^BOOL(NSString *request) {
+      [handed addObject:request];
+      return YES;
+    }];
+    NSString *glibc = @"echo 'sh: error while loading shared libraries: libwtpgone.so.1: cannot "
+                      @"open shared object file: No such file or directory' >&2; exit 127";
+    [Alerts removeAllObjects];
+    PASS(RunSh(glibc) == GWLaunchStarted, "a program that misses a library starts");
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:5];
+    while ([handed count] == 0 && [until timeIntervalSinceNow] > 0) {
+      Spin(0.05);
+    }
+    PASS([offers count] == 1, "the user is offered the missing library");
+    PASS([Alerts count] == 0, "instead of the crash alert");
+    NSArray *offer = [offers firstObject];
+    PASS(Contains([offer objectAtIndex:0], @"\"sh\" cannot be opened"),
+         "the alert names the program");
+    PASS(Contains([offer objectAtIndex:1], @"libwtpgone.so.1") &&
+             Contains([offer objectAtIndex:1], @"wtp-provider"),
+         "and the library and the package that provides it");
+    PASS_EQUAL([offer objectAtIndex:2], @"Install", "it offers to install it");
+    PASS_EQUAL(searched, @[ @"libwtpgone.so.1" ], "the system is searched for the library");
+    NSString *request = [handed firstObject];
+    PASS_EQUAL([request lastPathComponent], @"sh.plist", "PackageManager gets a request");
+    PASS_EQUAL([[NSDictionary dictionaryWithContentsOfFile:request] objectForKey:@"packages"],
+               @[ @"wtp-provider" ], "that lists the package");
+
+    /* An application that declares its packages is taken at its word. */
+    [offers removeAllObjects];
+    [searched removeAllObjects];
+    [handed removeAllObjects];
+    NSString *bundle = [dir stringByAppendingPathComponent:@"WtpNeedy.app"];
+    [[NSFileManager defaultManager]
+              createDirectoryAtPath:[bundle stringByAppendingPathComponent:@"Resources"]
+        withIntermediateDirectories:YES
+                         attributes:nil
+                              error:NULL];
+    [@{
+      @"packages" : @[ @"wtp-declared" ]
+    } writeToFile:[bundle stringByAppendingPathComponent:@"Resources/Dependencies.plist"]
+        atomically:NO];
+    NSString *needy = [bundle stringByAppendingPathComponent:@"WtpNeedy"];
+    WriteExecutable(needy, @"#!/bin/sh\necho 'Error loading shared library libwtpgone.so.1: No "
+                           @"such file or directory (needed by WtpNeedy)' >&2\nexit 127\n");
+    PASS([GWLauncher launchProgramAtPath:needy arguments:@[] directory:nil] == GWLaunchStarted,
+         "an application that misses a library starts");
+    until = [NSDate dateWithTimeIntervalSinceNow:5];
+    while ([handed count] == 0 && [until timeIntervalSinceNow] > 0) {
+      Spin(0.05);
+    }
+    PASS([searched count] == 0, "an application's Dependencies.plist needs no search");
+    PASS_EQUAL([[handed firstObject] lastPathComponent], @"WtpNeedy.plist",
+               "the request is named after the application");
+    PASS_EQUAL(
+        [[NSDictionary dictionaryWithContentsOfFile:[handed firstObject]] objectForKey:@"packages"],
+        @[ @"wtp-declared" ], "and lists the packages it declares");
+
+    /* Declined, nothing is handed over; with no package, nothing is offered. */
+    [offers removeAllObjects];
+    [handed removeAllObjects];
+    install = NO;
+    RunSh(glibc);
+    until = [NSDate dateWithTimeIntervalSinceNow:5];
+    while ([offers count] == 0 && [until timeIntervalSinceNow] > 0) {
+      Spin(0.05);
+    }
+    Spin(0.3);
+    PASS([offers count] == 1 && [handed count] == 0, "Cancel hands nothing to PackageManager");
+    [offers removeAllObjects];
+    install = YES;
+    providers = @[];
+    RunSh(glibc);
+    until = [NSDate dateWithTimeIntervalSinceNow:5];
+    while ([offers count] == 0 && [until timeIntervalSinceNow] > 0) {
+      Spin(0.05);
+    }
+    Spin(0.3);
+    PASS([offers count] == 1 && [[[offers firstObject] objectAtIndex:2] length] == 0,
+         "a library no package is known for is only reported");
+    PASS([handed count] == 0 && [Alerts count] == 0, "with nothing to install and no crash alert");
+    [Alerts removeAllObjects];
+    RunSh(@"echo './x: symbol lookup error: ./x: undefined symbol: f' >&2; exit 127");
+    WaitFor(AlertSeen, 5);
+    PASS_EQUAL([[Alerts firstObject] objectAtIndex:0], @"Application Error",
+               "any other failure keeps the crash alert");
+    [Alerts removeAllObjects];
+    [GWLibraryOffer setQuestionHandler:nil];
+    [GWLibraryOffer setResolver:nil];
+    [GWLibraryOffer setHandOffHandler:nil];
+    END_SET("missing libraries (S-SHELL-126 to S-SHELL-128)")
 
     START_SET("addresses (S-SHELL-317, S-SHELL-318)")
     [Alerts removeAllObjects];
