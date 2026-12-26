@@ -6,6 +6,7 @@
 #import "GWPreferencesWindow.h"
 #import "GWAlert.h"
 #import "GWDesktopBackground.h"
+#import "GWItemCollectionController.h"
 #import "GWLocalization.h"
 #import "GWPanelMetrics.h"
 #import "GWWindowPlace.h"
@@ -13,6 +14,17 @@
 
 /* Where the pane shown last is kept (S-PREF-002). */
 static NSString *const LastPaneKey = @"WorkspacePreferencesPane";
+
+/* A window's selection changed.  Looked up by its name's text, so the
+ * tests that build this window alone do not link the collections. */
+static NSString *const SelectionNotice = @"GWItemCollectionSelectionDidChangeNotification";
+
+/* The tabs of the Hidden Files pane (S-PREF-106). */
+static NSString *const FilesTab = GWLocalizedNoop(@"Files", @"tab of the Hidden Files pane");
+static NSString *const FoldersTab = GWLocalizedNoop(@"Folders", @"tab of the Hidden Files pane");
+
+/* The height of the lists of the Hidden Files pane. */
+static const CGFloat HiddenListHeight = 110;
 
 /* The toolkit lays out a pictured toolbar item this wide at least, and
  * wider by its label's width and this inset on each side. */
@@ -127,7 +139,8 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
 
 @end
 
-@interface GWPreferencesWindow () <NSTableViewDataSource, NSTextFieldDelegate, NSToolbarDelegate>
+@interface GWPreferencesWindow () <NSTabViewDelegate, NSTableViewDataSource, NSTextFieldDelegate,
+                                   NSToolbarDelegate>
 - (void)windowWillAppear;
 @end
 
@@ -155,6 +168,18 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   /* The Hidden Files list, written as soon as it is edited. */
   NSMutableArray *_hiddenPaths;
   NSTableView *_hiddenTable;
+  /* Hidden Files, Files tab: the folder whose `.hidden` file is edited, its
+   * names as hidden and shown, their lists, the folder's icon and name,
+   * Activate changes, and the tab shown. */
+  NSString *_hiddenFolder;
+  NSMutableArray *_hiddenNames;
+  NSMutableArray *_shownNames;
+  NSTableView *_hiddenNamesTable;
+  NSTableView *_shownNamesTable;
+  NSImageView *_folderIcon;
+  NSTextField *_folderName;
+  NSButton *_activateButton;
+  NSString *_hiddenFilesTab;
   /* Desktop, Background tab: the color, the picture switch, its file name and placement. */
   NSColorWell *_colorWell;
   NSButton *_useImage;
@@ -209,6 +234,10 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   [window setTitle:GWLocalized(@"Workspace Preferences", @"window title")];
   _controlsByKey = [NSMutableDictionary dictionary];
   _settingsByControl = [NSMapTable strongToStrongObjectsMapTable];
+  _hiddenFolder = NSHomeDirectory();
+  _hiddenNames = [NSMutableArray array];
+  _shownNames = [NSMutableArray array];
+  _hiddenFilesTab = FilesTab;
   /* The panes are a row of pictured items, the one shown selected
    * (S-PREF-002). */
   NSToolbar *toolbar = [[NSToolbar alloc] initWithIdentifier:@"GWPreferencesToolbar"];
@@ -223,6 +252,11 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   [[NSNotificationCenter defaultCenter] addObserver:self
                                            selector:@selector(settingsChanged:)
                                                name:NSUserDefaultsDidChangeNotification
+                                             object:nil];
+  /* The Files tab edits the folder last selected in any window. */
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(selectionChanged:)
+                                               name:SelectionNotice
                                              object:nil];
   /* The window opens on the pane shown last, in this launch or an earlier
    * one, as Mail's does; on the first pane when that one is gone
@@ -390,6 +424,11 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   [_controlsByKey removeAllObjects];
   [_settingsByControl removeAllObjects];
   _hiddenTable = nil;
+  _hiddenNamesTable = nil;
+  _shownNamesTable = nil;
+  _folderIcon = nil;
+  _folderName = nil;
+  _activateButton = nil;
   _colorWell = nil;
   _useImage = nil;
   _imageName = nil;
@@ -397,12 +436,19 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   _editorIcon = nil;
   _widestLabel = 0;
   _pane = [[GWPreferencesPaneView alloc] initWithFrame:NSMakeRect(0, 0, _paneWidth, 100)];
-  CGFloat y = GWPrefsTopMargin;
-  BOOL placed = NO;
-  if ([pane isEqualToString:@"Desktop"]) {
-    y = [self addBackgroundAt:y];
-    placed = YES;
+  if ([pane isEqualToString:@"Hidden Files"]) {
+    [self addHiddenFilesTabsAt:GWPrefsTopMargin];
+    return;
   }
+  BOOL desktop = [pane isEqualToString:@"Desktop"];
+  CGFloat y = desktop ? [self addBackgroundAt:GWPrefsTopMargin] : GWPrefsTopMargin;
+  [self addRowsOfPane:pane at:y below:desktop];
+}
+
+/* A row per described setting of the pane, from y down, set off from rows
+ * above when there are some. */
+- (CGFloat)addRowsOfPane:(NSString *)pane at:(CGFloat)y below:(BOOL)placed
+{
   GWSettingDescription *previous = nil;
   for (GWSettingDescription *setting in [GWPreferencesDescriptions descriptionsForPane:pane]) {
     BOOL sameGroup = previous != nil && (previous.group == setting.group ||
@@ -419,6 +465,7 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
     previous = setting;
     placed = YES;
   }
+  return y;
 }
 
 /* The controls' column, right of the labels. */
@@ -675,6 +722,296 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
                                  action:@selector(removeHiddenPath:)];
   [remove setFrameOrigin:NSMakePoint(NSMaxX([add frame]) + GWPrefsLabelGap, below)];
   return NSMaxY([add frame]);
+}
+
+#pragma mark - Hidden Files tabs
+
+/* The Hidden Files pane (S-PREF-106): a Files tab that edits one folder's
+ * `.hidden` file and a Folders tab with the hidden paths.  Each tab's page
+ * is built as a pane of its own, its label column in line with the
+ * window's. */
+- (CGFloat)addHiddenFilesTabsAt:(CGFloat)y
+{
+  NSTabView *tabs = [[NSTabView alloc]
+      initWithFrame:NSMakeRect(GWPrefsSideMargin, y, _paneWidth - 2 * GWPrefsSideMargin, 400)];
+  [tabs setFont:PaneFont()];
+  NSRect content = [tabs contentRect];
+  GWPreferencesPaneView *outer = _pane;
+  CGFloat outerWidth = _paneWidth;
+  CGFloat outerLabels = _labelRight;
+  CGFloat inset = NSMinX([tabs frame]) + NSMinX(content);
+  CGFloat outerWidest = _widestLabel;
+  CGFloat lowest = 0;
+  for (NSString *tab in @[ FilesTab, FoldersTab ]) {
+    _pane = [[GWPreferencesPaneView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(content), 100)];
+    _paneWidth = NSWidth(content);
+    _labelRight = outerLabels - inset;
+    _widestLabel = 0;
+    CGFloat bottom = tab == FilesTab
+                         ? [self addHiddenFileListsAt:GWPrefsTopMargin]
+                         : [self addRowsOfPane:@"Hidden Files" at:GWPrefsTopMargin below:NO];
+    lowest = MAX(lowest, bottom);
+    /* A long label of a page widens the window's label column. */
+    outerWidest = MAX(outerWidest, _widestLabel + inset);
+    NSTabViewItem *item = [[NSTabViewItem alloc] initWithIdentifier:tab];
+    [item setLabel:[self localized:tab]];
+    [item setView:_pane];
+    [tabs addTabViewItem:item];
+  }
+  _pane = outer;
+  _paneWidth = outerWidth;
+  _labelRight = outerLabels;
+  _widestLabel = outerWidest;
+  NSRect frame = [tabs frame];
+  frame.size.height = NSHeight(frame) - NSHeight(content) + lowest + GWPrefsBottomMargin;
+  [tabs setFrame:frame];
+  [tabs selectTabViewItemWithIdentifier:_hiddenFilesTab];
+  /* Told only now, so building the tabs does not count as a choice. */
+  [tabs setDelegate:self];
+  [_pane addSubview:tabs];
+  return NSMaxY(frame);
+}
+
+- (void)tabView:(NSTabView *)tabView didSelectTabViewItem:(NSTabViewItem *)item
+{
+  _hiddenFilesTab = [item identifier];
+}
+
+/* A table of names in a bordered scroll view, without a header. */
+- (NSTableView *)nameTableIn:(NSRect)frame
+{
+  NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:frame];
+  [scroll setHasVerticalScroller:YES];
+  [scroll setBorderType:NSBezelBorder];
+  NSTableView *table = [[NSTableView alloc] initWithFrame:[[scroll contentView] bounds]];
+  NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier:@"name"];
+  [column setWidth:NSWidth(frame) - 20];
+  [column setEditable:NO];
+  [table addTableColumn:column];
+  [table setHeaderView:nil];
+  [table setAllowsMultipleSelection:YES];
+  [table setDataSource:self];
+  [scroll setDocumentView:table];
+  [_pane addSubview:scroll];
+  return table;
+}
+
+/* A button that shows a picture only, sized as the toolkit's buttons. */
+- (NSButton *)arrowButton:(NSString *)picture action:(SEL)action
+{
+  NSButton *button = [self buttonTitled:@"" action:action];
+  [button setImage:[NSImage imageNamed:picture]];
+  [button setImagePosition:NSImageOnly];
+  [button setFrameSize:NSMakeSize(GWPanelButtonHeight + 8, GWPanelButtonHeight)];
+  return button;
+}
+
+/* The Files tab: the folder's icon and name, its names in two lists, Hidden
+ * and Shown, with the arrows that move the selected names across and Load
+ * between them, and Activate changes under them, which writes the file. */
+- (CGFloat)addHiddenFileListsAt:(CGFloat)y
+{
+  static const CGFloat IconSide = 32;
+  CGFloat left = GWPrefsSideMargin;
+  CGFloat width = _paneWidth - 2 * GWPrefsSideMargin;
+  _folderIcon = [[NSImageView alloc] initWithFrame:NSMakeRect(left, y, IconSide, IconSide)];
+  [_folderIcon setImageScaling:NSImageScaleProportionallyUpOrDown];
+  [_pane addSubview:_folderIcon];
+  _folderName = [self labelWithText:@""];
+  [_folderName setFont:[NSFont boldSystemFontOfSize:GWPrefsFontSize]];
+  CGFloat nameX = left + IconSide + GWPrefsLabelGap;
+  [_folderName setFrame:NSMakeRect(nameX, y + floor((IconSide - NSHeight([_folderName frame])) / 2),
+                                   left + width - nameX, NSHeight([_folderName frame]))];
+  [[_folderName cell] setLineBreakMode:NSLineBreakByTruncatingMiddle];
+  [_pane addSubview:_folderName];
+  y += IconSide + GWPrefsRowGap;
+
+  NSButton *load = [self buttonTitled:GWLocalizedNoop(@"Load", @"Preferences: Hidden Files")
+                               action:@selector(loadHiddenNames:)];
+  CGFloat middle = MAX(NSWidth([load frame]), GWPanelButtonHeight + 8);
+  CGFloat listWidth = floor((width - middle - 2 * GWPrefsLabelGap) / 2);
+  CGFloat shownX = left + width - listWidth;
+  NSTextField *hiddenCaption =
+      [self labelWithText:GWLocalizedNoop(@"Hidden files", @"Preferences: Hidden Files")];
+  NSTextField *shownCaption =
+      [self labelWithText:GWLocalizedNoop(@"Shown files", @"Preferences: Hidden Files")];
+  [hiddenCaption
+      setFrameOrigin:NSMakePoint(left + floor((listWidth - NSWidth([hiddenCaption frame])) / 2),
+                                 y)];
+  [shownCaption
+      setFrameOrigin:NSMakePoint(shownX + floor((listWidth - NSWidth([shownCaption frame])) / 2),
+                                 y)];
+  [_pane addSubview:hiddenCaption];
+  [_pane addSubview:shownCaption];
+  y = NSMaxY([hiddenCaption frame]) + 4;
+  _hiddenNamesTable = [self nameTableIn:NSMakeRect(left, y, listWidth, HiddenListHeight)];
+  _shownNamesTable = [self nameTableIn:NSMakeRect(shownX, y, listWidth, HiddenListHeight)];
+  /* Left to hide, right to show, as the names move.  The buttons stand in
+   * a column as tall as the lists, so Tab goes from the Hidden list to the
+   * buttons and on to the Shown list, as they read (S-PREF-006). */
+  GWPreferencesPaneView *column = [[GWPreferencesPaneView alloc]
+      initWithFrame:NSMakeRect(left + listWidth + GWPrefsLabelGap, y, middle, HiddenListHeight)];
+  NSButton *hide = [self arrowButton:@"common_ArrowLeft" action:@selector(hideNames:)];
+  NSButton *show = [self arrowButton:@"common_ArrowRight" action:@selector(showNames:)];
+  CGFloat stack = 3 * GWPanelButtonHeight + 2 * GWPrefsLineGap;
+  CGFloat buttonY = floor((HiddenListHeight - stack) / 2);
+  for (NSButton *button in @[ hide, show, load ]) {
+    [button removeFromSuperview];
+    [button setFrameOrigin:NSMakePoint(floor((middle - NSWidth([button frame])) / 2), buttonY)];
+    [column addSubview:button];
+    buttonY += GWPanelButtonHeight + GWPrefsLineGap;
+  }
+  [_pane addSubview:column];
+  y += HiddenListHeight + GWPrefsLineGap;
+
+  NSTextField *note =
+      [self labelWithText:GWLocalizedNoop(@"Select and move the files to hide or to show",
+                                          @"Preferences: Hidden Files")];
+  [note setFont:[NSFont systemFontOfSize:GWPrefsNoteFontSize]];
+  [note setTextColor:[NSColor disabledControlTextColor]];
+  [note sizeToFit];
+  [note setFrameOrigin:NSMakePoint(left + floor((width - NSWidth([note frame])) / 2), y)];
+  [_pane addSubview:note];
+  y = NSMaxY([note frame]) + GWPrefsRowGap;
+  _activateButton =
+      [self buttonTitled:GWLocalizedNoop(@"Activate changes", @"Preferences: Hidden Files")
+                  action:@selector(activateHiddenNames:)];
+  [_activateButton
+      setFrameOrigin:NSMakePoint(left + floor((width - NSWidth([_activateButton frame])) / 2), y)];
+  [_activateButton setEnabled:NO];
+  [self showHiddenFolder];
+  return NSMaxY([_activateButton frame]);
+}
+
+/* The folder's icon and name, and its lists as last loaded. */
+- (void)showHiddenFolder
+{
+  if (_folderName == nil) {
+    return;
+  }
+  [_folderIcon setImage:[[NSWorkspace sharedWorkspace] iconForFile:_hiddenFolder]];
+  [_folderName setStringValue:[[NSFileManager defaultManager] displayNameAtPath:_hiddenFolder]];
+  [_hiddenNamesTable reloadData];
+  [_shownNamesTable reloadData];
+}
+
+/* A single folder selected in any window becomes the folder of the Files
+ * tab; the names of the one before are dropped unwritten, as the old
+ * application drops them. */
+- (void)selectionChanged:(NSNotification *)note
+{
+  id collection = [note object];
+  NSString *folder = [collection respondsToSelector:@selector(pathOfOnlySelectedFolder)]
+                         ? [collection pathOfOnlySelectedFolder]
+                         : nil;
+  if (folder == nil || [folder isEqualToString:_hiddenFolder]) {
+    return;
+  }
+  _hiddenFolder = [folder copy];
+  [_hiddenNames removeAllObjects];
+  [_shownNames removeAllObjects];
+  [_activateButton setEnabled:NO];
+  [self showHiddenFolder];
+}
+
+/* Load reads the folder on a worker, as a folder can be slow to list. */
+- (void)loadHiddenNames:(id)sender
+{
+  [NSThread detachNewThreadSelector:@selector(readHiddenNamesOf:)
+                           toTarget:self
+                         withObject:_hiddenFolder];
+}
+
+- (void)readHiddenNamesOf:(NSString *)folder
+{
+  @autoreleasepool {
+    NSArray *read = @[
+      folder, [GWHiddenPolicy hiddenNamesInFolder:folder],
+      [GWHiddenPolicy hideableNamesInFolder:folder]
+    ];
+    [self performSelectorOnMainThread:@selector(takeHiddenNames:) withObject:read waitUntilDone:NO];
+  }
+}
+
+/* The lists as read, unless another folder was chosen meanwhile.  A name
+ * the file lists stays hidden whether or not the item is there now. */
+- (void)takeHiddenNames:(NSArray *)read
+{
+  if (![[read objectAtIndex:0] isEqualToString:_hiddenFolder]) {
+    return;
+  }
+  [_hiddenNames setArray:[read objectAtIndex:1]];
+  [_shownNames setArray:[read objectAtIndex:2]];
+  [_shownNames removeObjectsInArray:_hiddenNames];
+  [_activateButton setEnabled:NO];
+  [self showHiddenFolder];
+}
+
+/* Moves the selected names of one list to the end of the other. */
+- (void)moveNamesFrom:(NSTableView *)table
+                 list:(NSMutableArray *)from
+                   to:(NSMutableArray *)to
+               sorted:(BOOL)sorted
+{
+  NSIndexSet *rows = [table selectedRowIndexes];
+  if ([rows count] == 0 || [rows lastIndex] >= [from count]) {
+    return;
+  }
+  [to addObjectsFromArray:[from objectsAtIndexes:rows]];
+  [from removeObjectsAtIndexes:rows];
+  /* Shown names keep the name order they were loaded in. */
+  if (sorted) {
+    [to sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+      return GWCompareNames(a, b);
+    }];
+  }
+  [_hiddenNamesTable deselectAll:nil];
+  [_shownNamesTable deselectAll:nil];
+  [_activateButton setEnabled:YES];
+  [self showHiddenFolder];
+}
+
+- (void)hideNames:(id)sender
+{
+  [self moveNamesFrom:_shownNamesTable list:_shownNames to:_hiddenNames sorted:NO];
+}
+
+- (void)showNames:(id)sender
+{
+  [self moveNamesFrom:_hiddenNamesTable list:_hiddenNames to:_shownNames sorted:YES];
+}
+
+/* Writes the hidden names as the folder's `.hidden` file on a worker; the
+ * windows showing the folder follow the file as any change in it. */
+- (void)activateHiddenNames:(id)sender
+{
+  [_activateButton setEnabled:NO];
+  [NSThread detachNewThreadSelector:@selector(writeHiddenNames:)
+                           toTarget:self
+                         withObject:@[ _hiddenFolder, [_hiddenNames copy] ]];
+}
+
+- (void)writeHiddenNames:(NSArray *)job
+{
+  @autoreleasepool {
+    NSString *folder = [job objectAtIndex:0];
+    if (![GWHiddenPolicy writeHiddenNames:[job objectAtIndex:1] inFolder:folder]) {
+      [self performSelectorOnMainThread:@selector(hiddenNamesNotWritten:)
+                             withObject:folder
+                          waitUntilDone:NO];
+    }
+  }
+}
+
+- (void)hiddenNamesNotWritten:(NSString *)folder
+{
+  if ([folder isEqualToString:_hiddenFolder]) {
+    [_activateButton setEnabled:YES];
+  }
+  GWShowAlert(GWLocalized(@"Workspace Preferences", @"window title"),
+              [NSString stringWithFormat:GWLocalized(@"The hidden files of %@ could not be saved.",
+                                                     @"Preferences: Hidden Files"),
+                                         [folder lastPathComponent]]);
 }
 
 #pragma mark - Desktop background
@@ -974,16 +1311,24 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
 
 #pragma mark - Hidden folders
 
+/* The rows of the hidden paths' table and of the Files tab's lists. */
+- (NSArray *)rowsOfTable:(NSTableView *)table
+{
+  return table == _hiddenNamesTable  ? _hiddenNames
+         : table == _shownNamesTable ? _shownNames
+                                     : _hiddenPaths;
+}
+
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)table
 {
-  return (NSInteger)[_hiddenPaths count];
+  return (NSInteger)[[self rowsOfTable:table] count];
 }
 
 - (id)tableView:(NSTableView *)table
     objectValueForTableColumn:(NSTableColumn *)column
                           row:(NSInteger)row
 {
-  return [_hiddenPaths objectAtIndex:(NSUInteger)row];
+  return [[self rowsOfTable:table] objectAtIndex:(NSUInteger)row];
 }
 
 - (void)addHiddenPath:(id)sender

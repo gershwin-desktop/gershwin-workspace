@@ -139,7 +139,7 @@ static NSArray *ReadFolder(NSString *path)
   NSArray *entries = [GWFolderListing itemsInFolder:path];
   BOOL denied = entries == nil && stamped && (errno == EACCES || errno == EPERM);
   return @[
-    entries ?: [NSNull null], [GWFolderListing hiddenNamesInFolder:path] ?: [NSSet set],
+    entries ?: [NSNull null], [NSSet setWithArray:[GWHiddenPolicy hiddenNamesInFolder:path]],
     @(FolderIsWritable(path)), @(GWFolderTakesItems(path)),
     stamped ? FolderStamp(&info) : (id)[NSNull null], @(denied)
   ];

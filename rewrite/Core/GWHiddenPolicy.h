@@ -26,4 +26,17 @@
  * the folder's `.hidden` file (S-CORE-009). */
 - (BOOL)showsItem:(GWItem *)item folderHiddenNames:(NSSet *)folderHiddenNames;
 
+/* The lines of the folder's `.hidden` file (S-CORE-009) in their order,
+ * trimmed and each once; empty when it has none.  Reads the disk. */
++ (NSArray *)hiddenNamesInFolder:(NSString *)path;
+
+/* The entries a `.hidden` file can hide, in name order: every one but the
+ * dot files, which the dot-file switch governs (S-PREF-106).  Reads the
+ * disk. */
++ (NSArray *)hideableNamesInFolder:(NSString *)path;
+
+/* Writes names, one per line, as the folder's `.hidden` file, an empty
+ * list as an empty file (S-PREF-106).  NO when it cannot be written. */
++ (BOOL)writeHiddenNames:(NSArray *)names inFolder:(NSString *)path;
+
 @end

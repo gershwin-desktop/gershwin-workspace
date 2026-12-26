@@ -15,7 +15,4 @@
  * nil when the folder cannot be read. */
 + (NSArray *)itemsInFolder:(NSString *)path;
 
-/* The names in the folder's `.hidden` file (S-CORE-009). */
-+ (NSSet *)hiddenNamesInFolder:(NSString *)path;
-
 @end

@@ -344,7 +344,13 @@ int main(void)
     NSMutableArray *walked = [NSMutableArray array];
     while (view != nil && [view isDescendantOf:shown] && ![walked containsObject:view] &&
            [walked count] <= [focusable count]) {
-      if ([walked count] > 0 && NSMinY([view frame]) < NSMinY([[walked lastObject] frame]) - 6) {
+      /* Compared in the window, as a page of tabs nests its controls; a
+       * control further up is only allowed right of the one before, the
+       * next column of a row (the Hidden Files lists and their buttons). */
+      NSRect here = [view convertRect:[view bounds] toView:nil];
+      NSRect before = [[walked lastObject] convertRect:[[walked lastObject] bounds] toView:nil];
+      if ([walked count] > 0 && NSMaxY(here) > NSMaxY(before) + 6 &&
+          NSMinX(here) < NSMaxX(before)) {
         break;
       }
       [walked addObject:view];

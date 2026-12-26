@@ -88,21 +88,4 @@ static GWItemKind KindOfDirent(const struct dirent *entry, BOOL *known)
   return items;
 }
 
-+ (NSSet *)hiddenNamesInFolder:(NSString *)path
-{
-  NSString *text =
-      [NSString stringWithContentsOfFile:[path stringByAppendingPathComponent:@".hidden"]
-                                encoding:NSUTF8StringEncoding
-                                   error:NULL];
-  NSMutableSet *names = [NSMutableSet set];
-  for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
-    NSString *name =
-        [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if ([name length] > 0) {
-      [names addObject:name];
-    }
-  }
-  return names;
-}
-
 @end

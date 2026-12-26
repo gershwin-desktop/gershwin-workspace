@@ -1860,6 +1860,30 @@ add comments above this one
 
 
 /*** Strings from GWPreferencesWindow.m ***/
+/* File: GWPreferencesWindow.m */
+/* Comment: Preferences: Hidden Files */
+"Activate changes" = "Änderungen aktivieren";
+/* File: GWPreferencesWindow.m */
+/* Comment: tab of the Hidden Files pane */
+"Files" = "Dateien";
+/* File: GWPreferencesWindow.m */
+/* Comment: tab of the Hidden Files pane */
+"Folders" = "Ordner";
+/* File: GWPreferencesWindow.m */
+/* Comment: Preferences: Hidden Files */
+"Hidden files" = "Unsichtbare Dateien";
+/* File: GWPreferencesWindow.m */
+/* Comment: Preferences: Hidden Files */
+"Load" = "Laden";
+/* File: GWPreferencesWindow.m */
+/* Comment: Preferences: Hidden Files */
+"Select and move the files to hide or to show" = "Wählen Sie Dateien aus und verschieben Sie sie, um sie aus- oder einzublenden";
+/* File: GWPreferencesWindow.m */
+/* Comment: Preferences: Hidden Files */
+"Shown files" = "Sichtbare Dateien";
+/* File: GWPreferencesWindow.m */
+/* Comment: Preferences: Hidden Files */
+"The hidden files of %@ could not be saved." = "Die unsichtbaren Dateien von %@ konnten nicht gesichert werden.";
 /* File: GWPreferencesWindow.m:962 */
 /* Comment: Preferences */
 "%@ is not a valid application!" = "%@ ist kein gültiges Programm!";

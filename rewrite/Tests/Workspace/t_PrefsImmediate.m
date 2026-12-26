@@ -18,17 +18,69 @@ static id FieldOf(id object, const char *name)
   return ivar != NULL ? object_getIvar(object, ivar) : nil;
 }
 
+/* The buttons in view, inside its tab views' shown pages too. */
+static void CollectButtons(NSView *view, NSMutableArray *found)
+{
+  for (NSView *sub in [view subviews]) {
+    if ([sub isKindOfClass:[NSButton class]]) {
+      [found addObject:sub];
+    }
+    else if ([sub isKindOfClass:[NSTabView class]]) {
+      CollectButtons([[(NSTabView *)sub selectedTabViewItem] view], found);
+    }
+    else {
+      CollectButtons(sub, found);
+    }
+  }
+}
+
+/* The buttons of the pane that shows. */
+static NSArray *Buttons(GWPreferencesWindow *prefs)
+{
+  NSMutableArray *found = [NSMutableArray array];
+  CollectButtons(FieldOf(prefs, "_pane"), found);
+  return found;
+}
+
 /* The buttons of the pane that shows, by their titles. */
 static NSArray *ButtonTitles(GWPreferencesWindow *prefs)
 {
-  NSMutableArray *titles = [NSMutableArray array];
+  return [Buttons(prefs) valueForKey:@"title"];
+}
+
+/* The tab view of the pane that shows, nil when it has none. */
+static NSTabView *PaneTabs(GWPreferencesWindow *prefs)
+{
   for (NSView *view in [FieldOf(prefs, "_pane") subviews]) {
-    if ([view isKindOfClass:[NSButton class]]) {
-      [titles addObject:[(NSButton *)view title]];
+    if ([view isKindOfClass:[NSTabView class]]) {
+      return (NSTabView *)view;
     }
   }
-  return titles;
+  return nil;
 }
+
+/* Runs the main loop until the test holds, for at most five seconds. */
+static BOOL Eventually(BOOL (^test)(void))
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:5];
+  while (!test() && [deadline timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  }
+  return test();
+}
+
+/* A window whose selection is one folder, as a collection tells it. */
+@interface FakeCollection : NSObject
+@property (nonatomic, copy) NSString *folder;
+@end
+
+@implementation FakeCollection
+- (NSString *)pathOfOnlySelectedFolder
+{
+  return _folder;
+}
+@end
 
 /* Whether the marks of slider are the same distance apart. */
 static BOOL StopsEvenlySpaced(NSSlider *slider)
@@ -91,20 +143,96 @@ int main(void)
   START_SET("S-PREF-106 the hidden folders apply as soon as the list is edited")
   [[GWSettings sharedSettings] setHiddenPaths:@[ @"/tmp/a", @"/tmp/b" ]];
   [prefs showPane:@"Hidden Files"];
+  PASS_EQUAL([[PaneTabs(prefs) tabViewItems] valueForKey:@"label"], (@[ @"Files", @"Folders" ]),
+             "the pane has the tabs Files and Folders");
+  [PaneTabs(prefs) selectTabViewItemWithIdentifier:@"Folders"];
   NSArray *titles = ButtonTitles(prefs);
   PASS([titles containsObject:@"Add"] && [titles containsObject:@"Remove"],
        "the list has Add and Remove (%s)", [[titles description] UTF8String]);
   PASS(![titles containsObject:@"Activate changes"], "and no button to activate the changes");
   NSTableView *table = FieldOf(prefs, "_hiddenTable");
   [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
-  for (NSView *view in [FieldOf(prefs, "_pane") subviews]) {
-    if ([view isKindOfClass:[NSButton class]] && [[(NSButton *)view title] isEqual:@"Remove"]) {
-      [(NSButton *)view performClick:nil];
+  for (NSButton *button in Buttons(prefs)) {
+    if ([[button title] isEqual:@"Remove"]) {
+      [button performClick:nil];
     }
   }
   PASS_EQUAL([[GWSettings sharedSettings] hiddenPaths], @[ @"/tmp/b" ],
              "Remove writes the shorter list at once");
   END_SET("S-PREF-106 the hidden folders apply as soon as the list is edited")
+
+  START_SET("S-PREF-106 the Files tab edits the .hidden file of the folder selected last")
+  NSString *box = [home stringByAppendingPathComponent:@"box"];
+  [[NSFileManager defaultManager] createDirectoryAtPath:box
+                            withIntermediateDirectories:NO
+                                             attributes:nil
+                                                  error:NULL];
+  for (NSString *name in @[ @"a", @"b", @"c", @".dot" ]) {
+    [[NSData data] writeToFile:[box stringByAppendingPathComponent:name] atomically:NO];
+  }
+  [@"a\n" writeToFile:[box stringByAppendingPathComponent:@".hidden"]
+           atomically:NO
+             encoding:NSUTF8StringEncoding
+                error:NULL];
+  [prefs showPane:@"History"];
+  [prefs showPane:@"Hidden Files"];
+  PASS_EQUAL([[PaneTabs(prefs) selectedTabViewItem] identifier], @"Folders",
+             "the pane opens on the tab shown last");
+  [PaneTabs(prefs) selectTabViewItemWithIdentifier:@"Files"];
+  FakeCollection *collection = [[FakeCollection alloc] init];
+  collection.folder = box;
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:@"GWItemCollectionSelectionDidChangeNotification"
+                    object:collection];
+  PASS_EQUAL([FieldOf(prefs, "_folderName") stringValue], @"box",
+             "a folder selected in a window becomes the folder of the tab");
+  NSArray *buttons = Buttons(prefs);
+  NSButton *load = nil, *activate = nil;
+  NSMutableArray *arrows = [NSMutableArray array];
+  for (NSButton *button in buttons) {
+    if ([[button title] isEqual:@"Load"]) {
+      load = button;
+    }
+    else if ([[button title] isEqual:@"Activate changes"]) {
+      activate = button;
+    }
+    else if ([[button title] length] == 0) {
+      [arrows addObject:button];
+    }
+  }
+  PASS(load != nil && activate != nil && [arrows count] == 2,
+       "the tab has Load, Activate changes and two arrows (%s)",
+       [[[buttons valueForKey:@"title"] description] UTF8String]);
+  PASS(![activate isEnabled], "Activate changes waits for a change");
+  NSTableView *hidden = FieldOf(prefs, "_hiddenNamesTable");
+  NSTableView *shown = FieldOf(prefs, "_shownNamesTable");
+  [load performClick:nil];
+  PASS(Eventually(^BOOL {
+         return [hidden numberOfRows] == 1 && [shown numberOfRows] == 2;
+       }),
+       "Load lists the hidden name and the shown ones, dot files left out");
+  [shown selectRowIndexes:[NSIndexSet indexSetWithIndex:1] byExtendingSelection:NO];
+  [[arrows objectAtIndex:0] performClick:nil];
+  PASS([hidden numberOfRows] == 2 && [shown numberOfRows] == 1 && [activate isEnabled],
+       "the left arrow hides the selected name, and Activate changes can be pressed");
+  PASS_EQUAL([NSString stringWithContentsOfFile:[box stringByAppendingPathComponent:@".hidden"]
+                                       encoding:NSUTF8StringEncoding
+                                          error:NULL],
+             @"a\n", "nothing is written before Activate changes");
+  [activate performClick:nil];
+  PASS(Eventually(^BOOL {
+         return [[NSString stringWithContentsOfFile:[box stringByAppendingPathComponent:@".hidden"]
+                                           encoding:NSUTF8StringEncoding
+                                              error:NULL] isEqual:@"a\nc\n"];
+       }),
+       "Activate changes writes the hidden names, one per line");
+  [hidden selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+  [[arrows objectAtIndex:1] performClick:nil];
+  PASS(Eventually(^BOOL {
+         return [hidden numberOfRows] == 1 && [shown numberOfRows] == 2;
+       }),
+       "the right arrow shows the selected name again");
+  END_SET("S-PREF-106 the Files tab edits the .hidden file of the folder selected last")
 
   START_SET("S-PREF-101 a text applies once it is entered")
   [defaults removeObjectForKey:@"terminal_services"];

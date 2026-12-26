@@ -6,6 +6,7 @@
 #import "GWHiddenPolicy.h"
 #import "GWItem.h"
 #import "GWSettings.h"
+#import "GWSort.h"
 
 @implementation GWHiddenPolicy {
   NSSet *_hiddenPaths;
@@ -47,6 +48,50 @@
     return NO;
   }
   return YES;
+}
+
++ (NSArray *)hiddenNamesInFolder:(NSString *)path
+{
+  NSString *text =
+      [NSString stringWithContentsOfFile:[path stringByAppendingPathComponent:@".hidden"]
+                                encoding:NSUTF8StringEncoding
+                                   error:NULL];
+  NSMutableOrderedSet *names = [NSMutableOrderedSet orderedSet];
+  for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
+    NSString *name =
+        [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([name length] > 0) {
+      [names addObject:name];
+    }
+  }
+  return [names array];
+}
+
++ (NSArray *)hideableNamesInFolder:(NSString *)path
+{
+  NSMutableArray *names = [NSMutableArray array];
+  for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:path
+                                                                             error:NULL]) {
+    if (![name hasPrefix:@"."] && ![self isAlwaysHiddenName:name]) {
+      [names addObject:name];
+    }
+  }
+  [names sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+    return GWCompareNames(a, b);
+  }];
+  return names;
+}
+
++ (BOOL)writeHiddenNames:(NSArray *)names inFolder:(NSString *)path
+{
+  NSMutableString *text = [NSMutableString string];
+  for (NSString *name in names) {
+    [text appendFormat:@"%@\n", name];
+  }
+  return [text writeToFile:[path stringByAppendingPathComponent:@".hidden"]
+                atomically:YES
+                  encoding:NSUTF8StringEncoding
+                     error:NULL];
 }
 
 @end

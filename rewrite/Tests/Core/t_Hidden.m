@@ -72,6 +72,41 @@ int main(void)
     PASS(byPath.hideDotFiles == NO && strict.hideDotFiles == YES, "the policy reports its switch")
     END_SET("hidden lists")
 
+    START_SET("S-PREF-106 a folder's .hidden file is read and written as the Files tab needs")
+    NSString *box = [folder stringByAppendingPathComponent:@"box"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:box
+                              withIntermediateDirectories:NO
+                                               attributes:nil
+                                                    error:NULL];
+    for (NSString *name in @[ @"b", @"a10", @"a9", @".dot", @".DS_Store" ]) {
+      WriteFile(box, name, 1);
+    }
+    PASS_EQUAL([GWHiddenPolicy hiddenNamesInFolder:box], @[], "no .hidden file hides nothing");
+    PASS_EQUAL([GWHiddenPolicy hideableNamesInFolder:box], (@[ @"a9", @"a10", @"b" ]),
+               "the names it can hide are the entries without dot files, in name order");
+    [@"b\n\n  a9 \nb\ngone\n" writeToFile:[box stringByAppendingPathComponent:@".hidden"]
+                               atomically:NO
+                                 encoding:NSUTF8StringEncoding
+                                    error:NULL];
+    PASS_EQUAL([GWHiddenPolicy hiddenNamesInFolder:box], (@[ @"b", @"a9", @"gone" ]),
+               "its lines are read in order, trimmed, each once, blank ones skipped");
+    BOOL written = [GWHiddenPolicy writeHiddenNames:@[ @"a10", @"b" ] inFolder:box];
+    PASS(written, "a new list is written");
+    NSString *text =
+        [NSString stringWithContentsOfFile:[box stringByAppendingPathComponent:@".hidden"]
+                                  encoding:NSUTF8StringEncoding
+                                     error:NULL];
+    PASS_EQUAL(text, @"a10\nb\n", "one name per line");
+    PASS([GWHiddenPolicy writeHiddenNames:@[] inFolder:box], "an empty list is written");
+    text = [NSString stringWithContentsOfFile:[box stringByAppendingPathComponent:@".hidden"]
+                                     encoding:NSUTF8StringEncoding
+                                        error:NULL];
+    PASS_EQUAL(text, @"", "as an empty file");
+    PASS(![GWHiddenPolicy writeHiddenNames:@[ @"x" ]
+                                  inFolder:[box stringByAppendingPathComponent:@"none"]],
+         "a folder that is not there takes no list");
+    END_SET("S-PREF-106 a folder's .hidden file is read and written as the Files tab needs")
+
     RemoveFolder(folder);
   }
   return 0;

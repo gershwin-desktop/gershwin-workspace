@@ -1198,17 +1198,26 @@ and types are those in Core 3.3 unless stated.
   default 0.5), disabled while the checkbox is off.  Changes apply to the
   next drag.  The delay is stored in dot-decimal.  Cards: Q-C-0239, Q-A-0306.
   Test: unit `rewrite/Tests/Core/t_SearchSpecPins.m`.
-- **S-PREF-106** Hidden Files.  Two tabs, Files and Folders.  Files lists the
-  items of the folder the user last selected (or the one the window shows) in
-  two lists, Hidden and Shown, with arrow buttons to move names across and an
-  "Activate changes" button that writes the names, one per line, into that
-  folder's `.hidden` file and tells the windows (S-CORE-009).  A Load button
-  picks another folder.  Folders lists the hidden paths (`hiddendirs`), with
-  Add and Remove; each applies at once (S-PREF-004), with no "Activate
-  changes" button.  Dot files themselves are switched by the View menu and
-  Command-Shift-period (S-CORE-011), not here.  Cards: none.  Test: unit
-  `rewrite/Tests/Core/t_SearchSpecPins.m` (the `hiddendirs` record only; the
-  lists and `.hidden` file writing are in the window).
+- **S-PREF-106** Hidden Files.  Two tabs, Files and Folders; the pane opens
+  on the tab shown last.  Files edits one folder's `.hidden` file
+  (S-CORE-009): the folder last selected alone in any window (the home
+  folder at first), shown by its icon and name.  Load lists its items in
+  two lists, Hidden (the file's names, in its order) and Shown (the other
+  items in name order, dot files left out, as the dot-file switch governs
+  them); arrow buttons between the lists move the selected names across, and
+  "Activate changes", enabled once a name moved, writes the hidden names,
+  one per line, into the folder's `.hidden` file (an empty file for none);
+  the windows showing the folder follow the file as any change in it.
+  Choosing another folder drops names moved but not activated.  The folder
+  is listed and the file written off the main thread; a file that cannot be
+  written is told in an alert.  Folders lists the hidden paths
+  (`hiddendirs`), with Add and Remove; each applies at once (S-PREF-004),
+  with no "Activate changes" button.  Dot files themselves are switched by
+  the View menu and Command-Shift-period (S-CORE-011), not here.  Cards:
+  none.  Test: unit `rewrite/Tests/Core/t_SearchSpecPins.m` (the
+  `hiddendirs` record), `rewrite/Tests/Core/t_Hidden.m` (reading and
+  writing the file), `rewrite/Tests/Workspace/t_PrefsImmediate.m` (the
+  tabs and lists); contract Shell/t_PreferencesPanes.m.
 - **S-PREF-107** Desktop.  Two tabs.  Background: a color well, "Use image"
   with a Choose button and a drop target for a picture file, and the placement
   center, fit, tile, scale.  General: "Omnipresent" (the desktop window shows
