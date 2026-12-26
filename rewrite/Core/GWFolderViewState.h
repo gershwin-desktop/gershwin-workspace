@@ -63,9 +63,10 @@ extern NSString *const GWViewRecordList;   /* lsvp */
 - (BOOL)getWindowFrame:(NSRect *)frame;
 - (void)setWindowFrame:(NSRect)frame;
 
-/* The window rectangle of a legacy fwi0 record, read only when no modern
- * record gives the bounds (S-VIEW-327): the content rectangle, origin top
- * left, y down, in screen points as that record stores it; convert with
+/* The window rectangle of a legacy fwi0 record, else of the folder's own
+ * Finder information (frRect), read only when no modern record gives the
+ * bounds (S-VIEW-325, S-VIEW-327): the content rectangle, origin top left,
+ * y down, in screen points as both store it; convert with
  * GWContentRectFromLegacyRect (S-VIEW-329).  It is never written. */
 - (BOOL)getLegacyWindowRect:(NSRect *)rect;
 

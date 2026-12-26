@@ -10,6 +10,7 @@
 #include "DSParse.inc"
 #import "GWDSStore.h"
 #import "GWFolderViewState.h"
+#import "GWItemInfo.h"
 #import "Testing.h"
 #include <sys/stat.h>
 #include <unistd.h>
@@ -429,6 +430,37 @@ int main(void)
     [defaults removeObjectForKey:browsingKey];
     [defaults removeObjectForKey:spatialKey];
     END_SET("S-VIEW-324 a state read for one kind of window becomes the other's")
+
+    START_SET("S-VIEW-325 the folder's Finder information gives the window bounds")
+    MakeFolder(root, @"finderinfo");
+    NSString *info = [root stringByAppendingPathComponent:@"finderinfo"];
+    unsigned char raw[32] = { 0 };
+    /* frRect top 100, left 50, bottom 400, right 650; frView list. */
+    raw[1] = 100;
+    raw[3] = 50;
+    raw[4] = 0x01;
+    raw[5] = 0x90;
+    raw[6] = 0x02;
+    raw[7] = 0x8a;
+    raw[15] = 1;
+    NSData *written = [NSData dataWithBytes:raw length:32];
+    GWWriteFinderInfo(info, written);
+    GWFolderViewState *fi = [[[GWFolderViewState alloc] initWithFolder:info
+                                                               spatial:NO
+                                                              defaults:defaults] autorelease];
+    NSRect legacy = NSZeroRect;
+    PASS([fi getLegacyWindowRect:&legacy] && NSEqualRects(legacy, NSMakeRect(50, 100, 600, 300)),
+         "with no record the rectangle comes from the Finder information (%s)",
+         [NSStringFromRect(legacy) UTF8String])
+    PASS(fi.viewType == nil, "its view code chooses no view, as in the old application")
+    [fi setWindowFrame:NSMakeRect(10, 20, 300, 222)];
+    [fi saveWithBarSnapshot:nil];
+    PASS([GWReadFinderInfo(info) isEqual:written], "a save leaves the Finder information alone")
+    GWFolderViewState *fiAgain = [[[GWFolderViewState alloc] initWithFolder:info
+                                                                    spatial:NO
+                                                                   defaults:defaults] autorelease];
+    PASS(![fiAgain getLegacyWindowRect:&legacy], "once a window record exists it wins")
+    END_SET("S-VIEW-325 the folder's Finder information gives the window bounds")
 
     START_SET("S-VIEW-326 DSDontWriteNetworkStores keeps stores off network volumes")
     NSUserDefaults *quiet = defaults;

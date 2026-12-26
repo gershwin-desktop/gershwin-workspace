@@ -4,6 +4,7 @@
  */
 
 #import "GWFolderViewState.h"
+#import "GSFileMetadata.h"
 #import "GWDSStore.h"
 #import "GWExtendedAttributes.h"
 #import "GWHiddenPolicy.h"
@@ -432,6 +433,16 @@ static NSString *FileSystemTypeOfPath(NSString *path)
     if (frame.size.width > 0 && frame.size.height > 0) {
       _frame = frame;
       _haveFrame = YES;
+    }
+  }
+  if (!_haveFrame && !_haveLegacyRect) {
+    /* The classic spatial channel, the folder's own Finder information,
+     * has the layout of fwi0.  Its view code chooses no view: the old
+     * application ignores it too (S-VIEW-325). */
+    NSRect rect = [[GSFileMetadata metadataForFileAtPath:_path] windowBoundsForDirectory];
+    if (rect.size.width > 0 && rect.size.height > 0) {
+      _legacyRect = rect;
+      _haveLegacyRect = YES;
     }
   }
 }

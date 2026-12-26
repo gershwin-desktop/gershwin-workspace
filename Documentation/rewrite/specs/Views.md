@@ -1222,8 +1222,10 @@ is persisted; everything else is shared.
   parent rule: records under the folder's own name in the parent win over a
   `.` record in the folder's own store; a volume root and the home folder,
   which have no parent record, keep theirs as `.` in their own store;
-  when the folder store has nothing, FinderInfo supplies the window bounds
-  and view style (0 means icon with no chosen view).  Per-item records (`Iloc`)
+  when no record gives the window bounds, the folder's own Finder
+  information (frRect, the fwi0 layout) does; its view code (frView) chooses
+  no view, as in the old application, and the Finder information is never
+  written (contract Misc/t_FolderInfoState.m, unit t_FolderViewState.m).  Per-item records (`Iloc`)
   stay in the store of the folder containing the item.  Cards: Q-C-0018,
   Q-C-0019, Q-C-0026, Q-C-0028.  Test: Misc/t_DSStoreState.m,
   Viewers/t_ViewStateStore.m.

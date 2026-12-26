@@ -36,3 +36,5 @@ t_SpringNested_OBJC_FILES += ../WTPClient.m
 t_SpringNested_TOOL_LIBS += -lDSStore -lgnustep-gui
 t_WorkspaceQuitPreferences_OBJC_FILES += ../WTPClient.m
 t_WorkspaceQuitPreferences_TOOL_LIBS += -lDSStore -lgnustep-gui
+t_FolderInfoState_OBJC_FILES += ../WTPClient.m
+t_FolderInfoState_TOOL_LIBS += -lDSStore -lgnustep-gui
