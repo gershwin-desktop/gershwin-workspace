@@ -41,6 +41,11 @@ t_ScaledScrollerThreshold_OBJC_FILES += ../WTPClient.m
 t_ScaledScrollerThreshold_INCLUDE_DIRS += -I../Viewers
 t_ScaledScrollerThreshold_TOOL_LIBS += -lDSStore -lgnustep-gui
 
+# (S-VIEW-025) The names of the icon view test of the Viewers suite, scaled.
+t_ScaledIconLabels_OBJC_FILES += ../WTPClient.m
+t_ScaledIconLabels_INCLUDE_DIRS += -I../Viewers
+t_ScaledIconLabels_TOOL_LIBS += -lDSStore -lgnustep-gui
+
 # (S-LOOK-009) The Look Inside frame test of the Viewers suite, scaled.
 t_ScaledLookInsideFrame_OBJC_FILES += ../WTPClient.m
 t_ScaledLookInsideFrame_INCLUDE_DIRS += -I../Viewers

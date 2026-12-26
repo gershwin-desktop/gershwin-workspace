@@ -29,6 +29,9 @@ static const CGFloat DragThreshold = 3;
 
 /* A selected name's pill reaches this far past its text on each side. */
 static const CGFloat PillPadding = 8;
+/* A name keeps this far inside its cell on each side, so neighbouring names stay apart even
+ * with their pills (S-VIEW-025). */
+static const CGFloat CellInset = 7;
 
 NSColor *GWSelectionColor(BOOL active)
 {
@@ -231,11 +234,13 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   return @[ first, rest ];
 }
 
-/* A name plate as measured: its lines and the width of the widest. */
+/* A name plate as measured: its lines and the width of the widest; for a name shortened on
+ * one line also the width of the whole name, which it shows while selected (S-VIEW-025). */
 @interface GWPlate : NSObject {
 @public
   NSArray *_lines;
   CGFloat _width;
+  CGFloat _wholeWidth;
 }
 @end
 
@@ -519,10 +524,11 @@ static int CompareIndexes(const void *a, const void *b)
 
 - (CGFloat)plateWidth
 {
-  /* Below the icon a long name may widen its plate to twice the cell, the title margins
-   * included (S-VIEW-025, S-VIEW-023); packing stays at the cell width. */
-  CGFloat padding = 2 * GWPlateTitleMargin;
-  return _labelOnRight ? MAX(_iconSize * 2, 120) - padding : 2 * _grid.cellWidth - padding;
+  /* A name keeps to its cell with room to its neighbours, the title margins included
+   * (S-VIEW-025, S-VIEW-023); beside the icon the cell holds the icon as well. */
+  CGFloat room =
+      _labelOnRight ? MAX(_iconSize * 2, 120) - CellInset : _grid.cellWidth - 2 * CellInset;
+  return room - 2 * GWPlateTitleMargin;
 }
 
 /* Whether a long name may take a second line: below the icon as the
@@ -582,6 +588,9 @@ static int CompareIndexes(const void *a, const void *b)
     NSDictionary *attributes = [self textAttributes];
     plate = [[GWPlate alloc] init];
     plate->_lines = PlateLines(name, attributes, width, wraps, &plate->_width);
+    if ([plate->_lines count] == 1 && ![[plate->_lines firstObject] isEqual:name]) {
+      plate->_wholeWidth = [name sizeWithAttributes:attributes].width;
+    }
     [_plates setObject:plate forKey:name];
   }
   return plate;
@@ -892,6 +901,33 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
                        size.width, size.height);
 }
 
+/* The plate of an item as drawn and hit: the measured one, or for a selected name shortened
+ * on one line the whole name on that line, kept inside the view; the one rule for drawing,
+ * hit tests and the band (S-VIEW-025). */
+- (NSRect)shownLabelOfItem:(GWItem *)item measured:(NSRect)label
+{
+  if (![_collection isSelected:item]) {
+    return label;
+  }
+  CGFloat whole = [self plateFor:item]->_wholeWidth;
+  if (whole <= 0) {
+    return label;
+  }
+  CGFloat width = ceil(whole) + 2 * PillPadding;
+  NSRect shown = NSMakeRect(NSMidX(label) - width / 2, NSMinY(label), width, NSHeight(label));
+  if (_labelOnRight) {
+    shown.origin.x = NSMinX(label);
+  }
+  shown.origin.x = MAX(0, MIN(NSMinX(shown), NSWidth([self bounds]) - width));
+  return shown;
+}
+
+/* Whether the item shows its whole name over its neighbours. */
+- (BOOL)showsWholeName:(GWItem *)item
+{
+  return [_collection isSelected:item] && [self plateFor:item]->_wholeWidth > 0;
+}
+
 /* Brings the rectangles of all items up to date with what they depend on. */
 - (void)refreshGeometry
 {
@@ -963,16 +999,17 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
     _testCount++;
     NSUInteger i = _rows[r].index;
     const GWItemGeometry *g = &_geometry[i];
+    NSRect label = [self shownLabelOfItem:[_items objectAtIndex:i] measured:g->label];
     BOOL hit;
     switch (mode) {
       case GWMeetingPoint:
-        hit = NSPointInRect(rect.origin, g->icon) || NSPointInRect(rect.origin, g->label);
+        hit = NSPointInRect(rect.origin, g->icon) || NSPointInRect(rect.origin, label);
         break;
       case GWMeetingWhole:
-        hit = NSIntersectsRect(rect, g->whole);
+        hit = NSIntersectsRect(rect, NSUnionRect(g->whole, label));
         break;
       default:
-        hit = NSIntersectsRect(rect, g->icon) || NSIntersectsRect(rect, g->label);
+        hit = NSIntersectsRect(rect, g->icon) || NSIntersectsRect(rect, label);
         break;
     }
     if (hit) {
@@ -1026,18 +1063,26 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
   if (part == GWItemPartIcon) {
     return icon;
   }
+  label = [self shownLabelOfItem:item measured:label];
   return part == GWItemPartLabel ? label : NSUnionRect(icon, label);
 }
 
 - (GWItem *)itemAtPoint:(NSPoint)point
 {
-  /* The last of the items that hold the point is the one drawn on top. */
+  /* The one drawn on top holds the point: a whole name over its neighbours, else the last. */
   NSData *found = [self indexesMeeting:NSMakeRect(point.x, point.y, 0, 0) mode:GWMeetingPoint];
   NSUInteger count = [found length] / sizeof(NSUInteger);
   if (count == 0) {
     return nil;
   }
-  return [_items objectAtIndex:((const NSUInteger *)[found bytes])[count - 1]];
+  const NSUInteger *indexes = [found bytes];
+  for (NSUInteger n = 0; n < count; n++) {
+    GWItem *item = [_items objectAtIndex:indexes[n]];
+    if ([self showsWholeName:item]) {
+      return item;
+    }
+  }
+  return [_items objectAtIndex:indexes[count - 1]];
 }
 
 - (NSArray *)itemsInRect:(NSRect)rect
@@ -1126,6 +1171,7 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
   /* Only the items near the dirty rect are looked at, not all of a big folder (S-VIEW-371). */
   NSData *near = [self indexesMeeting:dirty mode:GWMeetingWhole];
   const NSUInteger *indexes = [near bytes];
+  NSMutableArray *onTop = [NSMutableArray array];
   for (NSUInteger n = 0; n < [near length] / sizeof(NSUInteger); n++) {
     GWItem *item = [_items objectAtIndex:indexes[n]];
     if ([_flyingPaths containsObject:item.path]) {
@@ -1145,11 +1191,25 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
     [[GWExtensionsManager sharedManager] drawBadgesForPath:item.path
                                                 inIconRect:icon
                                                    flipped:[self isFlipped]];
+    if ([self showsWholeName:item]) {
+      [onTop addObject:item];
+      continue;
+    }
     [self drawNameOfItem:item
                  inPlate:_geometry[indexes[n]].label
                 selected:selected
                   active:active
                alignment:centred];
+  }
+  /* A whole name covers its neighbours' names, so it is drawn after all of them, over the
+   * background put back under its plate: no neighbour's letters show past its pill. */
+  for (GWItem *item in onTop) {
+    NSRect plate = [self rectOfPart:GWItemPartLabel forItem:item];
+    [NSGraphicsContext saveGraphicsState];
+    NSRectClip(plate);
+    [self drawBackgroundInRect:plate];
+    [NSGraphicsContext restoreGraphicsState];
+    [self drawNameOfItem:item inPlate:plate selected:YES active:active alignment:centred];
   }
   GWDrawBand(_band);
 }
@@ -1173,7 +1233,9 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
     NSForegroundColorAttributeName : text,
     NSParagraphStyleAttributeName : centred
   };
-  NSMutableArray *lines = [[self plateFor:item]->_lines mutableCopy];
+  NSMutableArray *lines = [self showsWholeName:item]
+                              ? [NSMutableArray arrayWithObject:item.displayName]
+                              : [[self plateFor:item]->_lines mutableCopy];
   NSString *info = [self infoLineFor:item];
   if (info != nil) {
     [lines addObject:info];

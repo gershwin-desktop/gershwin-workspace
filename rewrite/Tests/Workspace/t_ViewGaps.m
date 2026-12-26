@@ -4,7 +4,7 @@
  */
 
 /* Rules of Views.md that were missing a test: automatic packing at the plain
- * cell width and the widening of a long label (S-VIEW-005, S-VIEW-025), the
+ * cell width and a long label kept to its cell (S-VIEW-005, S-VIEW-025), the
  * place of Arrange Logically in the View menu (S-VIEW-050) and the column
  * view's icon preview switch (S-VIEW-212). */
 
@@ -67,17 +67,17 @@ int main(void)
        "two long-named icons in a row stand one plain cell apart");
   END_SET("S-VIEW-005 Q-A-0175 automatic icons are packed at the plain cell width")
 
-  START_SET("S-VIEW-025 Q-A-0174 a long label widens its icon's frame up to twice the cell")
+  START_SET("S-VIEW-025 a long label keeps to its cell")
   if (!StartApplicationServer()) {
     SKIP("no Xvfb could start")
   }
   layout = LayoutOf(@[ first ]);
   [layout tileForVisibleSize:NSMakeSize(1000, 600)];
   NSRect label = [layout rectOfPart:GWItemPartLabel forItem:first];
-  NSLog(@"DBG label %g cell %g", NSWidth(label), layout.grid.cellWidth);
-  PASS(NSWidth(label) > layout.grid.cellWidth && NSWidth(label) <= 2 * layout.grid.cellWidth,
-       "a name wider than the cell draws wider than the cell, but not past twice its width");
-  END_SET("S-VIEW-025 Q-A-0174 a long label widens its icon's frame up to twice the cell")
+  NSLog(@"label %g cell %g", NSWidth(label), layout.grid.cellWidth);
+  PASS(NSWidth(label) > layout.grid.cellWidth / 2 && NSWidth(label) <= layout.grid.cellWidth - 14,
+       "a name wider than the cell fills the cell, with room to its neighbours on both sides");
+  END_SET("S-VIEW-025 a long label keeps to its cell")
 
   START_SET("S-VIEW-050 Arrange Logically follows Clean Up By and has no key")
   NSMenu *main = [GWCommandTable buildMainMenu];

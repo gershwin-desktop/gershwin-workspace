@@ -370,6 +370,10 @@ t_ProgressWindow_OBJC_FILES += GWOperationsProgress.m
 # window is built in as it is, with ARC like the application.
 t_PrefsLive_OBJC_FILES += GWPreferencesWindow.m
 
+# (S-VIEW-025) The icon view's names are laid out and drawn as they are,
+# with the icon view test's stand-ins.
+t_IconLabels_OBJC_FILES += GWIconLayout.m Support/IconLayoutStubs.m
+
 # (S-CORE-054) The list view draws its selection as it is, with the
 # stand-ins of the search results test.
 t_InactiveSelection_OBJC_FILES += GWListLayout.m GWColumnLayout.m \

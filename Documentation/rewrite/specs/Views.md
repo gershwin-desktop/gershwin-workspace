@@ -69,9 +69,8 @@ them.
   move it when it reflows) or manual (the user placed it, and only the user
   or an arrangement moves it).  Cards: Q-A-0165.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m`.
 - **S-VIEW-005** Automatically placed icons are packed at the plain cell
-  width.  An icon whose frame was widened for a long name (S-VIEW-025) that
-  falls into automatic placement drops the widening so it does not overlap
-  its neighbour.  Cards: Q-A-0175.  Test: unit `rewrite/Tests/Workspace/t_ViewGaps.m`.
+  width; a long name never widens its cell, it keeps to it (S-VIEW-025).
+  Cards: Q-A-0175.  Test: unit `rewrite/Tests/Workspace/t_ViewGaps.m`.
 - **S-VIEW-006** When the area is resized, automatically placed icons reflow
   at once; manually placed icons keep their positions.  An area that cannot
   scroll has exactly the size of its holder, so the layout never grows it to
@@ -162,8 +161,7 @@ them.
   Q-C-0245.  Test: Misc/t_DSStoreState.m.
 - **S-VIEW-019** Clean Up moves every icon of the shown icon view into the
   grid in name order, the icons animate to their new cells, and the new
-  positions are written to the folder store.  Wide-label icons leave the
-  cells they would overlap empty.  Clean Up is a one-shot action; it does not
+  positions are written to the folder store.  Clean Up is a one-shot action; it does not
   turn on an arrangement.  Cards: Q-A-0174.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (partly),
   Keys/t_DesktopArrange.m (the Desktop: disks first, then by name).
 - **S-VIEW-020** Clean Up By does the same by the chosen key (Name, Kind,
@@ -207,9 +205,29 @@ them.
   one line, losing its middle to an ellipsis, and the cell holds one line.
   Cards: Q-A-0222, Q-A-0223.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m`
   and `t_DesktopHit.m`; contract `Shell/t_DesktopLook.m`.
-- **S-VIEW-025** A long label widens its icon's frame up to twice the cell
-  width so more of the name draws before it is shortened.  Cards: Q-A-0174.
-  Test: unit `rewrite/Tests/Workspace/t_ViewGaps.m`.
+- **S-VIEW-025** Names never overlap.  A name keeps to its cell: below the
+  icon a line is at most the cell pitch less 7 points on each side, the
+  title margins (S-VIEW-023) included, so neighbouring names, pills
+  included, stay apart; beside the icon a line is at most twice the icon
+  (at least 120) less 7.  A longer name is broken and shortened as
+  S-VIEW-024 says, never drawn into the next cell, at every icon and text
+  size, grid spacing and scale.  A selected name shortened on one line
+  (long names on one line, S-PREF-104) shows whole on that line, centred
+  where it was: its plate grows to the whole name, is drawn after every
+  other name over the background put back under it, with its opaque
+  selection pill, and a click or band there takes it, as the same plate
+  rectangle serves drawing, hit tests and the band.  A selected name on two
+  lines keeps its lines.  (The old application lays names out so in
+  browsing windows: two lines within the cell, the second shortened in the
+  middle, a selected one-line name shown whole over its neighbours; its
+  spatial windows ignore a folder's icon size for the grid and let names
+  run into neighbouring icons, which is not copied.)  Cards: Q-A-0174 (its
+  widening to twice the cell is not what the old application shows, and let
+  names overlap).  Test: unit `rewrite/Tests/Workspace/t_IconLabels.m` (the
+  recordings folder a user showed, at icon sizes 32 to 128, text sizes 10
+  to 16, spacings and both label positions, with pixels of the whole name
+  on top), `t_ViewGaps.m`; contract `Viewers/t_IconLabels.m`,
+  `Scale/t_ScaledIconLabels.m`.
 - **S-VIEW-026** A title is measured once and the measurement reused, since
   icon views redraw labels many times.  Cards: Q-A-0231.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m`.
 - **S-VIEW-027** Plate metrics and colours follow the theme (default theme
