@@ -45,12 +45,13 @@ it finds the bundles, starts each once, and hands them the selection.
   none.  Test: Shell/t_Extensions.m (the installed extensions answer).
 - **S-EXT-002** An extension is a bundle whose name ends in `.gwext`, in
   the folder `WorkspaceNext/Extensions` of each domain's Library folder:
-  the user's, then the local, network and system domains.  Decision:
-  WorkspaceNext does not look in `Library/Bundles`, where the shipping
-  application finds its own extensions, so neither application loads the
-  other's; the extensions of this tree install into
-  `/System/Library/WorkspaceNext/Extensions`.  The default
-  `GWExtensionFolders` (an array of folders) replaces the list, for tests.
+  the user's, then the local, network and system domains, and then in the
+  `Bundles` folder of each domain's Library folder in the same order, where
+  extensions written for the shipping application are (S-EXT-030).  The
+  extensions of this tree install into
+  `/System/Library/WorkspaceNext/Extensions`, so the shipping application
+  never loads them.  The default `GWExtensionFolders` (an array of
+  folders) replaces the list, for tests.
   Cards: none.  Test: white-box `rewrite/Tests/Workspace/t_Extensions.m`.
 - **S-EXT-003** A name loads once: the first folder in the list that has
   it wins, so a user's copy replaces the system's.  Names listed in the
@@ -139,9 +140,8 @@ it finds the bundles, starts each once, and hands them the selection.
   `<WorkspaceNext/GWExtension.h>` in the System headers, so an extension
   can be built outside this tree; in the tree it is built against
   `rewrite/Workspace/GWExtension.h`.  Extensions written for the shipping
-  application's protocol (which hands over nodes of its own framework) do
-  not load in WorkspaceNext.  Cards: none.  Test: missing (an install
-  check).
+  application's protocol load as S-EXT-030 says.  Cards: none.  Test:
+  missing (an install check).
 - **S-EXT-029** An emblem (`-extensionEmblemForPath:side:`) is a mark drawn
   as part of the icon itself, over the middle of a folder's body: a
   square of 0.48 of the icon's side, its center 0.52 of the side across
@@ -151,6 +151,32 @@ it finds the bundles, starts each once, and hands them the selection.
   exactly that size, and it is drawn on every icon size, the list's and
   column view's 16 point icons included.  Cards: none.  Test: unit
   `rewrite/Tests/Workspace/t_ExtensionBadges.m`.
+- **S-EXT-030** Extensions written for the shipping application load.  Its
+  documented protocol: the principal class of a `.gwext` bundle in a
+  `Library/Bundles` folder adopts a protocol named `GWorkspaceExtension`
+  (declared by the extension's own copy of the header), with the optional
+  `-extensionCanHandleNodes:`, `-extensionAppendToContextMenu:forNodes:`
+  and `-badgeImageForNode:`, which are handed node objects of the shipping
+  application's framework.  Such a class (it or a class above it adopts a
+  protocol of that name) is wrapped so that it is an extension like any
+  other: it is asked with a node for each path, in selection order, and
+  its answers count as the answers for the paths (menu items, a badge
+  picture; S-EXT-020, S-EXT-025, the isolation of 1.2).  A node answers
+  `path`, `name`, `lastPathComponent`, `parentPath`, `parentName`,
+  `parent`, `isDirectory`, `isPlain`, `isLink`, `isPackage`,
+  `isApplication`, `isMountPoint`, `isValid`, `isReadable`, `isWritable`,
+  `isExecutable`, `fileSize`, `modificationDate` and `creationDate` from
+  the file system; another call raises inside the extension and counts as
+  its failure (S-EXT-012).  The shipping application's own extensions,
+  `GitContextMenu` and `CloudContextMenu`, are never loaded: Git and Cloud
+  of this tree replace them.  An extension built with the documented
+  recipe links the shipping application's node framework, which then
+  loads into WorkspaceNext; the runtime logs that a few reused classes
+  exist twice and keeps the application's.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_ExtensionsManager.m` (the class check, the
+  nodes, the answers), Shell/t_LegacyExtension.m (a sample built with the
+  documented recipe loads from the user's `Library/Bundles`, its item is
+  in the menu of the items it handles and choosing it runs it).
 
 ---
 

@@ -41,7 +41,7 @@ WorkspaceNext_OBJC_FILES += GWMainMenuCommands.m GWHistoryWindow.m GWPrinting.m
 # Option goes to the other domain's place (S-VIEW-363).
 WorkspaceNext_OBJC_FILES += GWPlaceCounterpart.m
 # Extensions and the Dock's live miniatures (T-031).
-WorkspaceNext_OBJC_FILES += GWExtensionRules.m GWExtensionsManager.m
+WorkspaceNext_OBJC_FILES += GWExtensionRules.m GWExtensionsManager.m GWLegacyExtension.m
 # Network browsing, Connect to Server and Write Image to Disk (T-030).
 WorkspaceNext_OBJC_FILES += GWNetworkCommands.m GWImageWriteOperation.m GWServerStore.m \
   GWConnectToServerPanel.m GWNetworkPictures.m GWNetworkHeader.m

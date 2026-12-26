@@ -142,3 +142,6 @@ t_RunningApplications_OBJC_FILES += ../WTPClient.m
 
 # (S-PLAT-730) The wopen command against the application under test.
 t_WopenCommand_OBJC_FILES += ../WTPClient.m
+# (S-EXT-030) An extension of the older protocol, built here from
+# LegacyExtension/ and loaded after a restart.
+t_LegacyExtension_OBJC_FILES += ../WTPClient.m

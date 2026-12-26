@@ -10,6 +10,7 @@
  * built. */
 
 #import "GWExtensionsManager.h"
+#import "GWLegacyExtension.h"
 #import "Testing.h"
 #include <unistd.h>
 
@@ -55,6 +56,45 @@
 - (NSInteger)extensionBadgeCountForPath:(NSString *)path
 {
   return 2;
+}
+@end
+
+/* An extension written to the shipping application's documented protocol
+ * (S-EXT-030), declared here as its own copy of the header declares it. */
+@protocol GWorkspaceExtension <NSObject>
+@optional
+- (BOOL)extensionCanHandleNodes:(NSArray *)nodes;
+- (void)extensionAppendToContextMenu:(NSMenu *)menu forNodes:(NSArray *)nodes;
+- (NSImage *)badgeImageForNode:(id)node;
+@end
+
+@interface OldStyleExtension : NSObject <GWorkspaceExtension>
+@property (nonatomic, retain) NSMutableArray *seen;
+@end
+
+@implementation OldStyleExtension
+- (BOOL)extensionCanHandleNodes:(NSArray *)nodes
+{
+  self.seen = [NSMutableArray array];
+  for (id node in nodes) {
+    [self.seen addObject:@[ [node path], [node name], @([node isDirectory]), [node parentPath] ]];
+  }
+  return [[nodes firstObject] isDirectory];
+}
+- (NSImage *)badgeImageForNode:(id)node
+{
+  return [[node name] hasPrefix:@"marked"]
+             ? [[[NSImage alloc] initWithSize:NSMakeSize(8, 8)] autorelease]
+             : nil;
+}
+@end
+
+@interface OldStyleChild : OldStyleExtension
+@end
+
+@implementation OldStyleChild
+- (void)extensionAppendToContextMenu:(NSMenu *)menu forNodes:(NSArray *)nodes
+{
 }
 @end
 
@@ -115,6 +155,45 @@ int main(void)
              "a bad bundle leaves the extensions already loaded alone");
   [files removeItemAtPath:root error:NULL];
   END_SET("S-EXT-010 a bundle that does not load is left out")
+
+  START_SET("S-EXT-030 extensions of the older protocol")
+  PASS(GWLegacyExtensionClassIsUsable([OldStyleExtension class]) &&
+           GWLegacyExtensionClassIsUsable([OldStyleChild class]) &&
+           !GWLegacyExtensionClassIsUsable([CountingExtension class]) &&
+           !GWLegacyExtensionClassIsUsable(Nil),
+       "a class is of the older protocol when it, or a class above it, adopts it by name");
+  PASS([GWLegacyExtensionReplacedNames() containsObject:@"GitContextMenu"] &&
+           [GWLegacyExtensionReplacedNames() containsObject:@"CloudContextMenu"],
+       "the shipping application's own Git and Cloud extensions are replaced, not loaded");
+  PASS([[[GWLegacyExtensionSearchFolders() lastObject] lastPathComponent]
+           isEqualToString:@"Bundles"],
+       "they are looked for in the Bundles folders, where the shipping application finds them");
+  NSString *dir = [root stringByAppendingPathComponent:@"Repo"];
+  [files createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  OldStyleExtension *old = [[OldStyleExtension new] autorelease];
+  GWLegacyExtension *wrapped = [[[GWLegacyExtension alloc] initWithExtension:old] autorelease];
+  PASS(![wrapped extensionCanHandlePaths:@[ dir ]],
+       "an extension without menu items is not asked for them");
+  OldStyleChild *child = [[OldStyleChild new] autorelease];
+  GWLegacyExtension *asks = [[[GWLegacyExtension alloc] initWithExtension:child] autorelease];
+  NSString *file = [root stringByAppendingPathComponent:@"marked.txt"];
+  NSArray *both = @[ dir, file ];
+  PASS([asks extensionCanHandlePaths:both], "its answer for the nodes of the paths is the answer");
+  PASS([child.seen count] == 2 && [child.seen[0][0] isEqual:dir] && [child.seen[1][0] isEqual:file],
+       "the nodes come in selection order");
+  PASS(![asks extensionCanHandlePaths:@[ file ]], "and a NO stays a NO");
+  GWLegacyNode *node = [GWLegacyNode nodeWithPath:dir];
+  PASS([[node path] isEqualToString:dir] && [[node name] isEqualToString:@"Repo"] &&
+           [node isDirectory] && ![node isPlain] && ![node isLink] && [node isValid] &&
+           [[node parentPath] isEqualToString:root] && [[[node parent] path] isEqualToString:root],
+       "a node answers the calls the documentation names from the file system");
+  GWExtensionsManager *mixed = [[[GWExtensionsManager alloc] init] autorelease];
+  Put(mixed, @"Old", wrapped);
+  PASS([mixed badgeImageForPath:[root stringByAppendingPathComponent:@"marked.txt"]] != nil &&
+           [mixed badgeImageForPath:dir] == nil,
+       "its badge for a node is the badge of the path");
+  [files removeItemAtPath:root error:NULL];
+  END_SET("S-EXT-030 extensions of the older protocol")
 
   START_SET("S-EXT-012 three failures turn an extension off")
   GWExtensionsManager *busy = [[[GWExtensionsManager alloc] init] autorelease];

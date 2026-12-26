@@ -125,9 +125,10 @@ t_ScrollerThreshold_OBJC_FILES += GWIconLayout.m Support/IconLayoutStubs.m
 # (S-EXT-010, S-EXT-012, S-EXT-027) The extension manager is built in as it
 # is, with ARC like the application, with the rules it calls.
 t_ExtensionsManager_OBJC_FILES += GWExtensionsManager.m \
-  GWExtensionRules.m
+  GWExtensionRules.m GWLegacyExtension.m
 ../../Workspace/GWExtensionsManager.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWExtensionRules.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWLegacyExtension.m_FILE_FLAGS += -fobjc-arc
 
 # (S-CORE-056 to S-CORE-088) The item collection controller is built in as it
 # is, with ARC like the application; stand-ins replace the operations layer,
@@ -425,7 +426,7 @@ t_ImageWriteStop_OBJC_FILES += GWImageWriteOperation.m \
 # (S-EXT-026) The badges are drawn by the extension manager, built in as it
 # is, with ARC like the application, with the rules it calls.
 t_ExtensionBadges_OBJC_FILES += GWExtensionsManager.m \
-  GWExtensionRules.m
+  GWExtensionRules.m GWLegacyExtension.m
 
 # (S-VIEW-040, S-VIEW-206, S-VIEW-320, S-VIEW-343) The icon view, the column
 # view and the top separator are built in as they are, with ARC like the

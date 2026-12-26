@@ -9,6 +9,7 @@
 #import "GWExtensionRules.h"
 #import "GWLauncher.h"
 #import "GWLayoutHost.h"
+#import "GWLegacyExtension.h"
 #import "GWOperations.h"
 #import <GWCore/GWStallGuard.h>
 
@@ -59,9 +60,13 @@ static const NSUInteger FailureLimit = 3;
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
   NSArray *folders = [defaults arrayForKey:@"GWExtensionFolders"];
   if (folders == nil) {
-    folders = GWExtensionSearchFolders();
+    /* Extensions written for the shipping application sit where it finds
+     * them (S-EXT-030). */
+    folders =
+        [GWExtensionSearchFolders() arrayByAddingObjectsFromArray:GWLegacyExtensionSearchFolders()];
   }
-  NSArray *disabled = [defaults arrayForKey:@"GWDisabledExtensions"];
+  NSArray *disabled = [GWLegacyExtensionReplacedNames()
+      arrayByAddingObjectsFromArray:[defaults arrayForKey:@"GWDisabledExtensions"] ?: @[]];
   for (NSString *path in GWExtensionBundlePaths(folders, disabled)) {
     [self loadBundleAtPath:path];
   }
@@ -79,11 +84,15 @@ static const NSUInteger FailureLimit = 3;
       return;
     }
     Class principal = [bundle principalClass];
-    if (!GWExtensionClassIsUsable(principal)) {
+    BOOL legacy = !GWExtensionClassIsUsable(principal) && GWLegacyExtensionClassIsUsable(principal);
+    if (!legacy && !GWExtensionClassIsUsable(principal)) {
       NSLog(@"WorkspaceNext: the extension %@ has no class adopting GWWorkspaceExtension", path);
       return;
     }
     id instance = [[principal alloc] init];
+    if (legacy && instance != nil) {
+      instance = [[GWLegacyExtension alloc] initWithExtension:instance];
+    }
     if (instance == nil) {
       NSLog(@"WorkspaceNext: the extension %@ did not start", path);
       return;

@@ -1,0 +1,20 @@
+#
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Simon Peter
+#
+# The shipping application's documented out-of-tree recipe for an
+# extension bundle.  t_LegacyExtension.m builds it in a scratch folder as
+# GNUmakefile; it is never built or installed by the tree.
+
+include $(GNUSTEP_MAKEFILES)/common.make
+
+BUNDLE_NAME = LegacySample
+LegacySample_PRINCIPAL_CLASS = LegacySample
+LegacySample_OBJC_FILES = LegacySample.m
+
+ADDITIONAL_GUI_LIBS += -lFSNode
+ADDITIONAL_INCLUDE_DIRS += -I.
+
+BUNDLE_EXTENSION = .gwext
+
+include $(GNUSTEP_MAKEFILES)/bundle.make
