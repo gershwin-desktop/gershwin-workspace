@@ -381,13 +381,24 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
     lowest = MAX(lowest, NSMaxY([control frame]));
   }
   CGFloat height = lowest + GWPrefsBottomMargin;
-  /* Grown from its top, it must not reach under the Dock (S-PREF-001). */
-  [window setFrame:GWFrameClearOfBottom([self frameForContentSize:NSMakeSize(width, height)],
-                                        [[NSScreen mainScreen] visibleFrame])
-           display:YES
-           animate:[window isVisible]];
-  [_pane setFrame:NSMakeRect(0, 0, width, height)];
-  [[window contentView] addSubview:_pane];
+  /* Grown from its top, it must not reach under the Dock (S-PREF-001).  A
+   * pane taller than the screen allows keeps the top edge and is cut at the
+   * bottom, rather than the window being moved and shrunk by the toolkit. */
+  NSRect usable = [[NSScreen mainScreen] visibleFrame];
+  NSRect grown = [self frameForContentSize:NSMakeSize(width, height)];
+  NSRect frame = GWFrameClearOfBottom(grown, usable);
+  if (NSHeight(grown) > NSHeight(usable)) {
+    frame.origin.y = NSMinY(usable);
+    frame.size.height = MIN(NSMaxY(grown), NSMaxY(usable)) - NSMinY(usable);
+  }
+  [window setFrame:frame display:YES animate:[window isVisible]];
+  /* Held at the top of the content, also while the window still moves to
+   * its new frame, so a cut pane loses its bottom. */
+  NSView *content = [window contentView];
+  [_pane setFrame:NSMakeRect(0, [content isFlipped] ? 0 : NSHeight([content bounds]) - height,
+                             width, height)];
+  [_pane setAutoresizingMask:[content isFlipped] ? NSViewMaxYMargin : NSViewMinYMargin];
+  [content addSubview:_pane];
   /* Tab walks the new pane's controls from the top down; the window itself
    * holds the focus until then, as no control of the old pane is left
    * (S-PREF-006). */

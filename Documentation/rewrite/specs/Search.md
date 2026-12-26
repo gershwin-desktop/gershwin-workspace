@@ -1049,7 +1049,11 @@ Options panel, 4xx history and default applications.
   under the Dock at the bottom of the screen.  Each pane makes the window
   as tall as its rows and a margin of 20 under the lowest, as Mail's panes
   do: only the height changes between panes, the top edge stays, and while
-  the window is on screen it gets there in an animation.  Decided: the old
+  the window is on screen it gets there in an animation.  A pane taller
+  than the screen allows between the top edge and the Dock keeps the top
+  edge too: the window ends above the Dock and the pane, held at the top,
+  is cut at the bottom (contract Scale/t_ScaledPreferencesWindow.m).
+  Decided: the old
   application's fixed height of 303 for short panes is not kept.  Cards: none.  Test: unit
   `rewrite/Tests/Workspace/t_PreferencesWindow.m`,
   `rewrite/Tests/Workspace/t_WindowPlace.m` (clear of the Dock); contract
