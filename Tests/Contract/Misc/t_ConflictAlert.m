@@ -56,7 +56,13 @@ static BOOL WaitForQuestion(BOOL shown, NSTimeInterval limit)
 
   do
     {
-      if (QuestionShown() == shown)
+      /* Every look runs xdotool a few times: without a pool of its own a long wait runs out
+       * of file descriptors. */
+      NSAutoreleasePool *pool = [NSAutoreleasePool new];
+      BOOL seen = (QuestionShown() == shown);
+
+      [pool release];
+      if (seen)
         {
           return YES;
         }
@@ -74,6 +80,22 @@ static NSString *Read(NSString *path)
 static NSUInteger Count(NSString *dir)
 {
   return [[[NSFileManager defaultManager] contentsOfDirectoryAtPath: dir error: NULL] count];
+}
+
+static BOOL WaitForCount(NSString *dir, NSUInteger count, NSTimeInterval limit)
+{
+  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: limit];
+
+  do
+    {
+      if (Count(dir) == count)
+        {
+          return YES;
+        }
+      [NSThread sleepForTimeInterval: 0.2];
+    }
+  while ([end timeIntervalSinceNow] > 0);
+  return NO;
 }
 
 /* Copies a.txt and b.txt of src onto the a.txt and b.txt that dst holds, by an Option drag. */
@@ -129,8 +151,13 @@ int main(void)
       }
     [NSThread sleepForTimeInterval: 0.5];
     ShX(@"key Return");
-    [NSThread sleepForTimeInterval: 1.5];
-    PASS(QuestionShown(), "S-OPS-101 with Apply to All unchecked the next item is asked about")
+    /* The answer for a.txt is given once its copy is there.  The question for b.txt comes
+     * only after that, on a busy machine well over a second later, and a look can miss a
+     * mapped window for a moment: it is waited for, not looked at once.  Had the answer
+     * gone to b.txt too, a fourth item would be there. */
+    asked = WaitForCount(dst, 3, 6.0) && WaitForQuestion(YES, 10.0);
+    PASS(asked && Count(dst) == 3,
+         "S-OPS-101 with Apply to All unchecked the next item is asked about")
     ShX(@"key Escape");
     PASS(WaitForQuestion(NO, 6.0), "Escape stops the copy")
     [NSThread sleepForTimeInterval: 1.0];
@@ -149,11 +176,13 @@ int main(void)
     ShX(@"key space");
     [NSThread sleepForTimeInterval: 0.3];
     ShX(@"key Return");
-    [NSThread sleepForTimeInterval: 1.5];
-    /* The old application's checkbox takes no keyboard focus: Tab skips it. */
-    WTP_PASS_FIXED(!QuestionShown(), "S-OPS-101",
+    /* Answered for both, b.txt gets its copy too and nobody is asked; a look for no question
+     * alone would pass before a late question came.  The old application's checkbox takes
+     * no keyboard focus: Tab skips it, and b.txt is asked about. */
+    asked = !WaitForCount(dst, 4, 6.0);
+    WTP_PASS_FIXED(!asked && !QuestionShown(), "S-OPS-101",
                    "Apply to All, checked with Tab and Space, answers the other items too");
-    if (QuestionShown())
+    if (asked && WaitForQuestion(YES, 10.0))
       {
         ShX(@"key Escape");
         WaitForQuestion(NO, 6.0);
