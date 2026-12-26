@@ -571,6 +571,22 @@ history.
   permission bits it cannot hold.  OpenBSD has none.  This goes beyond
   cpdup, which keeps neither.  Cards: none.  Test: unit
   `rewrite/Tests/Core/t_CopyAccess.m`.
+- **S-OPS-319** File flags travel with a copy and are set last, after
+  data, owner, permissions, dates, attributes and lists, since an
+  immutable or append-only item takes no further change; a folder is
+  locked only after it was filled.  On FreeBSD and OpenBSD these are the
+  chflags flags: the user flags (nodump, uchg, uappnd, ...) for everyone,
+  the system flags (schg, sappnd, ...) only for the superuser, never the
+  archive flag the file system sets by itself; links, FIFOs and devices
+  get theirs too.  On Linux they are the inode flags of files and folders:
+  nodump, noatime and the sync flags for every owner, immutable and
+  append-only for the superuser.  Systems without flags skip them.  An
+  item that its flags keep from being renamed or removed is unlocked where
+  the user may when it is replaced (S-OPS-106), and so is anything inside a
+  replaced folder; an item that comes back because its replacement failed
+  is locked again.  A hard link to an immutable copy (S-OPS-315) is made
+  the same way.  Behavior reference: cpdup.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_CopyFlags.m`.
 
 ## 1.5 Trash (4xx)
 

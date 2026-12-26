@@ -25,6 +25,8 @@
 #include <time.h>
 #include <unistd.h>
 #if defined(__linux__)
+#include <linux/fs.h>
+#include <sys/ioctl.h>
 #include <sys/xattr.h>
 #elif defined(__FreeBSD__)
 #include <sys/acl.h>
@@ -233,6 +235,130 @@ static void CopyAccessLists(int fromFD, int toFD, BOOL folder)
 #endif
 }
 
+/* File flags (S-OPS-319).  On Linux every owner may set nodump, noatime and
+ * the sync flags; immutable and append-only need the superuser.  On the
+ * BSDs the user flags are the owner's and the system flags the
+ * superuser's, and the archive flag is the file system's own. */
+#if defined(__linux__)
+static const int GWOwnerFlags = FS_NODUMP_FL | FS_NOATIME_FL | FS_SYNC_FL | FS_DIRSYNC_FL;
+static const unsigned long GWLockFlags = FS_IMMUTABLE_FL | FS_APPEND_FL;
+#elif defined(UF_SETTABLE)
+static const unsigned long GWLockFlags = UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND
+#if defined(UF_NOUNLINK)
+                                         | UF_NOUNLINK | SF_NOUNLINK
+#endif
+    ;
+
+static unsigned long CopiedFlags(const struct stat *st)
+{
+  unsigned long flags = st->st_flags;
+#if defined(UF_ARCHIVE)
+  flags &= ~(unsigned long)UF_ARCHIVE;
+#endif
+  return geteuid() == 0 ? flags : flags & UF_SETTABLE;
+}
+#endif
+
+/* Gives toFD the flags of the source.  Called last, as an immutable or
+ * append-only item takes no further change. */
+static void CopyFlags(int fromFD, int toFD, const struct stat *st)
+{
+#if defined(__linux__)
+  (void)st;
+  int from = 0;
+  int to = 0;
+  if (ioctl(fromFD, FS_IOC_GETFLAGS, &from) != 0 || ioctl(toFD, FS_IOC_GETFLAGS, &to) != 0) {
+    return;
+  }
+  int mask = GWOwnerFlags | (geteuid() == 0 ? (int)GWLockFlags : 0);
+  int wanted = (to & ~mask) | (from & mask);
+  if (wanted != to) {
+    (void)ioctl(toFD, FS_IOC_SETFLAGS, &wanted);
+  }
+#elif defined(UF_SETTABLE)
+  (void)fromFD;
+  if (CopiedFlags(st) != 0) {
+    (void)fchflags(toFD, CopiedFlags(st));
+  }
+#else
+  (void)fromFD;
+  (void)toFD;
+  (void)st;
+#endif
+}
+
+#if defined(__linux__)
+/* The flags of a file or folder, which are reached through an open
+ * descriptor; NO for anything else, which is never opened. */
+static BOOL LinuxFlags(const char *path, int *descriptor, unsigned long *flags)
+{
+  struct stat st;
+  if (lstat(path, &st) != 0 || !(S_ISREG(st.st_mode) || S_ISDIR(st.st_mode))) {
+    return NO;
+  }
+  int fd = open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW);
+  int value = 0;
+  if (fd < 0 || ioctl(fd, FS_IOC_GETFLAGS, &value) != 0) {
+    if (fd >= 0) {
+      close(fd);
+    }
+    return NO;
+  }
+  *descriptor = fd;
+  *flags = (unsigned long)(unsigned int)value;
+  return YES;
+}
+#endif
+
+static unsigned long UnlockItem(const char *path)
+{
+#if defined(__linux__)
+  int fd = -1;
+  unsigned long flags = 0;
+  if (!LinuxFlags(path, &fd, &flags)) {
+    return 0;
+  }
+  int cleared = (int)(flags & ~GWLockFlags);
+  BOOL unlocked = (flags & GWLockFlags) != 0 && ioctl(fd, FS_IOC_SETFLAGS, &cleared) == 0;
+  close(fd);
+  return unlocked ? flags : 0;
+#elif defined(UF_SETTABLE)
+  struct stat st;
+  if (lstat(path, &st) != 0 || (st.st_flags & GWLockFlags) == 0) {
+    return 0;
+  }
+  return chflagsat(AT_FDCWD, path, st.st_flags & ~GWLockFlags, AT_SYMLINK_NOFOLLOW) == 0
+             ? st.st_flags
+             : 0;
+#else
+  (void)path;
+  return 0;
+#endif
+}
+
+unsigned long GWUnlockItem(NSString *path)
+{
+  return UnlockItem([path fileSystemRepresentation]);
+}
+
+void GWRelockItem(NSString *path, unsigned long flags)
+{
+  if (flags == 0) {
+    return;
+  }
+#if defined(__linux__)
+  int fd = -1;
+  unsigned long current = 0;
+  if (LinuxFlags([path fileSystemRepresentation], &fd, &current)) {
+    int value = (int)flags;
+    (void)ioctl(fd, FS_IOC_SETFLAGS, &value);
+    close(fd);
+  }
+#elif defined(UF_SETTABLE)
+  (void)chflagsat(AT_FDCWD, [path fileSystemRepresentation], flags, AT_SYMLINK_NOFOLLOW);
+#endif
+}
+
 /* Gives fd the owner, permissions and dates of st.  The owner goes first so
  * a set-user-ID file never exists while owned by someone else (S-OPS-303). */
 static void ApplyMetadata(int fd, const struct stat *st)
@@ -264,6 +390,11 @@ static void ApplyMetadataAtPath(const char *path, const struct stat *st)
 #endif
   struct timespec times[2] = { GW_ATIME(*st), GW_MTIME(*st) };
   (void)utimensat(AT_FDCWD, path, times, AT_SYMLINK_NOFOLLOW);
+#if defined(UF_SETTABLE)
+  if (CopiedFlags(st) != 0) {
+    (void)chflagsat(AT_FDCWD, path, CopiedFlags(st), AT_SYMLINK_NOFOLLOW);
+  }
+#endif
 }
 
 /* The plain loop: every system has it.  Copies limit bytes or up to the
@@ -533,6 +664,7 @@ BOOL GWCopyFileDataThrough(NSString *source, NSString *destination, GWStopCheck 
       *attributesFailed = YES;
     }
     CopyAccessLists(in, out, NO);
+    CopyFlags(in, out, &st);
 #if defined(POSIX_FADV_DONTNEED)
     /* Keep a big copy from pushing the user's programs out of memory.  The
      * source's pages are normally clean and go at no cost; the copy's go only once
@@ -680,6 +812,7 @@ BOOL GWCopyFolderMetadata(NSString *source, NSString *destination)
     ok = GWCopyExtendedAttributes(from, to);
     ApplyMetadata(to, &st);
     CopyAccessLists(from, to, YES);
+    CopyFlags(from, to, &st);
   }
   if (from >= 0) {
     close(from);
@@ -693,7 +826,26 @@ BOOL GWCopyFolderMetadata(NSString *source, NSString *destination)
 /* Returns whether path is gone.  A failure is passed to onError; when it
  * says stop, *stopped is set and nothing more is attempted.  A folder whose
  * contents could not all go is left without a second question. */
-static BOOL RemoveTree(NSString *path, BOOL (^onError)(NSError *error), BOOL *stopped)
+/* unlink or rmdir; with unlock, an item refused for its flags or its
+ * folder's is unlocked and tried once more (S-OPS-319). */
+static int RemoveItem(const char *path, BOOL folder, BOOL unlock)
+{
+  int result = folder ? rmdir(path) : unlink(path);
+  if (result != 0 && errno == EPERM && unlock) {
+    char parent[PATH_MAX];
+    snprintf(parent, sizeof(parent), "%s", path);
+    char *slash = strrchr(parent, '/');
+    if (slash != NULL && slash != parent) {
+      *slash = '\0';
+      (void)UnlockItem(parent);
+    }
+    (void)UnlockItem(path);
+    result = folder ? rmdir(path) : unlink(path);
+  }
+  return result;
+}
+
+static BOOL RemoveTree(NSString *path, BOOL (^onError)(NSError *error), BOOL *stopped, BOOL unlock)
 {
   const char *cpath = [path fileSystemRepresentation];
   struct stat st;
@@ -705,7 +857,7 @@ static BOOL RemoveTree(NSString *path, BOOL (^onError)(NSError *error), BOOL *st
     return NO;
   }
   if (!S_ISDIR(st.st_mode)) {
-    if (unlink(cpath) != 0) {
+    if (RemoveItem(cpath, NO, unlock) != 0) {
       *stopped = onError == nil || !onError(GWPOSIXError(errno, path));
       return NO;
     }
@@ -736,7 +888,7 @@ static BOOL RemoveTree(NSString *path, BOOL (^onError)(NSError *error), BOOL *st
   closedir(dir);
   BOOL all = !undecodable;
   for (NSString *name in names) {
-    if (!RemoveTree([path stringByAppendingPathComponent:name], onError, stopped)) {
+    if (!RemoveTree([path stringByAppendingPathComponent:name], onError, stopped, unlock)) {
       all = NO;
     }
     if (*stopped) {
@@ -746,7 +898,7 @@ static BOOL RemoveTree(NSString *path, BOOL (^onError)(NSError *error), BOOL *st
   if (!all) {
     return NO;
   }
-  if (rmdir(cpath) != 0) {
+  if (RemoveItem(cpath, YES, unlock) != 0) {
     *stopped = onError == nil || !onError(GWPOSIXError(errno, path));
     return NO;
   }
@@ -756,5 +908,11 @@ static BOOL RemoveTree(NSString *path, BOOL (^onError)(NSError *error), BOOL *st
 BOOL GWRemoveTree(NSString *path, BOOL (^onError)(NSError *error))
 {
   BOOL stopped = NO;
-  return RemoveTree(path, onError, &stopped);
+  return RemoveTree(path, onError, &stopped, NO);
+}
+
+BOOL GWRemoveReplacedTree(NSString *path)
+{
+  BOOL stopped = NO;
+  return RemoveTree(path, nil, &stopped, YES);
 }

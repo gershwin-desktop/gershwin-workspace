@@ -64,6 +64,17 @@ BOOL GWCopyFolderMetadata(NSString *source, NSString *destination);
  * path is gone. */
 BOOL GWRemoveTree(NSString *path, BOOL (^onError)(NSError *error));
 
+/* GWRemoveTree for an item being replaced: an item inside that its flags
+ * (immutable, append-only) keep from going is unlocked first, where the
+ * user may (S-OPS-319). */
+BOOL GWRemoveReplacedTree(NSString *path);
+
+/* Clears the flags that keep an item from being renamed or removed, where
+ * the user may.  Returns the flags it had for GWRelockItem, 0 when nothing
+ * was cleared. */
+unsigned long GWUnlockItem(NSString *path);
+void GWRelockItem(NSString *path, unsigned long flags);
+
 /* YES where the volume is read by systems that see "._" sidecars only
  * (FAT, exFAT, NTFS, SMB): the metadata of a copy goes there (S-OPS-302). */
 BOOL GWFolderKeepsMetadataInSidecars(NSString *folder);

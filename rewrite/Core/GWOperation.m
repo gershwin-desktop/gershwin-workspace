@@ -1077,7 +1077,14 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
       identity = [NSString stringWithFormat:@"%llu:%llu", (unsigned long long)st.st_dev,
                                             (unsigned long long)st.st_ino];
       NSString *first = [_linkedCopies objectForKey:identity];
-      if (first != nil && link([first fileSystemRepresentation], dst) == 0) {
+      BOOL linked = first != nil && link([first fileSystemRepresentation], dst) == 0;
+      if (first != nil && !linked && errno == EPERM) {
+        /* An immutable file takes no new name until it is unlocked. */
+        unsigned long flags = GWUnlockItem(first);
+        linked = link([first fileSystemRepresentation], dst) == 0;
+        GWRelockItem(first, flags);
+      }
+      if (linked) {
         [self addBytes:(unsigned long long)st.st_size];
         [self noteCopiedSource:source stat:&st];
         [self addObjects:1 visible:visible ? 1 : 0];
@@ -1455,8 +1462,18 @@ static int OpenFolderNoFollow(NSString *path)
       [folder stringByAppendingPathComponent:[NSString stringWithFormat:@".gw-replace-%@",
                                                                         [[NSProcessInfo processInfo]
                                                                             globallyUniqueString]]];
-  if (rename([destination fileSystemRepresentation], [aside fileSystemRepresentation]) != 0) {
-    return [self posixError:errno path:destination];
+  /* A locked item is unlocked to be replaced, and locked again if it
+   * comes back (S-OPS-319). */
+  unsigned long flags = 0;
+  int moved = rename([destination fileSystemRepresentation], [aside fileSystemRepresentation]);
+  if (moved != 0 && errno == EPERM) {
+    flags = GWUnlockItem(destination);
+    moved = rename([destination fileSystemRepresentation], [aside fileSystemRepresentation]);
+  }
+  if (moved != 0) {
+    int code = errno;
+    GWRelockItem(destination, flags);
+    return [self posixError:code path:destination];
   }
   NSString *sidecar = GWSidecarPath(destination);
   BOOL hadSidecar = PathExists(sidecar);
@@ -1465,13 +1482,14 @@ static int OpenFolderNoFollow(NSString *path)
   }
   GWStep step = [self place:source at:destination];
   if (step == GWStepDone) {
-    GWRemoveTree(aside, nil);
+    GWRemoveReplacedTree(aside);
     GWRemoveTree(GWSidecarPath(aside), nil);
     return step;
   }
   /* Whatever part of the new item arrived goes; the old one comes back. */
-  GWRemoveTree(destination, nil);
+  GWRemoveReplacedTree(destination);
   rename([aside fileSystemRepresentation], [destination fileSystemRepresentation]);
+  GWRelockItem(destination, flags);
   if (hadSidecar) {
     rename([GWSidecarPath(aside) fileSystemRepresentation], [sidecar fileSystemRepresentation]);
   }
