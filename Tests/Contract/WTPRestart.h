@@ -66,6 +66,22 @@ static inline int WTPAppPid(void)
   return 0;
 }
 
+/* The environment run-contract.sh started the application in: the test's
+ * own, without the debugging settings gnustep-tests gives every test.
+ * Under NSZombieEnabled an object of an ARC program is never disposed of,
+ * and the runtime frees the objects it holds only when it disposes of it,
+ * so a restarted application would keep every closed window with all its
+ * pictures, each in an X window of its own, until the suite ends. */
+static inline NSDictionary *WTPAppEnvironment(void)
+{
+  NSMutableDictionary *env
+    = [[[[NSProcessInfo processInfo] environment] mutableCopy] autorelease];
+
+  [env removeObjectsForKeys: [NSArray arrayWithObjects: @"NSZombieEnabled",
+                                      @"CRASH_ON_ZOMBIE", @"MALLOC_CHECK_", nil]];
+  return env;
+}
+
 /* Ends the application under test and starts it again as run-contract.sh
  * started it, handing the new process to the script through
  * WTP_APP_PIDFILE and its output to the suite's log.  The new client, nil
@@ -115,6 +131,7 @@ static inline WTPClient *WTPRestartApp(void)
   task = [[[NSTask alloc] init] autorelease];
   [task setLaunchPath: path];
   [task setArguments: words];
+  [task setEnvironment: WTPAppEnvironment()];
   [task setStandardOutput: log];
   [task setStandardError: log];
   [task launch];

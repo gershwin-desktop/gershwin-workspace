@@ -2047,6 +2047,19 @@ shape.
   Cards: none.  Test: unit `rewrite/Tests/Platform/t_IdleHeapTrim.m` (the
   idle trim calls `malloc_trim` once, off the main thread).
 
+- **S-PLAT-652** A closed window takes along the X windows it brought.
+  GNUstep caches every picture it draws in an unmapped top-level X window
+  that lives as long as the picture, so pictures kept past their window
+  pile up as X windows that slow every query of the X server.  Opening and
+  closing a folder window again and again leaves the application with as
+  many top-level X windows as before; the old application keeps a few
+  more each round.  The contract suites run the application without the
+  zombie setting gnustep-tests gives the test tools, also when a test
+  starts it again (`WTPRestartApp`): under it the runtime never frees what
+  an object of the ARC-built application holds, and a full Shell suite
+  ended with some 1,100 such X windows.  Cards: none.  Test: contract
+  `Tests/Contract/Viewers/t_ClosedWindowsFreed.m`.
+
 ## 3.8 Services (7xx)
 
 - **S-PLAT-701** Bus service `org.freedesktop.FileManager1`, object path

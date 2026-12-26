@@ -78,3 +78,7 @@ t_SearchBarLayout_OBJC_FILES += ../WTPClient.m
 
 # (S-PREF-300, S-VIEW-304) Show/Hide View Options and a quick switch to Spatial.
 t_ViewToggles_OBJC_FILES += ../WTPClient.m
+
+# (S-PLAT-652) Closed folder windows leave no X windows behind.
+t_ClosedWindowsFreed_OBJC_FILES += ../WTPClient.m
+t_ClosedWindowsFreed_TOOL_LIBS += -lX11

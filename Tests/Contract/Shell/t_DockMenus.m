@@ -14,6 +14,7 @@
 #import "Testing.h"
 #import "WTPExpect.h"
 #import "ShellHelpers.h"
+#import "WTPRestart.h"
 #include <signal.h>
 
 /* The old application names the tile of a running program with more than
@@ -246,90 +247,13 @@ static BOOL WaitFor(BOOL (^condition)(void), NSTimeInterval timeout)
   return YES;
 }
 
-/* Ends the application under test and starts it again as run-contract.sh
- * started it, handing the new process to the script.  The new client, nil
- * when the script gave no way to do so or the application did not come
- * back. */
-/* The process of the application under test: the one of its name with
- * windows on this display (another session of the same user may run one
- * too). */
-static int AppPid(NSString *name)
+/* The application under test started again, as WTPRestartApp does, once
+ * its Dock shows its tiles; nil when it did not come back. */
+static WTPClient *Restart(void)
 {
-  NSArray *pids = ShLivePids(name);
-  NSUInteger i;
+  WTPClient *client = WTPRestartApp();
 
-  for (i = 0; i < [pids count]; i++)
-    {
-      NSString *shown = ShX([NSString stringWithFormat: @"search --onlyvisible --pid %@",
-                                                        [pids objectAtIndex: i]]);
-
-      if ([[shown stringByTrimmingCharactersInSet:
-                    [NSCharacterSet whitespaceAndNewlineCharacterSet]] length] > 0)
-        {
-          return [[pids objectAtIndex: i] intValue];
-        }
-    }
-  return 0;
-}
-
-static WTPClient *Restart(WTPClient *client)
-{
-  NSDictionary *env = [[NSProcessInfo processInfo] environment];
-  NSString *path = [env objectForKey: @"WTP_APP_PATH"];
-  NSString *pidfile = [env objectForKey: @"WTP_APP_PIDFILE"];
-  NSString *args = [env objectForKey: @"WTP_APP_ARGS"];
-  NSMutableArray *words = [NSMutableArray array];
-  NSArray *parts;
-  NSTask *task;
-  NSFileHandle *log;
-  int pid = AppPid([path lastPathComponent]), i;
-
-  if ([path length] == 0 || [pidfile length] == 0 || pid <= 0)
-    {
-      return nil;
-    }
-  kill(pid, SIGTERM);
-  /* It is the script's child, which leaves it a zombie until the end. */
-  for (i = 0; i < 50 && [ShLivePids([path lastPathComponent])
-                           containsObject: [NSString stringWithFormat: @"%d", pid]]; i++)
-    {
-      [NSThread sleepForTimeInterval: 0.2];
-    }
-  if ([ShLivePids([path lastPathComponent])
-        containsObject: [NSString stringWithFormat: @"%d", pid]])
-    {
-      kill(pid, SIGKILL);
-      [NSThread sleepForTimeInterval: 1.0];
-    }
-  parts = [args componentsSeparatedByString: @" "];
-  for (i = 0; i < (int)[parts count]; i++)
-    {
-      if ([[parts objectAtIndex: i] length] > 0)
-        {
-          [words addObject: [parts objectAtIndex: i]];
-        }
-    }
-  task = [[[NSTask alloc] init] autorelease];
-  [task setLaunchPath: path];
-  [task setArguments: words];
-  /* Its output goes on in the log of the first copy, which later tests
-   * read. */
-  log = [NSFileHandle fileHandleForWritingAtPath: [env objectForKey: @"WTP_APP_LOG"]];
-  if (log == nil)
-    {
-      log = [NSFileHandle fileHandleWithNullDevice];
-    }
-  [log seekToEndOfFile];
-  [task setStandardOutput: log];
-  [task setStandardError: log];
-  [task launch];
-  [[NSString stringWithFormat: @"%d\n", [task processIdentifier]] writeToFile: pidfile
-                                                                     atomically: YES
-                                                                       encoding: NSUTF8StringEncoding
-                                                                          error: NULL];
-  [NSThread sleepForTimeInterval: 2.0];
-  client = [WTPClient connectWithTimeout: 30.0];
-  if (client == nil || ![client waitUntilIdle: 30.0])
+  if (client == nil)
     {
       return nil;
     }
@@ -464,7 +388,7 @@ int main(void)
       {
         SKIP("not run by run-contract.sh, which alone can take a restarted application")
       }
-    client = Restart(client);
+    client = Restart();
     PASS(client != nil, "the application starts again")
     if (client == nil)
       {
