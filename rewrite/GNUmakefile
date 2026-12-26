@@ -5,13 +5,21 @@
 # The rewrite of Workspace (Documentation/rewrite/PLAN.md).  Built from the
 # root only with "./configure --enable-rewrite", or here on its own.  It
 # installs as WorkspaceNext.app with its own framework names, so it never
-# collides with the shipping application.
+# collides with the shipping application.  The one exception is the eject
+# and umount commands (Tools): they must have the system commands' names
+# to stand in for them, and they speak the same announcement as the
+# shipping application's copies, so either copy serves either application
+# (S-DESK-043).
 
 PACKAGE_NAME = workspace-next
 include $(GNUSTEP_MAKEFILES)/common.make
 GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 
 SUBPROJECTS = CoreServices Core Platform Workspace Extensions
+# The command line unmount tools wrap programs Windows does not have.
+ifneq ($(GNUSTEP_TARGET_OS),mingw32)
+SUBPROJECTS += Tools
+endif
 
 include $(GNUSTEP_MAKEFILES)/aggregate.make
 

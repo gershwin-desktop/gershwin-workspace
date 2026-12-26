@@ -89,6 +89,48 @@
 
 @end
 
+#pragma mark Announced unmounts (S-DESK-043)
+
+NSString *const GWUnmountAnnouncementFile = @"/tmp/.gw-umount-flag";
+
+NSArray *GWAnnouncedMountPoints(NSArray *announced, NSArray *volumes)
+{
+  NSMutableArray *result = [NSMutableArray array];
+  NSSet *names = [NSSet setWithArray:announced];
+
+  for (GWVolume *volume in volumes) {
+    if ([names containsObject:[volume mountPoint]] || [names containsObject:[volume device]] ||
+        [names containsObject:[volume wholeDisk]]) {
+      [result addObject:[volume mountPoint]];
+    }
+  }
+  return result;
+}
+
+/* The paths in the announcement file and when they were written; the file
+ * is removed so that each announcement is taken once. */
+static NSArray *takeAnnouncements(NSString *file, NSDate **when)
+{
+  NSFileManager *manager = [NSFileManager defaultManager];
+  NSDictionary *attributes = [manager attributesOfItemAtPath:file error:NULL];
+  NSString *text = [NSString stringWithContentsOfFile:file
+                                             encoding:NSUTF8StringEncoding
+                                                error:NULL];
+  NSMutableArray *paths = [NSMutableArray array];
+
+  if (text == nil) {
+    return paths;
+  }
+  [manager removeItemAtPath:file error:NULL];
+  *when = [attributes fileModificationDate] ?: [NSDate date];
+  for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
+    if ([line hasPrefix:@"/"]) {
+      [paths addObject:line];
+    }
+  }
+  return paths;
+}
+
 #pragma mark Removal record (S-PLAT-608)
 
 static const NSTimeInterval expectedRemovalLifetime = 30.0;
@@ -214,6 +256,9 @@ NSString *GWEjectFailureText(GWUnmountStatus status, NSString *message)
     _system = system;
     _classifier = classifier;
     _removals = [[GWRemovalRecord alloc] init];
+#if !defined(_WIN32)
+    _announcementFile = GWUnmountAnnouncementFile;
+#endif
     _pendingNames = [NSMutableDictionary dictionary];
     _lastVolumes = @[];
     _stopPipe[0] = _stopPipe[1] = -1;
@@ -333,14 +378,30 @@ NSString *GWEjectFailureText(GWUnmountStatus status, NSString *message)
   }
   volumes = [self readVolumes];
   /* Also in the modal modes: a disk plugged in while an alert is open
-   * still gets its icon. */
+   * still gets its icon.  The announcement is taken first: the tools
+   * write it before they unmount. */
+  NSArray *modes = @[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode, NSEventTrackingRunLoopMode ];
+  NSDate *when = nil;
+  NSArray *announced = _announcementFile != nil ? takeAnnouncements(_announcementFile, &when) : nil;
+  if ([announced count] > 0) {
+    [self performSelectorOnMainThread:@selector(noteAnnouncement:)
+                           withObject:@[ announced, when ]
+                        waitUntilDone:NO
+                                modes:modes];
+  }
   [self performSelectorOnMainThread:@selector(applyVolumes:)
                          withObject:volumes
                       waitUntilDone:NO
-                              modes:@[
-                                NSDefaultRunLoopMode, NSModalPanelRunLoopMode,
-                                NSEventTrackingRunLoopMode
-                              ]];
+                              modes:modes];
+}
+
+/* An unmount from the command line is one the user asked for; it expires
+ * as one from the application does, counted from when it was written. */
+- (void)noteAnnouncement:(NSArray *)announcement
+{
+  for (NSString *path in GWAnnouncedMountPoints([announcement firstObject], _lastVolumes)) {
+    [_removals noteUserUnmountOfPath:path at:[announcement lastObject]];
+  }
 }
 
 - (void)applyVolumes:(NSArray *)volumes

@@ -162,6 +162,17 @@ NSString *GWVolumeLabelForName(NSString *name, NSString *fileSystemType, GWSyste
 - (BOOL)takeExpectedRemovalOfPath:(NSString *)path at:(NSDate *)when;
 @end
 
+/* S-DESK-043: the file in which the eject and umount command line tools
+ * announce an unmount before they run the system's tool: one path per
+ * line, a mount point or a device.  Both generations of the tools and of
+ * the application use this path, so either copy of the tools serves
+ * either application. */
+extern NSString *const GWUnmountAnnouncementFile;
+
+/* The mount points of the volumes the announced paths name, by mount point,
+ * device or whole disk ("eject /dev/sdb" covers every volume on it). */
+NSArray *GWAnnouncedMountPoints(NSArray *announced, NSArray *volumes);
+
 typedef NS_ENUM(NSInteger, GWUnmountStatus) {
   GWUnmountDone = 0,
   GWUnmountFailed = 1,
@@ -196,6 +207,10 @@ typedef int (^GWCommandRunner)(NSString *tool, NSArray *arguments, NSString **ou
 /* The label helper of S-PLAT-611, run through the elevation tool. */
 @property (nonatomic, copy) NSString *renameHelperPath;
 @property (nonatomic, readonly) GWRemovalRecord *removals;
+/* Where the watcher takes announcements from (S-DESK-043); read off the
+ * main thread and removed once read.  Defaults to
+ * GWUnmountAnnouncementFile; nil reads none. */
+@property (nonatomic, copy) NSString *announcementFile;
 
 /* The volumes from a fresh read of the table. */
 - (NSArray *)currentVolumes;

@@ -26,6 +26,11 @@ static NSString *const LinuxTable = @"sysfs /sys sysfs rw,nosuid 0 0\n"
                                      "/dev/sdd1 /media/stub ext4 rw 0 0\n"
                                      "# a comment\n";
 
+/* The watcher's reading, which a change of the table starts. */
+@interface GWVolumes (Watcher)
+- (void)deliverFromWatcher;
+@end
+
 /* What the injected runner was asked, and what it answers. */
 static NSMutableArray *commands;
 static NSMutableDictionary *answers; /* tool name -> @[status, output] */
@@ -625,6 +630,64 @@ int main(void)
       [seen release];
     }
     END_SET("watching (S-PLAT-604, S-PLAT-612)")
+
+    START_SET("S-DESK-043 an unmount the command line tools announce")
+    {
+      GWVolumes *watched = MakeVolumes(GWSystemLinux, LinuxTable, @[]);
+      NSString *file = [top stringByAppendingPathComponent:@"announced"];
+      NSArray *all = [watched currentVolumes];
+      __block NSArray *seen = nil;
+      NSDate *limit;
+
+      PASS_EQUAL(GWAnnouncedMountPoints(@[ @"/media/ada/DATA" ], all), @[ @"/media/ada/DATA" ],
+                 "an announced mount point names its volume");
+      PASS_EQUAL(GWAnnouncedMountPoints(@[ @"/dev/loop3" ], all), @[ @"/media/ada/Image" ],
+                 "an announced device names the volume on it");
+      PASS_EQUAL(GWAnnouncedMountPoints(@[ @"/dev/sdb" ], all),
+                 (@[ @"/media/ada/USB STICK", @"/media/ada/DATA" ]),
+                 "an announced disk names every volume on it");
+      PASS_EQUAL(GWAnnouncedMountPoints(@[ @"/media/ada" ], all), @[],
+                 "a folder holding volumes names none of them");
+      PASS_EQUAL(GWUnmountAnnouncementFile, @"/tmp/.gw-umount-flag",
+                 "the tools and the application meet at the file of both generations");
+
+      [watched setAnnouncementFile:file];
+      [watched startWatching:^(GWVolumeChanges *changes, NSArray *volumes) {
+        [seen release];
+        seen = [volumes retain];
+      }];
+      for (limit = [NSDate dateWithTimeIntervalSinceNow:3];
+           seen == nil && [limit timeIntervalSinceNow] > 0;) {
+        [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+      }
+      [@"/dev/sdb\n" writeToFile:file atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+      /* The watcher wakes for a change of the table. */
+      [watched deliverFromWatcher];
+      [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
+      PASS(![manager fileExistsAtPath:file], "the announcement is taken once and removed");
+      PASS([[watched removals] takeExpectedRemovalOfPath:@"/media/ada/DATA" at:[NSDate date]] &&
+               [[watched removals] takeExpectedRemovalOfPath:@"/media/ada/USB STICK"
+                                                          at:[NSDate date]],
+           "an eject from the command line raises no removal alert for the disk's volumes");
+      PASS(![[watched removals] takeExpectedRemovalOfPath:@"/media/ada/Image" at:[NSDate date]],
+           "a volume it did not name still alerts when it goes");
+
+      [@"/media/ada/Image\n" writeToFile:file
+                              atomically:NO
+                                encoding:NSUTF8StringEncoding
+                                   error:NULL];
+      [manager setAttributes:@{ NSFileModificationDate : [NSDate dateWithTimeIntervalSinceNow:-60] }
+                ofItemAtPath:file
+                       error:NULL];
+      [watched deliverFromWatcher];
+      [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
+      PASS(
+          ![[watched removals] takeExpectedRemovalOfPath:@"/media/ada/Image" at:[NSDate date]],
+          "an announcement older than thirty seconds, of an unmount that failed, silences nothing");
+      [watched stopWatching];
+      [seen release];
+    }
+    END_SET("S-DESK-043 an unmount the command line tools announce")
 
     START_SET("what the unmount tools answer (S-PLAT-606)")
     list = [volumes currentVolumes];

@@ -461,13 +461,31 @@ Dock and the menu bar.
   from another application, or from the eject and umount command line tools
   through their flag file, which is read once and removed) covers exactly one
   removal and expires after 30 seconds; a new mount resets it; a failed
-  unmount does not silence a later real removal.  Network volumes are flagged
-  as expected for a short time so a reconnecting share raises no alert;
+  unmount does not silence a later real removal.  The command line tools
+  are the application's own (`rewrite/Tools`, installed as `eject` and
+  `umount` in the system Tools folder, which the session's search path and
+  sudo's secure path put ahead of the system's directories): they write the
+  paths named on the command line, one a line, to `/tmp/.gw-umount-flag`,
+  run the system's command with the same arguments and return its status;
+  when it fails they remove the file again.  The file is written with the
+  rights of the user who asked (the one sudo, doas or pkexec ran them for),
+  never through a link, nor into a file with other names or of another
+  owner, so a root eject cannot be pointed at another file.  The
+  application takes the file on the mount watcher's thread when the table
+  changes; a named mount point, device or whole disk covers every volume
+  on it, and the 30 seconds count from when the file was written.  The
+  path and the line format are those the old application's tools use (seen
+  by running them), so either copy of the tools serves either application
+  (checked by hand as root in a private mount namespace, all four pairings,
+  with an ext4 stick under /media: a wrapped unmount raises no alert, the
+  system's own umount does).  Network volumes are flagged as expected for a
+  short time so a reconnecting share raises no alert;
   ordinary volumes never are.  A volume that vanishes from the mount table
   for a moment and is back is not removed.  The alert is not raised from
   inside the mount watcher's own callback, because its modal loop would
   re-enter the handler while the volume is still listed.  Cards: Q-B-0218,
-  Q-C-0225.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`,
+  Q-C-0225.  Test: unit `rewrite/Tests/Platform/t_Volumes.m` (also the
+  announcement),
   `rewrite/Tests/Workspace/t_InteractionRules.m` (the wording).
 - **S-DESK-044** The mount watcher blocks in the kernel for changes and never
   runs a status call per mount on a timer.  The sources are the mount table
