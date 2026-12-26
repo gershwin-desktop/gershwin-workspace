@@ -89,6 +89,25 @@ NSString *GWPathFromFileURI(NSString *uri, NSString *hostName)
   return [rest length] > 0 ? [rest stringByStandardizingPath] : nil;
 }
 
+NSArray *GWPathsFromServiceText(NSString *text, NSString *hostName)
+{
+  NSMutableArray *paths = [NSMutableArray array];
+  NSCharacterSet *blanks = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+
+  for (NSString *line in
+       [text componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
+    NSString *entry = [line stringByTrimmingCharactersInSet:blanks];
+    if ([entry hasPrefix:@"~"]) {
+      entry = [entry stringByExpandingTildeInPath];
+    }
+    NSString *path = GWPathFromFileURI(entry, hostName);
+    if (path != nil && ![paths containsObject:path]) {
+      [paths addObject:path];
+    }
+  }
+  return paths;
+}
+
 NSDictionary *GWItemsByParent(NSArray *paths)
 {
   NSMutableDictionary *groups = [NSMutableDictionary dictionary];

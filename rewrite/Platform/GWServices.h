@@ -19,6 +19,11 @@
  * bytes, read as UTF-8 first and then in the default C encoding. */
 NSString *GWPathFromFileURI(NSString *uri, NSString *hostName);
 
+/* S-SHELL-160: the paths a selected text names, one a line, each once:
+ * an absolute path, one from the home folder ("~") or a file URL as
+ * GWPathFromFileURI takes it, without the blanks around it. */
+NSArray *GWPathsFromServiceText(NSString *text, NSString *hostName);
+
 /* S-PLAT-701: parent folder -> items in it, in the order given. */
 NSDictionary *GWItemsByParent(NSArray *paths);
 

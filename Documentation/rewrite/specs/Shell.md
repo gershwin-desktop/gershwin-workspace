@@ -391,6 +391,23 @@ file but the first without a word, a defect of the old application.
   Without an answer NSWorkspace starts it in the asking process, with
   neither.  A name no application has is refused.  Test: Contract
   Shell/t_LaunchRequest.m.
+- **S-SHELL-160** Open in Workspace.  The Info plist declares the service
+  Open in Workspace, with the titles the earlier application gives it in
+  other languages, for a selected text or selected files,
+  sent as `openInWorkspace:userData:error:` to the name `Workspace` of
+  S-PLAT-704, so the Services menu of any GNUstep application lists it.
+  The earlier application declares the same entry under the same name, so
+  the entry works whichever of the two the services cache took (both share
+  one bundle identifier, and the cache builder reads the first bundle it
+  finds for both).  Each line of the text is a path: blanks and line ends
+  around it are left out, `~` is the home folder, and a file URL names its
+  path as for FileManager1 (S-PLAT-701); each path is named once.  Selected
+  files are taken as they are.  Every item opens as `openFile:` opens it: a
+  folder in its window, anything else as a double click opens it.  When
+  nothing opens, the asking application reports "<text> does not exist."
+  (the earlier application opens only one plain path and is silent
+  otherwise).  Test: Platform/t_Services.m, Workspace/t_ServicesEntry.m,
+  Contract Shell/t_OpenInService.m.
 
 ## Cards covered and left out
 

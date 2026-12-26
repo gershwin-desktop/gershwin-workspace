@@ -24,6 +24,24 @@
       NSUnixExtensions = (savedSearch);
     }
   );
+  /* Open in Workspace in the Services menu of every application
+   * (S-SHELL-160).  The port is the request service's name, which this
+   * application and the earlier one both serve, so the entry works with
+   * whichever of the two runs. */
+  NSServices = (
+    {
+      NSMenuItem = {
+        default = "Open in Workspace";
+        English = "Open in Workspace";
+        French = "Ouvrir dans Workspace";
+        German = "In Workspace \U00F6ffnen";
+        Italian = "Aprire in Workspace";
+      };
+      NSMessage = openInWorkspace;
+      NSPortName = Workspace;
+      NSSendTypes = (NSStringPboardType, NSFilenamesPboardType);
+    }
+  );
   /* sftp links open the Connect to Server dialog (S-NET-206). */
   CFBundleURLTypes = (
     {

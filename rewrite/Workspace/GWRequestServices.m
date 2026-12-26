@@ -7,8 +7,10 @@
 #import "GWAppDelegate.h"
 #import "GWInspector.h"
 #import "GWLauncher.h"
+#import "GWLocalization.h"
 #import "GWNetworkCommands.h"
 #import <GNUstepGUI/GSServicesManager.h>
+#import <GWPlatform/GWPlatform.h>
 
 #include <sys/stat.h>
 
@@ -261,6 +263,41 @@ void GWBecomeWorkspaceApplication(void)
     *tag = (NSInteger)started.identifier;
   }
   return YES;
+}
+
+- (void)openInWorkspace:(NSPasteboard *)pasteboard
+               userData:(NSString *)userData
+                  error:(NSString **)error
+{
+  NSArray *paths = nil;
+  NSString *text = nil;
+  @try {
+    /* The caller's pasteboard arrives as a proxy; the local one of the same
+     * name reads from the pasteboard server directly. */
+    NSPasteboard *local = [NSPasteboard pasteboardWithName:[pasteboard name]];
+    NSString *type = [local availableTypeFromArray:@[ NSFilenamesPboardType, NSStringPboardType ]];
+    if ([type isEqual:NSFilenamesPboardType]) {
+      paths = GWRequestPaths([local propertyListForType:type]);
+    }
+    else if (type != nil) {
+      text = [local stringForType:type];
+      paths = GWPathsFromServiceText(text, [[NSProcessInfo processInfo] hostName]);
+    }
+  }
+  @catch (NSException *e) {
+    paths = nil;
+  }
+  BOOL opened = NO;
+  for (NSString *path in paths) {
+    opened = [self openFile:path withApplication:nil andDeactivate:YES] || opened;
+  }
+  /* The asking application reports it, as for any service that fails. */
+  if (!opened && error != NULL) {
+    NSString *named =
+        [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    *error =
+        [NSString stringWithFormat:GWLocalized(@"%@ does not exist.", @"refusal"), named ?: @""];
+  }
 }
 
 - (oneway void)showExternalSelection:(NSArray *)paths

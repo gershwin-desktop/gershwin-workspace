@@ -211,6 +211,17 @@ int main(void)
          "escapes are bytes, read as UTF-8");
     PASS(GWPathFromFileURI(@"file:///tmp/caf%E9", nil) != nil,
          "a name that is not UTF-8 is read in the C encoding");
+    /* S-SHELL-160: the text the Open in Workspace service is handed. */
+    PASS(([GWPathsFromServiceText(@"  /tmp/a b\n", nil) isEqual:@[ @"/tmp/a b" ]]),
+         "a selected path is taken without the blanks around it");
+    PASS(([GWPathsFromServiceText(@"/tmp/x\r\nfile:///tmp/y%20z\n\n/tmp/x", nil)
+             isEqual:(@[ @"/tmp/x", @"/tmp/y z" ])]),
+         "one path or file URL a line, each once");
+    PASS(([GWPathsFromServiceText(@"~", nil) isEqual:@[ NSHomeDirectory() ]]),
+         "a path from the home folder is expanded");
+    PASS([GWPathsFromServiceText(@"tmp/x\nhttp://host/x\n", nil) count] == 0 &&
+             [GWPathsFromServiceText(nil, nil) count] == 0,
+         "relative paths, other links and no text name nothing");
     PASS(([[GWItemsByParent(@[ @"/a/x", @"/b/y", @"/a/z" ]) objectForKey:@"/a"]
              isEqual:@[ @"/a/x", @"/a/z" ]]),
          "items are grouped by parent folder in the order given");

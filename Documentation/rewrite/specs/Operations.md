@@ -1903,7 +1903,8 @@ shape.
   checks its arguments (strings, absolute paths that exist; file names
   without a slash) and answers YES once accepted, the work running on a
   later turn of the main run loop; and the one-way `showExternalSelection:`
-  with a list of paths opens their Info windows (S-INSP-304).  The
+  with a list of paths opens their Info windows (S-INSP-304); the
+  Open in Workspace service arrives here as well (S-SHELL-160).  The
   `application:openFile:` that `wopen` sends is `openFile:` without an
   application.  A folder named to `openFile:` without an application opens
   in its window.  The application is always the workspace application of

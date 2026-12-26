@@ -40,6 +40,13 @@
                        files:(NSArray *)files
                          tag:(NSInteger *)tag;
 
+/* S-SHELL-160: the Open in Workspace service of other applications (the
+ * NSServices entry of the Info plist): each path, file URL or file name on
+ * the pasteboard opens as openFile: opens it. */
+- (void)openInWorkspace:(NSPasteboard *)pasteboard
+               userData:(NSString *)userData
+                  error:(NSString **)error;
+
 /* S-INSP-304: Info windows for the paths, as File > Get Info opens them. */
 - (oneway void)showExternalSelection:(NSArray *)paths;
 
