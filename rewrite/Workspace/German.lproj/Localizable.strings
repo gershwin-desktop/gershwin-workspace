@@ -1920,21 +1920,15 @@ add comments above this one
 
 
 /*** Strings from GWPrinting.m ***/
-/* File: GWPrinting.m:165 */
-/* Comment: alert */
-"It could not be read." = "Es konnte nicht gelesen werden.";
 /* File: GWPrinting.m:164 */
 /* Comment: alert */
+"It could not be read." = "Es konnte nicht gelesen werden.";
+/* File: GWPrinting.m:163 */
+/* Comment: alert */
 "Only text documents and pictures can be printed." = "Nur Textdokumente und Bilder können gedruckt werden.";
-/* File: GWPrinting.m:160 */
+/* File: GWPrinting.m:159 */
 /* Comment: alert */
 "The document %C%@%C cannot be printed." = "Das Dokument %C%@%C kann nicht gedruckt werden.";
-/* File: GWPrinting.m:203 */
-/* Comment: alert */
-"The document %C%@%C could not be printed." = "Das Dokument %C%@%C konnte nicht gedruckt werden.";
-/* File: GWPrinting.m:206 */
-/* Comment: alert */
-"The printing system did not take the job." = "Das Drucksystem hat den Auftrag nicht angenommen.";
 
 
 /*** Strings from GWRewindWindow.m ***/

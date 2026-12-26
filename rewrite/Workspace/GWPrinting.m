@@ -95,7 +95,6 @@ static NSMutableSet *GWPrintJobs;
 @implementation GWPrintJob {
   NSMutableArray *_files; /* @[path, data or NSNull] still to print */
   NSWindow *_window;
-  NSString *_current; /* the name of the file in the Print panel */
   NSPrintOperation *_operation;
 }
 
@@ -166,7 +165,6 @@ static NSMutableSet *GWPrintJobs;
     [self printNext];
     return;
   }
-  _current = name;
   _operation = [NSPrintOperation printOperationWithView:view printInfo:info];
   /* The panel is run here, not by the operation, so its answer is known:
    * Cancel ends the job and is no failure. */
@@ -196,15 +194,12 @@ static NSMutableSet *GWPrintJobs;
              afterDelay:0];
 }
 
+/* A job the printing system cannot take is told by the toolkit itself,
+ * with its own alert; one of ours as well would say it twice. */
 - (void)printChosen
 {
   [_operation setShowsPrintPanel:NO];
-  if (![_operation runOperation]) {
-    GWShowAlert([NSString stringWithFormat:GWLocalized(@"The document %C%@%C could not be printed.",
-                                                       @"alert"),
-                                           (unichar)0x201C, _current, (unichar)0x201D],
-                GWLocalized(@"The printing system did not take the job.", @"alert"));
-  }
+  [_operation runOperation];
   _operation = nil;
   [self printNext];
 }

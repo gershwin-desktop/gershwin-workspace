@@ -1013,10 +1013,11 @@ the source of each is cited in the header comment as the documentation page.
   a picture as large as it is or made smaller to fit one page.  The files
   are read off the main thread.  Cancel ends the job, later files
   included.  A file that does not print (zero bytes in its first 4096) or
-  cannot be read, and a job the printing system refuses, are told with an
-  alert naming the document.  Where no printer is set up the toolkit
-  prints to its stand-in printer and nothing more is shown, as in the old
-  application.  Cards: none.  Test: unit
+  cannot be read is told with an alert naming the document.  A job the
+  printing system cannot take is told by the toolkit's printing system
+  with its own alert, and the application adds none, so it is told once,
+  as in the old application; where no printer is set up the toolkit prints
+  to its stand-in printer.  Cards: none.  Test: unit
   `rewrite/Tests/Workspace/t_Printing.m`, contract `Shell/t_PrintPanel.m`.
 
 ## 1.11 Operations design notes

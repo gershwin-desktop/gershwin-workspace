@@ -6,8 +6,8 @@
 /* File > Print (S-OPS-908): each chosen file goes through the toolkit's
  * print operation, so the standard Print panel (printer, copies, pages,
  * PDF, Preview) asks first and the toolkit's printing system delivers the
- * job.  Text and pictures print; a file that cannot be read or printed is
- * told with an alert. */
+ * job, telling itself what it cannot deliver.  Text and pictures print; a
+ * file that cannot be read or printed is told with an alert. */
 
 #import <AppKit/AppKit.h>
 
