@@ -110,11 +110,16 @@ static int Changes(XImage *a, XImage *b, NSRect r)
   return n;
 }
 
-/* One window that showed up after the move began. */
+/* One window that showed up after the move began, as the X server's
+ * events tell of it. */
 @interface Seen : NSObject
 {
 @public
   NSMutableArray *places; /* NSValue, top left origin */
+  NSRect frame;           /* in the root window */
+  NSRect shape;           /* bounding extents, in the window */
+  BOOL mapped, shaped;
+  NSUInteger tried;       /* places when the screen was last grabbed */
   XImage *grabs[5];       /* the screen while the window stood at grabbed */
   NSRect grabbed[5];
   NSRect around[5];       /* grabbed and the places just before it */
@@ -140,11 +145,141 @@ static int Changes(XImage *a, XImage *b, NSRect r)
     }
   [super dealloc];
 }
+/* Notes where the window shows now, if it shows and has moved. */
+- (void) note
+{
+  NSRect r = shaped ? NSOffsetRect(shape, NSMinX(frame), NSMinY(frame)) : frame;
+
+  if (!mapped || NSIsEmptyRect(r)
+      || ([places count] > 0 && NSEqualRects(r, [[places lastObject] rectValue])))
+    {
+      return;
+    }
+  [places addObject: [NSValue valueWithRect: r]];
+}
 @end
+
+/* Follows w from now on: its shape changes come as events, and what it
+ * is until then is asked once, after asking for them, so no change falls
+ * between the two. */
+static Seen *Follow(Display *d, NSMutableDictionary *windows, Window w)
+{
+  NSNumber *key = [NSNumber numberWithUnsignedLong: w];
+  Seen *seen = [windows objectForKey: key];
+  XWindowAttributes a;
+  Bool bounding, clip;
+  int bx, by, cx, cy;
+  unsigned int bw, bh, cw, ch;
+
+  if (seen != nil)
+    {
+      return seen;
+    }
+  seen = [[Seen new] autorelease];
+  [windows setObject: seen forKey: key];
+  XShapeSelectInput(d, w, ShapeNotifyMask);
+  if (XGetWindowAttributes(d, w, &a))
+    {
+      seen->frame = NSMakeRect(a.x, a.y, a.width, a.height);
+      seen->mapped = a.map_state == IsViewable;
+    }
+  if (XShapeQueryExtents(d, w, &bounding, &bx, &by, &bw, &bh, &clip, &cx, &cy, &cw, &ch))
+    {
+      seen->shaped = bounding;
+      seen->shape = NSMakeRect(bx, by, bw, bh);
+    }
+  [seen note];
+  return seen;
+}
+
+/* Takes in one event on the windows of the root. */
+static void Take(Display *d, XEvent *e, int shapeEvent, NSSet *base,
+                 NSMutableDictionary *windows)
+{
+  Window root = DefaultRootWindow(d);
+  Seen *seen;
+
+  if (e->type == shapeEvent)
+    {
+      XShapeEvent *s = (XShapeEvent *)e;
+
+      seen = [windows objectForKey: [NSNumber numberWithUnsignedLong: s->window]];
+      if (seen != nil && s->kind == ShapeBounding)
+        {
+          seen->shaped = s->shaped;
+          seen->shape = NSMakeRect(s->x, s->y, s->width, s->height);
+          [seen note];
+        }
+      return;
+    }
+  switch (e->type)
+    {
+    case CreateNotify:
+      if (e->xcreatewindow.parent == root)
+        {
+          Follow(d, windows, e->xcreatewindow.window);
+        }
+      break;
+    case MapNotify:
+      if (![base containsObject: [NSNumber numberWithUnsignedLong: e->xmap.window]])
+        {
+          seen = Follow(d, windows, e->xmap.window);
+          seen->mapped = YES;
+          [seen note];
+        }
+      break;
+    case ReparentNotify:
+      /* A window manager's frame takes the window off the root. */
+      if (e->xreparent.parent == root
+          && ![base containsObject: [NSNumber numberWithUnsignedLong: e->xreparent.window]])
+        {
+          Follow(d, windows, e->xreparent.window);
+        }
+      else
+        {
+          seen = [windows objectForKey:
+                            [NSNumber numberWithUnsignedLong: e->xreparent.window]];
+          if (seen != nil)
+            {
+              seen->mapped = NO;
+            }
+        }
+      break;
+    case ConfigureNotify:
+      seen = [windows objectForKey:
+                        [NSNumber numberWithUnsignedLong: e->xconfigure.window]];
+      if (seen != nil && e->xconfigure.event == root)
+        {
+          seen->frame = NSMakeRect(e->xconfigure.x, e->xconfigure.y,
+                                   e->xconfigure.width, e->xconfigure.height);
+          [seen note];
+        }
+      break;
+    case UnmapNotify:
+    case DestroyNotify:
+      seen = [windows objectForKey: [NSNumber numberWithUnsignedLong:
+                                                e->type == UnmapNotify
+                                                ? e->xunmap.window
+                                                : e->xdestroywindow.window]];
+      if (seen != nil)
+        {
+          seen->mapped = NO;
+        }
+      break;
+    default:
+      break;
+    }
+}
 
 /* Starts the move with trigger and watches the windows that show up for
  * a flight from icon to tile (both top left origin).  Answers a line on
- * what was seen; flew tells whether it was a flight. */
+ * what was seen; flew tells whether it was a flight.  The places come
+ * from the events the X server queues for every map, move and shape of a
+ * window, not from asking where the windows are: a test that a busy
+ * machine runs slowly would miss places, and the last ones of a flight
+ * that lasts a fraction of a second (7 places, the last halfway, in a
+ * column view on Debian at 821df11b, the application drawing every
+ * frame). */
 static NSString *Watch(Display *d, void (^trigger)(void), NSRect icon, NSRect tile, BOOL *flew)
 {
   NSSet *base = Viewable(d);
@@ -154,67 +289,94 @@ static NSString *Watch(Display *d, void (^trigger)(void), NSRect icon, NSRect ti
   NSNumber *key;
   NSEnumerator *e;
   XImage *after;
+  XEvent event;
+  int shapeEvent = 0, shapeError;
+  Window root, parent, *kids = NULL;
+  unsigned int n = 0, i;
 
   *flew = NO;
+  XShapeQueryExtension(d, &shapeEvent, &shapeError);
+  XSelectInput(d, DefaultRootWindow(d), SubstructureNotifyMask);
+  /* A window that exists but does not show yet gets no CreateNotify. */
+  if (XQueryTree(d, DefaultRootWindow(d), &root, &parent, &kids, &n))
+    {
+      for (i = 0; i < n; i++)
+        {
+          if (![base containsObject: [NSNumber numberWithUnsignedLong: kids[i]]])
+            {
+              Follow(d, windows, kids[i]);
+            }
+        }
+      if (kids != NULL)
+        {
+          XFree(kids);
+        }
+    }
+  XSync(d, False);
   trigger();
   deadline = [NSDate dateWithTimeIntervalSinceNow: 4.0];
   while ([deadline timeIntervalSinceNow] > 0)
     {
-      NSMutableSet *now = [NSMutableSet setWithSet: Viewable(d)];
       NSEnumerator *f;
 
-      [now minusSet: base];
-      f = [now objectEnumerator];
+      while (XPending(d) > 0)
+        {
+          XNextEvent(d, &event);
+          Take(d, &event, shapeEvent + ShapeNotify, base, windows);
+        }
+      f = [windows keyEnumerator];
       while ((key = [f nextObject]) != nil)
         {
-          NSRect r = Shown(d, [key unsignedLongValue]);
           Seen *seen = [windows objectForKey: key];
+          NSUInteger p, count = [seen->places count];
+          NSRect r;
 
-          if (seen == nil)
-            {
-              seen = [[Seen new] autorelease];
-              [windows setObject: seen forKey: key];
-            }
-          if (NSIsEmptyRect(r)
-              || ([seen->places count] > 0
-                  && NSEqualRects(r, [[seen->places lastObject] rectValue])))
+          /* Once on its way, the screen is grabbed where the window
+           * stands, a few times, to see that it shows a picture there:
+           * every other place, and the picture may lag the first moves
+           * (18 pixels of it in the two grabs of every third place, Arch
+           * at 4c759733). */
+          if (!seen->mapped || count < 2 || count < seen->tried + 2 || seen->count >= 5)
             {
               continue;
             }
-          [seen->places addObject: [NSValue valueWithRect: r]];
-          /* Once on its way, the screen is grabbed where the window
-           * stands, a few times, to see that it shows a picture there:
-           * every other place, as a loaded machine shows a flight in as
-           * few as eight places, and the picture may lag the first moves
-           * (18 pixels of it in the two grabs of every third place, Arch
-           * at 4c759733). */
-          if ([seen->places count] % 2 == 0 && seen->count < 5)
+          seen->tried = count;
+          r = [[seen->places lastObject] rectValue];
+          if (!NSEqualRects(r, Shown(d, [key unsignedLongValue])))
             {
-              XImage *image = GrabScreen(d);
-
-              if (image != NULL && NSEqualRects(r, Shown(d, [key unsignedLongValue])))
-                {
-                  seen->grabs[seen->count] = image;
-                  NSUInteger p, n = [seen->places count];
-
-                  seen->grabbed[seen->count] = r;
-                  seen->around[seen->count] = r;
-                  for (p = n > 4 ? n - 4 : 0; p < n; p++)
-                    {
-                      seen->around[seen->count] =
-                        NSUnionRect(seen->around[seen->count],
-                                    [[seen->places objectAtIndex: p] rectValue]);
-                    }
-                  seen->count++;
-                }
-              else if (image != NULL)
-                {
-                  XDestroyImage(image);
-                }
+              continue;
             }
+          {
+            XImage *image = GrabScreen(d);
+
+            if (image != NULL && NSEqualRects(r, Shown(d, [key unsignedLongValue])))
+              {
+                seen->grabs[seen->count] = image;
+                seen->grabbed[seen->count] = r;
+                seen->around[seen->count] = r;
+                for (p = count > 4 ? count - 4 : 0; p < count; p++)
+                  {
+                    seen->around[seen->count] =
+                      NSUnionRect(seen->around[seen->count],
+                                  [[seen->places objectAtIndex: p] rectValue]);
+                  }
+                seen->count++;
+              }
+            else if (image != NULL)
+              {
+                XDestroyImage(image);
+              }
+          }
         }
       [NSThread sleepForTimeInterval: 0.003];
     }
+  XSelectInput(d, DefaultRootWindow(d), NoEventMask);
+  e = [windows keyEnumerator];
+  while ((key = [e nextObject]) != nil)
+    {
+      XShapeSelectInput(d, [key unsignedLongValue], 0);
+    }
+  XSync(d, True);
   after = GrabScreen(d);
   e = [windows keyEnumerator];
   while ((key = [e nextObject]) != nil)
