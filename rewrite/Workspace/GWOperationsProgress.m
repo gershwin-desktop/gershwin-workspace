@@ -294,6 +294,8 @@ static NSImage *IconFor(GWOperation *operation)
     [_stop setTarget:self];
     [_stop setAction:@selector(stopOperation:)];
     [_stop setAutoresizingMask:NSViewMinXMargin];
+    [_stop setHidden:[operation conformsToProtocol:@protocol(GWProgressRowSource)] &&
+                     ![(id<GWProgressRowSource>)operation canStop]];
     [self addSubview:_stop];
     [self refresh];
   }
@@ -314,8 +316,12 @@ static NSImage *IconFor(GWOperation *operation)
   GWOperation *operation = _operation;
   NSDictionary *status = [operation status];
   GWOperationStage stage = operation.stage;
-  [_title setStringValue:GWProgressTitle(operation.kind, operation.request.names, _destination,
-                                         stage, status)];
+  NSString *title = [operation conformsToProtocol:@protocol(GWProgressRowSource)]
+                        ? [(id<GWProgressRowSource>)operation progressTitle]
+                        : nil;
+  [_title setStringValue:title
+                             ?: GWProgressTitle(operation.kind, operation.request.names,
+                                                _destination, stage, status)];
   BOOL counting = stage == GWOperationStageUndefined || stage == GWOperationStagePreflighting ||
                   (operation.request.options & GWOperationOptionSkipPreflight);
   if (counting) {

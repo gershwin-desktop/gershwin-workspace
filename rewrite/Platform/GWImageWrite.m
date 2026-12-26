@@ -57,6 +57,12 @@ NSString *GWDiskSizeText(unsigned long long size)
 @property (nonatomic, copy) NSArray *volumes;
 @end
 
+/* Where the system lives: a disk with one of these is never erased. */
+static NSArray *SystemMountPoints(void)
+{
+  return @[ @"/", @"/boot", @"/boot/efi", @"/efi", @"/usr", @"/var" ];
+}
+
 @implementation GWDisk
 
 - (NSString *)title
@@ -68,7 +74,7 @@ NSString *GWDiskSizeText(unsigned long long size)
   return [NSString stringWithFormat:@"%@ (%@)", name, _device];
 }
 
-- (NSString *)refusalForImageSize:(unsigned long long)size
+- (NSString *)refusalForFormatting
 {
   if (_systemReason != nil) {
     return _systemReason;
@@ -79,6 +85,15 @@ NSString *GWDiskSizeText(unsigned long long size)
   }
   if (_readOnly) {
     return GWLocalized(@"It is read-only.", @"why a disk cannot take an image");
+  }
+  return nil;
+}
+
+- (NSString *)refusalForImageSize:(unsigned long long)size
+{
+  NSString *refusal = [self refusalForFormatting];
+  if (refusal != nil) {
+    return refusal;
   }
   if (!_removable) {
     return GWLocalized(@"It is not a removable disk.", @"why a disk cannot take an image");
@@ -203,7 +218,8 @@ static BOOL HasEntries(NSString *directory)
     GWDisk *disk = [[GWDisk alloc] init];
     BOOL skip = NO;
     for (NSString *prefix in skipped) {
-      skip = skip || [name hasPrefix:prefix];
+      skip = skip || ([name hasPrefix:prefix] &&
+                      !(_includesLoopDevices && [prefix isEqualToString:@"loop"]));
     }
     if (skip) {
       continue;
@@ -293,7 +309,7 @@ static BOOL HasEntries(NSString *directory)
   NSArray *disks;
   NSSet *swaps = [self swapDevices];
   NSArray *entries = _tableReader();
-  NSArray *systemPoints = @[ @"/", @"/boot", @"/boot/efi", @"/efi", @"/usr", @"/var" ];
+  NSArray *systemPoints = SystemMountPoints();
   GWVolumeClassifier *classifier = [[GWVolumeClassifier alloc] initWithSystem:_system
                                                                          user:NSUserName()
                                                              labelDirectories:@[]];
@@ -406,6 +422,26 @@ NSArray *GWImageWriteArguments(NSString *helper, NSString *image, NSString *devi
   /* "--" so a file name can never be read as an option. */
   [arguments addObjectsFromArray:@[ @"--", image, device ]];
   return arguments;
+}
+
+BOOL GWVolumeCanBeFormatted(GWVolume *volume)
+{
+  return volume != nil && [volume.device hasPrefix:@"/dev/"] && !volume.isFUSE &&
+         !volume.readOnly &&
+         (volume.kind == GWVolumeKindDisk || volume.kind == GWVolumeKindImage) &&
+         ![SystemMountPoints() containsObject:volume.mountPoint];
+}
+
+NSString *GWDiskFATName(NSString *name)
+{
+  return GWVolumeLabelForName(name ?: @"", @"vfat", GWSystemLinux) ?: @"UNTITLED";
+}
+
+NSArray *GWDiskEraseArguments(NSString *helper, NSString *device, NSString *label)
+{
+  /* The name is the word after --erase, so one that starts with a hyphen
+   * is never read as an option. */
+  return @[ @"-A", helper, @"--erase", label, @"--", device ];
 }
 
 #pragma mark The helper's output (S-ISO-203)

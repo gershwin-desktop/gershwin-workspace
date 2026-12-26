@@ -11,6 +11,7 @@
 #import "GWDiskImageOpen.h"
 #import "GWDiskRename.h"
 #import "GWExtensionsManager.h"
+#import "GWImageWriteOperation.h"
 #import "GWInteractionRules.h"
 #import "GWLauncher.h"
 #import "GWLocalization.h"
@@ -748,10 +749,16 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
     ];
   }
   else if ([[self selectedFiles] count] == 0) {
-    paths = @[
+    NSMutableArray *list = [NSMutableArray arrayWithArray:@[
       @"File > Open", @"File > Open in Terminal", @"-", @"File > Eject", @"-", @"File > Get Info",
       @"File > Look Inside", @"-", @"Edit > Copy"
-    ];
+    ]];
+    /* S-ISO-501: between Eject and Get Info, as the old application has it. */
+    if ([self formattableVolume] != nil) {
+      [list insertObjects:@[ @"-", @"Format Disk" ]
+                atIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(4, 2)]];
+    }
+    paths = list;
   }
   else {
     NSArray *files = [self selectedFiles];
@@ -778,6 +785,15 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   for (NSString *path in paths) {
     if ([path isEqualToString:@"-"]) {
       [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
+      continue;
+    }
+    if ([path isEqualToString:@"Format Disk"]) {
+      NSMenuItem *format =
+          [[NSMenuItem alloc] initWithTitle:GWLocalized(@"Format Disk...", @"desktop menu item")
+                                     action:@selector(formatDisk:)
+                              keyEquivalent:@""];
+      [format setTarget:self];
+      [menu addItem:format];
       continue;
     }
     if ([path isEqualToString:@"Open With"]) {
@@ -1213,6 +1229,22 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 - (void)cleanUpBy:(id)sender
 {
   [self placeCleanUp:GWSortedItems([self fileItems], (GWSortKey)[sender tag], YES)];
+}
+
+/* The one selected disk when it may be formatted (S-ISO-501), else nil. */
+- (GWVolume *)formattableVolume
+{
+  NSArray *disks = [self selectedDisks];
+  GWVolume *volume = [disks count] == 1 ? [_volumes volumeAtPath:[[disks firstObject] path]] : nil;
+  return GWVolumeCanBeFormatted(volume) ? volume : nil;
+}
+
+- (void)formatDisk:(id)sender
+{
+  GWVolume *volume = [self formattableVolume];
+  if (volume != nil) {
+    [GWImageWriter formatVolume:volume volumes:_volumes];
+  }
 }
 
 - (void)eject:(id)sender

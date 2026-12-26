@@ -31,6 +31,8 @@
  * like it failed. */
 #define GWFileSystemOnLinux (1u << 0)
 #define GWFileSystemOnFreeBSD (1u << 1)
+/* Only Format Disk (GWFATFormatterFor) holds on OpenBSD. */
+#define GWFileSystemOnOpenBSD (1u << 2)
 
 /* How a label's length is counted. */
 #define GWLabelCountsBytes 0 /* bytes of UTF-8 */
@@ -123,6 +125,8 @@ static inline unsigned GWFileSystemThisSystem(void)
   return GWFileSystemOnLinux;
 #elif defined(__FreeBSD__)
   return GWFileSystemOnFreeBSD;
+#elif defined(__OpenBSD__)
+  return GWFileSystemOnOpenBSD;
 #else
   return 0;
 #endif
@@ -177,37 +181,77 @@ static inline int GWLabelIsValid(const GWFileSystemTool *tool, const char *label
   return 1;
 }
 
-/* Fills argv (room for "size" pointers) with the labelling command:
- * program, its arguments with the device and the label put in, and a
+/* Fills argv (room for "size" pointers) with a command: program, its
+ * arguments with the device ("@D") and the label ("@L") put in, and a
  * closing NULL.  Answers the number of arguments, 0 when there is no
- * program or no room. */
-static inline int GWLabelCommand(const GWFileSystemTool *tool, const char *program,
-                                 const char *device, const char *label, const char **argv,
-                                 size_t size)
+ * room. */
+static inline int GWFileSystemCommand(const char *program, const char *const *arguments,
+                                      const char *device, const char *label, const char **argv,
+                                      size_t size)
 {
   size_t n = 0;
   size_t i;
 
-  if (tool->labelProgram == NULL || size < 2) {
+  if (size < 2) {
     return 0;
   }
   argv[n++] = program;
-  for (i = 0; tool->labelArguments[i] != NULL; i++) {
+  for (i = 0; arguments[i] != NULL; i++) {
     if (n + 1 >= size) {
       return 0;
     }
-    if (strcmp(tool->labelArguments[i], "@D") == 0) {
+    if (strcmp(arguments[i], "@D") == 0) {
       argv[n++] = device;
     }
-    else if (strcmp(tool->labelArguments[i], "@L") == 0) {
+    else if (strcmp(arguments[i], "@L") == 0) {
       argv[n++] = label;
     }
     else {
-      argv[n++] = tool->labelArguments[i];
+      argv[n++] = arguments[i];
     }
   }
   argv[n] = NULL;
   return (int)n;
+}
+
+/* The labelling command of tool; 0 when it has no program. */
+static inline int GWLabelCommand(const GWFileSystemTool *tool, const char *program,
+                                 const char *device, const char *label, const char **argv,
+                                 size_t size)
+{
+  if (tool->labelProgram == NULL) {
+    return 0;
+  }
+  return GWFileSystemCommand(program, tool->labelArguments, device, label, argv, size);
+}
+
+/* Format Disk (S-ISO-504): the program that makes a FAT32 file system on
+ * the systems "systems", with its arguments ("@L" the name, "@D" the
+ * partition, NULL-terminated); NULL where there is none.  Written from the
+ * mkfs.fat(8) and newfs_msdos(8) manuals; the name is taken by the FAT
+ * rules of the "vfat" entry above, which are the same everywhere. */
+typedef struct GWFATFormatter {
+  unsigned systems;
+  const char *program;
+  const char *arguments[6];
+} GWFATFormatter;
+
+static inline const GWFATFormatter *GWFATFormatterFor(unsigned systems)
+{
+  static const GWFATFormatter formatters[] = {
+    { GWFileSystemOnLinux, "mkfs.vfat", { "-F", "32", "-n", "@L", "@D", NULL } },
+    { GWFileSystemOnFreeBSD | GWFileSystemOnOpenBSD,
+      "newfs_msdos",
+      { "-F", "32", "-L", "@L", "@D", NULL } },
+  };
+  size_t i;
+
+  for (i = 0; i < sizeof(formatters) / sizeof(formatters[0]); i++) {
+    if ((formatters[i].systems & systems) != 0) {
+      return &formatters[i];
+    }
+  }
+  return NULL;
 }
 
 /* Finds "program" in the system's own directories and writes its path into

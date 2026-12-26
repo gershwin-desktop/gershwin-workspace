@@ -30,6 +30,8 @@ static const double VerifyShare = 0.05;
 
 @implementation GWImageWriteOperation {
   NSString *_image;
+  /* Format Disk (S-ISO-505): the FAT name; nil for an image write. */
+  NSString *_label;
   GWDisk *_disk;
   BOOL _verify;
   NSString *_helper;
@@ -73,6 +75,45 @@ static const double VerifyShare = 0.05;
     _writeState = ISOWriteStateIdle;
   }
   return self;
+}
+
+- (instancetype)initErasingDisk:(GWDisk *)disk
+                         volume:(NSString *)mountPoint
+                           name:(NSString *)name
+                         helper:(NSString *)helper
+                       elevator:(NSString *)elevator
+{
+  /* The row's icon is the volume's (S-OPS-905). */
+  GWOperationRequest *request =
+      [GWOperationRequest requestWithKind:GWOperationKindCopy
+                                   source:[mountPoint stringByDeletingLastPathComponent]
+                              destination:disk.device
+                                    names:@[ [mountPoint lastPathComponent] ]];
+  self = [super initWithRequest:request identifier:0 queue:nil trash:nil];
+  if (self != nil) {
+    _label = GWDiskFATName(name);
+    _disk = disk;
+    _helper = [helper copy];
+    _elevator = [elevator copy];
+    _lock = [[NSCondition alloc] init];
+    _writeState = ISOWriteStateIdle;
+  }
+  return self;
+}
+
+- (NSString *)progressTitle
+{
+  if (_label != nil) {
+    return [NSString stringWithFormat:GWLocalized(@"Erasing \"%@\"", @"progress: disk"),
+                                      _disk.model ?: _disk.name];
+  }
+  return nil;
+}
+
+- (BOOL)canStop
+{
+  /* Halfway through, a disk would have no file system at all. */
+  return _label == nil;
 }
 
 /* Main thread only, see ISOWriteState.h. */
@@ -149,7 +190,7 @@ static const double VerifyShare = 0.05;
 {
   /* S-ISO-402: verification is never stopped halfway; a Stop after the
    * image is written comes too late (S-ISO-302). */
-  if (_writeState != ISOWriteStateWriting) {
+  if (_writeState != ISOWriteStateWriting || ![self canStop]) {
     return;
   }
   [_lock lock];
@@ -175,7 +216,10 @@ static const double VerifyShare = 0.05;
     return;
   }
   [_lock lock];
-  if (output.phase == GWImagePhaseWrite) {
+  if (_label != nil) {
+    _progress = MAX(_progress, (double)output.done / (double)MAX(1ULL, output.total));
+  }
+  else if (output.phase == GWImagePhaseWrite) {
     _written = output.done;
     _progress =
         MAX(_progress, (1 - VerifyShare) * (double)output.done / (double)MAX(1ULL, _imageSize));
@@ -221,7 +265,9 @@ static const double VerifyShare = 0.05;
     int status;
 
     [task setLaunchPath:_elevator];
-    [task setArguments:GWImageWriteArguments(_helper, _image, _disk.device, _verify)];
+    [task setArguments:_label != nil
+                           ? GWDiskEraseArguments(_helper, _disk.device, _label)
+                           : GWImageWriteArguments(_helper, _image, _disk.device, _verify)];
     [task setStandardOutput:pipe];
     [task setStandardError:pipe];
     /* This thread ends with the write, maybe before the helper is
@@ -302,6 +348,23 @@ static const double VerifyShare = 0.05;
   }
   /* The row goes first, so the alert is not shown over a busy row. */
   [[GWOperationsProgress sharedProgress] removeOperation:self];
+  if (_label != nil) {
+    /* S-ISO-505: one alert, as for an image. */
+    if (_writeState == ISOWriteStateCompleted) {
+      [GWOperationsQuestion
+          tellTitle:GWLocalized(@"Format Complete", @"alert title")
+               text:[NSString stringWithFormat:GWLocalized(@"%@ was formatted as FAT32 named "
+                                                           @"\"%@\".",
+                                                           @"alert: disk, name"),
+                                               [_disk title], _label]];
+    }
+    else {
+      [GWOperationsQuestion
+          tellTitle:GWLocalized(@"Format Failed", @"alert title")
+               text:[reason length] > 0 ? reason : GWLocalized(@"Formatting failed.", @"alert")];
+    }
+    return;
+  }
   /* Queued rather than run here: this is a main thread performer, which
    * can fire while the main thread waits for a Distributed Objects reply,
    * and a modal loop there holds that reply back. */
@@ -578,6 +641,83 @@ static const double VerifyShare = 0.05;
                                                    elevator:elevator] begin];
             }];
   return YES;
+}
+
++ (void)formatVolume:(GWVolume *)volume volumes:(GWVolumes *)volumes
+{
+  NSString *title = GWLocalized(@"Format Disk", @"alert title");
+  NSString *helper = [[NSBundle mainBundle] pathForResource:@"gwimagewrite" ofType:nil];
+  NSString *elevator = GWElevationToolPath();
+  GWDiskScanner *scanner = [[GWDiskScanner alloc] initWithSystem:GWCurrentSystem()];
+  GWDisk *disk;
+  NSString *refusal;
+  NSMutableString *list = [NSMutableString string];
+
+  if (!GWVolumeCanBeFormatted(volume)) {
+    return;
+  }
+  scanner.includesLoopDevices = YES;
+  disk = GWDiskWithVolumeAt([scanner disks], volume.mountPoint);
+  refusal = disk != nil ? [disk refusalForFormatting]
+                        : GWLocalized(@"It is not on a disk that can be erased.", @"alert");
+  /* Panels are queued: this runs from a menu, maybe inside a Distributed
+   * Objects call. */
+  if (refusal != nil) {
+    [GWOperationsQuestion
+        tellTitle:title
+             text:[NSString stringWithFormat:GWLocalized(@"\"%@\" cannot be formatted.  %@",
+                                                         @"alert: volume, reason"),
+                                             volume.name, refusal]];
+    return;
+  }
+  if (helper == nil || elevator == nil) {
+    [GWOperationsQuestion
+        tellTitle:title
+             text:[NSString stringWithFormat:GWLocalized(@"Formatting needs %@, which is not "
+                                                         @"installed.",
+                                                         @"alert: program"),
+                                             helper == nil ? @"gwimagewrite" : @"sudo"]];
+    return;
+  }
+  for (GWVolume *each in disk.volumes) {
+    [list appendFormat:GWLocalized(@"- \"%@\" (%@) at %@\n", @"alert: volume, device, folder"),
+                       each.name, each.device, each.mountPoint];
+  }
+  /* S-ISO-502: Cancel is the default, so Return keeps the disk. */
+  [GWOperationsQuestion
+      confirmTitle:[NSString stringWithFormat:GWLocalized(@"Format \"%@\"?", @"question: disk"),
+                                              disk.model ?: volume.name]
+              text:[NSString
+                       stringWithFormat:GWLocalized(@"Erases all data on %@ and formats it as "
+                                                    @"FAT32 named \"%@\".\n\nDevice: %@%@\n\n"
+                                                    @"Volumes:\n%@\nThis cannot be undone.",
+                                                    @"question: disk, name, device, removable, "
+                                                    @"volumes"),
+                                        [disk title], GWDiskFATName(volume.name), disk.device,
+                                        disk.removable ? GWLocalized(@", removable", @"device")
+                                                       : @"",
+                                        list]
+           buttons:@[ GWLocalized(@"Cancel", @"button"), GWLocalized(@"Format", @"button") ]
+       cancelIndex:0
+             reply:^(NSUInteger index) {
+               NSString *message = nil;
+               if (index != 1) {
+                 return;
+               }
+               if (!GWUnmountDiskForWriting(volumes, disk, &message)) {
+                 [GWOperationsQuestion
+                     tellTitle:title
+                          text:[NSString stringWithFormat:GWLocalized(@"%@ Nothing was erased.",
+                                                                      @"alert: reason"),
+                                                          message ?: @""]];
+                 return;
+               }
+               [[[GWImageWriteOperation alloc] initErasingDisk:disk
+                                                        volume:volume.mountPoint
+                                                          name:volume.name
+                                                        helper:helper
+                                                      elevator:elevator] begin];
+             }];
 }
 
 @end

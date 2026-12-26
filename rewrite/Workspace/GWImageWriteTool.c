@@ -10,11 +10,13 @@
  * the block device manuals of each system.
  *
  *   gwimagewrite [--verify] -- IMAGE DEVICE
+ *   gwimagewrite --erase NAME -- DEVICE      (Format Disk, S-ISO-505)
  *
  * Output, one line each: "PROGRESS write DONE TOTAL", "PROGRESS verify
  * DONE TOTAL", "ERROR sentence".  Exit status 0 only when the image was
  * written (and verified when asked). */
 
+#include "../Platform/GWFileSystemTools.h"
 #include "../Platform/GWImageCopy.h"
 
 #include <errno.h>
@@ -25,8 +27,10 @@
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #if defined(__linux__)
+#include <linux/blkpg.h>
 #include <linux/fs.h>
 #elif defined(__FreeBSD__) || defined(__DragonFly__)
 #include <sys/disk.h>
@@ -133,6 +137,169 @@ static int DiskIsMounted(const char *devicePath)
 }
 #endif
 
+/* S-ISO-202: the device checked again as root and opened for writing, so
+ * that no volume of it is mounted; -1 when refused, which is told. */
+static int OpenDisk(const char *devicePath, int flags)
+{
+  char error[256];
+  int device;
+
+  if (GWImageCheckTarget(devicePath, error, sizeof(error)) != 0) {
+    Fail(error);
+    return -1;
+  }
+#if defined(__linux__)
+  /* The kernel refuses an exclusive open while a partition is mounted. */
+  flags |= O_EXCL;
+#elif defined(__FreeBSD__) || defined(__DragonFly__) || defined(__OpenBSD__)
+  if (DiskIsMounted(devicePath)) {
+    Fail("The disk is in use: a volume on it is still mounted.");
+    return -1;
+  }
+#endif
+  device = open(devicePath, flags);
+  if (device < 0) {
+    Fail(errno == EBUSY ? "The disk is in use: a volume on it is still mounted."
+                        : "The disk cannot be opened for writing.");
+  }
+  return device;
+}
+
+/* The size of the disk's sectors, 512 when the system does not say. */
+static unsigned SectorSize(int fd)
+{
+#if defined(__linux__) && defined(BLKSSZGET)
+  int size = 0;
+  if (ioctl(fd, BLKSSZGET, &size) == 0 && size > 0) {
+    return (unsigned)size;
+  }
+#elif (defined(__FreeBSD__) || defined(__DragonFly__)) && defined(DIOCGSECTORSIZE)
+  u_int size = 0;
+  if (ioctl(fd, DIOCGSECTORSIZE, &size) == 0 && size > 0) {
+    return (unsigned)size;
+  }
+#elif defined(__OpenBSD__) && defined(DIOCGPDINFO)
+  struct disklabel label;
+  if (ioctl(fd, DIOCGPDINFO, &label) == 0 && label.d_secsize > 0) {
+    return (unsigned)label.d_secsize;
+  }
+#endif
+  (void)fd;
+  return 512;
+}
+
+/* S-ISO-505: erases the disk and makes one FAT32 file system on it, named
+ * name: a new partition table, then the system's own program on the new
+ * partition (S-ISO-504).  A disk that cannot hold partitions (a loop
+ * device without them) gets the file system on the whole disk.  Progress
+ * is told in three steps. */
+static int Erase(const char *devicePath, const char *label)
+{
+  const GWFATFormatter *format = GWFATFormatterFor(GWFileSystemThisSystem());
+  const GWFileSystemTool *fat = GWFileSystemToolFor("vfat", GWFileSystemOnLinux);
+  char partition[256], program[256], error[256] = "";
+  const char *arguments[10];
+  char *environment[] = { "PATH=/sbin:/usr/sbin:/bin:/usr/bin", "LC_ALL=C", NULL };
+  unsigned long long size;
+  int device, table = 1, status = 0, i;
+  struct stat info;
+  pid_t child;
+
+  /* The application shaped the name (S-ISO-503); it is checked again. */
+  if (fat == NULL || !GWLabelIsValid(fat, label)) {
+    return Fail("This name cannot be used for a FAT volume.");
+  }
+  if (format == NULL) {
+    return Fail("This system cannot format disks.");
+  }
+  if (!GWFileSystemProgramPath(format->program, program, sizeof(program))) {
+    snprintf(error, sizeof(error), "%s is not installed.", format->program);
+    return Fail(error);
+  }
+  device = OpenDisk(devicePath, O_RDWR | O_CLOEXEC);
+  if (device < 0) {
+    return 1;
+  }
+  size = DeviceSize(device);
+  Report(NULL, GWImagePhaseWrite, 0, 3);
+  if (GWImagePrepareDisk(device, size, SectorSize(device), 1, error, sizeof(error)) != 0 ||
+      fsync(device) != 0) {
+    return Fail(error[0] != '\0' ? error : "The disk did not take the new partition table.");
+  }
+#if defined(__linux__) && defined(BLKRRPART)
+  /* The kernel reads the new table now; a disk that holds no partitions
+   * says EINVAL, and is cleared again for a file system of its own. */
+  if (ioctl(device, BLKRRPART, 0) != 0 && errno == EINVAL) {
+    table = 0;
+    if (GWImagePrepareDisk(device, size, SectorSize(device), 0, error, sizeof(error)) != 0 ||
+        fsync(device) != 0) {
+      return Fail(error);
+    }
+  }
+  else {
+    /* A kernel without the PC table reader drops the old partitions but
+     * shows no new one; it is added by hand then, as partition editors do.
+     * Where the reader added it already this is refused, which is fine. */
+    struct blkpg_partition part;
+    struct blkpg_ioctl_arg request;
+    unsigned sector = SectorSize(device);
+    memset(&part, 0, sizeof(part));
+    memset(&request, 0, sizeof(request));
+    part.pno = 1;
+    part.start = 1024 * 1024;
+    part.length = (long long)(size / sector * sector) - part.start;
+    request.op = BLKPG_ADD_PARTITION;
+    request.datalen = sizeof(part);
+    request.data = &part;
+    ioctl(device, BLKPG, &request);
+  }
+#endif
+  /* FreeBSD reads the table again when the disk is closed after writing. */
+  close(device);
+  Report(NULL, GWImagePhaseWrite, 1, 3);
+  if (!table) {
+    snprintf(partition, sizeof(partition), "%s", devicePath);
+  }
+  else if (GWImagePartitionPath(GWFileSystemThisSystem(), devicePath, partition,
+                                sizeof(partition)) != 0) {
+    return Fail("The new partition has no name.");
+  }
+  /* The system makes the node of the new partition in its own time. */
+  for (i = 0; i < 100 &&
+              (stat(partition, &info) != 0 || !(S_ISBLK(info.st_mode) || S_ISCHR(info.st_mode)));
+       i++) {
+    usleep(100000);
+  }
+  if (i == 100) {
+    return Fail("The system did not show the new partition.");
+  }
+  Report(NULL, GWImagePhaseWrite, 2, 3);
+  if (GWFileSystemCommand(program, format->arguments, partition, label, arguments,
+                          sizeof(arguments) / sizeof(arguments[0])) == 0) {
+    return Fail("The file system cannot be made.");
+  }
+  fflush(stdout);
+  child = fork();
+  if (child == 0) {
+    /* Its messages go to the application with this helper's own. */
+    dup2(STDOUT_FILENO, STDERR_FILENO);
+    execve(program, (char *const *)arguments, environment);
+    _exit(127);
+  }
+  if (child < 0) {
+    return Fail("The program that makes the file system could not be started.");
+  }
+  while (waitpid(child, &status, 0) < 0 && errno == EINTR) {
+  }
+  if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+    snprintf(error, sizeof(error), "%s could not make the file system.", format->program);
+    return Fail(error);
+  }
+  sync();
+  Report(NULL, GWImagePhaseWrite, 3, 3);
+  return 0;
+}
+
 int main(int argc, char **argv)
 {
   const char *imagePath, *devicePath;
@@ -142,6 +309,10 @@ int main(int argc, char **argv)
   struct sigaction action;
   char error[256];
 
+  /* S-ISO-505: gwimagewrite --erase NAME -- DEVICE */
+  if (argc == 5 && strcmp(argv[1], "--erase") == 0 && strcmp(argv[3], "--") == 0) {
+    return Erase(argv[4], argv[2]);
+  }
   if (first < argc && strcmp(argv[first], "--verify") == 0) {
     verify = 1;
     first++;
@@ -150,7 +321,7 @@ int main(int argc, char **argv)
     first++;
   }
   if (argc - first != 2) {
-    return Fail("Usage: gwimagewrite [--verify] -- IMAGE DEVICE");
+    return Fail("Usage: gwimagewrite [--verify] -- IMAGE DEVICE, or --erase NAME -- DEVICE");
   }
   imagePath = argv[first];
   devicePath = argv[first + 1];
@@ -167,21 +338,9 @@ int main(int argc, char **argv)
     return Fail("The image is not a readable file.");
   }
   total = (unsigned long long)info.st_size;
-  if (GWImageCheckTarget(devicePath, error, sizeof(error)) != 0) {
-    return Fail(error);
-  }
-#if defined(__linux__)
-  /* The kernel refuses an exclusive open while a partition is mounted. */
-  flags |= O_EXCL;
-#elif defined(__FreeBSD__) || defined(__DragonFly__) || defined(__OpenBSD__)
-  if (DiskIsMounted(devicePath)) {
-    return Fail("The disk is in use: a volume on it is still mounted.");
-  }
-#endif
-  device = open(devicePath, flags);
+  device = OpenDisk(devicePath, flags);
   if (device < 0) {
-    return Fail(errno == EBUSY ? "The disk is in use: a volume on it is still mounted."
-                               : "The disk cannot be opened for writing.");
+    return 1;
   }
   capacity = DeviceSize(device);
   if (capacity > 0 && total > capacity) {

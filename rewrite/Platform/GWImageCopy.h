@@ -38,6 +38,19 @@ int GWImageCopyData(int image, int device, unsigned long long total, size_t bloc
 int GWImageVerifyData(int image, int device, unsigned long long total, size_t sample,
                       GWImageProgress progress, void *context, char *error, size_t errorLength);
 
+/* Format Disk (S-ISO-504): the node of the first partition of disk on the
+ * system "systems" (a GWFileSystemOn bit of GWFileSystemTools.h):
+ * "/dev/sdb1", "/dev/mmcblk0p1", "/dev/da0s1", "/dev/rsd1i"; 1 for no disk
+ * under /dev. */
+int GWImagePartitionPath(unsigned systems, const char *disk, char *path, size_t size);
+
+/* S-ISO-505: clears the first and the last MiB of the disk (old partition
+ * tables, file system signatures, a backup table at the end) and, with
+ * table, writes a boot record with one FAT32 (LBA) partition from 1 MiB to
+ * the end.  The disk must be at least 2 MiB. */
+int GWImagePrepareDisk(int device, unsigned long long size, unsigned sectorSize, int table,
+                       char *error, size_t errorLength);
+
 #ifdef __cplusplus
 }
 #endif

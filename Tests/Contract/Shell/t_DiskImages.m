@@ -11,6 +11,8 @@
  * tile of the Dock, which offers Eject for a volume (S-OPS-407,
  * S-PLAT-606, S-PLAT-608).  The same routes are taken for a writable disk,
  * which the sidebar lists too (S-VIEW-372), as it lists the disc image.
+ * The writable disk is offered Format Disk, which asks first with Cancel
+ * as the default; the disc image never is (S-ISO-501, S-ISO-502).
  *
  * Mounting is done by the application as the user (FUSE), but the test
  * keeps every mount away from the rest of the system and needs a disk the
@@ -501,6 +503,15 @@ int main(void)
             break;
           }
         [client waitUntilIdle: 10.0];
+        if (r == 0)
+          {
+            NSArray *menu = [ShPlain([client.app contextMenuItemsAtPoint: ItemPoint(volume)
+                                                                inWindow: dn])
+                              valueForKey: WTPMenuTitle];
+
+            PASS([menu containsObject: @"Eject"] && ![menu containsObject: @"Format Disk..."],
+                 "S-ISO-501 a disc image is never offered Format Disk (%s)", WTPStr(menu))
+          }
         {
           long d = IconDifference(ShItemNamed(client, dn, @"wtp"),
                                   ShItemNamed(client, dn, @"wtp-folder"));
@@ -661,6 +672,89 @@ int main(void)
          "and nothing is mounted")
     [client waitUntilIdle: 10.0];
   END_SET("an image no tool can mount")
+
+  START_SET("Format Disk is offered for a writable disk and asks first")
+    NSString *disk = [env objectForKey: @"WTP_DISK_VOLUME"];
+    NSString *name = [disk lastPathComponent];
+    NSDictionary *volume;
+    NSArray *titles;
+    NSNumber *panel = nil;
+    NSUInteger at, eject, info;
+    NSDate *until;
+    BOOL closed;
+
+    /* The disc image of the first set is not needed here. */
+    if (client == nil || DesktopNumber(client) == nil || disk == nil)
+      {
+        SKIP("no application or no disk (see the first set)")
+      }
+    volume = WaitItem(client, DesktopNumber(client), name, YES, 10.0);
+    titles = volume == nil ? nil
+      : [ShPlain([client.app contextMenuItemsAtPoint: ItemPoint(volume) inWindow: dn])
+          valueForKey: WTPMenuTitle];
+    at = [titles indexOfObject: @"Format Disk..."];
+    eject = [titles indexOfObject: @"Eject"];
+    info = [titles indexOfObject: @"Get Info"];
+    PASS(at != NSNotFound && eject != NSNotFound && info != NSNotFound && eject < at && at < info,
+         "S-ISO-501 the context menu of a writable disk offers Format Disk... between Eject and "
+         "Get Info (%s, %s)", WTPStr(titles), WTPStr(volume))
+    if (at == NSNotFound)
+      {
+        SKIP("no Format Disk to choose")
+      }
+    PASS([WTPClient succeeded: [client.app performContextMenuItem: @"Format Disk..."
+                                                          atPoint: ItemPoint(volume)
+                                                         inWindow: dn]],
+         "Format Disk... is chosen")
+    until = [NSDate dateWithTimeIntervalSinceNow: 10.0];
+    while (panel == nil && [until timeIntervalSinceNow] > 0)
+      {
+        NSArray *windows = ShWindows(client);
+        NSUInteger k;
+
+        for (k = 0; k < [windows count]; k++)
+          {
+            if ([[[windows objectAtIndex: k] objectForKey: WTPWindowModal] boolValue])
+              {
+                panel = [[windows objectAtIndex: k] objectForKey: WTPWindowNumber];
+              }
+          }
+        usleep(100000);
+      }
+    /* The old application gives up without a word on a loop device. */
+    WTP_PASS_FIXED(panel != nil, "S-ISO-502", "an alert asks before the disk is erased");
+    if (panel != nil)
+      {
+        NSString *said = ShSh(@"grep -ah 'EauAlertPanel runModal' "
+                              @"\"$CONTRACT_KEEP\"/Contract-Shell*app.log | tail -n 1", NULL);
+
+        if ([said length] > 0)
+          {
+            WTP_PASS_FIXED([said rangeOfString: @"Format"].location != NSNotFound
+                           && [said rangeOfString: name].location != NSNotFound,
+                           "S-ISO-502", "the question names the disk and its volume (%s)",
+                           WTPStr(said));
+          }
+        /* Return answers with the default button, which keeps the disk. */
+        ShX(@"key Return");
+        [NSThread sleepForTimeInterval: 1.0];
+        [client waitUntilIdle: 10.0];
+        closed = [ShWindows(client) indexOfObjectPassingTest:
+                    ^BOOL (id w, NSUInteger i, BOOL *stop) {
+                      return [[w objectForKey: WTPWindowNumber] isEqual: panel];
+                    }] == NSNotFound;
+        PASS(closed, "S-ISO-502 Return closes the question")
+        if (!closed)
+          {
+            [client.app pressButton: @"Cancel" inWindow: panel];
+            [client waitUntilIdle: 10.0];
+          }
+      }
+    AnswerAlerts(client, 2.0);
+    PASS(MountLine(disk) != nil
+         && [fm fileExistsAtPath: [disk stringByAppendingPathComponent: @"marker.txt"]],
+         "S-ISO-502 Cancel is the default: the disk stays mounted with its files")
+  END_SET("Format Disk is offered for a writable disk and asks first")
 
   START_SET("a writable disk ejects by every route and the sidebar follows it")
     NSString *disk = [env objectForKey: @"WTP_DISK_VOLUME"];

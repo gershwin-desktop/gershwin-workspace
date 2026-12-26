@@ -12,15 +12,25 @@
 #import <GWCore/GWCore.h>
 #import <GWPlatform/GWPlatform.h>
 
+#import "GWOperationsProgress.h"
+
 /* S-ISO-301: an operation the progress window shows like a copy of the
  * image to the disk.  It is not on the operations queue: it locks no
  * files, and its work is the helper's. */
-@interface GWImageWriteOperation : GWOperation
+@interface GWImageWriteOperation : GWOperation <GWProgressRowSource>
 - (instancetype)initWithImage:(NSString *)image
                          disk:(GWDisk *)disk
                        verify:(BOOL)verify
                        helper:(NSString *)helper
                      elevator:(NSString *)elevator;
+/* S-ISO-505: Format Disk as the same kind of operation: the helper erases
+ * the disk and makes a FAT32 file system named after name (the FAT form
+ * of it, GWDiskFATName).  Its row is "Erasing" the disk, with no Stop. */
+- (instancetype)initErasingDisk:(GWDisk *)disk
+                         volume:(NSString *)mountPoint
+                           name:(NSString *)name
+                         helper:(NSString *)helper
+                       elevator:(NSString *)elevator;
 /* Shows the row and starts the helper (main thread). */
 - (void)begin;
 @end
@@ -35,4 +45,8 @@
  * doing nothing, when the drop is no image or mountPoint is no volume of a
  * disk; YES when it was taken (a refusal is told). */
 + (BOOL)writeDroppedPaths:(NSArray *)paths ontoVolume:(NSString *)mountPoint;
+/* S-ISO-501, S-ISO-502: Format Disk for volume: the refusal or the
+ * confirmation, the unmount through volumes (whose removal record then
+ * expects it, S-PLAT-608), then the operation. */
++ (void)formatVolume:(GWVolume *)volume volumes:(GWVolumes *)volumes;
 @end

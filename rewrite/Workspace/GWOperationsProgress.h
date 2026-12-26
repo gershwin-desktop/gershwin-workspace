@@ -15,6 +15,14 @@
 NSString *GWProgressTitle(GWOperationKind kind, NSArray *names, NSString *destination,
                           GWOperationStage stage, NSDictionary *status);
 
+/* An operation that is no file operation (writing or erasing a disk,
+ * S-ISO-301, S-ISO-505) names its row itself, and may have no Stop. */
+@protocol GWProgressRowSource
+/* nil for the title of S-OPS-205. */
+- (NSString *)progressTitle;
+- (BOOL)canStop;
+@end
+
 /* The wording of a remaining time (S-OPS-207): "About 30 seconds". */
 NSString *GWRemainingTimeText(NSTimeInterval seconds);
 

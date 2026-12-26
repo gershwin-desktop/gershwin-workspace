@@ -2220,3 +2220,21 @@ add comments above this one
 /* File: GWViewerWindowController.m:1920 */
 /* Comment: menu item */
 "Show Toolbar" = "Show Toolbar";
+
+/* Format Disk (S-ISO-501 to S-ISO-505) */
+"Format Disk..." = "Format Disk...";
+"Format Disk" = "Format Disk";
+"Erasing \"%@\"" = "Erasing \"%@\"";
+"Format Complete" = "Format Complete";
+"%@ was formatted as FAT32 named \"%@\"." = "%@ was formatted as FAT32 named \"%@\".";
+"Format Failed" = "Format Failed";
+"Formatting failed." = "Formatting failed.";
+"It is not on a disk that can be erased." = "It is not on a disk that can be erased.";
+"\"%@\" cannot be formatted.  %@" = "\"%@\" cannot be formatted.  %@";
+"Formatting needs %@, which is not installed." = "Formatting needs %@, which is not installed.";
+"- \"%@\" (%@) at %@\n" = "- \"%@\" (%@) at %@\n";
+"Format \"%@\"?" = "Format \"%@\"?";
+"Erases all data on %@ and formats it as FAT32 named \"%@\".\n\nDevice: %@%@\n\nVolumes:\n%@\nThis cannot be undone." = "Erases all data on %@ and formats it as FAT32 named \"%@\".\n\nDevice: %@%@\n\nVolumes:\n%@\nThis cannot be undone.";
+", removable" = ", removable";
+"Format" = "Format";
+"%@ Nothing was erased." = "%@ Nothing was erased.";

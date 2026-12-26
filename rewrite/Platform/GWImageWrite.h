@@ -41,6 +41,10 @@ NSString *GWDiskSizeText(unsigned long long size);
 /* S-ISO-003: nil when an image of size may be written to it, else why
  * not. */
 - (NSString *)refusalForImageSize:(unsigned long long)size;
+/* S-ISO-502: nil when the disk may be formatted, else why not: it holds
+ * the system or swap, is held by a volume group or RAID, or is read-only.
+ * Unlike an image, a disk that is not removable may be formatted. */
+- (NSString *)refusalForFormatting;
 @end
 
 /* S-ISO-002, S-ISO-003: the disks of the system.  Every source can be
@@ -53,6 +57,9 @@ NSString *GWDiskSizeText(unsigned long long size);
 @property (nonatomic, copy) NSString * (^geomText)(void);  /* FreeBSD: kern.geom.conftxt */
 @property (nonatomic, copy) NSString * (^diskNames)(void); /* OpenBSD: hw.disknames */
 @property (nonatomic, copy) NSArray * (^tableReader)(void);
+/* S-ISO-502: Linux loop devices are disks too (for Format Disk only; an
+ * image is never written to one).  Default NO. */
+@property (nonatomic) BOOL includesLoopDevices;
 - (NSArray *)disks;
 @end
 
@@ -80,5 +87,19 @@ NSArray *GWImageWriteArguments(NSString *helper, NSString *image, NSString *devi
  * a progress line, or the exit status. */
 - (NSString *)errorForStatus:(int)status;
 @end
+
+/* S-ISO-501: Format Disk is offered for volume: a volume mounted
+ * writable from a disk device under /dev, not through FUSE, and none the
+ * system lives on (the root, /boot, /boot/efi, /efi, /usr, /var). */
+BOOL GWVolumeCanBeFormatted(GWVolume *volume);
+
+/* S-ISO-503: the name a disk formatted from a volume named name gets: the
+ * name shaped by the FAT rules of GWVolumeLabelForName (the same on every
+ * system), "UNTITLED" when nothing is left. */
+NSString *GWDiskFATName(NSString *name);
+
+/* S-ISO-505: the arguments of the elevation tool for erasing device and
+ * making a FAT32 file system named label on it. */
+NSArray *GWDiskEraseArguments(NSString *helper, NSString *device, NSString *label);
 
 #endif

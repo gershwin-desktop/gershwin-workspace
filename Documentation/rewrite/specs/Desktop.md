@@ -399,7 +399,8 @@ Dock and the menu bar.
   opens at start); with no folder window open it is dimmed.  A selected disk enables the same File and Edit items
   a file does: Cut, Copy, Duplicate, Make Alias, Compress, Move to Trash and
   Delete Immediately (measured on the old application); its context menu is
-  Open, Open in Terminal, Eject, Get Info, Look Inside, Copy and Git
+  Open, Open in Terminal, Eject, Format Disk... (only for a disk that may be
+  formatted, S-ISO-501), Get Info, Look Inside, Copy and Git
   (S-EXT-110), without Duplicate, Make Alias or Move to Trash.  Duplicate,
   Compress and Make Alias act on the disk as on any item, beside it, where
   the engine asks to authenticate when the folder is not writable: the old
@@ -562,7 +563,7 @@ Dock and the menu bar.
   (for one archive Extract and Mount instead, Mount only when it holds a
   folder, S-OPS-702), Duplicate, Make Alias, Look Inside - Copy, Cut -
   Label; a disk on the
-  Desktop: Open, Open in Terminal - Eject - Get Info, Look Inside; empty
+  Desktop: Open, Open in Terminal - Eject - (Format Disk... -) Get Info, Look Inside; empty
   space of a folder window: New Folder, Open in Terminal, Get Info - Paste
   - Clean Up, Clean Up By, Arrange Logically, Sort By - Show View Options;
   empty Desktop space: the same up to Clean Up By - Change Desktop

@@ -16,7 +16,8 @@ Scope:
    merged, the Network window, Go > Network and Go > Connect to Server,
    mounting and unmounting shares, credentials, failures.
 2. Image writing: which images and devices qualify, the erase
-   confirmation, the privileged write, progress and Stop, verification.
+   confirmation, the privileged write, progress and Stop, verification;
+   and Format Disk, which uses the same helper.
 
 Volumes in general (the mount table, unmount routes, the removal record)
 are S-PLAT-601 to S-PLAT-612 in Operations.md; the rules here only add to
@@ -422,8 +423,8 @@ progress window with Stop, and ends with one alert.
   is `iso`, `img` or `raw` (any case).  The command is enabled only when
   exactly one such item is selected.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_ImageWrite.m`.
 - **S-ISO-002** Devices: whole disks only, never a partition.  On Linux the
-  block devices of `/sys/block` except loop, RAM, zram, device-mapper, md,
-  optical and floppy devices; on FreeBSD the disks of the GEOM configuration
+  block devices of `/sys/block` except loop (Format Disk takes those too,
+  S-ISO-502), RAM, zram, device-mapper, md, optical and floppy devices; on FreeBSD the disks of the GEOM configuration
   (`kern.geom.conftxt`); on OpenBSD those of `hw.disknames`, written through
   their raw whole-disk node.  On the BSDs partitions are found from the
   device names and the mount table, never by reading the raw device, which
@@ -531,6 +532,77 @@ progress window with Stop, and ends with one alert.
   nothing); Stop is ignored while it runs, and the row keeps its bar moving
   through the last part of the scale.
   Cards: Q-C-0197.  Test: unit `rewrite/Tests/Workspace/t_ImageWriteOperation.m`.
+
+## 2.6 Format Disk (5xx)
+
+Purpose.  "Format Disk..." erases a disk and leaves one FAT32 volume on it,
+which every system reads (a USB stick or SD card made ready for use).  It
+uses the helper, the progress window and the alerts of the image write.
+Old application (run, not read): the item sits in the context menu of a
+writable disk between Eject and Get Info; it erases the whole device behind
+a critical confirmation whose default is Cancel; its helper clears the
+first MiB and every signature, writes a PC partition table with one FAT32
+partition from 1 MiB to the end and runs mkfs.vfat -F 32 -n NAME on it, the
+name in capitals with every other character, spaces too, as underscores,
+eleven at most, "UNTITLED" for none.  It offers no other file system and no name field.
+
+- **S-ISO-501** Offered in the context menu of one selected disk icon on the
+  Desktop, between Eject and Get Info, only for a volume mounted writable
+  from a device under `/dev` (also a Linux loop device), not through FUSE,
+  and none the system lives on (S-ISO-003's mount points).  A disc image or
+  a share never gets it.  Decision: the old application offers it on the
+  root too when the root is on a device, then refuses; here it is not
+  offered there.  Cards: none.  Test: unit
+  `rewrite/Tests/Platform/t_DiskFormat.m`, Shell/t_DiskImages.m (under
+  `Tests/run-disk-images.sh`).
+- **S-ISO-502** The whole disk of the volume is found as in S-ISO-002, loop
+  devices included.  A disk that holds the system or swap, is held by a
+  volume group or RAID, or is read-only is refused with one alert saying
+  why; a disk that is not removable may be formatted.  Then an alert asks
+  "Format "<disk>"?", naming the disk, its size and device, the FAT name it
+  will get, whether it is removable and every volume on it with its device
+  and folder, and that this cannot be undone; Cancel is the default (Return
+  keeps the disk), the other button is Format.  After Format every volume
+  of the disk is unmounted as in S-ISO-102, through the Desktop's own
+  volume list, so no "removed without being ejected" alert follows
+  (S-PLAT-608).  Decision: the old alert also names the partition map; that
+  needs privileges to read and is left out.  Cards: none.  Test: unit
+  `rewrite/Tests/Platform/t_DiskFormat.m`, Shell/t_DiskImages.m.
+- **S-ISO-503** The volume's name becomes the FAT name by the FAT rules of
+  disk renaming (S-PLAT-611, `GWFileSystemTools.h`): capitals, accents
+  dropped, refused characters as underscores, at most eleven bytes,
+  "UNTITLED" for none.  The helper checks the name again against the same
+  table, as root.  Decision: the old helper also turned spaces into
+  underscores; FAT takes spaces and other systems show them, so they stay,
+  as a rename keeps them.  Cards: none.  Test: unit
+  `rewrite/Tests/Platform/t_DiskFormat.m`.
+- **S-ISO-504** The file system is made by the system's own program, listed
+  in the file system table of S-PLAT-611 and found in the system folders
+  only: Linux `mkfs.vfat -F 32 -n NAME`, FreeBSD and
+  OpenBSD `newfs_msdos -F 32 -L NAME`, on the first partition: Linux
+  `sdb1`, or `p1` after a name that ends in a digit (`mmcblk0p1`,
+  `loop3p1`); FreeBSD slice `da0s1`; OpenBSD the raw node of the first
+  foreign partition, `rsd1i`.  A missing program fails the request with its
+  name.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_DiskFormat.m`.
+- **S-ISO-505** The helper of S-ISO-201 erases, run as `gwimagewrite --erase
+  NAME -- DEVICE` through `sudo -A`.  It checks the device as in S-ISO-202
+  (on Linux an exclusive open, refused while a volume is mounted), clears
+  the first and the last MiB (old tables, signatures, a backup table at the
+  end), writes a boot record with one FAT32 (LBA, type 0C) partition from
+  1 MiB to the end, and has the system read it (Linux: re-read the table,
+  and add the partition by hand where the kernel shows none; FreeBSD reads
+  it when the disk is closed).  A disk that cannot hold partitions (a loop
+  device without them) is cleared again and gets the file system on the
+  whole device.  It waits up to ten seconds for the partition's node, runs
+  the program of S-ISO-504 with a fixed environment and reports three
+  steps as `PROGRESS write N 3`.  The request is an operation with a row in
+  the progress window titled "Erasing "<disk>"", a bar moved by the steps
+  and no Stop (a disk erased halfway holds no file system).  It ends with
+  one alert: "Format Complete" naming the disk and the FAT name, or
+  "Format Failed" with the helper's reason.  Cards: none.  Test: unit
+  `rewrite/Tests/Platform/t_DiskFormat.m` (the table on a file),
+  `rewrite/Tests/Workspace/t_ImageWriteOperation.m` (the row); the helper on
+  a loop device by hand, as root.
 
 ---
 

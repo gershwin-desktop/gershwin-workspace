@@ -122,6 +122,29 @@ int main(void)
        "Stop after the image was written comes too late (S-ISO-302)");
   END_SET("S-ISO-303, S-ISO-402 when Stop counts")
 
+  START_SET("S-ISO-505 erasing a disk is an operation of its own row")
+  GWImageWriteOperation *erase =
+      [[[GWImageWriteOperation alloc] initErasingDisk:disk
+                                               volume:@"/media/me/my stick"
+                                                 name:@"my stick"
+                                               helper:@"/nonexistent/helper"
+                                             elevator:@"/nonexistent/sudo"] autorelease];
+  PASS([[erase progressTitle] isEqual:@"Erasing \"da0\""], "the row says which disk is erased");
+  PASS(![erase canStop], "it has no Stop: a disk half erased holds no file system");
+  PASS([Operation(image, disk) progressTitle] == nil && [Operation(image, disk) canStop],
+       "an image write keeps the title of a copy and its Stop");
+  PASS([[erase.request.names firstObject] isEqual:@"my stick"], "the row shows the volume's icon");
+  Advance(erase, ISOWriteEventWrite);
+  [erase stop];
+  PASS(![erase isStopped], "Stop is ignored");
+  GWImageHelperOutput *steps = [[[GWImageHelperOutput alloc] init] autorelease];
+  [erase noteLine:@"PROGRESS write 2 3" output:steps];
+  double two = [[[erase status] objectForKey:GWOperationProgressKey] doubleValue];
+  PASS(two > 0.6 && two < 0.7, "the bar moves by the helper's steps");
+  PASS([[[erase status] objectForKey:GWOperationTotalBytesKey] unsignedLongLongValue] == 0,
+       "no bytes are counted");
+  END_SET("S-ISO-505 erasing a disk is an operation of its own row")
+
   [files removeItemAtPath:root error:NULL];
   [pool release];
   return 0;
