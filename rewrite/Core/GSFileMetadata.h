@@ -412,6 +412,12 @@ typedef NS_ENUM(NSInteger, GSFileLabel) {
 /** Removes the "Icon\r" file (and its sidecar) of the folder; YES if none. */
 + (BOOL)removeFolderIconAtPath:(NSString *)folder error:(NSError **)error;
 
+/** Moves what the "._" sidecar of path holds into the attributes of path
+ *  and removes the sidecar, as a write does (what path already has wins).
+ *  NO, with the sidecar kept, when it is no AppleDouble or the attributes
+ *  cannot hold all of it (no attributes, a value too large). */
++ (BOOL)moveSidecarIntoAttributesOfFileAtPath:(NSString *)path;
+
 /**
  * Utility: return the sidecar path for a given file path
  * (e.g. /foo/bar.txt -> /foo/._bar.txt).

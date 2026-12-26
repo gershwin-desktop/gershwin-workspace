@@ -8,12 +8,17 @@
  * S-OPS-707), a compression and an extraction keep names with spaces and
  * accents, a double click extracts, both show in the progress panel and
  * Stop leaves nothing behind (S-OPS-209), and a mounted archive is a
- * volume on the desktop that ejects (S-OPS-707). */
+ * volume on the desktop that ejects (S-OPS-707).  Labels, comments,
+ * resource forks, quarantine and other attributes travel in the
+ * "__MACOSX/._name" companions of a zip and the "._name" members of a tar
+ * (S-OPS-709). */
 
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 #import "WTPExpect.h"
 #import "ShellHelpers.h"
+
+#include <sys/xattr.h>
 
 /* Entries of dir not in known, hidden ones too, but not .DS_Store. */
 static NSArray *NewEntries(NSString *dir, NSArray *known)
@@ -226,6 +231,74 @@ static NSArray *AnswerAlerts(WTPClient *client, NSTimeInterval timeout)
   return seen;
 }
 
+/* The user attribute name of path, nil when it has none. */
+static NSData *Attr(NSString *path, NSString *name)
+{
+  const char *file = [path fileSystemRepresentation];
+  const char *key = [[@"user." stringByAppendingString: name] UTF8String];
+  char buffer[4096];
+  ssize_t n = lgetxattr(file, key, buffer, sizeof buffer);
+
+  return n < 0 ? nil : [NSData dataWithBytes: buffer length: (NSUInteger)n];
+}
+
+static void SetAttr(NSString *path, NSString *name, NSData *value)
+{
+  lsetxattr([path fileSystemRepresentation],
+            [[@"user." stringByAppendingString: name] UTF8String],
+            [value bytes], [value length], 0);
+}
+
+/* 32 bytes of FinderInfo with label color (1 to 7) in the flags. */
+static NSData *LabelInfo(int color)
+{
+  unsigned char info[32];
+
+  memset(info, 0, sizeof info);
+  info[9] = (unsigned char)(color << 1);
+  return [NSData dataWithBytes: info length: sizeof info];
+}
+
+static NSData *Bytes(NSString *text)
+{
+  return [text dataUsingEncoding: NSUTF8StringEncoding];
+}
+
+/* Whether path has exactly the attributes of want, by value. */
+static BOOL HasAttrs(NSString *path, NSDictionary *want)
+{
+  NSEnumerator *e = [want keyEnumerator];
+  NSString *name;
+
+  while ((name = [e nextObject]) != nil)
+    {
+      if (![Attr(path, name) isEqual: [want objectForKey: name]])
+        {
+          return NO;
+        }
+    }
+  return YES;
+}
+
+/* Every path below dir whose name starts with "._" or is "__MACOSX". */
+static NSArray *Companions(NSString *dir)
+{
+  NSMutableArray *out = [NSMutableArray array];
+  NSDirectoryEnumerator *e = [[NSFileManager defaultManager] enumeratorAtPath: dir];
+  NSString *rel;
+
+  while ((rel = [e nextObject]) != nil)
+    {
+      NSString *last = [rel lastPathComponent];
+
+      if ([last hasPrefix: @"._"] || [last isEqual: @"__MACOSX"])
+        {
+          [out addObject: rel];
+        }
+    }
+  return out;
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -362,6 +435,119 @@ int main(void)
     ShCloseViewersUnder(client, root);
     [fm removeItemAtPath: root error: NULL];
   END_SET("compress then extract")
+
+  START_SET("metadata travels in the archive")
+    NSString *root = ShFixture(@"archivemeta");
+    NSString *proj = [root stringByAppendingPathComponent: @"proj"];
+    NSString *labeled = [proj stringByAppendingPathComponent: @"labeled.txt"];
+    NSString *plainFile = [proj stringByAppendingPathComponent: @"plain.txt"];
+    NSMutableDictionary *fileAttrs = [NSMutableDictionary dictionary];
+    NSDictionary *folderAttrs;
+    NSString *listing, *companion;
+    NSNumber *n;
+    NSArray *known, *added;
+    NSEnumerator *e;
+    NSString *name;
+
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    if (!haveTar)
+      {
+        SKIP("bsdtar is not installed")
+      }
+    ShWrite(labeled, @"labeled");
+    ShWrite(plainFile, @"plain");
+    ShWrite([proj stringByAppendingPathComponent: @"sub/inner.txt"], @"inner");
+    [fileAttrs setObject: LabelInfo(6) forKey: @"com.apple.FinderInfo"];
+    [fileAttrs setObject: Bytes(@"a comment of the item")
+                  forKey: @"com.apple.metadata:kMDItemFinderComment"];
+    [fileAttrs setObject: Bytes(@"resource fork bytes") forKey: @"com.apple.ResourceFork"];
+    [fileAttrs setObject: Bytes(@"0081;5f000000;Browser;") forKey: @"com.apple.quarantine"];
+    [fileAttrs setObject: Bytes(@"a note") forKey: @"org.example.note"];
+    e = [fileAttrs keyEnumerator];
+    while ((name = [e nextObject]) != nil)
+      {
+        SetAttr(labeled, name, [fileAttrs objectForKey: name]);
+      }
+    folderAttrs = [NSDictionary dictionaryWithObject: LabelInfo(2)
+                                              forKey: @"com.apple.FinderInfo"];
+    SetAttr(proj, @"com.apple.FinderInfo", LabelInfo(2));
+    if (Attr(labeled, @"org.example.note") == nil)
+      {
+        [fm removeItemAtPath: root error: NULL];
+        SKIP("the file system keeps no user attributes")
+      }
+    [client.app openFolder: root newBrowser: YES];
+    [client waitUntilIdle: 10.0];
+    n = [ShViewerFor(client, root, 5.0) objectForKey: WTPWindowNumber];
+
+    known = [fm contentsOfDirectoryAtPath: root error: NULL];
+    Select(client, n, @"proj");
+    [client.app performMenuItem: CompressPath(client)];
+    added = WaitNewEntries(client, root, known, 30.0);
+    PASS([added isEqual: [NSArray arrayWithObject: @"proj.zip"]],
+         "S-OPS-709 Compress makes proj.zip (%s)", WTPStr(added))
+    listing = ShSh([NSString stringWithFormat: @"cd '%@' && bsdtar -tf proj.zip | sort", root],
+                   NULL);
+    PASS([listing rangeOfString: @"__MACOSX/proj/._labeled.txt\n"].location != NSNotFound
+           && [listing rangeOfString: @"__MACOSX/._proj\n"].location != NSNotFound,
+         "S-OPS-709 the zip holds a __MACOSX companion for the labelled file and folder (%s)",
+         [listing UTF8String])
+    PASS([listing rangeOfString: @"._plain.txt"].location == NSNotFound
+           && [listing rangeOfString: @"._sub"].location == NSNotFound,
+         "S-OPS-709 and none for items without metadata (%s)", [listing UTF8String])
+    companion = ShSh([NSString stringWithFormat: @"cd '%@' && unzip -p proj.zip "
+                                                 @"__MACOSX/proj/._labeled.txt | od -An -c | "
+                                                 @"tr -d ' \\n'", root], NULL);
+    PASS([companion hasPrefix: @"\\0005026\\a"]
+           && [companion rangeOfString: @"q/0081;5f000000"].location != NSNotFound
+           && [companion rangeOfString: @"resourceforkbytes"].location != NSNotFound,
+         "S-OPS-709 the companion is AppleDouble with the fork and a q/ quarantine (%s)",
+         [companion UTF8String])
+
+    [fm moveItemAtPath: proj toPath: [root stringByAppendingPathComponent: @"original"]
+                 error: NULL];
+    known = [fm contentsOfDirectoryAtPath: root error: NULL];
+    Select(client, n, @"proj.zip");
+    [client.app performContextMenuItem: @"Extract"
+                               atPoint: Center(ShItemNamed(client, n, @"proj.zip"))
+                              inWindow: n];
+    added = WaitNewEntries(client, root, known, 30.0);
+    PASS([added isEqual: [NSArray arrayWithObject: @"proj"]],
+         "S-OPS-709 Extract gives back the one folder, no __MACOSX beside it (%s)",
+         WTPStr(added))
+    PASS(HasAttrs(labeled, fileAttrs),
+         "S-OPS-709 the file has its label, comment, fork, quarantine and attribute back")
+    PASS(HasAttrs(proj, folderAttrs), "S-OPS-709 the folder has its label back")
+    PASS(Attr(plainFile, @"com.apple.FinderInfo") == nil,
+         "S-OPS-709 an item without metadata gets none")
+    PASS([Companions(proj) count] == 0, "S-OPS-709 no companion is left in it (%s)",
+         WTPStr(Companions(proj)))
+
+    /* A tar carries the companion as "._name" beside the item. */
+    ShSh([NSString stringWithFormat:
+                     @"cd '%@' && mkdir -p t && echo tarred > t/f.txt && "
+                     @"unzip -p proj.zip __MACOSX/proj/._labeled.txt > t/._f.txt && "
+                     @"echo odd > t/._lone && bsdtar -cf t.tar t && rm -r t", root], NULL);
+    known = [fm contentsOfDirectoryAtPath: root error: NULL];
+    Select(client, n, @"t.tar");
+    [client.app performContextMenuItem: @"Extract"
+                               atPoint: Center(ShItemNamed(client, n, @"t.tar"))
+                              inWindow: n];
+    added = WaitNewEntries(client, root, known, 30.0);
+    PASS([added isEqual: [NSArray arrayWithObject: @"t"]], "S-OPS-709 the tar extracts (%s)",
+         WTPStr(added))
+    PASS(HasAttrs([root stringByAppendingPathComponent: @"t/f.txt"], fileAttrs),
+         "S-OPS-709 its ._ member gives the file its metadata")
+    PASS([Companions([root stringByAppendingPathComponent: @"t"])
+           isEqual: [NSArray arrayWithObject: @"._lone"]],
+         "S-OPS-709 and is gone, while a file merely named ._lone stays (%s)",
+         WTPStr(Companions([root stringByAppendingPathComponent: @"t"])))
+    ShCloseViewersUnder(client, root);
+    [fm removeItemAtPath: root error: NULL];
+  END_SET("metadata travels in the archive")
 
   START_SET("Stop leaves nothing behind")
     NSString *root = ShFixture(@"archivestop");

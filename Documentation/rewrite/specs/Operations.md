@@ -822,6 +822,28 @@ history.
   (skipped without FUSE), unit `rewrite/Tests/Platform/t_DiskImages.m` and
   `rewrite/Tests/Platform/t_Volumes.m`.
 
+- **S-OPS-709** Metadata travels in archives, both ways, in the layout the
+  other desktop's Compress writes.  Compress gives every item that has a
+  label or other FinderInfo, a resource fork (custom icons), a comment,
+  tags, a quarantine or any other user attribute an AppleDouble companion
+  "__MACOSX/<folder>/._<name>" in the zip (a top item's at
+  "__MACOSX/._<name>"); the quarantine is stored with the "q/" prefix the
+  other side needs, an all-zero FinderInfo and an empty fork count as
+  nothing, and an item without metadata gets no companion.  A "._x"
+  sidecar beside its item x (a volume without attributes) is no member:
+  what it holds is in x's companion.  Extract moves each "__MACOSX"
+  companion beside its item, takes "._x" members beside their items too
+  (tar), and turns them into the item's attributes (the quarantine plain,
+  also on a read-only item, a folder and the extracted top folder), then
+  removes them and "__MACOSX".  A companion that is no AppleDouble is an
+  ordinary file ("._x" without x is one as well); one the attributes cannot
+  hold (a value over the volume's limit, a volume without attributes, or
+  more than 32 MB) stays as the item's "._x" sidecar, where it is still
+  read.  Test: Shell/t_ArchiveOps.m, unit
+  `rewrite/Tests/Core/t_OpsArchiveMetadata.m` (round trip of every
+  attribute, the other desktop's zips of evidence E29, a zip of the old
+  application) and `rewrite/Tests/Core/t_Archiving.m`.
+
 - **S-OPS-708** A tool run on a worker thread never ends with an error
   after the thread is gone.  GNUstep hands a task's end to the thread that
   launched it, from whichever thread's run loop collects the task first,

@@ -746,26 +746,28 @@ static NSData *UserAttribute(NSString *path, NSString *name)
   return value;
 }
 
-BOOL GWMoveMetadataToSidecar(NSString *source, NSString *destination)
+BOOL GWItemAppleDouble(NSString *path, GSAppleDouble **companion, NSArray **names)
 {
-  NSArray *names = UserAttributeNames(source);
+  NSArray *attributes = UserAttributeNames(path);
   NSData *own = nil;
   struct stat st;
-  NSString *ownPath = GWSidecarPath(source);
+  NSString *ownPath = GWSidecarPath(path);
+  *companion = nil;
+  *names = attributes;
   if (lstat([ownPath fileSystemRepresentation], &st) == 0 && S_ISREG(st.st_mode)) {
     own = [NSData dataWithContentsOfFile:ownPath];
   }
-  if ([names count] == 0 && own == nil) {
+  if ([attributes count] == 0 && own == nil) {
     return YES;
   }
-  /* The source's own sidecar first, then its attributes over it, as the
+  /* The item's own sidecar first, then its attributes over it, as the
    * attributes are what it shows here. */
   GSAppleDouble *sidecar = own != nil ? [[GSAppleDouble alloc] initWithData:own] : nil;
   if (sidecar == nil) {
     sidecar = [[GSAppleDouble alloc] init];
   }
-  for (NSString *name in names) {
-    NSData *value = UserAttribute(source, name);
+  for (NSString *name in attributes) {
+    NSData *value = UserAttribute(path, name);
     if (value == nil) {
       return NO;
     }
@@ -778,6 +780,20 @@ BOOL GWMoveMetadataToSidecar(NSString *source, NSString *destination)
     else {
       [sidecar setXattr:value forKey:name];
     }
+  }
+  *companion = sidecar;
+  return YES;
+}
+
+BOOL GWMoveMetadataToSidecar(NSString *source, NSString *destination)
+{
+  GSAppleDouble *sidecar = nil;
+  NSArray *names = nil;
+  if (!GWItemAppleDouble(source, &sidecar, &names)) {
+    return NO;
+  }
+  if (sidecar == nil) {
+    return YES;
   }
   NSString *folder = [destination stringByDeletingLastPathComponent];
   NSData *data = GWFolderKeepsMetadataInSidecars(folder)

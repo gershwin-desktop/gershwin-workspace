@@ -57,14 +57,20 @@ NSString *GWArchiveDecompressorName(NSString *path);
 
 /* The arguments after the tool's path.  Compress reads the names, each
  * ended by a NUL, from its standard input, so no name is ever read as an
- * option; it writes a zip archive to output and names each item as it
- * adds it.  List names every member with its size; Extract writes into
+ * option, and adds each named item alone (the names list every item below
+ * a folder); it adds the members of the archive metadata too, when not nil
+ * (the "__MACOSX" companions, S-OPS-709), writes a zip archive to output
+ * and names each item as it adds it.  List names every member with its size; Extract writes into
  * folder and names each member as it is done; Decompress writes the
  * file to its standard output. */
-NSArray *GWArchiveCompressArguments(NSString *output);
+NSArray *GWArchiveCompressArguments(NSString *output, NSString *metadata);
 NSArray *GWArchiveListArguments(NSString *archive);
 NSArray *GWArchiveExtractArguments(NSString *archive, NSString *folder);
 NSArray *GWArchiveDecompressArguments(NSString *path);
+
+/* The member of a zip that carries the metadata of the item at relative
+ * path: "__MACOSX/dir/._name" (S-OPS-709). */
+NSString *GWArchiveCompanionMember(NSString *relative);
 
 /* The environment the tools run in: the process's, with the C locale, so
  * what they write can be read. */

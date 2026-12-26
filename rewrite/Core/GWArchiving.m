@@ -135,9 +135,20 @@ NSString *GWArchiveDecompressorName(NSString *path)
   return [Decompressors() objectForKey:Extension([path lastPathComponent])];
 }
 
-NSArray *GWArchiveCompressArguments(NSString *output)
+NSArray *GWArchiveCompressArguments(NSString *output, NSString *metadata)
 {
-  return @[ @"--format", @"zip", @"--null", @"-T", @"-", @"-cvf", output ];
+  NSArray *arguments = @[ @"--format", @"zip", @"--null", @"-n", @"-T", @"-", @"-cvf", output ];
+  /* "@archive" adds that archive's members; the list read with -T cannot
+   * change the folder in NUL mode, so the companions come this way. */
+  return metadata != nil ? [arguments arrayByAddingObject:[@"@" stringByAppendingString:metadata]]
+                         : arguments;
+}
+
+NSString *GWArchiveCompanionMember(NSString *relative)
+{
+  NSString *folder = [relative stringByDeletingLastPathComponent];
+  NSString *name = [@"._" stringByAppendingString:[relative lastPathComponent]];
+  return [[@"__MACOSX" stringByAppendingPathComponent:folder] stringByAppendingPathComponent:name];
 }
 
 NSArray *GWArchiveListArguments(NSString *archive)

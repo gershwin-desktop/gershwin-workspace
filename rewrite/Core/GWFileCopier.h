@@ -86,6 +86,12 @@ BOOL GWFolderKeepsMetadataInSidecars(NSString *folder);
  * (S-OPS-302).  YES when nothing was to carry. */
 BOOL GWMoveMetadataToSidecar(NSString *source, NSString *destination);
 
+@class GSAppleDouble;
+/* What GWMoveMetadataToSidecar carries for path: its own sidecar with every
+ * user attribute over it, the names of those attributes in names.  NO when
+ * an attribute could not be read; companion is nil when there is nothing. */
+BOOL GWItemAppleDouble(NSString *path, GSAppleDouble **companion, NSArray **names);
+
 /* The sidecar of an item: "._name" beside it. */
 NSString *GWSidecarPath(NSString *path);
 

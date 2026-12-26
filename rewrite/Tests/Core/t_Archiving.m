@@ -66,9 +66,15 @@ int main(void)
   END_SET("S-OPS-704 members that would leave the folder")
 
   START_SET("S-OPS-705 commands")
-  PASS_EQUAL(GWArchiveCompressArguments(@"/t/o.zip"),
-             (@[ @"--format", @"zip", @"--null", @"-T", @"-", @"-cvf", @"/t/o.zip" ]),
-             "compress reads NUL-ended names, so a name is never an option");
+  PASS_EQUAL(GWArchiveCompressArguments(@"/t/o.zip", nil),
+             (@[ @"--format", @"zip", @"--null", @"-n", @"-T", @"-", @"-cvf", @"/t/o.zip" ]),
+             "compress reads NUL-ended names, so a name is never an option, each item alone");
+  PASS_EQUAL([GWArchiveCompressArguments(@"/t/o.zip", @"/s/m.tar") lastObject], @"@/s/m.tar",
+             "S-OPS-709 the companions come from an archive of their own");
+  PASS_EQUAL(GWArchiveCompanionMember(@"a b"), @"__MACOSX/._a b",
+             "S-OPS-709 a top item's companion is at the top of __MACOSX");
+  PASS_EQUAL(GWArchiveCompanionMember(@"p/s/f.txt"), @"__MACOSX/p/s/._f.txt",
+             "S-OPS-709 a deeper one in its folder below __MACOSX");
   PASS_EQUAL(GWArchiveListArguments(@"/t/-a.zip"), (@[ @"-tvf", @"/t/-a.zip" ]),
              "list names members with sizes");
   PASS_EQUAL(GWArchiveExtractArguments(@"/t/a b.zip", @"/t/.x"),

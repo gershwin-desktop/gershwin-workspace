@@ -8,14 +8,20 @@
  * progress row reads their counters, Stop ends the tool and removes what
  * it wrote, and a failure ends the operation with one error.  The output
  * is written under a hidden name in the destination folder and appears
- * under its real name only when complete, never replacing anything. */
+ * under its real name only when complete, never replacing anything.
+ * Labels, comments, forks and every other user attribute travel in the
+ * AppleDouble companions of the other side's convention (S-OPS-709). */
 
 #import <GWCoreServices/GWTaskLaunch.h>
 
+#import "GSAppleDouble.h"
+#import "GSFileMetadata.h"
 #import "GWArchiving.h"
+#import "GWFileCopier.h"
 #import "GWLocalization.h"
 #import "GWOperationPrivate.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -153,6 +159,159 @@ static NSString *PlaceFolder(NSString *source, NSString *folder, NSString *name)
     }
     rmdir([target fileSystemRepresentation]);
     return nil;
+  }
+}
+
+/* The largest companion an extraction reads; a larger one stays the
+ * item's sidecar, so an archive of crafted companions cannot make it hold
+ * much in memory. */
+static const off_t CompanionLimit = 32 * 1024 * 1024;
+
+/* The companion of the item at path as a zip carries it, nil when the item
+ * has nothing worth one; NO when its attributes could not be read. */
+static BOOL CompanionOf(NSString *path, NSData **companion)
+{
+  GSAppleDouble *ad = nil;
+  NSArray *names = nil;
+  *companion = nil;
+  if (!GWItemAppleDouble(path, &ad, &names)) {
+    return NO;
+  }
+  NSData *info = [ad finderInfo];
+  /* An all-zero FinderInfo or an empty fork says nothing. */
+  if (info != nil && [info isEqual:[NSMutableData dataWithLength:[info length]]]) {
+    [ad setFinderInfo:nil];
+  }
+  if ([[ad resourceFork] length] == 0) {
+    [ad setResourceFork:nil];
+  }
+  NSData *quarantine = [[ad extendedAttributes] objectForKey:@"com.apple.quarantine"];
+  if (quarantine != nil) {
+    [ad setXattr:[GSFileMetadata sidecarQuarantine:quarantine] forKey:@"com.apple.quarantine"];
+  }
+  if (ad != nil &&
+      ([ad hasFinderInfo] || [ad hasResourceFork] || [[ad extendedAttributes] count] > 0)) {
+    *companion = [ad appleDoubleData];
+  }
+  return YES;
+}
+
+/* Adds relative (below source) to names and, for a folder, everything
+ * below it; a "._x" sidecar beside its item x is no member, as what it
+ * holds is in x's companion, which goes below stage/__MACOSX.  The reason
+ * when something could not be read, else nil. */
+static NSString *CollectMembers(NSString *source, NSString *relative, NSString *stage,
+                                NSMutableData *names, NSUInteger *companions, BOOL (^stopped)(void))
+{
+  NSString *path = [source stringByAppendingPathComponent:relative];
+  NSData *companion = nil;
+  if (stopped()) {
+    return @"";
+  }
+  if (!CompanionOf(path, &companion)) {
+    return GWErrorSentence([NSString stringWithUTF8String:strerror(errno)]);
+  }
+  if (companion != nil) {
+    NSString *file = [stage stringByAppendingPathComponent:GWArchiveCompanionMember(relative)];
+    [[NSFileManager defaultManager] createDirectoryAtPath:[file stringByDeletingLastPathComponent]
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+    if (![companion writeToFile:file atomically:NO]) {
+      return GWErrorSentence([NSString stringWithUTF8String:strerror(errno)]);
+    }
+    (*companions)++;
+  }
+  const char *bytes = [relative fileSystemRepresentation];
+  [names appendBytes:bytes length:strlen(bytes) + 1];
+  struct stat st;
+  if (lstat([path fileSystemRepresentation], &st) != 0 || !S_ISDIR(st.st_mode)) {
+    return nil;
+  }
+  DIR *folder = opendir([path fileSystemRepresentation]);
+  if (folder == NULL) {
+    return GWErrorSentence([NSString stringWithUTF8String:strerror(errno)]);
+  }
+  NSMutableSet *children = [NSMutableSet set];
+  struct dirent *entry;
+  while ((entry = readdir(folder)) != NULL) {
+    if (strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0) {
+      [children addObject:PathFrom(entry->d_name)];
+    }
+  }
+  closedir(folder);
+  for (NSString *child in [[children allObjects] sortedArrayUsingSelector:@selector(compare:)]) {
+    if ([child hasPrefix:@"._"] && [children containsObject:[child substringFromIndex:2]]) {
+      continue;
+    }
+    NSString *reason = CollectMembers(source, [relative stringByAppendingPathComponent:child],
+                                      stage, names, companions, stopped);
+    if (reason != nil) {
+      return reason;
+    }
+  }
+  return nil;
+}
+
+/* Gives each item below folder what its "._" sidecar holds as attributes
+ * and removes the sidecar; one that is no AppleDouble, is too large, or
+ * does not fit the attributes stays.  A read-only item is opened up for
+ * the moment, as its attributes cannot be set otherwise. */
+static void ApplySidecarsBelow(NSString *folder)
+{
+  NSMutableArray *sidecars = [NSMutableArray array];
+  for (NSString *relative in [[NSFileManager defaultManager] enumeratorAtPath:folder]) {
+    if ([[relative lastPathComponent] hasPrefix:@"._"]) {
+      [sidecars addObject:[folder stringByAppendingPathComponent:relative]];
+    }
+  }
+  for (NSString *sidecar in sidecars) {
+    NSString *item = [[sidecar stringByDeletingLastPathComponent]
+        stringByAppendingPathComponent:[[sidecar lastPathComponent] substringFromIndex:2]];
+    struct stat side, st;
+    if ([[sidecar lastPathComponent] length] <= 2 ||
+        lstat([sidecar fileSystemRepresentation], &side) != 0 || !S_ISREG(side.st_mode) ||
+        side.st_size > CompanionLimit || lstat([item fileSystemRepresentation], &st) != 0 ||
+        S_ISLNK(st.st_mode)) {
+      continue;
+    }
+    BOOL locked = (st.st_mode & S_IWUSR) == 0;
+    if (locked) {
+      chmod([item fileSystemRepresentation], (st.st_mode & 07777) | S_IWUSR);
+    }
+    [GSFileMetadata moveSidecarIntoAttributesOfFileAtPath:item];
+    if (locked) {
+      chmod([item fileSystemRepresentation], st.st_mode & 07777);
+    }
+  }
+}
+
+/* Applies the companions of an extracted archive (S-OPS-709): those in
+ * "__MACOSX" (a zip) become the sidecars of their items, then the
+ * sidecars, from there or members beside their items (a tar), become
+ * attributes where the volume keeps them.  No "__MACOSX" is left. */
+static void ApplyCompanions(NSString *scratch)
+{
+  NSFileManager *files = [NSFileManager defaultManager];
+  NSString *store = [scratch stringByAppendingPathComponent:@"__MACOSX"];
+  struct stat st;
+  if (lstat([store fileSystemRepresentation], &st) == 0 && S_ISDIR(st.st_mode)) {
+    for (NSString *relative in [[files enumeratorAtPath:store] allObjects]) {
+      NSString *name = [relative lastPathComponent];
+      NSString *folder =
+          [scratch stringByAppendingPathComponent:[relative stringByDeletingLastPathComponent]];
+      NSString *item =
+          [folder stringByAppendingPathComponent:[name substringFromIndex:MIN([name length], 2)]];
+      NSString *sidecar = [folder stringByAppendingPathComponent:name];
+      if ([name length] > 2 && [name hasPrefix:@"._"] && Exists(item) && !Exists(sidecar)) {
+        rename([[store stringByAppendingPathComponent:relative] fileSystemRepresentation],
+               [sidecar fileSystemRepresentation]);
+      }
+    }
+    [files removeItemAtPath:store error:NULL];
+  }
+  if ([GSFileMetadata storesMetadataInAppleDoubleAtPath:scratch] != 1) {
+    ApplySidecarsBelow(scratch);
   }
 }
 
@@ -332,61 +491,88 @@ static NSString *PlaceFolder(NSString *source, NSString *folder, NSString *name)
   if (tool == nil) {
     return;
   }
+  /* The archive and the companions are written in a folder of their own,
+   * removed at the end whatever happened. */
   char *buffer = strdup([[ScratchFolder(folder)
       stringByAppendingPathComponent:@".gw-compress-XXXXXX"] fileSystemRepresentation]);
-  int fd = mkstemp(buffer);
-  NSString *temporary = fd >= 0 ? PathFrom(buffer) : nil;
+  NSString *stage = mkdtemp(buffer) != NULL ? PathFrom(buffer) : nil;
   free(buffer);
-  if (fd < 0) {
+  if (stage == nil) {
     [self failArchive:GWOperationErrorArchiveFailed
                  path:folder
                 title:title
                  text:GWErrorSentence([NSString stringWithUTF8String:strerror(errno)])];
     return;
   }
-  fchmod(fd, 0644);
-  close(fd);
+  NSString *temporary = [stage stringByAppendingPathComponent:@"archive.zip"];
+  NSString *metadata = nil;
 
   /* Each name ended by a NUL: a name is never read as an option. */
   NSMutableData *names = [NSMutableData data];
-  for (NSString *each in request.names) {
-    const char *bytes = [each fileSystemRepresentation];
-    [names appendBytes:bytes length:strlen(bytes) + 1];
-  }
   NSString *source = request.source;
-  NSMutableString *pending = [NSMutableString string];
+  NSUInteger companions = 0;
+  NSString *reason = nil;
+  for (NSString *each in request.names) {
+    reason = CollectMembers(source, each, stage, names, &companions, ^BOOL(void) {
+      return self.isStopped;
+    });
+    if (reason != nil) {
+      break;
+    }
+  }
+  GWToolRun run = { NO, self.isStopped, -1 };
   NSMutableString *errors = [NSMutableString string];
-  GWToolRun run =
-      [self runTool:tool
-           arguments:GWArchiveCompressArguments(temporary)
-           directory:source
-               input:names
-            outputFD:-1
-              output:nil
-          errorChunk:^(NSString *chunk) {
-            for (NSString *member in GWArchiveTakeProgressLines(pending, chunk, 'a', errors)) {
-              NSString *path = [source stringByAppendingPathComponent:member];
-              struct stat st;
-              [self setCurrentPath:path];
-              [self addObjects:1 visible:![[path lastPathComponent] hasPrefix:@"."]];
-              if (lstat([path fileSystemRepresentation], &st) == 0 && S_ISREG(st.st_mode)) {
-                [self addBytes:(unsigned long long)st.st_size];
-              }
-            }
-          }];
-  [errors appendString:pending];
+  if (reason == nil && companions > 0) {
+    metadata = [stage stringByAppendingPathComponent:@"metadata.tar"];
+    run = [self runTool:tool
+              arguments:@[ @"-cf", metadata, @"__MACOSX" ]
+              directory:stage
+                  input:nil
+               outputFD:-1
+                 output:nil
+             errorChunk:^(NSString *chunk) {
+               [errors appendString:chunk];
+             }];
+    if (!run.launched || run.status != 0) {
+      reason = GWArchiveFailureReason(errors);
+    }
+  }
+  if (reason == nil && !self.isStopped) {
+    NSMutableString *pending = [NSMutableString string];
+    run = [self runTool:tool
+              arguments:GWArchiveCompressArguments(temporary, metadata)
+              directory:source
+                  input:names
+               outputFD:-1
+                 output:nil
+             errorChunk:^(NSString *chunk) {
+               for (NSString *member in GWArchiveTakeProgressLines(pending, chunk, 'a', errors)) {
+                 if ([member hasPrefix:@"__MACOSX/"]) {
+                   continue;
+                 }
+                 NSString *path = [source stringByAppendingPathComponent:member];
+                 struct stat st;
+                 [self setCurrentPath:path];
+                 [self addObjects:1 visible:![[path lastPathComponent] hasPrefix:@"."]];
+                 if (lstat([path fileSystemRepresentation], &st) == 0 && S_ISREG(st.st_mode)) {
+                   [self addBytes:(unsigned long long)st.st_size];
+                 }
+               }
+             }];
+    [errors appendString:pending];
+  }
   NSString *archive = nil;
-  if (run.launched && !run.stopped && run.status == 0) {
+  if (reason == nil && run.launched && !run.stopped && run.status == 0) {
     archive = PlaceFile(temporary, folder, name);
   }
+  /* A stopped or failed compression leaves nothing behind. */
+  [[NSFileManager defaultManager] removeItemAtPath:stage error:NULL];
   if (archive == nil) {
-    /* A stopped or failed compression leaves nothing behind. */
-    unlink([temporary fileSystemRepresentation]);
-    if (!run.stopped) {
+    if (!run.stopped && !self.isStopped) {
       [self failArchive:GWOperationErrorArchiveFailed
                    path:folder
                   title:title
-                   text:GWArchiveFailureReason(errors)];
+                   text:reason ?: GWArchiveFailureReason(errors)];
     }
     return;
   }
@@ -524,10 +710,22 @@ static NSString *PlaceFolder(NSString *source, NSString *folder, NSString *name)
              }];
     [errors appendString:pending];
     if (run.launched && !run.stopped && run.status == 0) {
+      ApplyCompanions(scratch);
       /* A lone top folder is the result itself, under its own name; a lone
        * file or several items get a folder named after the archive
-       * (S-OPS-703). */
-      NSArray *top = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:scratch error:NULL];
+       * (S-OPS-703).  A sidecar the lone folder kept goes along with it. */
+      NSMutableArray *top =
+          [[[NSFileManager defaultManager] contentsOfDirectoryAtPath:scratch
+                                                               error:NULL] mutableCopy];
+      NSString *sidecar = nil;
+      for (NSString *each in top) {
+        if ([top count] == 2 && [top containsObject:[@"._" stringByAppendingString:each]]) {
+          sidecar = [@"._" stringByAppendingString:each];
+        }
+      }
+      if (sidecar != nil) {
+        [top removeObject:sidecar];
+      }
       NSString *only =
           [top count] == 1 ? [scratch stringByAppendingPathComponent:[top firstObject]] : nil;
       struct stat st;
@@ -538,6 +736,11 @@ static NSString *PlaceFolder(NSString *source, NSString *folder, NSString *name)
       }
       result = PlaceFolder(loneFolder ? only : scratch, folder,
                            loneFolder ? [only lastPathComponent] : GWArchiveFolderName(archive));
+      /* A link cannot replace a sidecar that is there already. */
+      if (result != nil && loneFolder && sidecar != nil) {
+        link([[scratch stringByAppendingPathComponent:sidecar] fileSystemRepresentation],
+             [GWSidecarPath(result) fileSystemRepresentation]);
+      }
     }
   }
   /* What is left of the scratch folder: empty after a lone folder moved

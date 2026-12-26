@@ -1060,8 +1060,12 @@ static const GSFileLabel kLabelForFinderColor[8] = {
 
   const char *cpath = [path fileSystemRepresentation];
   NSMutableDictionary *items = [NSMutableDictionary dictionary];
-  if ([ad hasFinderInfo])
-    [items setObject: [ad finderInfo] forKey: GSXATTR_FINDERINFO];
+  /* An all-zero FinderInfo says nothing; the other side writes one for
+   * items without any (a store file). */
+  NSData *info = [ad finderInfo];
+  if (info != nil
+      && ![info isEqual: [NSMutableData dataWithLength: [info length]]])
+    [items setObject: info forKey: GSXATTR_FINDERINFO];
   if ([ad hasResourceFork] && [[ad resourceFork] length] > 0)
     [items setObject: [ad resourceFork] forKey: GSXATTR_RESOURCEFORK];
   for (NSString *name in attrs)
@@ -1099,6 +1103,16 @@ static const GSFileLabel kLabelForFinderColor[8] = {
 
 /* What was cached for the item is out of date once anything was written,
  * even when only part of it was. */
++ (BOOL)moveSidecarIntoAttributesOfFileAtPath:(NSString *)path
+{
+  NSString *sidecarPath = [self sidecarPathForFilePath: path];
+  GSFileMetadata *meta = [[[self alloc] init] autorelease];
+
+  if (![meta _migrateSidecar: sidecarPath toFileAtPath: path])
+    return NO;
+  return unlink([sidecarPath fileSystemRepresentation]) == 0;
+}
+
 - (BOOL)writeToFileAtPath:(NSString *)path error:(NSError **)error
 {
   return [self writeAttributesToFileAtPath: path error: error];
