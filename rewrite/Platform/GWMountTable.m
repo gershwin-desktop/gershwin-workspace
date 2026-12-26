@@ -620,6 +620,12 @@ NSString *GWVolumeLabelForName(NSString *name, NSString *type, GWSystem system)
   return GWMountPointIsHidden(_mountPoint);
 }
 
+- (BOOL)warnsWhenRemoved
+{
+  return [self userMounted] && ![self hidden] && !_ofAnotherUser &&
+         (_removable || _kind == GWVolumeKindImage) && _kind != GWVolumeKindNetwork;
+}
+
 - (BOOL)listedInSidebar
 {
   /* A disc image is listed however it was mounted, also through FUSE,

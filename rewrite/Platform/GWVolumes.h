@@ -125,6 +125,11 @@ NSString *GWVolumeLabelForName(NSString *name, NSString *fileSystemType, GWSyste
  * not hidden, and held on a device or a disc image (also one mounted
  * through FUSE).  A share mounted through FUSE is only on the desktop. */
 @property (nonatomic, readonly) BOOL listedInSidebar;
+/* S-DESK-043: going without an eject raises the removal alert: a disk,
+ * image or disc this user's desktop shows, not hidden and not under
+ * another user's volume folder.  An image a program mounted outside the
+ * volume folders (a test, a build) was never shown and goes quietly. */
+@property (nonatomic, readonly) BOOL warnsWhenRemoved;
 @end
 
 /* Turns table entries into volumes: classification and names. */

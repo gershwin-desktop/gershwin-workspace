@@ -590,7 +590,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
                                                       object:nil
                                                     userInfo:@{GWSidebarVolumesGoneKey : gone}];
   for (GWVolume *gone in changes.disappeared) {
-    if (!(gone.removable || gone.kind == GWVolumeKindImage)) {
+    if (!gone.warnsWhenRemoved) {
       continue;
     }
     /* An announced removal is silent; network shares come and go

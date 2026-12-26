@@ -333,6 +333,36 @@ int main(void)
          "the volume folders in priority order");
     END_SET("classification (S-PLAT-601, S-PLAT-602)")
 
+    START_SET("S-DESK-043 which removals alert")
+    {
+      GWVolumes *table = MakeVolumes(GWSystemLinux,
+                                     @"/dev/nvme0n1p2 / ext4 rw 0 0\n"
+                                      "/dev/sdb1 /media/ada/STICK vfat rw 0 0\n"
+                                      "/dev/loop3 /media/ada/Image ext4 ro 0 0\n"
+                                      "/dev/loop4 /mnt/gdx ext4 rw 0 0\n"
+                                      "/dev/loop5 /tmp/test-image ext4 rw 0 0\n"
+                                      "/dev/sdc1 /media/bob/STICK vfat rw 0 0\n"
+                                      "/dev/loop6 /run/media/bob/Image ext4 rw 0 0\n"
+                                      "/dev/sdd1 /media/ada/.cache ext4 rw 0 0\n"
+                                      "fuseiso /home/ada/disc fuse.fuseiso ro 0 0\n",
+                                     @[]);
+      NSArray *all = [table currentVolumes];
+      PASS([Named(all, @"/media/ada/STICK") warnsWhenRemoved] &&
+               [Named(all, @"/media/ada/Image") warnsWhenRemoved] &&
+               [Named(all, @"/home/ada/disc") warnsWhenRemoved],
+           "a disk, an image or a disc the user's desktop shows alerts when it goes unejected");
+      PASS(![Named(all, @"/mnt/gdx") warnsWhenRemoved] &&
+               ![Named(all, @"/tmp/test-image") warnsWhenRemoved],
+           "an image some program mounted outside the volume folders, never shown, does not");
+      PASS(![Named(all, @"/media/bob/STICK") warnsWhenRemoved] &&
+               ![Named(all, @"/run/media/bob/Image") warnsWhenRemoved],
+           "nor does a volume of another user");
+      PASS(![Named(all, @"/media/ada/.cache") warnsWhenRemoved] &&
+               ![Named(all, @"/") warnsWhenRemoved],
+           "nor a hidden mount, nor the startup disk");
+    }
+    END_SET("S-DESK-043 which removals alert")
+
     START_SET("whole disks")
     PASS([GWWholeDiskOfDevice(@"/dev/sdb1", GWSystemLinux) isEqual:@"/dev/sdb"] &&
              [GWWholeDiskOfDevice(@"/dev/nvme0n1p2", GWSystemLinux) isEqual:@"/dev/nvme0n1"] &&

@@ -456,8 +456,14 @@ Dock and the menu bar.
   volume that is still in a tracked list is removed from it so a timer does
   not process it again.  Cards: Q-B-0213, Q-B-0219.  Test: unit `rewrite/Tests/Platform/t_Volumes.m` (the diff and the removal record; the windows need the desktop).
 - **S-DESK-043** A volume that disappears without having been announced shows
-  one alert, "Volume Removed Unexpectedly", which names the volume and
-  advises ejecting before unplugging.  An announcement (from Workspace,
+  one alert, but only a disk, image or disc this user's desktop shows: not
+  an image some program mounted outside the volume folders (a test or a
+  build under /mnt or /tmp), which the desktop never showed, not a hidden
+  mount, and not a volume under another user's volume folder (the old
+  application shows and alerts for the latter; on a shared machine every
+  other session's unmount then stopped this one with a modal alert, so
+  this is a decision).  The alert, "Volume Removed Unexpectedly", names the
+  volume and advises ejecting before unplugging.  An announcement (from Workspace,
   from another application, or from the eject and umount command line tools
   through their flag file, which is read once and removed) covers exactly one
   removal and expires after 30 seconds; a new mount resets it; a failed
