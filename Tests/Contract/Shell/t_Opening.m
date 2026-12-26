@@ -418,11 +418,25 @@ int main(void)
         [client.app performMenuItem: @"File > Open"];
       NS_HANDLER
       NS_ENDHANDLER
-      [NSThread sleepForTimeInterval: 6.0];
+      /* The program crashes 3 seconds after it starts; the end of a child
+       * reaches the run loop late on a loaded machine (CI took 9
+       * seconds), and an earlier test's alert is the last one logged
+       * until this one comes, so wait for this one. */
+      {
+        NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 30.0];
+
+        do
+          {
+            [NSThread sleepForTimeInterval: 0.5];
+            said = ShLastAlertText();
+          }
+        while ([said rangeOfString: @"WtpCrash"].location == NSNotFound
+               && [deadline timeIntervalSinceNow] > 0);
+        [NSThread sleepForTimeInterval: 0.5];
+      }
       PASS(ShXWindowCount() > before, "S-SHELL-123 an application that crashes raises an alert")
       /* It is the toolkit's alert, which the theme logs, headed as the
        * classic one; its window has no title of its own. */
-      said = ShLastAlertText();
       PASS([said rangeOfString: @"title=\"Application Error\""].location != NSNotFound
            && [said rangeOfString: @"\"WtpCrash\" was ended by signal 11"].location != NSNotFound,
            "S-SHELL-123 the alert is headed as the classic one and says how it ended (%s)",
