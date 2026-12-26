@@ -131,6 +131,34 @@ static void PPHiddenFiles(WTPClient *client)
   [fm removeItemAtPath: root error: NULL];
 }
 
+/* S-PREF-107: the Desktop pane shows the background on a small desktop
+ * shaped as the screen. */
+static void PPDesktopPreview(WTPClient *client)
+{
+  NSDictionary *w = PPOpen(client);
+  NSArray *images;
+  NSSize screen = PWScreenSize();
+  NSRect f = NSZeroRect;
+
+  PASS(w != nil, "S-PREF-107 the Preferences window opens")
+  if (w == nil)
+    {
+      return;
+    }
+  w = PWChoose(client, w, @"Desktop");
+  images = PPControlsOfKind(client, w, @"image");
+  if ([images count] == 1)
+    {
+      f = NSRectFromString([[images objectAtIndex: 0] objectForKey: WTPControlFrame]);
+    }
+  WTP_PASS_FIXED(NSHeight(f) > 40
+                 && fabs(NSWidth(f) / NSHeight(f) - screen.width / screen.height) < 0.05,
+                 "S-PREF-107", "the Desktop pane previews the background shaped as the "
+                 "screen (%s)", WTPStr(images));
+  [client.app closeWindow: [w objectForKey: WTPWindowNumber]];
+  [client waitUntilIdle: 5.0];
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -150,6 +178,7 @@ int main(void)
   [client waitUntilIdle: 20.0];
   PPTerminal(client);
   PPHiddenFiles(client);
+  PPDesktopPreview(client);
   END_SET("Shell: the panes of the Preferences window")
   [pool release];
   return 0;

@@ -19,6 +19,62 @@ static id FieldOf(id object, const char *name)
   return ivar != NULL ? object_getIvar(object, ivar) : nil;
 }
 
+/* A picture file of one color, w by h pixels. */
+static void WritePicture(NSString *path, NSInteger w, NSInteger h, NSColor *color)
+{
+  NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
+                                                                  pixelsWide:w
+                                                                  pixelsHigh:h
+                                                               bitsPerSample:8
+                                                             samplesPerPixel:4
+                                                                    hasAlpha:YES
+                                                                    isPlanar:NO
+                                                              colorSpaceName:NSDeviceRGBColorSpace
+                                                                 bytesPerRow:0
+                                                                bitsPerPixel:0];
+  for (NSInteger y = 0; y < h; y++) {
+    for (NSInteger x = 0; x < w; x++) {
+      [rep setColor:color atX:x y:y];
+    }
+  }
+  [[rep representationUsingType:NSPNGFileType properties:@{}] writeToFile:path atomically:NO];
+  [rep release];
+}
+
+/* The color the preview shows at a point from its top left: the rendering
+ * it draws, read as the desktop's own tests read theirs. */
+static NSColor *ColorIn(NSView *view, CGFloat fx, CGFloat fy)
+{
+  NSImage *rendering = [view valueForKey:@"preview"];
+  NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData:[rendering TIFFRepresentation]];
+  if (rep == nil) {
+    return nil;
+  }
+  return [[rep colorAtX:(NSInteger)(fx * [rep pixelsWide]) y:(NSInteger)(fy * [rep pixelsHigh])]
+      colorUsingColorSpaceName:NSDeviceRGBColorSpace];
+}
+
+static BOOL IsRed(NSColor *c)
+{
+  return [c redComponent] > 0.8 && [c greenComponent] < 0.2 && [c blueComponent] < 0.2;
+}
+
+static BOOL IsGreen(NSColor *c)
+{
+  return [c greenComponent] > 0.8 && [c redComponent] < 0.2 && [c blueComponent] < 0.2;
+}
+
+/* Runs the loop until the view shows red in its middle, as a picture is
+ * read off the main thread. */
+static BOOL ShowsRedMiddle(NSView *view)
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:5.0];
+  while (view != nil && !IsRed(ColorIn(view, 0.5, 0.5)) && [deadline timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  }
+  return view != nil && IsRed(ColorIn(view, 0.5, 0.5));
+}
+
 int main(void)
 {
   NSString *home = [NSTemporaryDirectory()
@@ -87,6 +143,40 @@ int main(void)
        "and the picture is switched on");
   PASS([[stored objectForKey:@"iconsize"] isEqual:@64], "keys written elsewhere stay");
   END_SET("S-PREF-107 the Desktop pane's Background tab")
+
+  START_SET("S-PREF-107 the pane shows the background as the desktop will")
+  if (!StartApplicationServer()) {
+    SKIP("no private X server")
+  }
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSSize screen = [[NSScreen mainScreen] frame].size;
+  NSString *picture = [home stringByAppendingPathComponent:@"red.png"];
+  WritePicture(picture, (NSInteger)(screen.width / 2), (NSInteger)(screen.height / 2),
+               [NSColor colorWithDeviceRed:1 green:0 blue:0 alpha:1]);
+  [defaults setObject:@{
+    @"backcolor" : @{ @"red" : @0, @"green" : @1, @"blue" : @0, @"alpha" : @1 },
+    @"imagestyle" : @0
+  }
+               forKey:@"desktopinfo"];
+  GWPreferencesWindow *prefs = [GWPreferencesWindow sharedWindow];
+  [prefs showPane:@"History"];
+  [prefs showPane:@"Desktop"];
+  NSView *preview = FieldOf(prefs, "_picturePreview");
+  PASS(preview != nil && fabs(NSWidth([preview frame]) / NSHeight([preview frame]) -
+                              screen.width / screen.height) < 0.05,
+       "a small desktop is shaped as the screen");
+  BOOL colorOnly = preview != nil && IsGreen(ColorIn(preview, 0.5, 0.5));
+  PASS(colorOnly, "with no picture it shows the color");
+  [prefs useBackgroundPicture:picture];
+  PASS(ShowsRedMiddle(preview), "a picture chosen shows");
+  BOOL centered = preview != nil && IsGreen(ColorIn(preview, 0.1, 0.1));
+  PASS(centered, "centered at its size relative to the screen, the color around it");
+  NSPopUpButton *style = FieldOf(prefs, "_imageStyle");
+  [style selectItemAtIndex:3];
+  [style performClick:nil];
+  BOOL scaled = preview != nil && IsRed(ColorIn(preview, 0.1, 0.1));
+  PASS(scaled, "a placement chosen shows at once");
+  END_SET("S-PREF-107 the pane shows the background as the desktop will")
 
   [[NSFileManager defaultManager] removeItemAtPath:home error:NULL];
   [pool drain];

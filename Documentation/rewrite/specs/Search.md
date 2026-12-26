@@ -1219,8 +1219,14 @@ and types are those in Core 3.3 unless stated.
   writing the file), `rewrite/Tests/Workspace/t_PrefsImmediate.m` (the
   tabs and lists); contract Shell/t_PreferencesPanes.m.
 - **S-PREF-107** Desktop.  Two tabs.  Background: a color well, "Use image"
-  with a Choose button and a drop target for a picture file, and the placement
-  center, fit, tile, scale.  General: "Omnipresent" (the desktop window shows
+  with a Choose button, the placement center, fit, tile, scale, and below
+  them a small desktop, as wide as the placement pop-up and shaped as the
+  screen, showing the background as set: the color, and the picture in use
+  placed as the desktop places it (S-DESK-028) at its size relative to the
+  screen.  It follows each change at once, reads the picture off the main
+  thread (the color alone shows until it is read), and is the drop target
+  for a picture file, which reads "Drop a picture file here" while no
+  picture is in use.  General: "Omnipresent" (the desktop window shows
   on all workspaces) and a group "Dock" with Show Dock, Position (Left, Right, Bottom), Style (Classic,
   Modern) and the size and magnification settings.  The settings are owned by
   the Desktop and Dock spec (S-DESK-..., Dock section); this pane is a client
@@ -1234,7 +1240,9 @@ and types are those in Core 3.3 unless stated.
   Style (`dockstyle`, Classic, Modern, 3D), the size (`docklargesize`, a slider
   of the standard icon sizes in the Dock's range, 32, 48, 64, 96 and 128,
   one evenly spaced tick mark each that it snaps to, never a continuous
-  value; a stored value between them shows at the nearest) and Magnification; the live update is `Tests/Workspace/t_PrefsLive.m`).
+  value; a stored value between them shows at the nearest) and Magnification; the live update is `Tests/Workspace/t_PrefsLive.m`;
+  the preview is `rewrite/Tests/Workspace/t_PrefsBackground.m`); contract
+  Shell/t_PreferencesPanes.m (the preview).
   The Background tab is a "Background" group above them with a color well,
   "Use image" with a Choose button (which also switches the picture on) and
   the placement pop-up; each control writes its keys into `desktopinfo` at

@@ -81,20 +81,25 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   return path != nil && GWPathIsPicture(path) ? path : nil;
 }
 
-/* Where a picture file is dropped to become the desktop picture
- * (S-PREF-107). */
-@interface GWPictureDropView : NSView
+/* A small desktop showing the background as set, and where a picture file
+ * is dropped to become the desktop picture (S-PREF-107). */
+@interface GWPictureDropView : NSImageView
 @property (nonatomic, weak) GWPreferencesWindow *preferences;
 @property (nonatomic, copy) NSString *prompt;
+@property (nonatomic, strong) NSImage *preview;
 @property (nonatomic) BOOL targeted;
 @end
 
 @implementation GWPictureDropView
 
+/* An image view, so the preview reads as a picture to assistive and test
+ * tools, but drawn and dropped on here: the rendering is the desktop's
+ * own, and a drop sets the setting rather than the view's image. */
 - (instancetype)initWithFrame:(NSRect)frame
 {
   self = [super initWithFrame:frame];
   if (self != nil) {
+    [self setEditable:NO];
     [self registerForDraggedTypes:@[ NSFilenamesPboardType ]];
   }
   return self;
@@ -102,11 +107,19 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
 
 - (void)drawRect:(NSRect)rect
 {
-  NSRect box = NSInsetRect([self bounds], 0.5, 0.5);
-  [(_targeted ? [NSColor selectedControlColor] : [NSColor controlBackgroundColor]) set];
+  NSRect box = [self bounds];
+  [[NSColor controlBackgroundColor] set];
   NSRectFill(box);
-  [[NSColor controlShadowColor] set];
-  NSFrameRect(box);
+  if (_preview != nil) {
+    GWDrawBackgroundRendering(_preview, box);
+  }
+  /* A drag that will be taken is told by a wide frame in the selection
+   * color, which shows on any picture. */
+  [(_targeted ? [NSColor selectedControlColor] : [NSColor controlShadowColor]) set];
+  NSFrameRectWithWidth(box, _targeted ? 3 : 1);
+  if ([_prompt length] == 0) {
+    return;
+  }
   NSDictionary *attributes = @{
     NSFontAttributeName : PaneFont(),
     NSForegroundColorAttributeName : [NSColor disabledControlTextColor]
@@ -185,6 +198,9 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   NSButton *_useImage;
   NSTextField *_imageName;
   NSPopUpButton *_imageStyle;
+  GWPictureDropView *_picturePreview;
+  NSString *_previewPath;
+  NSImage *_previewPicture;
   /* Editor: the icon of the default editor. */
   NSImageView *_editorIcon;
   /* The pane being built: its width, where its labels end, and the widest
@@ -430,6 +446,7 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   _folderName = nil;
   _activateButton = nil;
   _colorWell = nil;
+  _picturePreview = nil;
   _useImage = nil;
   _imageName = nil;
   _imageStyle = nil;
@@ -1055,13 +1072,21 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
                                    at:y
                                action:@selector(backgroundChanged:)];
   y = NSMaxY([_imageStyle frame]) + GWPrefsLineGap;
-  GWPictureDropView *drop =
-      [[GWPictureDropView alloc] initWithFrame:NSMakeRect(x, y, [self controlWidth], 36)];
-  drop.preferences = self;
-  drop.prompt = [self localized:GWLocalizedNoop(@"Drop a picture file here", @"Preferences")];
-  [drop setAutoresizingMask:NSViewWidthSizable];
-  [_pane addSubview:drop];
-  return NSMaxY([drop frame]);
+  /* As wide as the pop-up above and shaped as the screen, so the placement
+   * shows as it will be. */
+  NSSize screen = [self screenSize];
+  CGFloat width = NSWidth([_imageStyle frame]);
+  _picturePreview = [[GWPictureDropView alloc]
+      initWithFrame:NSMakeRect(x, y, width, round(width * screen.height / screen.width))];
+  _picturePreview.preferences = self;
+  [_pane addSubview:_picturePreview];
+  return NSMaxY([_picturePreview frame]);
+}
+
+- (NSSize)screenSize
+{
+  NSSize size = [[NSScreen mainScreen] frame].size;
+  return size.width > 0 && size.height > 0 ? size : NSMakeSize(4, 3);
 }
 
 - (void)refreshBackground
@@ -1071,6 +1096,63 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   [_useImage setState:[[info objectForKey:@"usebackimage"] boolValue] ? NSOnState : NSOffState];
   [_imageName setStringValue:[[info objectForKey:@"imagepath"] lastPathComponent] ?: @""];
   [_imageStyle selectItemAtIndex:MAX(0, MIN(3, [[info objectForKey:@"imagestyle"] integerValue]))];
+  NSString *path =
+      [[info objectForKey:@"usebackimage"] boolValue] ? [info objectForKey:@"imagepath"] : nil;
+  _picturePreview.prompt =
+      path == nil ? [self localized:GWLocalizedNoop(@"Drop a picture file here", @"Preferences")]
+                  : nil;
+  if (path != nil && ![path isEqualToString:_previewPath]) {
+    /* The picture is read off the main thread; the preview shows the color
+     * alone until it is there. */
+    _previewPath = [path copy];
+    _previewPicture = nil;
+    [NSThread detachNewThreadSelector:@selector(readPreviewPicture:) toTarget:self withObject:path];
+  }
+  else if (path == nil) {
+    _previewPath = nil;
+    _previewPicture = nil;
+  }
+  [self renderPreview];
+}
+
+- (void)readPreviewPicture:(NSString *)path
+{
+  @autoreleasepool {
+    NSData *data = [NSData dataWithContentsOfFile:path] ?: [NSData data];
+    [self performSelectorOnMainThread:@selector(takePreviewPicture:)
+                           withObject:@[ path, data ]
+                        waitUntilDone:NO];
+  }
+}
+
+/* The picture as read, unless another was chosen meanwhile. */
+- (void)takePreviewPicture:(NSArray *)read
+{
+  if (![[read objectAtIndex:0] isEqualToString:_previewPath]) {
+    return;
+  }
+  _previewPicture = [[NSImage alloc] initWithData:[read objectAtIndex:1]];
+  [self renderPreview];
+}
+
+/* The desktop's own rendering (S-DESK-028) at the preview's scale: the
+ * picture keeps its size relative to the screen. */
+- (void)renderPreview
+{
+  if (_picturePreview == nil) {
+    return;
+  }
+  NSSize size = [_picturePreview bounds].size;
+  CGFloat scale = size.width / [self screenSize].width;
+  NSImageRep *rep = [_previewPicture bestRepresentationForDevice:nil];
+  NSSize picture = rep != nil && [rep pixelsWide] > 0
+                       ? NSMakeSize([rep pixelsWide], [rep pixelsHigh])
+                       : [_previewPicture size];
+  _picturePreview.preview =
+      GWBackgroundRendering(_previewPicture != nil ? GWDrawablePicture(_previewPicture) : nil,
+                            NSMakeSize(picture.width * scale, picture.height * scale),
+                            [_colorWell color], size, [_imageStyle indexOfSelectedItem]);
+  [_picturePreview setNeedsDisplay:YES];
 }
 
 - (void)backgroundChanged:(id)sender
@@ -1086,6 +1168,7 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
   }
                                                in:[self defaults]];
   _updating = NO;
+  [self refreshBackground];
 }
 
 /* Choosing a picture, by the panel or by a drop, also switches it on, as
