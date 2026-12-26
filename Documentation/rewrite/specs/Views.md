@@ -97,8 +97,12 @@ them.
   `rewrite/Tests/Workspace/t_IconCacheToken.m`.
   Detail (Q-A-0285, Q-A-0287): the icon caches (types, composed label
   dots, custom icons) hold at most 1024 entries each, and are emptied and
-  the windows drawn again when a theme is activated.  Test: unit
-  `rewrite/Tests/Workspace/t_IconCacheTheme.m`.
+  the windows drawn again when a theme is activated.  The pictures held
+  elsewhere are fetched again from the new theme at the same time, with no
+  polling: the sidebar's rows, the path bar's places, and the Dock's Trash
+  and folder tiles (an application's tile keeps its own icon).  Test: unit
+  `rewrite/Tests/Workspace/t_IconCacheTheme.m`, `t_SidebarLook.m` (sidebar
+  and path bar), `t_DockController.m` (the Dock).
 - **S-VIEW-010** Icon images and tag colours arrive after the first paint.
   The rows or cells in view are decorated first and synchronously, bounded to
   one screenful, so the first paint is complete; the rest is decorated in the

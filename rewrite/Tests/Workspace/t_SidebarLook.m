@@ -11,6 +11,7 @@
 #import "GWRecentFolders.h"
 #import "GWSidebar.h"
 #import "Testing.h"
+#import <GNUstepGUI/GSTheme.h>
 #import <GWPlatform/GWPlatform.h>
 
 /* What GWSidebar.m takes from the rest of the application: no searches
@@ -248,6 +249,21 @@ int main(void)
            [GWRecentFolderTitle(@"/tmp") isEqual:@"tmp"],
        "S-DESK-047a Recent Folders names the root \"System Disk\"");
   END_SET("T-040 sidebar and path bar look")
+
+  START_SET("Q-A-0285 the sidebar and the path bar take a new theme's pictures")
+  GWSidebar *themed = [[[GWSidebar alloc] initWithFrame:NSMakeRect(0, 0, 166, 200)] autorelease];
+  GWPathBar *themedBar = [[[GWPathBar alloc] initWithFrame:NSMakeRect(0, 0, 400, 30)] autorelease];
+  [themedBar setPath:@"/tmp" selectedItem:nil];
+  NSArray *rowsBefore = [themed valueForKey:@"_rows"];
+  NSArray *partsBefore = [themedBar valueForKey:@"_components"];
+  [[NSNotificationCenter defaultCenter] postNotificationName:GSThemeDidActivateNotification
+                                                      object:nil];
+  [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+  PASS([themed valueForKey:@"_rows"] != rowsBefore, "the sidebar fetches its pictures again");
+  PASS([themedBar valueForKey:@"_components"] != partsBefore &&
+           [[themedBar componentDescriptions] count] == 2,
+       "the path bar fetches its pictures again, for the same path");
+  END_SET("Q-A-0285 the sidebar and the path bar take a new theme's pictures")
 
   START_SET("S-VIEW-312, S-VIEW-372 volume rows with an eject button")
   GWVolumeClassifier *rules = [[[GWVolumeClassifier alloc] initWithSystem:GWSystemLinux

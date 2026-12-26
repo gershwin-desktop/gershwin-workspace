@@ -320,6 +320,11 @@ static NSMutableSet *FoldedSections(void)
                                              selector:@selector(rebuildFromNotification:)
                                                  name:GWNetworkHostsDidChangeNotification
                                                object:nil];
+    /* Its pictures are the theme's, fetched once per row (Q-A-0285). */
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(themeDidActivate:)
+                                                 name:GSThemeDidActivateNotification
+                                               object:nil];
   }
   return self;
 }
@@ -337,6 +342,13 @@ static NSMutableSet *FoldedSections(void)
 - (void)rebuildFromNotification:(NSNotification *)notification
 {
   [self rebuild];
+}
+
+/* On the next turn of the loop, once the icon caches, which observe the
+ * same notice, are emptied. */
+- (void)themeDidActivate:(NSNotification *)notification
+{
+  [self performSelector:@selector(rebuild) withObject:nil afterDelay:0];
 }
 
 - (void)rebuild
@@ -608,6 +620,11 @@ static NSString *const ExtensionBadgesNotice = @"GWExtensionBadgesDidChangeNotif
                                              selector:@selector(extensionBadgesDidChange:)
                                                  name:ExtensionBadgesNotice
                                                object:nil];
+    /* Its pictures are the theme's, fetched once per path (Q-A-0285). */
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(themeDidActivate:)
+                                                 name:GSThemeDidActivateNotification
+                                               object:nil];
   }
   return self;
 }
@@ -620,6 +637,22 @@ static NSString *const ExtensionBadgesNotice = @"GWExtensionBadgesDidChangeNotif
 - (void)extensionBadgesDidChange:(NSNotification *)note
 {
   [self setNeedsDisplay:YES];
+}
+
+/* As the sidebar: on the next turn, after the icon caches are emptied. */
+- (void)themeDidActivate:(NSNotification *)note
+{
+  [self performSelector:@selector(fetchPictures) withObject:nil afterDelay:0];
+}
+
+/* The same path and item built again, which fetches their pictures. */
+- (void)fetchPictures
+{
+  NSString *path = _path;
+  _path = nil;
+  if (path != nil) {
+    [self setPath:path selectedItem:_selected];
+  }
 }
 
 - (BOOL)isFlipped

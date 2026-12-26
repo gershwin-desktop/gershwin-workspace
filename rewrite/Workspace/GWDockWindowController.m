@@ -30,6 +30,7 @@
 #import "GWPreferencesWindow.h"
 #import "GWVolumePictures.h"
 #import <GNUstepGUI/GSDisplayServer.h>
+#import <GNUstepGUI/GSTheme.h>
 #import <GWCore/GWCore.h>
 #import <GWPlatform/GWPlatform.h>
 
@@ -637,6 +638,10 @@ static BOOL IsPlainFolder(NSString *path)
              selector:@selector(screenChanged:)
                  name:NSApplicationDidChangeScreenParametersNotification
                object:nil];
+  [center addObserver:self
+             selector:@selector(themeDidActivate:)
+                 name:GSThemeDidActivateNotification
+               object:nil];
   [self watchPreferencesFolder];
   [self touch];
   return self;
@@ -772,6 +777,22 @@ static BOOL IsPlainFolder(NSString *path)
    * frame on a screen of another height is another place on the root. */
   NSWindow *window = [self window];
   [GSServerForWindow(window) placewindow:[window frame]:(int)[window windowNumber]];
+}
+
+/* The Trash and folder tiles wear the theme's pictures (Q-A-0285); an
+ * application's is its own.  Fetched on the next turn of the loop, once
+ * the icon caches, which observe the same notice, are emptied. */
+- (void)themeDidActivate:(NSNotification *)note
+{
+  [self performSelector:@selector(fetchThemePictures) withObject:nil afterDelay:0];
+}
+
+- (void)fetchThemePictures
+{
+  for (GWDockTile *tile in _tiles) {
+    [self updatePileOf:tile];
+  }
+  [self updateTrashImage];
 }
 
 - (NSInteger)style

@@ -17,6 +17,7 @@
 #import "GWDockWindowController.h"
 #import "GWLauncher.h"
 #import "Testing.h"
+#import <GNUstepGUI/GSTheme.h>
 #import <GWCore/GWCore.h>
 #import <GWPlatform/GWPlatform.h>
 #import <objc/runtime.h>
@@ -761,6 +762,22 @@ int main(void)
   PASS([dock valueForKey:@"_stack"] == nil && ![stackPanel isVisible],
        "its tile going away puts it away");
   END_SET("S-DOCK-047 Q-B-0186 a stack is put away")
+
+  START_SET("Q-A-0285 the Dock takes a new theme's pictures")
+  dock = MakeDock(@{@"dockposition" : @1, @"folders" : @[ docs ]});
+  NSImage *stale = [[[NSImage alloc] initWithSize:NSMakeSize(4, 4)] autorelease];
+  GWDockTile *folderTile = TileNamed(dock, @"Docs");
+  GWDockTile *trashTile = [Tiles(dock) lastObject];
+  folderTile.image = stale;
+  trashTile.image = stale;
+  [[NSNotificationCenter defaultCenter] postNotificationName:GSThemeDidActivateNotification
+                                                      object:nil];
+  [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+  PASS(folderTile.image != nil && folderTile.image != stale,
+       "a folder tile fetches its picture again");
+  PASS(trashTile.kind == GWDockTileTrash && trashTile.image != nil && trashTile.image != stale,
+       "the Trash fetches its picture again");
+  END_SET("Q-A-0285 the Dock takes a new theme's pictures")
 
   START_SET("S-DOCK-001 S-DOCK-006 the Dock window and Show Dock")
   dock = MakeDock(@{@"dockposition" : @1});
