@@ -51,6 +51,40 @@
 }
 @end
 
+/* The little of a dragging session the controller reads: a drag of ours
+ * offering move, copy and link, so no key is held. */
+@interface FakeDrag : NSObject
+@property (nonatomic, retain) NSPasteboard *board;
+@end
+
+@implementation FakeDrag
+- (NSPasteboard *)draggingPasteboard
+{
+  return _board;
+}
+- (NSPoint)draggingLocation
+{
+  return NSZeroPoint;
+}
+- (NSInteger)draggingSequenceNumber
+{
+  return 1;
+}
+- (id)draggingSource
+{
+  return self;
+}
+- (NSDragOperation)draggingSourceOperationMask
+{
+  return NSDragOperationCopy | NSDragOperationMove | NSDragOperationLink;
+}
+@end
+
+static void SpinBriefly(void)
+{
+  [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+}
+
 static NSArray *MakeItems(NSString *folder, NSArray *names)
 {
   NSMutableArray *items = [NSMutableArray array];
@@ -547,6 +581,75 @@ int main(void)
     PASS_EQUAL(animations,
                (@[ [NSValue valueWithRect:[mixedLayout rectOfPart:GWItemPartIcon forItem:app]] ]),
                "an application grows from its icon; a plain folder has its window's own birth");
+  }
+  [animations removeAllObjects];
+  __block NSUInteger runs = 0;
+  PASS(![collection openItems:@[ [items objectAtIndex:1] ]
+                           by:^BOOL {
+                             runs++;
+                             return NO;
+                           }] &&
+           runs == 1 && [animations count] == 0,
+       "an open of another kind that is not committed grows nothing");
+  PASS(GWOpenAnimated(collection, @[ [[items objectAtIndex:2] path] ],
+                      ^BOOL {
+                        runs++;
+                        return YES;
+                      }) &&
+           runs == 2,
+       "Open With and Look Inside run their own open");
+  PASS_EQUAL(animations, (@[ iconOf(2) ]), "and the item shown at the path grows from its icon");
+  [animations removeAllObjects];
+  PASS(GWOpenAnimated(nil, @[ [[items objectAtIndex:2] path] ],
+                      ^BOOL {
+                        runs++;
+                        return YES;
+                      }) &&
+           runs == 3 && [animations count] == 0,
+       "with no window showing it the open still runs");
+  {
+    /* S-CORE-088: documents dropped on an application's icon open in it. */
+    NSString *viewer = [root stringByAppendingPathComponent:@"Viewer.app"];
+    NSString *doc = [root stringByAppendingPathComponent:@"note.txt"];
+    NSString *picture = [root stringByAppendingPathComponent:@"photo.wtpkind"];
+    [[NSFileManager defaultManager]
+              createDirectoryAtPath:[viewer stringByAppendingPathComponent:@"Resources"]
+        withIntermediateDirectories:YES
+                         attributes:nil
+                              error:NULL];
+    [@"{ NSExecutable = Viewer; NSTypes = ({ NSUnixExtensions = (txt); }); }"
+        writeToFile:[viewer stringByAppendingPathComponent:@"Resources/Info-gnustep.plist"]
+         atomically:NO
+           encoding:NSUTF8StringEncoding
+              error:NULL];
+    [@"x" writeToFile:doc atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    [@"x" writeToFile:picture atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    GWItem *app = [[[GWItem alloc] initWithFolder:root
+                                             name:@"Viewer.app"
+                                             kind:GWItemKindFolder
+                                         identity:[GWItemIdentity identityWithDevice:1 inode:72]]
+        autorelease];
+    GWFakeLayout *appLayout = nil;
+    GWItemCollectionController *apps = Collection(@[ app ], NO, &appLayout, owner);
+    FakeDrag *drag = [[[FakeDrag alloc] init] autorelease];
+    drag.board = [NSPasteboard pasteboardWithUniqueName];
+    [drag.board declareTypes:@[ NSFilenamesPboardType ] owner:nil];
+    [drag.board setPropertyList:@[ picture ] forType:NSFilenamesPboardType];
+    NSPoint onApp = [appLayout pointInItemAtIndex:0];
+    PASS([apps operationForDrag:(id<NSDraggingInfo>)drag atPoint:onApp] == NSDragOperationNone,
+         "S-CORE-088 an application refuses a document of a kind it does not open");
+    [drag.board setPropertyList:@[ doc ] forType:NSFilenamesPboardType];
+    PASS([apps operationForDrag:(id<NSDraggingInfo>)drag atPoint:onApp] == NSDragOperationCopy,
+         "S-CORE-088 and takes one it opens");
+    [GWStubOpenedWith() removeAllObjects];
+    [animations removeAllObjects];
+    PASS([apps performDrag:(id<NSDraggingInfo>)drag atPoint:onApp], "the drop is taken");
+    SpinBriefly();
+    PASS_EQUAL(GWStubOpenedWith(), (@[ @[ viewer, @[ doc ] ] ]),
+               "S-CORE-088 the document opens in the application once the drag has ended");
+    PASS_EQUAL(animations,
+               (@[ [NSValue valueWithRect:[appLayout rectOfPart:GWItemPartIcon forItem:app]] ]),
+               "S-PLAT-311 and the application's icon grows");
   }
   END_SET("S-PLAT-311 every open grows from the icon of the item opened")
 

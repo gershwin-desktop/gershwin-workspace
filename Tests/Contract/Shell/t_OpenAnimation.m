@@ -17,9 +17,10 @@
  * only.  The icon is where the screen showed it before the open, so the
  * test also holds where the protocol names no icon rectangle (the old
  * application's list).  Tried in an icon view by a double click, by
- * File > Open and by Command-Down, with two items selected, with a label
- * that wraps, in a window that was moved and one partly off the screen, in
- * a scrolled window, in the list and column views and on the Desktop.  The
+ * File > Open, by Command-Down and by File > Open With, with two items
+ * selected, with a label that wraps, in a window that was moved and one
+ * partly off the screen, in a scrolled window, in the list and column views
+ * and on the Desktop.  The
  * Scale suite runs the same test with a scale factor set. */
 
 #import <Foundation/Foundation.h>
@@ -586,6 +587,27 @@ int main(void)
     PASS(WatchOne(icon, ^{ DoubleClick(icon); }, &why),
          "S-PLAT-311 an item whose name wraps grows from its icon (%s)", WTPStr(why))
     GROWN("an item whose name wraps,");
+
+    /* File > Open With, the document's own application chosen there. */
+    {
+      __block NSString *choice = nil;
+      NSArray *entries;
+      NSUInteger e;
+
+      icon = Ready(client, win, [NSArray arrayWithObject: @"Zd8.sqd"]);
+      entries = ShPlain([client.app menuItemsUnder: @"File > Open With"]);
+      for (e = 0; e < [entries count] && choice == nil; e++)
+        {
+          NSString *title = [[entries objectAtIndex: e] objectForKey: WTPMenuTitle];
+
+          if ([title rangeOfString: @"SquareDoc"].location != NSNotFound)
+            {
+              choice = [@"File > Open With > " stringByAppendingString: title];
+            }
+        }
+      PASS(choice != nil && WatchOne(icon, ^{ [client.app performMenuItem: choice]; }, &why),
+           "S-PLAT-311 File > Open With grows the document from its icon (%s)", WTPStr(why))
+    }
 
     /* The window moved since it opened, then partly off the screen. */
     MoveWindow(client, second, 60, 50);

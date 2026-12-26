@@ -86,7 +86,7 @@ t_ImageOrientation_OBJC_FILES += GWAppIcon.m GWLabelDot.m GWCustomIcons.m GWDock
 
 # (S-DOCK-045, S-DOCK-046) The stack's view and ordering rules are built in
 # as they are, with ARC like the application.
-t_DockStack_OBJC_FILES += GWDockStack.m GWDragEscape.m
+t_DockStack_OBJC_FILES += GWDockStack.m GWDragEscape.m GWOpenAnimation.m
 ../../Workspace/GWDockStack.m_FILE_FLAGS += -fobjc-arc
 # Every drag of the application watches for Escape through one helper
 # (S-CORE-096), built in with each drag source.
@@ -241,7 +241,7 @@ t_DockController_OBJC_FILES += Support/DockControllerShim.m Support/DockControll
   GWDockStack.m GWDragEscape.m GWDockTile.m GWDockLabel.m \
   GWDockAppControl.m GWDockAdoption.m \
   GWDockWindowMatch.m GWDockLiveness.m GWInteractionRules.m \
-  GWLinkArrow.m GWDockBounce.m
+  GWLinkArrow.m GWDockBounce.m GWOpenAnimation.m
 Support/DockControllerShim.m_FILE_FLAGS += -fobjc-arc
 Support/DockControllerStubs.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWDockTile.m_FILE_FLAGS += -fobjc-arc
@@ -504,7 +504,7 @@ t_DockLabel_OBJC_FILES += Support/DockControllerShim.m Support/DockControllerStu
   GWDockStack.m GWDragEscape.m GWDockTile.m GWDockLabel.m \
   GWDockAppControl.m GWDockAdoption.m \
   GWDockWindowMatch.m GWDockLiveness.m GWInteractionRules.m \
-  GWLinkArrow.m GWDockBounce.m
+  GWLinkArrow.m GWDockBounce.m GWOpenAnimation.m
 
 # (Q-A-0182, Q-A-0211, Q-A-0244, Q-A-0245) The icon, list and column views
 # are built in as they are, with the stand-ins of Support/IconLayoutStubs.m.

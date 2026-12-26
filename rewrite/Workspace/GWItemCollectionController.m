@@ -11,6 +11,7 @@
 #import "GWInteractionRules.h"
 #import "GWLocalization.h"
 #import "GWOpenAnimation.h"
+#import "GWOpenWith.h"
 #import "GWOperations.h"
 #import "GWSpringLoader.h"
 
@@ -32,6 +33,14 @@ static NSDictionary *DragOffsets;
 /* The view showing a drop target highlight, so a drag that ends elsewhere
  * can clear it. */
 static __weak GWItemCollectionController *Highlighting;
+
+BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL (^open)(void))
+{
+  if (collection == nil) {
+    return open();
+  }
+  return [collection openItems:[collection shownItemsAtPaths:paths] by:open];
+}
 
 @implementation GWItemCollectionController {
   GWTypeSelect *_typeSelect;
@@ -430,6 +439,27 @@ static __weak GWItemCollectionController *Highlighting;
 
 - (BOOL)openItems:(NSArray *)items
 {
+  id<GWCollectionOwner> owner = _owner;
+  return [self openItems:items
+                      by:^BOOL {
+                        return [owner collectionOpenItems:items];
+                      }];
+}
+
+- (NSArray *)shownItemsAtPaths:(NSArray *)paths
+{
+  NSSet *wanted = [NSSet setWithArray:paths];
+  NSMutableArray *found = [NSMutableArray array];
+  for (GWItem *item in [self allShownItems]) {
+    if ([wanted containsObject:item.path]) {
+      [found addObject:item];
+    }
+  }
+  return found;
+}
+
+- (BOOL)openItems:(NSArray *)items by:(BOOL (^)(void))open
+{
   /* Each item opened grows from its own icon (T-034, S-PLAT-311), however
    * the open was asked for.  The pictures and places are taken now, before
    * the open can change what the window shows, and play only once the open
@@ -444,8 +474,7 @@ static __weak GWItemCollectionController *Highlighting;
       [plays addObject:@[ @(folder), icon, [NSValue valueWithRect:rect] ]];
     }
   }
-  id<GWCollectionOwner> owner = _owner;
-  BOOL committed = [owner collectionOpenItems:items];
+  BOOL committed = open();
   for (NSArray *play in plays) {
     if (GWOpenAnimationPlays([[play objectAtIndex:0] boolValue], committed)) {
       GWAnimateOpening([play objectAtIndex:1], [[play objectAtIndex:2] rectValue],
@@ -1224,10 +1253,33 @@ static BOOL AnyPathIsBusy(NSArray *paths)
   [self highlightItem:nil];
 }
 
+/* The application shown at point that the drag is over, nil when there is
+ * none or it is itself dragged.  *takes says whether it takes the dragged
+ * documents: a drop on it opens them there, as on its Dock tile, and one it
+ * does not take is refused (S-CORE-088). */
+- (GWItem *)applicationUnderDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point takes:(BOOL *)takes
+{
+  GWItem *item = [_layout itemAtPoint:point];
+  NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
+  if (item == nil || item.kind != GWItemKindFolder ||
+      ![[item.path pathExtension] isEqualToString:@"app"] || [paths containsObject:item.path]) {
+    return nil;
+  }
+  *takes = !GWDragIsCancelled() && DraggedLink([info draggingPasteboard]) == nil &&
+           GWApplicationTakesDroppedPaths(item.path, paths, GWModifiersOfDrag(info));
+  return item;
+}
+
 - (NSDragOperation)operationForDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
 {
   /* Spring-loading hears every update (T-034, S-CORE-093). */
   [self noteDragOver:info atPoint:point];
+  BOOL takes = NO;
+  GWItem *application = [self applicationUnderDrag:info atPoint:point takes:&takes];
+  if (application != nil) {
+    [self highlightItem:takes ? application : nil];
+    return [self answer:takes ? NSDragOperationCopy : NSDragOperationNone forDrag:info];
+  }
   NSString *destination = [self destinationAtPoint:point];
   NSDragOperation operation = [self dropOperationForDrag:info onto:destination];
   BOOL onFolder = ![destination isEqualToString:[_owner collectionFolderPath]];
@@ -1246,6 +1298,21 @@ static BOOL AnyPathIsBusy(NSArray *paths)
   /* This window stays, the others opened for the drag close (T-034, S-CORE-096). */
   [[GWSpringLoader sharedLoader] dropInCollection:self];
   [self highlightItem:nil];
+  BOOL takes = NO;
+  GWItem *application = [self applicationUnderDrag:info atPoint:point takes:&takes];
+  if (application != nil) {
+    if (!takes) {
+      return NO;
+    }
+    /* Once the drag has ended, as any drop runs; the application's icon
+     * grows as the documents open (S-PLAT-311). */
+    [self performSelector:@selector(openDropOnApplication:)
+               withObject:@[
+                 application, [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType]
+               ]
+               afterDelay:0];
+    return YES;
+  }
   NSString *destination = [self destinationAtPoint:point];
   BOOL onBackground = [destination isEqualToString:[_owner collectionFolderPath]];
   return [self performDrag:info
@@ -1289,6 +1356,16 @@ static BOOL AnyPathIsBusy(NSArray *paths)
              withObject:@[ paths, destination, @(operation), point ?: (id)[NSNull null] ]
              afterDelay:0];
   return YES;
+}
+
+- (void)openDropOnApplication:(NSArray *)drop
+{
+  GWItem *application = [drop objectAtIndex:0];
+  NSArray *paths = [drop objectAtIndex:1];
+  [self openItems:@[ application ]
+               by:^BOOL {
+                 return [GWOpenWith openPaths:paths withApplication:application.path];
+               }];
 }
 
 - (void)runDrop:(NSArray *)drop

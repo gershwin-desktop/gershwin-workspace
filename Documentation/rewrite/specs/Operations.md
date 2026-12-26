@@ -1617,6 +1617,13 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   Command-Down, on the Desktop and in every view), and each item opened
   grows from its own icon, several at once when several are opened; an
   application or other package is opened like a document and plays it too.
+  So do File > Open With (from the icon of each document it opens), the
+  Open of Look Inside (from the icon of the item in the window that shows
+  it, nothing when no window shows it), documents dropped on an
+  application's icon in a view (from the application's icon) and an item
+  chosen in a Dock stack's grid (from its icon in the stack, whose panel
+  stays up until the icon has grown; a folder opens its window instead).
+  Other... asks first and plays nothing.
   The pictures and rectangles are taken before the open, which can change
   what the window shows; the animation plays only once the open is
   committed.  Opening from a Dock tile bounces the tile instead,

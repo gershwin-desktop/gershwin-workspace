@@ -6,6 +6,7 @@
 #import "GWInteractionRules.h"
 #import "GWLocalization.h"
 #import <GWCore/GWAdministrator.h>
+#import <GWCore/GWItemInfo.h>
 #import <GWCore/GWSettings.h>
 #import <GWPlatform/GWImageWrite.h>
 #import <GWPlatform/GWWindowServer.h>
@@ -450,4 +451,47 @@ BOOL GWApplicationListStale(NSString *registeredPath, NSString *path, NSDate *in
   }
   return infoPlistDate != nil &&
          (lastRebuild == nil || [infoPlistDate compare:lastRebuild] == NSOrderedDescending);
+}
+
+/* Whether the application at app says it opens the file at path: one that
+ * declares no kinds takes no files, and a file without an extension is
+ * plain text. */
+static BOOL ApplicationTakes(NSString *app, NSString *path)
+{
+  NSDictionary *info = [[NSBundle bundleWithPath:app] infoDictionary];
+  NSString *extension = [[path pathExtension] lowercaseString];
+  if ([extension length] == 0) {
+    extension = @"txt";
+  }
+  NSMutableArray *kinds = [NSMutableArray array];
+  for (NSString *key in @[ @"NSTypes", @"CFBundleDocumentTypes" ]) {
+    for (NSDictionary *type in [info objectForKey:key]) {
+      [kinds addObjectsFromArray:[type objectForKey:@"NSUnixExtensions"]];
+      [kinds addObjectsFromArray:[type objectForKey:@"CFBundleTypeExtensions"]];
+    }
+  }
+  for (NSString *kind in kinds) {
+    if ([kind isEqualToString:@"*"] || [[kind lowercaseString] isEqualToString:extension]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+BOOL GWApplicationTakesDroppedPaths(NSString *application, NSArray *paths, NSUInteger modifiers)
+{
+  /* Command and Option together try it anyway. */
+  NSUInteger both = NSCommandKeyMask | NSAlternateKeyMask;
+  BOOL forced = (modifiers & both) == both;
+  for (NSString *path in paths) {
+    BOOL folder = NO;
+    [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder];
+    /* A folder is no document; a package other than an application is. */
+    BOOL document =
+        !folder || (GWPathIsPackage(path) && ![[path pathExtension] isEqualToString:@"app"]);
+    if (!document || !(forced || (application != nil && ApplicationTakes(application, path)))) {
+      return NO;
+    }
+  }
+  return [paths count] > 0;
 }

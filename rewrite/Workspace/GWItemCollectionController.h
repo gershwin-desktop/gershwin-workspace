@@ -38,6 +38,11 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
 - (BOOL)collectionRefusesDrops;
 @end
 
+/* Runs open and plays the open animation from the icons the collection
+ * shows of paths, once open answered YES; with no collection (nil) it only
+ * runs open.  What open answered. */
+BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL (^open)(void));
+
 @interface GWItemCollectionController : NSObject <GWSelectionObserver>
 
 @property (nonatomic, weak) id<GWCollectionOwner> owner;
@@ -57,6 +62,12 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
  * goes (a double click, Command-Down, File > Open), so each grows from its
  * icon once the open is committed (S-PLAT-311).  Whether it was. */
 - (BOOL)openItems:(NSArray *)items;
+/* The same for an open of another kind (Open With, Look Inside, a drop on
+ * an application): open runs it and says whether it was committed; the
+ * items are the shown ones that grow. */
+- (BOOL)openItems:(NSArray *)items by:(BOOL (^)(void))open;
+/* The shown items at paths, in display order. */
+- (NSArray *)shownItemsAtPaths:(NSArray *)paths;
 /* The first selected items in display order, at most limit of them. */
 - (NSArray *)selectedItemsUpTo:(NSUInteger)limit;
 - (BOOL)hasSelectedItems;

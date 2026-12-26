@@ -7,6 +7,7 @@
 #import "GWDragEscape.h"
 #import "GWLayoutHost.h"
 #import "GWLocalization.h"
+#import "GWOpenAnimation.h"
 #import "GWOperations.h"
 #import <GNUstepGUI/GSDisplayServer.h>
 #import <GWCore/GWCore.h>
@@ -166,6 +167,7 @@ NSSize GWDockMenuSize(NSMenu *menu)
 
 @interface GWDockStack ()
 - (void)openPath:(NSString *)path;
+- (void)openPath:(NSString *)path fromIcon:(NSRect)rect inView:(NSView *)view;
 - (void)putAwayByPressAt:(NSPoint)point;
 @end
 
@@ -399,7 +401,9 @@ static CGFloat PillWidth(NSString *name)
 {
   NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
   if (_pressed >= 0 && [self indexAt:point] == _pressed) {
-    [_stack openPath:[[_items objectAtIndex:(NSUInteger)_pressed] objectForKey:@"path"]];
+    [_stack openPath:[[_items objectAtIndex:(NSUInteger)_pressed] objectForKey:@"path"]
+            fromIcon:[self iconRectInCell:[self cellAtIndex:(NSUInteger)_pressed]]
+              inView:self];
   }
   _pressed = -1;
 }
@@ -431,6 +435,8 @@ static NSImage *SmallIcon(NSString *path)
   NSRect _tilePoints;
   GWDockStackPanel *_panel;
   BOOL _closed;
+  /* The panel stays up after the stack closed while an icon grows in it. */
+  BOOL _lingers;
   NSUInteger _holdTries;
 }
 
@@ -464,9 +470,33 @@ static NSImage *SmallIcon(NSString *path)
 
 - (void)openPath:(NSString *)path
 {
+  [self openPath:path fromIcon:NSZeroRect inView:nil];
+}
+
+/* The item's icon grows from its place in the stack as with any other open
+ * of a document or an application (S-PLAT-311); a folder's window has its
+ * own birth instead.  The stack lets go of the pointer at once, and its
+ * panel goes once the icon has grown. */
+- (void)openPath:(NSString *)path fromIcon:(NSRect)rect inView:(NSView *)view
+{
   id<GWDockStackOwner> owner = _owner;
+  BOOL folder = NO;
+  [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder];
+  folder = folder && ![GWOperations isPackage:path];
+  NSPanel *panel = _panel;
+  _lingers = view != nil && !folder && !GWReducedMotion();
   [self close];
-  [owner stack:self openPath:path];
+  BOOL committed = [owner stack:self openPath:path];
+  if (!_lingers) {
+    return;
+  }
+  if (GWOpenAnimationPlays(folder, committed)) {
+    GWAnimateOpening([[NSWorkspace sharedWorkspace] iconForFile:path], rect, view);
+    [panel performSelector:@selector(orderOut:) withObject:nil afterDelay:GWOpenAnimationDuration];
+  }
+  else {
+    [panel orderOut:nil];
+  }
 }
 
 - (void)putAwayByPressAt:(NSPoint)point
@@ -494,7 +524,10 @@ static NSImage *SmallIcon(NSString *path)
   if (_panel != nil) {
     [GSCurrentServer() releasemouse];
   }
-  [_panel orderOut:nil];
+  if (!_lingers) {
+    [_panel orderOut:nil];
+  }
+  _panel = nil;
   [_owner stackDidClose:self];
 }
 

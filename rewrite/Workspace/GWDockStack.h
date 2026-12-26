@@ -65,8 +65,9 @@ NSSize GWDockMenuSize(NSMenu *menu);
 @class GWDockStack;
 
 @protocol GWDockStackOwner <NSObject>
-/* An item was chosen: it opens as a double click would open it. */
-- (void)stack:(GWDockStack *)stack openPath:(NSString *)path;
+/* An item was chosen: it opens as a double click would open it.  Whether
+ * the open was committed (S-VIEW-339). */
+- (BOOL)stack:(GWDockStack *)stack openPath:(NSString *)path;
 /* The stack went away, by whatever cause. */
 - (void)stackDidClose:(GWDockStack *)stack;
 /* The stack was put away by a press outside it, at point on the screen,

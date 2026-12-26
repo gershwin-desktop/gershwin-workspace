@@ -146,3 +146,8 @@ NSDictionary *GWAppForExtensionUserInfo(NSString *application, NSArray *extensio
  * newer than the last rebuild (nil when there was none yet). */
 BOOL GWApplicationListStale(NSString *registeredPath, NSString *path, NSDate *infoPlistDate,
                             NSDate *lastRebuild);
+
+/* Whether paths dropped on the application open there: documents only, of
+ * kinds it declares (a file without an extension is plain text), or any
+ * document with Command and Option held (S-DOCK-042, S-CORE-088). */
+BOOL GWApplicationTakesDroppedPaths(NSString *application, NSArray *paths, NSUInteger modifiers);

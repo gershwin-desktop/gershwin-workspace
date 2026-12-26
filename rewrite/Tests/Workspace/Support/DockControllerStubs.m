@@ -47,11 +47,12 @@ NSMutableArray *GWStubNotedApplications(void)
   [GWStubNotedApplications() addObject:path];
 }
 
-+ (void)openPaths:(NSArray *)paths withApplication:(NSString *)application
++ (BOOL)openPaths:(NSArray *)paths withApplication:(NSString *)application
 {
   if ([application isAbsolutePath]) {
     [self noteApplication:application];
   }
+  return YES;
 }
 @end
 #pragma clang diagnostic pop

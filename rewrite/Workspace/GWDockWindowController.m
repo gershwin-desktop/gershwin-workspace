@@ -3945,16 +3945,15 @@ static NSArray *StackChoices(void)
   [stack showFromView:_view];
 }
 
-- (void)stack:(GWDockStack *)stack openPath:(NSString *)path
+- (BOOL)stack:(GWDockStack *)stack openPath:(NSString *)path
 {
   BOOL folder = NO;
   if ([[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] && folder &&
       ![GWOperations isPackage:path]) {
     [_dockOwner dockOpenFolder:path];
+    return YES;
   }
-  else {
-    [GWLauncher openFile:path];
-  }
+  return [GWLauncher openFile:path];
 }
 
 - (void)stackDidClose:(GWDockStack *)stack
@@ -4141,48 +4140,9 @@ static NSArray *StackChoices(void)
   return [paths count] > 0;
 }
 
-static BOOL IsOpenableFile(NSString *path)
-{
-  return !IsPlainFolder(path) && !IsApplicationPath(path);
-}
-
-/* Whether the application at app says it opens the file at path: one that
- * declares no kinds takes no files, and a file without an extension is
- * plain text. */
-static BOOL ApplicationTakes(NSString *app, NSString *path)
-{
-  NSDictionary *info = [[NSBundle bundleWithPath:app] infoDictionary];
-  NSString *extension = [[path pathExtension] lowercaseString];
-  if ([extension length] == 0) {
-    extension = @"txt";
-  }
-  NSMutableArray *kinds = [NSMutableArray array];
-  for (NSString *key in @[ @"NSTypes", @"CFBundleDocumentTypes" ]) {
-    for (NSDictionary *type in [info objectForKey:key]) {
-      [kinds addObjectsFromArray:[type objectForKey:@"NSUnixExtensions"]];
-      [kinds addObjectsFromArray:[type objectForKey:@"CFBundleTypeExtensions"]];
-    }
-  }
-  for (NSString *kind in kinds) {
-    if ([kind isEqualToString:@"*"] || [[kind lowercaseString] isEqualToString:extension]) {
-      return YES;
-    }
-  }
-  return NO;
-}
-
 - (BOOL)tile:(GWDockTile *)tile takes:(NSArray *)paths modifiers:(NSUInteger)modifiers
 {
-  /* Command and Option together try it anyway. */
-  NSUInteger both = NSCommandKeyMask | NSAlternateKeyMask;
-  BOOL forced = (modifiers & both) == both;
-  for (NSString *path in paths) {
-    if (!IsOpenableFile(path) ||
-        !(forced || (tile.path != nil && ApplicationTakes(tile.path, path)))) {
-      return NO;
-    }
-  }
-  return [paths count] > 0;
+  return GWApplicationTakesDroppedPaths(tile.path, paths, modifiers);
 }
 
 static BOOL IsKeepable(NSString *path)

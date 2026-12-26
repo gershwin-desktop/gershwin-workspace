@@ -264,15 +264,17 @@ static BOOL IsDocument(NSString *path)
   return [GWLauncher openFile:path];
 }
 
-+ (void)openPaths:(NSArray *)paths withApplication:(NSString *)application
++ (BOOL)openPaths:(NSArray *)paths withApplication:(NSString *)application
 {
   if ([application isAbsolutePath]) {
     [self noteApplication:application];
   }
   /* A stationery pad is opened as a copy by the launcher (S-VIEW-365). */
+  BOOL opened = YES;
   for (NSString *path in paths) {
-    [GWLauncher openFile:path withApplication:application];
+    opened = [GWLauncher openFile:path withApplication:application] && opened;
   }
+  return opened;
 }
 
 + (void)chooseApplicationForPaths:(NSArray *)paths

@@ -38,7 +38,8 @@ extern NSString *const GWAppForExtensionDidChangeNotification;
 /* Opens an item: its own binding, then the application of its kind or the
  * one the registry knows, then the user is asked. */
 + (BOOL)openPath:(NSString *)path;
-+ (void)openPaths:(NSArray *)paths withApplication:(NSString *)application;
+/* YES when every path was opened. */
++ (BOOL)openPaths:(NSArray *)paths withApplication:(NSString *)application;
 /* An application shown or launched: the list of applications is rebuilt,
  * one run at a time, when it is unknown or its Info.plist is newer. */
 + (void)noteApplication:(NSString *)path;

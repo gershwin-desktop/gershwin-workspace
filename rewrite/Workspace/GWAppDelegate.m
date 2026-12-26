@@ -790,7 +790,14 @@ static void GWTakeOffForReplacement(GWViewerWindowController *viewer)
 
 - (void)openWithApplication:(id)sender
 {
-  [GWOpenWith openPaths:[self selectedPathsForOpenWith] withApplication:[sender representedObject]];
+  NSArray *paths = [self selectedPathsForOpenWith];
+  NSString *application = [sender representedObject];
+  id target = [self commandTarget];
+  /* Each item grows from its icon as with any other open (S-PLAT-311). */
+  GWOpenAnimated([target respondsToSelector:@selector(collection)] ? [target collection] : nil,
+                 paths, ^BOOL {
+                   return [GWOpenWith openPaths:paths withApplication:application];
+                 });
 }
 
 - (void)openWithOther:(id)sender

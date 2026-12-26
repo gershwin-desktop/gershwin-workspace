@@ -751,6 +751,10 @@ the same keys is worked out once; unit `rewrite/Tests/Workspace/t_DropOperation.
 - Items dragged out of the Trash are put back (a move to where they came from); with
   no source folder the drop is a plain operation.
 - A link dragged to become a location file is always a copy whatever the keys.
+- Documents dropped on an application's icon open in that application, as on its
+  Dock tile (S-DOCK-042): only documents of kinds it declares (a file without an
+  extension is plain text), any document with Command and Option held; a folder or
+  an application is no document, so the drop is refused.  The answer is Copy.
 - Control held changes nothing.
 - The toolkit's drag events carry no keys; it narrows the offer instead (Copy for
   Option, Link for Control, Generic for Command).  The keys are read from that, and

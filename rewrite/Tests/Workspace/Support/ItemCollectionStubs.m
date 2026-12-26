@@ -13,6 +13,7 @@
 #import "GWDragPicture.h"
 #import "GWImageWriteOperation.h"
 #import "GWOpenAnimation.h"
+#import "GWOpenWith.h"
 #import "GWOperations.h"
 #import "GWSpringLoader.h"
 
@@ -200,6 +201,28 @@ NSMutableArray *GWStubRenameRequests(void)
   return NO;
 }
 @end
+
+NSMutableArray *GWStubOpenedWith(void)
+{
+  static NSMutableArray *opened;
+  if (opened == nil) {
+    opened = [NSMutableArray array];
+  }
+  return opened;
+}
+
+/* Open With records what it was asked to open; the real one starts
+ * applications. */
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wincomplete-implementation"
+@implementation GWOpenWith
++ (BOOL)openPaths:(NSArray *)paths withApplication:(NSString *)application
+{
+  [GWStubOpenedWith() addObject:@[ application, paths ]];
+  return YES;
+}
+@end
+#pragma clang diagnostic pop
 
 NSMutableArray *GWStubOpenAnimations(void)
 {

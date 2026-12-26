@@ -4,6 +4,7 @@
  */
 
 #import "GWLookInsidePanel.h"
+#import "GWItemCollectionController.h"
 #import "GWLauncher.h"
 #import "GWLayoutHost.h"
 #import "GWLocalization.h"
@@ -734,7 +735,11 @@ static GWLookInsidePanel *SharedPanel;
   NSString *path = _shownPath;
   [[self window] close];
   if (path != nil) {
-    [GWLauncher openFile:path];
+    /* It grows from its icon in the window it was looked at from
+     * (S-PLAT-311). */
+    GWOpenAnimated(_source.collection, @[ path ], ^BOOL {
+      return [GWLauncher openFile:path];
+    });
   }
 }
 
