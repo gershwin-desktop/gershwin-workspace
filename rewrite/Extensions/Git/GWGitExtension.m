@@ -20,23 +20,103 @@ static const NSUInteger MostCountRuns = 4;
  * least recently counted goes first. */
 static const NSUInteger MostWatchedTrees = 16;
 
+#pragma mark - Threads of the extension
+
+/* A thread that runs nothing but its run loop, for as long as the process
+ * does.  git runs and tree watches are made on such threads: GNUstep hands
+ * a task's end to the thread that launched it, so that thread must never
+ * end (S-OPS-708). */
+@interface GWGitThread : NSObject
+/* The thread every tree is watched on.  A recursive watch visits each
+ * folder of the tree as it is made, which takes seconds in a large tree;
+ * made on the main thread, it held up every click meanwhile, the Dock's
+ * too (S-EXT-107). */
++ (NSThread *)watchThread;
+/* The thread git runs on: it is started, its output read and counted
+ * there, so the main thread never waits for git or for a pipe (S-EXT-111).
+ * Not the watch thread, which may be busy for seconds making a watch. */
++ (NSThread *)runThread;
+@end
+
+@implementation GWGitThread
+
+/* Asked on the main thread only. */
++ (NSThread *)threadNamed:(NSString *)name
+{
+  static NSMutableDictionary *threads;
+  if (threads == nil) {
+    threads = [NSMutableDictionary dictionary];
+  }
+  NSThread *thread = [threads objectForKey:name];
+  if (thread == nil) {
+    thread = [[NSThread alloc] initWithTarget:self selector:@selector(run:) object:nil];
+    [thread setName:name];
+    [thread start];
+    [threads setObject:thread forKey:name];
+  }
+  return thread;
+}
+
++ (NSThread *)watchThread
+{
+  return [self threadNamed:@"GWGitWatch"];
+}
+
++ (NSThread *)runThread
+{
+  return [self threadNamed:@"GWGitRun"];
+}
+
+- (void)keepWaiting:(NSTimer *)timer
+{
+}
+
++ (void)run:(id)unused
+{
+  /* A run loop with nothing to wait for returns at once; the timer keeps
+   * it waiting while there is nothing to do. */
+  NSTimer *timer = [NSTimer timerWithTimeInterval:1e6
+                                           target:[[GWGitThread alloc] init]
+                                         selector:@selector(keepWaiting:)
+                                         userInfo:nil
+                                          repeats:YES];
+  [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSDefaultRunLoopMode];
+  while (YES) {
+    @autoreleasepool {
+      [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate distantFuture]];
+    }
+  }
+}
+
+@end
+
 #pragma mark - One run of git
 
-/* Runs git with its output, both streams, read in the background as it
- * comes, so a large output never blocks git or the application. */
+/* Runs git on the run thread with its output, both streams, read there as
+ * it comes, so a large output never blocks git, and the application never
+ * waits for git (S-EXT-111).  Only the end goes to the main thread. */
 @interface GWGitRun : NSObject
-@property (nonatomic, copy) void (^completion)(int status, NSData *output, BOOL timedOut);
-/* When set, the output is handed over in pieces as it comes and not kept;
- * the handler returns YES to say it has seen enough, and git is stopped
- * (S-EXT-109).  The output given to the completion is then empty. */
+/* Called on the main thread; started is NO when git could not be started. */
+@property (nonatomic, copy) void (^completion)
+    (BOOL started, int status, NSData *output, BOOL timedOut);
+/* When set, the output is handed over in pieces as it comes, on the run
+ * thread, and not kept; the handler returns YES to say it has seen enough,
+ * and git is stopped (S-EXT-109).  The output given to the completion is
+ * then empty. */
 @property (nonatomic, copy) BOOL (^chunkHandler)(NSData *chunk);
-- (BOOL)runGit:(NSString *)git
+- (void)runGit:(NSString *)git
      arguments:(NSArray *)arguments
         inTree:(NSString *)root
        timeout:(NSTimeInterval)timeout;
 @end
 
 @implementation GWGitRun {
+  /* Set on the main thread before the run starts, then read only. */
+  NSString *_git;
+  NSArray *_arguments;
+  NSString *_root;
+  NSTimeInterval _timeout;
+  /* The run thread's alone while git runs. */
   NSTask *_task;
   NSData *_output;
   NSTimer *_timer;
@@ -47,16 +127,29 @@ static const NSUInteger MostWatchedTrees = 16;
   GWGitRun *_keepAlive;
 }
 
-- (BOOL)runGit:(NSString *)git
+- (void)runGit:(NSString *)git
      arguments:(NSArray *)arguments
         inTree:(NSString *)root
        timeout:(NSTimeInterval)timeout
 {
+  _git = [git copy];
+  _arguments = [arguments copy];
+  _root = [root copy];
+  _timeout = timeout;
+  _keepAlive = self;
+  [self performSelector:@selector(startOnRunThread)
+               onThread:[GWGitThread runThread]
+             withObject:nil
+          waitUntilDone:NO];
+}
+
+- (void)startOnRunThread
+{
   NSPipe *pipe = [NSPipe pipe];
   _task = [[NSTask alloc] init];
-  [_task setLaunchPath:git];
-  [_task setArguments:arguments];
-  [_task setCurrentDirectoryPath:root];
+  [_task setLaunchPath:_git];
+  [_task setArguments:_arguments];
+  [_task setCurrentDirectoryPath:_root];
   [_task setEnvironment:GWGitEnvironment([[NSProcessInfo processInfo] environment])];
   [_task setStandardInput:[NSFileHandle fileHandleWithNullDevice]];
   [_task setStandardOutput:pipe];
@@ -78,7 +171,8 @@ static const NSUInteger MostWatchedTrees = 16;
   }
   @catch (NSException *exception) {
     [center removeObserver:self];
-    return NO;
+    [self performSelectorOnMainThread:@selector(deliver:) withObject:nil waitUntilDone:NO];
+    return;
   }
   if (streaming) {
     [reader readInBackgroundAndNotify];
@@ -86,13 +180,11 @@ static const NSUInteger MostWatchedTrees = 16;
   else {
     [reader readToEndOfFileInBackgroundAndNotify];
   }
-  _timer = [NSTimer scheduledTimerWithTimeInterval:timeout
+  _timer = [NSTimer scheduledTimerWithTimeInterval:_timeout
                                             target:self
                                           selector:@selector(timedOut:)
                                           userInfo:nil
                                            repeats:NO];
-  _keepAlive = self;
-  return YES;
 }
 
 - (void)timedOut:(NSTimer *)timer
@@ -146,10 +238,23 @@ static const NSUInteger MostWatchedTrees = 16;
   [_timer invalidate];
   _timer = nil;
   [[NSNotificationCenter defaultCenter] removeObserver:self];
-  void (^completion)(int, NSData *, BOOL) = _completion;
+  NSDictionary *end = @{
+    @"status" : @([_task terminationStatus]),
+    @"output" : _output ?: [NSData data],
+    @"timedOut" : @(_timedOut)
+  };
+  [self performSelectorOnMainThread:@selector(deliver:) withObject:end waitUntilDone:NO];
+}
+
+/* On the main thread; end is nil when git could not be started. */
+- (void)deliver:(NSDictionary *)end
+{
+  void (^completion)(BOOL, int, NSData *, BOOL) = _completion;
   _completion = nil;
   if (completion != nil) {
-    completion([_task terminationStatus], _output ?: [NSData data], _timedOut);
+    completion(end != nil, [[end objectForKey:@"status"] intValue],
+               [end objectForKey:@"output"] ?: [NSData data],
+               [[end objectForKey:@"timedOut"] boolValue]);
   }
   _keepAlive = nil;
 }
@@ -164,51 +269,6 @@ static const NSUInteger MostWatchedTrees = 16;
 @interface GWGitExtension ()
 - (void)changeInTree:(NSString *)root folders:(NSArray *)folders;
 - (void)watchFailed:(GWGitWatch *)watch;
-@end
-
-/* The thread every tree is watched on.  A recursive watch visits each
- * folder of the tree as it is made, which takes seconds in a large tree;
- * made on the main thread, it held up every click meanwhile, the Dock's
- * too (S-EXT-107). */
-@interface GWGitWatchThread : NSObject
-+ (NSThread *)thread;
-@end
-
-@implementation GWGitWatchThread
-
-/* Asked on the main thread only. */
-+ (NSThread *)thread
-{
-  static NSThread *thread;
-  if (thread == nil) {
-    thread = [[NSThread alloc] initWithTarget:self selector:@selector(run:) object:nil];
-    [thread setName:@"GWGitWatch"];
-    [thread start];
-  }
-  return thread;
-}
-
-- (void)keepWaiting:(NSTimer *)timer
-{
-}
-
-+ (void)run:(id)unused
-{
-  /* A run loop with nothing to wait for returns at once; the timer keeps
-   * it waiting while no tree is watched. */
-  NSTimer *timer = [NSTimer timerWithTimeInterval:1e6
-                                           target:[[GWGitWatchThread alloc] init]
-                                         selector:@selector(keepWaiting:)
-                                         userInfo:nil
-                                          repeats:YES];
-  [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSDefaultRunLoopMode];
-  while (YES) {
-    @autoreleasepool {
-      [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate distantFuture]];
-    }
-  }
-}
-
 @end
 
 /* One event stream over one working tree (S-EXT-107), made, run and
@@ -247,7 +307,7 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
 - (void)start
 {
   [self performSelector:@selector(startOnWatchThread)
-               onThread:[GWGitWatchThread thread]
+               onThread:[GWGitThread watchThread]
              withObject:nil
           waitUntilDone:NO];
 }
@@ -289,7 +349,7 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
 {
   _stopped = YES;
   [self performSelector:@selector(stopOnWatchThread)
-               onThread:[GWGitWatchThread thread]
+               onThread:[GWGitThread watchThread]
              withObject:nil
           waitUntilDone:NO];
 }
@@ -316,6 +376,9 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
   /* Tree -> @[ count, date read ]. */
   NSMutableDictionary *_counts;
   NSMutableSet *_counting;
+  /* Tree -> the number of changes seen, so a count overtaken by one is
+   * known. */
+  NSMutableDictionary *_generations;
   /* Path -> @[ is a tree's top, date looked ]. */
   NSMutableDictionary *_tops;
   /* Parent folder -> paths still to look at, while its thread runs. */
@@ -335,6 +398,7 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
     _git = GWGitFindExecutable(@"git", search ?: @"/usr/local/bin:/usr/bin:/bin");
     _counts = [NSMutableDictionary dictionary];
     _counting = [NSMutableSet set];
+    _generations = [NSMutableDictionary dictionary];
     _tops = [NSMutableDictionary dictionary];
     _looking = [NSMutableDictionary dictionary];
     _watches = [NSMutableDictionary dictionary];
@@ -587,17 +651,24 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
             ending:(void (^)(int status, NSString *output))ending
 {
   GWGitRun *run = [[GWGitRun alloc] init];
-  run.completion = ^(int status, NSData *output, BOOL timedOut) {
+  __weak GWGitExtension *weakSelf = self;
+  run.completion = ^(BOOL started, int status, NSData *output, BOOL timedOut) {
+    if (!started) {
+      [weakSelf showNotStartedTitled:GWGitCommandTitle(command)];
+      return;
+    }
     NSString *text = [[NSString alloc] initWithData:output encoding:NSUTF8StringEncoding]
                          ?: [[NSString alloc] initWithData:output
                                                   encoding:NSISOLatin1StringEncoding];
     ending(timedOut ? -1 : status, text ?: @"");
   };
   NSTimeInterval timeout = GWGitCommandUsesNetwork(command) ? NetworkTimeout : LocalTimeout;
-  if (![run runGit:_git arguments:GWGitArguments(command, @[], nil) inTree:root timeout:timeout]) {
-    [_host extensionShowError:GWLocalized(@"git could not be started.", @"alert")
-                        title:GWGitCommandTitle(command)];
-  }
+  [run runGit:_git arguments:GWGitArguments(command, @[], nil) inTree:root timeout:timeout];
+}
+
+- (void)showNotStartedTitled:(NSString *)title
+{
+  [_host extensionShowError:GWLocalized(@"git could not be started.", @"alert") title:title];
 }
 
 - (void)showFailure:(NSString *)output
@@ -633,7 +704,11 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
   [text setString:GWLocalized(@"Running git...", @"status")];
   GWGitRun *run = [[GWGitRun alloc] init];
   __weak GWGitExtension *weakSelf = self;
-  run.completion = ^(int status, NSData *output, BOOL timedOut) {
+  run.completion = ^(BOOL started, int status, NSData *output, BOOL timedOut) {
+    if (!started) {
+      [weakSelf showNotStartedTitled:title];
+      return;
+    }
     [weakSelf command:title
         endedWithStatus:status
                  output:output
@@ -642,9 +717,7 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
                  inTree:root];
   };
   NSTimeInterval timeout = GWGitCommandUsesNetwork(command) ? NetworkTimeout : LocalTimeout;
-  if (![run runGit:_git arguments:arguments inTree:root timeout:timeout]) {
-    [_host extensionShowError:GWLocalized(@"git could not be started.", @"alert") title:title];
-  }
+  [run runGit:_git arguments:arguments inTree:root timeout:timeout];
 }
 
 - (void)command:(NSString *)title
@@ -689,6 +762,8 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
   if (entry != nil) {
     [_counts setObject:@[ [entry objectAtIndex:0], [NSDate distantPast] ] forKey:root];
   }
+  /* A count still running is now behind. */
+  [_generations setObject:@([[self generationOfTree:root] unsignedIntegerValue] + 1) forKey:root];
 }
 
 /* A plain window with the output in a fixed-width font. */
@@ -964,20 +1039,48 @@ static NSTextField *PanelLabel(NSString *text, NSRect frame)
   /* The badge shows 99+ at most, so the status is counted as it comes and
    * git is stopped at the limit (S-EXT-109, Q-A-0049). */
   GWGitStatusCounter *counter = [[GWGitStatusCounter alloc] initWithLimit:GWGitCountLimit];
+  /* On the run thread, which alone touches the counter until git ended. */
   run.chunkHandler = ^BOOL(NSData *chunk) {
     [counter appendData:chunk];
     return [counter reachedLimit];
   };
-  run.completion = ^(int status, NSData *output, BOOL timedOut) {
-    BOOL counted = [counter reachedLimit] || (status == 0 && !timedOut);
-    [weakSelf tree:root countedEntries:counted ? (NSInteger)[counter count] : 0];
+  NSNumber *generation = [self generationOfTree:root];
+  run.completion = ^(BOOL started, int status, NSData *output, BOOL timedOut) {
+    BOOL counted = [counter reachedLimit] || (started && status == 0 && !timedOut);
+    [weakSelf tree:root
+        countedEntries:counted ? (NSInteger)[counter count] : 0
+               started:started
+            generation:generation];
   };
   [_counting addObject:root];
-  if (![run runGit:_git
-          arguments:GWGitArguments(GWGitCommandCount, @[], nil)
-             inTree:root
-            timeout:LocalTimeout]) {
+  [run runGit:_git
+      arguments:GWGitArguments(GWGitCommandCount, @[], nil)
+         inTree:root
+        timeout:LocalTimeout];
+}
+
+/* Grows with each change that makes the tree's count stale. */
+- (NSNumber *)generationOfTree:(NSString *)root
+{
+  return [_generations objectForKey:root] ?: @0;
+}
+
+/* The end of a count started at generation.  A tree changed meanwhile has
+ * a newer count to come: the number is shown, but counted again at once
+ * (S-EXT-111).  A git that did not start is tried at the next drawing. */
+- (void)tree:(NSString *)root
+    countedEntries:(NSInteger)count
+           started:(BOOL)started
+        generation:(NSNumber *)generation
+{
+  if (!started) {
     [_counting removeObject:root];
+    return;
+  }
+  [self tree:root countedEntries:count];
+  if (![generation isEqual:[self generationOfTree:root]]) {
+    [self markCountStaleInTree:root];
+    [_host extensionBadgesDidChange];
   }
 }
 

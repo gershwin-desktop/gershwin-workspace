@@ -283,6 +283,21 @@ part of git is built in.
   counter: any split of the output counts what the parser reads, it stops
   at the limit after about two chunks, a field without its end is not
   counted); the stop of the real git run needs a display and is not tested.
+- **S-EXT-111** The main thread never waits for git.  Every git run, the
+  count's and the menu's, is started on a thread of the extension that
+  runs for as long as the application (not the watch thread, which may be
+  busy making a watch), and its output is read and counted there; only the
+  end of the run goes to the main thread, which then draws the badge or
+  shows the output.  The viewer of the startup disk shows a tree on a
+  Gershwin system, so its count must not hold up a click on the Dock
+  (S-DOCK-031).  A count that a change of the tree (S-EXT-107) or a command
+  of the menu overtook while git ran shows its number but is not taken as
+  current: the tree is counted again at once.  A git that cannot be
+  started reports so as before ("git could not be started.").  Cards:
+  none.  Test: unit `rewrite/Tests/Extensions/t_GitCount.m` (git is
+  started and its output counted off the main thread, the badges change
+  on it, a count overtaken by a change is counted again once), contract
+  Shell/t_DockClickBusy.m.
 
 ---
 

@@ -49,6 +49,8 @@ vpath %.m ../../Extensions/Git
 t_GitBadge_OBJC_FILES += GWGitExtension.m GWGitRules.m
 # (S-EXT-107) So is the watch of a counted tree.
 t_GitWatch_OBJC_FILES += GWGitExtension.m GWGitRules.m
+# (S-EXT-111) So is the count, which runs git off the main thread.
+t_GitCount_OBJC_FILES += GWGitExtension.m GWGitRules.m
 ../../Extensions/Git/GWGitExtension.m_FILE_FLAGS += -fobjc-arc
 ../../Extensions/Git/GWGitRules.m_FILE_FLAGS += -fobjc-arc
 ADDITIONAL_LIB_DIRS += -L../../CoreServices/GWCoreServices.framework/Versions/1
