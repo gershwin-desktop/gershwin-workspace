@@ -139,6 +139,17 @@ int main(void)
     PASS(preloads == 4, "it names each preload");
     PASS_EQUAL([GWLaunchEnvironment(@{}, shipped, 0) objectForKey:@"MOZ_DEFAULT_PREFS"],
                @"pref(\"widget.gtk.global-menu.enabled\", true);", "and Mozilla's preference");
+    {
+      /* File dialogs go to the desktop through the toolkit modules
+       * (S-PLAT-710); nothing may depend on a portal being there. */
+      NSDictionary *all = GWLaunchEnvironmentFor(@{}, shipped, 0, NO, ^BOOL(NSString *path) {
+        return YES;
+      });
+      PASS([all objectForKey:@"GTK_USE_PORTAL"] == nil && [all objectForKey:@"GDK_DEBUG"] == nil &&
+               [[all objectForKey:@"MOZ_DEFAULT_PREFS"] rangeOfString:@"portal"].location ==
+                   NSNotFound,
+           "no switch sends file dialogs to a portal");
+    }
     END_SET("the table of the application (S-SHELL-103)")
 
     START_SET("the menu modules on a given system (S-SHELL-103, S-SHELL-125)")

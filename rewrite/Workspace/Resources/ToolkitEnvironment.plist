@@ -17,6 +17,12 @@
  *
  * Variables: set only when the variable is not set, so the user's own value
  * stays.
+ *
+ * Nothing here sends a program's file dialogs to a portal (GTK_USE_PORTAL,
+ * GDK_DEBUG=portals, Mozilla's portal preference): the menu modules below
+ * also hand the toolkit's own open and save dialogs to Workspace over
+ * Distributed Objects (S-PLAT-710), and a program behaves as before where
+ * Workspace does not answer.
  */
 (
   /* GTK 2/3/4 and Qt 5/6 programs show their menus in Menu

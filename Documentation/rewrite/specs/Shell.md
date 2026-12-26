@@ -69,7 +69,11 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   WordCraft, GridCraft), Tk, Java and the GTK header-bar library.  As in
   the old app (seen running, Dec 25) the preloads stand in front of the
   application's own `LD_PRELOAD` in the order header bar, Java, Tk, egui;
-  `QT_QPA_PLATFORMTHEME` gets `gad` in front of the user's theme.  Cards:
+  `QT_QPA_PLATFORMTHEME` gets `gad` in front of the user's theme.  No
+  group sends file dialogs to a portal (`GTK_USE_PORTAL`,
+  `GDK_DEBUG=portals`, Mozilla's portal preference): the same modules hand
+  the toolkit's own open and save dialogs to the file panel service
+  (S-PLAT-710), and nothing depends on a portal.  Cards:
   Q-B-0082.  Test: Platform/t_LaunchEnvironment.m ("environment", "the table
   of the application", "the menu modules on a given system"), Contract
   Shell/t_LaunchEnvironment.m (each launch
