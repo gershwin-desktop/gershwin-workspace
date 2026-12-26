@@ -24,6 +24,8 @@ static NSString *const FilesTab = GWLocalizedNoop(@"Files", @"tab of the Hidden 
 static NSString *const FoldersTab = GWLocalizedNoop(@"Folders", @"tab of the Hidden Files pane");
 
 /* The height of the lists of the Hidden Files pane. */
+/* The Desktop pane's preview of the background (S-PREF-107). */
+static const CGFloat PreviewHeight = 90;
 static const CGFloat HiddenListHeight = 110;
 
 /* The toolkit lays out a pictured toolbar item this wide at least, and
@@ -1083,10 +1085,11 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
                                    at:y
                                action:@selector(backgroundChanged:)];
   y = NSMaxY([_imageStyle frame]) + GWPrefsLineGap;
-  /* As wide as the pop-up above and shaped as the screen, so the placement
-   * shows as it will be. */
+  /* Shaped as the screen, so the placement shows as it will be, and low
+   * enough that the pane still fits on the smallest screen (S-PREF-001). */
   NSSize screen = [self screenSize];
-  CGFloat width = NSWidth([_imageStyle frame]);
+  CGFloat width =
+      MIN(NSWidth([_imageStyle frame]), round(PreviewHeight * screen.width / screen.height));
   _picturePreview = [[GWPictureDropView alloc]
       initWithFrame:NSMakeRect(x, y, width, round(width * screen.height / screen.width))];
   _picturePreview.preferences = self;

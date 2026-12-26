@@ -1224,8 +1224,8 @@ and types are those in Core 3.3 unless stated.
   tabs and lists); contract Shell/t_PreferencesPanes.m.
 - **S-PREF-107** Desktop.  Two tabs.  Background: a color well, "Use image"
   with a Choose button, the placement center, fit, tile, scale, and below
-  them a small desktop, as wide as the placement pop-up and shaped as the
-  screen, showing the background as set: the color, and the picture in use
+  them a small desktop, 90 points high (at most as wide as the placement
+  pop-up, so the pane fits an 800 by 600 screen) and shaped as the screen, showing the background as set: the color, and the picture in use
   placed as the desktop places it (S-DESK-028) at its size relative to the
   screen.  It follows each change at once, reads the picture off the main
   thread (the color alone shows until it is read), and is the drop target
