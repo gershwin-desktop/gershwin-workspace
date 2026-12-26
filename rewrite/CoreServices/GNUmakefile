@@ -18,13 +18,15 @@ GWCoreServices_HEADER_FILES = \
 	GWCoreServices.h \
 	GWCFTypes.h \
 	FSEvents.h \
-	GWEventStream.h
+	GWEventStream.h \
+	GWTaskLaunch.h
 
 GWCoreServices_OBJC_FILES = \
 	FSEvents.m \
 	GWInotifyBackend.m \
 	GWKqueueBackend.m \
-	GWStubBackend.m
+	GWStubBackend.m \
+	GWTaskLaunch.m
 
 GS_WITH_ARC = 1
 ADDITIONAL_OBJCFLAGS += -Wall -Werror=implicit-function-declaration

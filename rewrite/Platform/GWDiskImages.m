@@ -3,6 +3,8 @@
  * Copyright (c) 2026 Simon Peter
  */
 
+#import <GWCoreServices/GWTaskLaunch.h>
+
 #import "GWDiskImages.h"
 #import "GWLocalization.h"
 #import <AppKit/NSApplication.h> /* the modal run loop modes */
@@ -30,13 +32,8 @@ static int RunTool(NSString *tool, NSArray *arguments, NSString **output)
   [task setStandardOutput:pipe];
   [task setStandardError:pipe];
   [task setStandardInput:[NSFileHandle fileHandleWithNullDevice]];
-  @try {
-    [task launch];
-  }
-  @catch (NSException *exception) {
-    if (output != NULL) {
-      *output = [exception reason];
-    }
+  /* Attaching runs on worker threads that may end first (S-OPS-708). */
+  if (!GWLaunchTask(task, output)) {
     return -1;
   }
   NSData *data = [[pipe fileHandleForReading] readDataToEndOfFile];

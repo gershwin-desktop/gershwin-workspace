@@ -9,6 +9,8 @@
  * without a shell, through the injectable runner with a deadline, or the
  * injectable starter for smbnetfs, whose process is the mount. */
 
+#import <GWCoreServices/GWTaskLaunch.h>
+
 #import "GWLocalization.h"
 #import "GWNetwork.h"
 
@@ -43,14 +45,9 @@ static int RunTool(NSString *tool, NSArray *arguments, NSString *input, NSTimeIn
   [task setStandardInput:stdinPipe];
   [task setStandardOutput:sink];
   [task setStandardError:sink];
-  @try {
-    [task launch];
-  }
-  @catch (NSException *exception) {
+  /* Mounting runs on worker threads that may end first (S-OPS-708). */
+  if (!GWLaunchTask(task, output)) {
     [[NSFileManager defaultManager] removeItemAtPath:file error:NULL];
-    if (output != NULL) {
-      *output = [exception reason];
-    }
     return -1;
   }
   /* A password is written to the tool, never put on its command line
@@ -124,10 +121,8 @@ static id<GWNetworkProcess> StartTool(NSString *tool, NSArray *arguments, NSDict
   [task setStandardInput:[NSFileHandle fileHandleWithNullDevice]];
   [task setStandardOutput:sink];
   [task setStandardError:sink];
-  @try {
-    [task launch];
-  }
-  @catch (NSException *exception) {
+  /* The daemon outlives the thread that starts it (S-OPS-708). */
+  if (!GWLaunchTask(task, NULL)) {
     return nil;
   }
   return task;

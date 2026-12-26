@@ -124,6 +124,11 @@ GWPlatform_OBJC_FILES += GWIdleHeapTrim.m
 # The process table is read with sysctl on the BSDs, so no libkvm.
 GWPlatform_LIBRARIES_DEPEND_UPON += -lgnustep-gui -lgnustep-base
 
+# Tools are launched through GWCoreServices (S-OPS-708), built before this
+# framework; installed, both live in the system library folder.
+GWPlatform_LIBRARIES_DEPEND_UPON += \
+  -L$(CURDIR)/../CoreServices/GWCoreServices.framework/Versions/1 -lGWCoreServices
+
 # The strings the user reads, in each language (S-SHELL-400); looked up
 # in this framework's bundle, which GWVolumes names.
 GWPlatform_LANGUAGES = English German

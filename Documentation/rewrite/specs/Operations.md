@@ -822,6 +822,18 @@ history.
   (skipped without FUSE), unit `rewrite/Tests/Platform/t_DiskImages.m` and
   `rewrite/Tests/Platform/t_Volumes.m`.
 
+- **S-OPS-708** A tool run on a worker thread never ends with an error
+  after the thread is gone.  GNUstep hands a task's end to the thread that
+  launched it, from whichever thread's run loop collects the task first,
+  and raises when that thread ended between its check and the hand-over.
+  So no worker launches a tool itself: the operations (Compress, Extract),
+  attaching and mounting images, mounting shares and unmounting volumes
+  launch theirs through `GWLaunchTask` (GWCoreServices), from one thread
+  that runs as long as the process and takes the ends in its run loop.
+  Test: unit `rewrite/Tests/Core/t_OpsArchiveReaping.m` (the operation's
+  thread is held until another thread collected its tool, which hands
+  over only after the thread ended, ten times).
+
 ## 1.9 Finishing promptly (8xx)
 
 - **S-OPS-801** An operation is reported finished promptly.  Within one

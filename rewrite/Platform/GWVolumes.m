@@ -7,6 +7,8 @@
  * the volume pipeline, written from the umount(8), fusermount(1),
  * eject(1), camcontrol(8), sudo(8) and poll(2) and kqueue(2) manuals. */
 
+#import <GWCoreServices/GWTaskLaunch.h>
+
 #import "GWVolumes.h"
 #import "GWLocalization.h"
 
@@ -143,13 +145,8 @@ static int runTool(NSString *tool, NSArray *arguments, NSString **output)
   [task setArguments:arguments];
   [task setStandardOutput:pipe];
   [task setStandardError:pipe];
-  @try {
-    [task launch];
-  }
-  @catch (NSException *exception) {
-    if (output != NULL) {
-      *output = [exception reason];
-    }
+  /* Unmounting runs on worker threads that may end first (S-OPS-708). */
+  if (!GWLaunchTask(task, output)) {
     return -1;
   }
   data = [[pipe fileHandleForReading] readDataToEndOfFile];

@@ -22,3 +22,7 @@ CORE_DIR = $(CURDIR)/../../Core/GWCore.framework/Versions/1
 ADDITIONAL_INCLUDE_DIRS += -I../../Core
 ADDITIONAL_LDFLAGS += -L$(CORE_DIR) -Wl,-rpath,$(CORE_DIR) -Wl,--disable-new-dtags
 ADDITIONAL_TOOL_LIBS += -lGWCore
+
+# The built framework must win over an installed GWCoreServices, whose
+# directory gnustep-make puts on the link line before ADDITIONAL_LIB_DIRS.
+ADDITIONAL_LDFLAGS += -L$(FRAMEWORK_DIR)

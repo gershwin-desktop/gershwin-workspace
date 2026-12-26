@@ -12,6 +12,9 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Platform
 ADDITIONAL_LIB_DIRS += -L$(FRAMEWORK_DIR)
 ADDITIONAL_TOOL_LIBS += -lGWPlatform -lgnustep-gui
 ADDITIONAL_LDFLAGS += -Wl,-rpath,$(FRAMEWORK_DIR) -Wl,--disable-new-dtags
+# GWPlatform links GWCoreServices, found the same way.
+EVENTS_DIR = $(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1
+ADDITIONAL_LDFLAGS += -Wl,-rpath,$(EVENTS_DIR) -L$(EVENTS_DIR)
 
 # The window server tests act as the window manager themselves, writing
 # root properties and reading the client messages the framework sends.

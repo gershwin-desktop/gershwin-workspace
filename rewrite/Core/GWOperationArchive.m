@@ -10,6 +10,8 @@
  * is written under a hidden name in the destination folder and appears
  * under its real name only when complete, never replacing anything. */
 
+#import <GWCoreServices/GWTaskLaunch.h>
+
 #import "GWArchiving.h"
 #import "GWLocalization.h"
 #import "GWOperationPrivate.h"
@@ -199,10 +201,9 @@ static NSString *PlaceFolder(NSString *source, NSString *folder, NSString *name)
     [task setStandardOutput:outPipe ?: (id)[NSFileHandle fileHandleWithNullDevice]];
   }
   [task setStandardError:errPipe];
-  @try {
-    [task launch];
-  }
-  @catch (NSException *exception) {
+  /* Not from this thread: it ends with the operation, maybe before the
+   * task is collected (S-OPS-708). */
+  if (!GWLaunchTask(task, NULL)) {
     return run;
   }
   run.launched = YES;
