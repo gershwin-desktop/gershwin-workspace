@@ -5,11 +5,11 @@
 
 #import "GWMainMenuCommands.h"
 #import "GWCommandTable.h"
-#import "GWExternalTool.h"
 #import "GWHistoryWindow.h"
 #import "GWInspector.h"
 #import "GWInspectorSummary.h"
 #import "GWPlaceCounterpart.h"
+#import "GWPrinting.h"
 
 static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 
@@ -124,25 +124,8 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   return files;
 }
 
-/* Runs lp for each file, off the main thread: the tool blocks while the
- * print system takes the job. */
-- (void)runPrintTool:(NSArray *)files
-{
-  @autoreleasepool {
-    NSString *lp = GWFindTool(@"lp");
-    for (NSString *file in files) {
-      if (lp == nil || !GWRunTool(lp, @[ file ], 30)) {
-        [self performSelectorOnMainThread:@selector(beep) withObject:nil waitUntilDone:NO];
-      }
-    }
-  }
-}
-
-- (void)beep
-{
-  NSBeep();
-}
-
+/* The standard Print panel for each chosen file (S-OPS-908), as a sheet
+ * of the window it was chosen in. */
 - (void)printFiles:(id)sender
 {
   NSArray *files = [self selectedPlainFiles];
@@ -150,7 +133,9 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
     NSBeep();
     return;
   }
-  [NSThread detachNewThreadSelector:@selector(runPrintTool:) toTarget:self withObject:files];
+  id target = [self commandTarget];
+  NSWindow *window = target == [self activeViewer] ? [target window] : nil;
+  [GWPrintJob printFiles:files window:window];
 }
 
 #pragma mark - View > View Behavior

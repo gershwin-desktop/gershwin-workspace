@@ -734,3 +734,8 @@ t_KeyFocus_OBJC_FILES += GWKeyFocus.m
 # (S-LOOK-013) What the Look Inside panel shows first, built in as for
 # t_LookInsideSelection.
 t_LookInsideOpening_OBJC_FILES += $(filter-out t_LookInsideSelection.m,$(t_LookInsideSelection_OBJC_FILES))
+
+# (S-OPS-908) File > Print is built in as it is, with ARC like the
+# application.
+t_Printing_OBJC_FILES += GWPrinting.m
+../../Workspace/GWPrinting.m_FILE_FLAGS += -fobjc-arc

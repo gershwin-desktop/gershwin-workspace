@@ -582,8 +582,8 @@ Dock and the menu bar.
   the longest entry or the window (a narrow window scrolls sideways; Test:
   `rewrite/Tests/Workspace/t_HistoryWindow.m`).  Show > Role, Transfer, Customize Toolbar... and
   Share are items of the old menu with no function there or here yet: they
-  are present and dimmed (Share is an empty submenu).  Print sends the
-  selected files to `lp`.  Context menus, same order, no keys: a file:
+  are present and dimmed (Share is an empty submenu).  Print shows the
+  standard Print panel for the selected files (S-OPS-908).  Context menus, same order, no keys: a file:
   Open, Open With, Open in Terminal - Move to Trash - Get Info, Compress
   (for one archive Extract and Mount instead, Mount only when it holds a
   folder, S-OPS-702), Duplicate, Make Alias, Look Inside - Copy, Cut -

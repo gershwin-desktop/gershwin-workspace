@@ -1890,6 +1890,24 @@ add comments above this one
 "Use image" = "Use image";
 
 
+/*** Strings from GWPrinting.m ***/
+/* File: GWPrinting.m:165 */
+/* Comment: alert */
+"It could not be read." = "It could not be read.";
+/* File: GWPrinting.m:164 */
+/* Comment: alert */
+"Only text documents and pictures can be printed." = "Only text documents and pictures can be printed.";
+/* File: GWPrinting.m:160 */
+/* Comment: alert */
+"The document %C%@%C cannot be printed." = "The document %C%@%C cannot be printed.";
+/* File: GWPrinting.m:203 */
+/* Comment: alert */
+"The document %C%@%C could not be printed." = "The document %C%@%C could not be printed.";
+/* File: GWPrinting.m:206 */
+/* Comment: alert */
+"The printing system did not take the job." = "The printing system did not take the job.";
+
+
 /*** Strings from GWRewindWindow.m ***/
 /* File: GWRewindWindow.m:565 */
 /* Comment: Rewind: keep snapshots for */

@@ -1004,6 +1004,20 @@ the source of each is cited in the header comment as the documentation page.
   observer the headless policy is Skip for errors and Stop for conflicts, so
   tests and the bus can drive the engine without panels.  The observer's
   answers are the ones of S-OPS-101 and S-OPS-109.  Cards: Q-A-0062.  Test: unit `rewrite/Tests/Core/t_OpsConflicts.m`.
+- **S-OPS-908** File > Print shows the toolkit's standard Print panel
+  (printer, copies, pages, layout, PDF, Preview, Cancel, Print) for each
+  selected file, as a sheet of the window it was chosen in, and the
+  toolkit's print operation and printing system deliver the job; nothing
+  else runs a print tool.  Text prints in the fixed-pitch font across as
+  many pages as it takes (UTF-8, else Latin-1), rich text with its styles,
+  a picture as large as it is or made smaller to fit one page.  The files
+  are read off the main thread.  Cancel ends the job, later files
+  included.  A file that does not print (zero bytes in its first 4096) or
+  cannot be read, and a job the printing system refuses, are told with an
+  alert naming the document.  Where no printer is set up the toolkit
+  prints to its stand-in printer and nothing more is shown, as in the old
+  application.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_Printing.m`, contract `Shell/t_PrintPanel.m`.
 
 ## 1.11 Operations design notes
 

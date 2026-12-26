@@ -37,7 +37,7 @@ WorkspaceNext_OBJC_FILES += GWDragEscape.m
 # Recent Folders (T-028).
 WorkspaceNext_OBJC_FILES += GWRecentFolders.m
 # Go > Recents and the commands of the menu bar that are not about a window.
-WorkspaceNext_OBJC_FILES += GWMainMenuCommands.m GWHistoryWindow.m
+WorkspaceNext_OBJC_FILES += GWMainMenuCommands.m GWHistoryWindow.m GWPrinting.m
 # Option goes to the other domain's place (S-VIEW-363).
 WorkspaceNext_OBJC_FILES += GWPlaceCounterpart.m
 # Extensions and the Dock's live miniatures (T-031).
