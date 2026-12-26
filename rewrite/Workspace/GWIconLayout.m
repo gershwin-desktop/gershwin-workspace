@@ -922,6 +922,25 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
   return shown;
 }
 
+/* The name field of a rename: one line with the whole name, over the name's first line and
+ * its neighbours, as the old application edits a name (S-CORE-076). */
+- (NSRect)renameRectForItem:(GWItem *)item
+{
+  NSRect label = [self rectOfPart:GWItemPartLabel forItem:item];
+  CGFloat text = [item.displayName sizeWithAttributes:[self textAttributes]].width;
+  /* The pill's reach and room for the bezel and the caret. */
+  CGFloat width = ceil(text) + 2 * PillPadding + 8;
+  NSRect field = NSMakeRect(_labelOnRight ? NSMinX(label) - 4 : NSMidX(label) - width / 2,
+                            NSMinY(label) - 2, width, [self lineHeight] + 4);
+  field.origin.x = MAX(0, MIN(NSMinX(field), NSWidth([self bounds]) - width));
+  return field;
+}
+
+- (NSFont *)renameFont
+{
+  return [[self textAttributes] objectForKey:NSFontAttributeName];
+}
+
 /* Whether the item shows its whole name over its neighbours. */
 - (BOOL)showsWholeName:(GWItem *)item
 {
@@ -1191,6 +1210,10 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
     [[GWExtensionsManager sharedManager] drawBadgesForPath:item.path
                                                 inIconRect:icon
                                                    flipped:[self isFlipped]];
+    /* A name being edited is under its field, which shows it on one line. */
+    if (item == [_collection renamedItem]) {
+      continue;
+    }
     if ([self showsWholeName:item]) {
       [onTop addObject:item];
       continue;

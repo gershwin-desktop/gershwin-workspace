@@ -46,6 +46,10 @@
 {
   return GWStubSelectedItems ?: @[];
 }
+- (GWItem *)renamedItem
+{
+  return nil;
+}
 @end
 
 @implementation GWExtensionsManager

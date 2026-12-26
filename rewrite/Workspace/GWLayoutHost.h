@@ -66,6 +66,10 @@ NSColor *GWSelectionTextColor(BOOL active);
  * to select instead (an open folder's first row only for a plain Right), or nil when the selection
  * stays (or there is no such key action). */
 - (GWItem *)disclosureTargetForKey:(GWDirection)direction onItem:(GWItem *)item plain:(BOOL)plain;
+/* (S-CORE-076) Where the name field of a rename goes and its font, when the view places
+ * it otherwise than over the name's rectangle. */
+- (NSRect)renameRectForItem:(GWItem *)item;
+- (NSFont *)renameFont;
 /* The rubber band of a selection drag, NSZeroRect when it ends. */
 - (void)setBandRect:(NSRect)band;
 /* The folder item a drag would drop into, highlighted; nil for none

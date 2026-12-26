@@ -107,6 +107,9 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 /* Rename session (Core.md 2.5); one per application. */
 - (void)beginRenameOfItem:(GWItem *)item;
 - (BOOL)isRenaming;
+/* The item whose name is being edited, nil when none: its view leaves the name undrawn
+ * under the field (S-CORE-076). */
+- (GWItem *)renamedItem;
 - (void)endRename:(BOOL)commit;
 /* Renames the item at path; its icon keeps its place under the new name. */
 - (void)renamePath:(NSString *)path toName:(NSString *)name;

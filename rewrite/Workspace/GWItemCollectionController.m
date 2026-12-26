@@ -771,6 +771,11 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
   return _renamed != nil;
 }
 
+- (GWItem *)renamedItem
+{
+  return _renamed;
+}
+
 /* T-034: the click's rename, if nothing changed the selection meanwhile. */
 - (void)renameAfterClick:(GWItemIdentity *)identity
 {
@@ -813,13 +818,19 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
   if (NSIsEmptyRect(frame)) {
     return;
   }
+  BOOL placed = [_layout respondsToSelector:@selector(renameRectForItem:)];
+  if (placed) {
+    frame = [_layout renameRectForItem:item];
+  }
   _renamed = item;
   RenamingCollection = self;
   _editor = [[NSTextField alloc] initWithFrame:frame];
   [_editor setStringValue:item.displayName];
   [_editor setDelegate:self];
-  [_editor setFont:[NSFont systemFontOfSize:12]];
+  [_editor setFont:placed ? [_layout renameFont] : [NSFont systemFontOfSize:12]];
   [document addSubview:_editor];
+  /* The view leaves the name undrawn under the field. */
+  [_layout refreshSelection];
   /* Tab ends the edit like Return and the focus goes back to the items, so
    * the next Tab steps on from the renamed one (S-CORE-078). */
   [_editor setNextKeyView:document];
@@ -848,6 +859,7 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
   RenamingCollection = nil;
   [_editor removeFromSuperview];
   _editor = nil;
+  [_layout refreshSelection];
   [[document window] makeFirstResponder:document];
   if (!commit || [typed isEqualToString:item.displayName]) {
     return;

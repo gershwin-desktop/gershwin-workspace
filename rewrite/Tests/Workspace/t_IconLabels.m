@@ -9,7 +9,9 @@
  * beside the icons, on two lines and on one: every name keeps to its cell and
  * meets no other name and no other icon.  The one exception is the selected
  * item of a name shortened on one line, which shows its whole name over its
- * neighbours: drawn on top, on an opaque plate, and hit there as drawn. */
+ * neighbours: drawn on top, on an opaque plate, and hit there as drawn.  While a name is
+ * edited the field is one line with the whole name over the neighbours, and nothing of the
+ * name's own plate shows around it (S-CORE-076). */
 
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWIconLayout.h"
@@ -17,9 +19,11 @@
 #import "IconLayoutStubs.h"
 #import "Testing.h"
 
-/* The stand-in collection knows no selection; this one holds one item. */
+/* The stand-in collection knows no selection; this one holds one item, and may be renaming
+ * one. */
 @interface SelectingCollection : GWItemCollectionController
 @property (nonatomic, strong) GWItem *chosen;
+@property (nonatomic, strong) GWItem *renaming;
 @end
 
 @implementation SelectingCollection
@@ -27,6 +31,14 @@
 {
   return item == _chosen;
 }
+- (GWItem *)renamedItem
+{
+  return _renaming;
+}
+@end
+
+@interface GWIconLayout (Renaming)
+- (NSRect)renameRectForItem:(GWItem *)item;
 @end
 
 static NSArray *Names(void)
@@ -258,6 +270,54 @@ int main(void)
   PASS(NSEqualRects(before, [wrapped rectOfPart:GWItemPartLabel forItem:chosen]),
        "a name on two lines keeps its plate when selected");
   END_SET("S-VIEW-025 a selected name shortened on one line shows whole, on top")
+
+  START_SET("S-CORE-076 the name field is one line with the whole name, over the neighbours")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  SetWraps(YES);
+  SelectingCollection *collection = [[SelectingCollection alloc] init];
+  GWIconLayout *layout = FolderLayout(items, collection);
+  layout.iconSize = 64;
+  [layout tileForVisibleSize:NSMakeSize(900, 900)];
+  collection.chosen = chosen;
+  NSRect label = [layout rectOfPart:GWItemPartLabel forItem:chosen];
+  CGFloat line = ceil(layout.textSize * 1.25);
+  CGFloat nameWidth =
+      [chosen.displayName
+          sizeWithAttributes:@{ NSFontAttributeName : [NSFont systemFontOfSize:layout.textSize] }]
+          .width;
+  PASS([layout respondsToSelector:@selector(renameRectForItem:)],
+       "the icon view says where the name field goes");
+  NSRect field = [layout respondsToSelector:@selector(renameRectForItem:)]
+                     ? [layout renameRectForItem:chosen]
+                     : NSZeroRect;
+  NSLog(@"label %@ field %@ name %g", NSStringFromRect(label), NSStringFromRect(field), nameWidth);
+  PASS(NSHeight(field) > line && NSHeight(field) < 2 * line && NSMinY(field) <= NSMinY(label) &&
+           NSMinY(field) >= NSMinY(label) - 4,
+       "the field is one line high, over the name's first line");
+  PASS(NSWidth(field) >= nameWidth + 4 && fabs(NSMidX(field) - NSMidX(label)) < 1 &&
+           NSWidth(field) > NSWidth(label),
+       "it is as wide as the whole name, centred where the name is, wider than the plate");
+
+  /* While the field is up, the name is not drawn: no line of it and no end of its pill shows
+   * around the field. */
+  collection.renaming = chosen;
+  [layout refreshSelection];
+  NSBitmapImageRep *drawn = Capture(layout);
+  NSRect around = NSInsetRect(label, -6, -2);
+  NSUInteger marked = 0;
+  for (NSInteger y = (NSInteger)NSMinY(around); y < (NSInteger)NSMaxY(around); y++) {
+    for (NSInteger x = (NSInteger)NSMinX(around); x < (NSInteger)NSMaxX(around); x++) {
+      NSColor *c = Pixel(drawn, x, y);
+      if ([c redComponent] < 0.97 || [c greenComponent] < 0.97 || [c blueComponent] < 0.97) {
+        marked++;
+      }
+    }
+  }
+  NSLog(@"around %@: %lu marked", NSStringFromRect(around), (unsigned long)marked);
+  PASS(marked == 0, "while it is edited, nothing of the name or its pill is drawn");
+  END_SET("S-CORE-076 the name field is one line with the whole name, over the neighbours")
 
   [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
   [pool drain];

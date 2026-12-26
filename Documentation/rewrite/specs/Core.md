@@ -624,10 +624,15 @@ as 0.5 seconds.  The click that brings a window forward starts no rename.
 Cards: Q-A-0198, Q-A-0197.  Test: Items/t_Rename.m; contract `Viewers/t_SelectionPointer.m`.
 
 **S-CORE-076** While editing, the name is in a text field placed over the item's
-name, sized for the theme's bezel and font.  Only one rename session exists
+name, sized for the theme's bezel and font.  In the icon view and on the desktop
+the field is one line at the view's text size with the whole name on white,
+centred over the name's first line (beside the icon: from its start) and as wide
+as the whole name, over the neighbours' names, and the name itself is not drawn
+while the field is up, so no second line or end of its pill shows around it, as
+in the old application (`-renameRectForItem:`).  Only one rename session exists
 application-wide.  A session belongs to its view: it is cancelled without any
 question when the view goes away.
-Cards: Q-A-0198, Q-A-0202.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m` (one session, the field; the view going away is not covered).
+Cards: Q-A-0198, Q-A-0202.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m` (one session, the field; the view going away is not covered), `t_IconLabels.m` (the field's place and the pixels around it); contract `Viewers/t_IconLabels.m`, `Scale/t_ScaledIconLabels.m` (from a screenshot).
 
 **S-CORE-077** The initial text selection is the base name without extension, unless
 the item is a plain folder or the text differs from the real name (extension
