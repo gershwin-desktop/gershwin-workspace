@@ -398,6 +398,9 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   /* Sidecars written from attributes (S-OPS-302); a source sidecar copied
    * later must not replace one, which already holds it. */
   NSMutableSet *_writtenSidecars;
+  /* "device:inode" of each source with more than one name, to the path of
+   * its first copy: its other names become links to that (S-OPS-315). */
+  NSMutableDictionary *_linkedCopies;
   NSString *_sidecarFolder;
   BOOL _sidecarFolderAnswer;
 
@@ -1067,6 +1070,20 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
       [self addObjects:1 visible:0];
       return GWStepDone;
     }
+    /* A file with several names in the copied items keeps them as names
+     * of one file (S-OPS-315); where no link can be made, it is copied. */
+    NSString *identity = nil;
+    if (st.st_nlink > 1) {
+      identity = [NSString stringWithFormat:@"%llu:%llu", (unsigned long long)st.st_dev,
+                                            (unsigned long long)st.st_ino];
+      NSString *first = [_linkedCopies objectForKey:identity];
+      if (first != nil && link([first fileSystemRepresentation], dst) == 0) {
+        [self addBytes:(unsigned long long)st.st_size];
+        [self noteCopiedSource:source stat:&st];
+        [self addObjects:1 visible:visible ? 1 : 0];
+        return GWStepDone;
+      }
+    }
     NSError *error = nil;
     BOOL attributesFailed = NO;
     __weak GWOperation *weakSelf = self;
@@ -1095,6 +1112,12 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
       /* The copy exists, but its metadata did not travel (S-OPS-302). */
       *complete = NO;
       step = [self posixError:ENOTSUP path:source];
+    }
+    else if (identity != nil) {
+      if (_linkedCopies == nil) {
+        _linkedCopies = [NSMutableDictionary dictionary];
+      }
+      [_linkedCopies setObject:destination forKey:identity];
     }
   }
   else if (S_ISFIFO(st.st_mode)) {

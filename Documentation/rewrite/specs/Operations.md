@@ -532,6 +532,13 @@ history.
 - **S-OPS-314** After every change the affected views, windows and the Dock
   learn of it through the change notices of S-OPS-601; the engine does not
   poke views itself.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`.
+- **S-OPS-315** Hard links stay links: a file with several names among the
+  items of one copy (or duplicate, or move across volumes) is copied once,
+  and its other names become hard links to that copy.  A file whose other
+  names stay behind is copied as a file of its own.  Where no link can be
+  made (a link limit, a mount point inside the destination) the name is
+  copied instead.  Behavior reference: cpdup.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_CopyLinks.m`.
 - **S-OPS-316** A copy (and so a duplicate and a move across volumes)
   keeps every permission bit, set-user-ID, set-group-ID and sticky
   included, the owner and group where the copier may set them (any owner
