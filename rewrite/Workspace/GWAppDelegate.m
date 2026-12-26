@@ -4,7 +4,6 @@
  */
 
 #import "GWAppDelegate.h"
-#import "GWAboutPanel.h"
 #import "GWCommandTable.h"
 #import "GWDesktopArea.h"
 #import "GWDesktopWindowController.h"
@@ -719,9 +718,13 @@ static void GWTakeOffForReplacement(GWViewerWindowController *viewer)
   [GWViewerEffects bringForward:window overFullScreenOf:viewers];
 }
 
+/* The toolkit's standard information panel, filled from the bundle's
+ * Info-gnustep.plist (the build stamps the release and commit there) and
+ * laid out by the theme; asking again brings the same panel forward
+ * (Q-B-0112). */
 - (void)showAboutPanel:(id)sender
 {
-  [GWAboutPanel show];
+  [NSApp orderFrontStandardInfoPanel:nil];
 }
 
 - (void)openRecentFolder:(id)sender

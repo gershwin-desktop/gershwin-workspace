@@ -34,8 +34,8 @@ WorkspaceNext_OBJC_FILES += GWFilePanels.m
 WorkspaceNext_OBJC_FILES += GWDockStack.m
 # Escape cancels a drag from any of the application's views (S-CORE-096).
 WorkspaceNext_OBJC_FILES += GWDragEscape.m
-# Recent Folders and the About panel (T-028).
-WorkspaceNext_OBJC_FILES += GWRecentFolders.m GWAboutPanel.m
+# Recent Folders (T-028).
+WorkspaceNext_OBJC_FILES += GWRecentFolders.m
 # Go > Recents and the commands of the menu bar that are not about a window.
 WorkspaceNext_OBJC_FILES += GWMainMenuCommands.m GWHistoryWindow.m
 # Option goes to the other domain's place (S-VIEW-363).
