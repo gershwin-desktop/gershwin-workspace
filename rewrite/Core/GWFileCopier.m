@@ -17,6 +17,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -172,15 +173,19 @@ static void ApplyMetadata(int fd, const struct stat *st)
   (void)futimens(fd, times);
 }
 
-/* The plain loop: every system has it. */
-static int CopyPlain(int in, int out, GWStopCheck stop, GWBytesProgress progress, char *buffer,
-                     size_t chunk)
+/* The plain loop: every system has it.  Copies limit bytes or up to the
+ * end of the file, from and to the descriptors' offsets. */
+static int CopyPlain(int in, int out, unsigned long long limit, GWStopCheck stop,
+                     GWBytesProgress progress, char *buffer, size_t chunk)
 {
   for (;;) {
     if (stop != nil && stop()) {
       return ECANCELED;
     }
-    ssize_t got = read(in, buffer, chunk);
+    if (limit == 0) {
+      return 0;
+    }
+    ssize_t got = read(in, buffer, (size_t)MIN((unsigned long long)chunk, limit));
     if (got < 0) {
       if (errno == EINTR) {
         continue;
@@ -201,6 +206,7 @@ static int CopyPlain(int in, int out, GWStopCheck stop, GWBytesProgress progress
       }
       done += put;
     }
+    limit -= (unsigned long long)got;
     if (progress != nil) {
       progress((unsigned long long)got);
     }
@@ -211,14 +217,19 @@ static int CopyPlain(int in, int out, GWStopCheck stop, GWBytesProgress progress
 /* The kernel copies between files without the data passing through here.
  * Returns -1 when the kernel cannot copy between these two files at all,
  * so the caller uses the plain loop (S-OPS-305). */
-static int CopyInKernel(int in, int out, GWStopCheck stop, GWBytesProgress progress, size_t chunk)
+static int CopyInKernel(int in, int out, unsigned long long limit, GWStopCheck stop,
+                        GWBytesProgress progress, size_t chunk)
 {
   BOOL first = YES;
   for (;;) {
     if (stop != nil && stop()) {
       return ECANCELED;
     }
-    ssize_t got = copy_file_range(in, NULL, out, NULL, chunk, 0);
+    if (limit == 0) {
+      return 0;
+    }
+    ssize_t got =
+        copy_file_range(in, NULL, out, NULL, (size_t)MIN((unsigned long long)chunk, limit), 0);
     if (got < 0) {
       if (errno == EINTR) {
         continue;
@@ -233,6 +244,7 @@ static int CopyInKernel(int in, int out, GWStopCheck stop, GWBytesProgress progr
     if (got == 0) {
       return 0;
     }
+    limit -= (unsigned long long)got;
     if (progress != nil) {
       progress((unsigned long long)got);
     }
@@ -346,27 +358,70 @@ BOOL GWCopyFileDataThrough(NSString *source, NSString *destination, GWStopCheck 
     };
   }
 
-  int result = -1;
-#if defined(__linux__)
-  result = CopyInKernel(in, out, check, step, chunk);
-  if (result > 0 && result != ECANCELED) {
-    /* Any other kernel error is retried once the plain way. */
-    if (lseek(in, 0, SEEK_SET) == 0 && ftruncate(out, 0) == 0 && lseek(out, 0, SEEK_SET) == 0) {
-      result = -1;
-      written = 0;
-      flushed = 0;
-    }
-  }
+  /* Fewer blocks than the size needs: the file has holes, and only its
+   * data is copied so the holes stay holes (S-OPS-317).  Any other file is
+   * copied up to its end, wherever that is by then. */
+  BOOL sparse = NO;
+#if defined(SEEK_HOLE)
+  sparse = (unsigned long long)st.st_blocks * 512 < (unsigned long long)st.st_size;
 #endif
-  if (result == -1) {
-    char *buffer = malloc(GWCopyChunk);
-    if (buffer == NULL) {
-      result = ENOMEM;
+  unsigned long long size = (unsigned long long)st.st_size;
+  unsigned long long offset = 0;
+  char *buffer = NULL;
+  int result = 0;
+  for (;;) {
+    unsigned long long length = ULLONG_MAX;
+#if defined(SEEK_HOLE)
+    if (sparse) {
+      off_t data = lseek(in, (off_t)offset, SEEK_DATA);
+      if (data < 0 && errno != ENXIO) {
+        result = errno;
+        break;
+      }
+      /* A hole is passed over; it counts as copied. */
+      unsigned long long next = data < 0 ? size : MIN(size, (unsigned long long)data);
+      if (next > offset && step != nil) {
+        step(next - offset);
+      }
+      offset = next;
+      if (offset >= size) {
+        break;
+      }
+      off_t hole = lseek(in, (off_t)offset, SEEK_HOLE);
+      length = (hole < 0 ? size : MIN(size, (unsigned long long)hole)) - offset;
+      if (lseek(in, (off_t)offset, SEEK_SET) < 0 || lseek(out, (off_t)offset, SEEK_SET) < 0) {
+        result = errno;
+        break;
+      }
     }
-    else {
-      result = CopyPlain(in, out, check, step, buffer, chunk);
-      free(buffer);
+#endif
+    result = -1;
+#if defined(__linux__)
+    unsigned long long writtenBefore = written;
+    result = CopyInKernel(in, out, length, check, step, chunk);
+    if (result > 0 && result != ECANCELED) {
+      /* Any other kernel error is retried once the plain way. */
+      if (lseek(in, (off_t)offset, SEEK_SET) >= 0 && ftruncate(out, (off_t)offset) == 0 &&
+          lseek(out, (off_t)offset, SEEK_SET) >= 0) {
+        result = -1;
+        written = writtenBefore;
+        flushed = MIN(flushed, writtenBefore);
+      }
     }
+#endif
+    if (result == -1) {
+      buffer = buffer != NULL ? buffer : malloc(GWCopyChunk);
+      result = buffer == NULL ? ENOMEM : CopyPlain(in, out, length, check, step, buffer, chunk);
+    }
+    if (result != 0 || !sparse) {
+      break;
+    }
+    offset += length;
+  }
+  free(buffer);
+  if (result == 0 && sparse && ftruncate(out, (off_t)size) != 0) {
+    /* A hole at the end is made by the size alone. */
+    result = errno;
   }
 
   if (flushError != 0) {

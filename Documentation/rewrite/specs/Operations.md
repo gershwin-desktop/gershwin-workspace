@@ -532,6 +532,21 @@ history.
 - **S-OPS-314** After every change the affected views, windows and the Dock
   learn of it through the change notices of S-OPS-601; the engine does not
   poke views itself.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`.
+- **S-OPS-316** A copy (and so a duplicate and a move across volumes)
+  keeps every permission bit, set-user-ID, set-group-ID and sticky
+  included, the owner and group where the copier may set them (any owner
+  as the superuser, otherwise a group the user belongs to), and the access
+  and modification dates to the nanosecond.  A folder is made private,
+  filled, and only then given its permissions, owner and dates, so a
+  read-only folder can be filled and its date is not moved by its own
+  contents.  Behavior reference: the mirror copy of a system installation
+  (cpdup).  Cards: none.  Test: unit `rewrite/Tests/Core/t_CopyFidelity.m`.
+- **S-OPS-317** A sparse file stays sparse: where the system can tell holes
+  from data (Linux and FreeBSD; OpenBSD cannot), only the data is copied
+  and the holes are made by seeking and by the file's size, so a 32 MiB
+  file holding one block takes one block in the copy too.  A skipped hole
+  counts as copied bytes for the progress.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_CopyFidelity.m`.
 
 ## 1.5 Trash (4xx)
 

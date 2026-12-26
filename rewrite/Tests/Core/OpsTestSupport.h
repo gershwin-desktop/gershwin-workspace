@@ -13,7 +13,10 @@
 #import "GWTrash.h"
 #import "GWUndoStack.h"
 #import <Foundation/Foundation.h>
+#include <fcntl.h>
+#include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 
 @interface ScriptedDelegate : NSObject <GWOperationDelegate>
 @property (nonatomic) BOOL confirmAnswer;
@@ -208,4 +211,33 @@ static inline unsigned long long InodeOf(NSString *path)
 static inline NSArray *Answer(GWConflictChoice choice, BOOL all)
 {
   return @[ @(choice), @(all) ];
+}
+
+/* lstat of path, zeroed when it fails. */
+static inline struct stat StatOf(NSString *path)
+{
+  struct stat st;
+  memset(&st, 0, sizeof(st));
+  lstat([path fileSystemRepresentation], &st);
+  return st;
+}
+
+/* Access and modification date of path itself, never of what a link names. */
+static inline void SetDate(NSString *path, time_t seconds, long nanoseconds)
+{
+  struct timespec times[2] = { { seconds, nanoseconds }, { seconds, nanoseconds } };
+  utimensat(AT_FDCWD, [path fileSystemRepresentation], times, AT_SYMLINK_NOFOLLOW);
+}
+
+/* Whether a and b have the same modification date to the nanosecond. */
+static inline BOOL SameDate(NSString *a, NSString *b)
+{
+  struct stat sa = StatOf(a);
+  struct stat sb = StatOf(b);
+#if defined(__linux__)
+  return sa.st_mtim.tv_sec == sb.st_mtim.tv_sec && sa.st_mtim.tv_nsec == sb.st_mtim.tv_nsec;
+#else
+  return sa.st_mtimespec.tv_sec == sb.st_mtimespec.tv_sec &&
+         sa.st_mtimespec.tv_nsec == sb.st_mtimespec.tv_nsec;
+#endif
 }
