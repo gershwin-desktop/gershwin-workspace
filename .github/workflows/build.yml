@@ -13,12 +13,13 @@ on:
   pull_request:
   workflow_dispatch:
 
-# One run per branch at a time for pushes: a newer push cancels the run of
-# the older one, which would only report on superseded code.  Pull requests
-# and manual runs each get a group of their own and are never cancelled.
+# One run per branch at a time for pushes.  A running push build always
+# finishes; GitHub keeps only the newest waiting push, so a burst of pushes
+# still yields complete runs without piling up.  Pull requests and manual
+# runs each get a group of their own.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  cancel-in-progress: false
 
 env:
   # Dev channel.  When this run is "for dev" -- the branch pushed is dev, the PR
