@@ -11,4 +11,6 @@ ADDITIONAL_INCLUDE_DIRS += -I..
 ITEMS_TESTS = StoreLayout StoreCarry Alias FileOps FolderModel Search LookInside Gestures Rename
 # (T-036) Operations as an administrator.
 ITEMS_TESTS += Administrator FileAlerts
+# (S-OPS-315 to S-OPS-319) What a copy keeps.
+ITEMS_TESTS += CopyFidelity
 $(foreach t,$(ITEMS_TESTS),$(eval t_$(t)_OBJC_FILES += ../WTPClient.m))

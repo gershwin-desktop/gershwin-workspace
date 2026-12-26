@@ -553,7 +553,10 @@ history.
   filled, and only then given its permissions, owner and dates, so a
   read-only folder can be filled and its date is not moved by its own
   contents.  Behavior reference: the mirror copy of a system installation
-  (cpdup).  Cards: none.  Test: unit `rewrite/Tests/Core/t_CopyFidelity.m`.
+  (cpdup).  Cards: none.  Test: unit `rewrite/Tests/Core/t_CopyFidelity.m`;
+  contract `Items/t_CopyFidelity.m` (S-OPS-315 to S-OPS-319 as the user
+  copies a folder: the old application loses hard links, FIFOs,
+  nanoseconds, holes and flags).
 - **S-OPS-317** A sparse file stays sparse: where the system can tell holes
   from data (Linux and FreeBSD; OpenBSD cannot), only the data is copied
   and the holes are made by seeking and by the file's size, so a 32 MiB
