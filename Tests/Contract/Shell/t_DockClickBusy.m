@@ -17,7 +17,8 @@
  * clicks for seconds and the user clicked a second time.
  *
  * A click that comes right after the pointer jumped along the magnified
- * Dock, before the Dock followed it, takes the tile drawn under it.
+ * Dock, before the Dock followed it, takes the tile drawn under it, and
+ * the click leaves the Dock's window of the dock type (S-DOCK-001).
  *
  * Clicks are X pointer events sent with xdotool and results are read from
  * the X side.  Nothing is asked of the application between a click and
@@ -125,6 +126,14 @@ static NSString *TileAt(WTPClient *c, NSPoint point)
         }
     }
   return @"";
+}
+
+/* The window types the Dock's windows have on the X side. */
+static NSString *DockType(void)
+{
+  return ShSh([NSString stringWithFormat: @"export DISPLAY=%@; for w in $(xdotool search "
+                         "--onlyvisible --name '^Dock$'); do xprop -id $w _NET_WM_WINDOW_TYPE; done",
+                         ShDisplay()], NULL);
 }
 
 /* The pointer rests at point, on the screen's own coordinates, until the
@@ -292,7 +301,7 @@ int main(void)
     NSArray *tiles;
     NSRect rest, grown;
     NSPoint target, from = NSZeroPoint;
-    NSString *there = @"";
+    NSString *there = @"", *type;
     NSUInteger i;
 
     client = [WTPClient connectWithTimeout: 3.0];
@@ -352,6 +361,13 @@ int main(void)
                    "one click on TextEdit right after a jump along the magnified Dock "
                    "starts it (the Dock grown about the last place had '%s' there)",
                    [there UTF8String]);
+    /* S-DOCK-001: the press ordered the Dock front while the application
+     * was active; it stays the Dock, not a dialog the window manager may
+     * decorate or focus. */
+    type = DockType();
+    PASS([type rangeOfString: @"_NET_WM_WINDOW_TYPE_DOCK"].location != NSNotFound,
+         "S-DOCK-001 the Dock's window is still of the dock type after the click (%s)",
+         WTPStr(type))
     ShX(@"mousemove 400 300");
 
     ShStopProgram(@"TextEdit", 10.0);

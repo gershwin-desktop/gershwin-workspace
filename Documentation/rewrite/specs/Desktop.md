@@ -677,8 +677,11 @@ not a separate process.
   before the window is mapped and again after, and once more after the level
   is set, which would otherwise turn a panel into a dialog that the window
   manager gives the focus to (leaving the application inactive, and its menu
-  bar hidden).  It runs also when
-  `no_desktop` is set.  Cards: Q-B-0195, Q-B-0196, Q-B-0198.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (panel, level; type, state and strut: `rewrite/Tests/Platform/t_WindowServer.m`).
+  bar hidden).  The type is set again after every ordering in as well: a
+  press on the Dock while the application is active orders the panel front,
+  which marks it a dialog, and no activation follows to mark it again.  It
+  runs also when
+  `no_desktop` is set.  Cards: Q-B-0195, Q-B-0196, Q-B-0198.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (panel, level; type, state and strut: `rewrite/Tests/Platform/t_WindowServer.m`), contract Shell/t_DockClickBusy.m (the type after a click).
   The window is centred on its edge and only as long as the bar and the room
   it grows into, not the whole screen: a drag is offered to a window wherever
   in it the pointer is, so the desktop beside the bar stays free.  Test:

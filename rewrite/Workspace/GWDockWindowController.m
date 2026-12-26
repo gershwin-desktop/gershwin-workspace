@@ -179,6 +179,23 @@ static BOOL IsPlainFolder(NSString *path)
   return NO;
 }
 
+/* The toolkit marks a panel it orders as a dialog, which a window manager
+ * may decorate and hand the focus to.  A press orders the Dock front while
+ * the application is already active, with no activation after it to mark
+ * the Dock again, so every ordering in marks it as the Dock (S-DOCK-001). */
+- (void)orderWindow:(NSWindowOrderingMode)place relativeTo:(NSInteger)other
+{
+  [super orderWindow:place relativeTo:other];
+  if (place == NSWindowOut) {
+    return;
+  }
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  GWWindowID xid = [server windowIDForWindow:self];
+  if (xid != 0) {
+    [server setType:GWWindowTypeDock forWindow:xid];
+  }
+}
+
 @end
 
 @class GWDockView;
