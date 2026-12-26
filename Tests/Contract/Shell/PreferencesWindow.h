@@ -53,6 +53,22 @@ static NSDictionary *PWWaitShown(WTPClient *c, BOOL shown, NSTimeInterval timeou
       [NSThread sleepForTimeInterval: 0.2];
     }
   while ([deadline timeIntervalSinceNow] > 0);
+  /* The window grows or shrinks to the pane in an animation that goes on
+   * after the application is idle; the frame is read once it settles. */
+  deadline = [NSDate dateWithTimeIntervalSinceNow: 5.0];
+  while (w != nil && [deadline timeIntervalSinceNow] > 0)
+    {
+      NSDictionary *later;
+
+      [NSThread sleepForTimeInterval: 0.3];
+      later = PWWindow(c);
+      if (later == nil || [[later objectForKey: WTPWindowFrame]
+                            isEqual: [w objectForKey: WTPWindowFrame]])
+        {
+          break;
+        }
+      w = later;
+    }
   return w;
 }
 
@@ -138,6 +154,22 @@ static NSDictionary *PWChoose(WTPClient *c, NSDictionary *w, NSString *label)
       [NSThread sleepForTimeInterval: 0.2];
     }
   while ([deadline timeIntervalSinceNow] > 0);
+  /* The window grows or shrinks to the pane in an animation that goes on
+   * after the application is idle; the frame is read once it settles. */
+  deadline = [NSDate dateWithTimeIntervalSinceNow: 5.0];
+  while (w != nil && [deadline timeIntervalSinceNow] > 0)
+    {
+      NSDictionary *later;
+
+      [NSThread sleepForTimeInterval: 0.3];
+      later = PWWindow(c);
+      if (later == nil || [[later objectForKey: WTPWindowFrame]
+                            isEqual: [w objectForKey: WTPWindowFrame]])
+        {
+          break;
+        }
+      w = later;
+    }
   return w;
 }
 
