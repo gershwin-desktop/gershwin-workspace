@@ -856,11 +856,13 @@ static const long sourceApplication = 1;
   }
   [self beginTrap];
   status = XGetWindowAttributes(_display, window, &attributes);
-  if (status) {
+  if (status && attributes.map_state == IsViewable) {
     XTranslateCoordinates(_display, window, DefaultRootWindow(_display), 0, 0, &x, &y, &child);
   }
   [self endTrap];
-  if (!status) {
+  /* A window not shown yet has no place on the screen: a program asks for
+   * a panel before it maps its window, and that window waits at 0,0. */
+  if (!status || attributes.map_state != IsViewable) {
     return NO;
   }
   if (rect != NULL) {

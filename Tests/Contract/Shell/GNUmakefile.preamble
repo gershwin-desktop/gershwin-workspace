@@ -11,6 +11,7 @@ t_PanelPlace_OBJC_FILES += ../WTPClient.m
 t_AppData_OBJC_FILES += ../WTPClient.m
 t_Services_OBJC_FILES += ../WTPClient.m
 t_FilePanels_OBJC_FILES += ../WTPClient.m
+t_FilePanels_TOOL_LIBS += -lX11
 t_Menus_OBJC_FILES += ../WTPClient.m
 t_Dock_OBJC_FILES += ../WTPClient.m
 t_Desktop_OBJC_FILES += ../WTPClient.m

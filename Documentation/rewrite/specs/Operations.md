@@ -1995,14 +1995,17 @@ shape.
   out).  Test: unit `t_FilePanelServer.m` (filters), Shell/t_FilePanels.m.
 - **S-PLAT-717** The panel opens centered on the program's window
   (`ParentWindow`), on the screen, and transient for it, so the window
-  manager keeps it above that window; without a parent it opens centered
-  on the screen.  The application comes to the front with it.  It does not
+  manager keeps it above that window.  The window's place is read from the
+  X server, so this holds with no window manager running.  Without a
+  parent, or with one the program has not shown yet, it opens centered on
+  the screen.  The application comes to the front with it.  It does not
   block the application nor other panels: no modal loop runs for it.  The
   program's `Choices` are rows under the filter: a pop-up per choice with
   options, a checkbox per choice without, at their defaults; the reply
   carries what they show when the panel closes.  Escape and Cancel answer
-  Cancel; the window's close button too.  Test: Shell/t_FilePanels.m (the
-  old application has no such service and dashes).
+  Cancel; the window's close button too.  Test: Shell/t_FilePanels.m (an X
+  window as the parent, shown and not shown; the old application has no
+  such service and dashes).
 - **S-PLAT-720** The same panels for programs that ask only through the
   desktop portal: the application serves `org.freedesktop.portal.Desktop`,
   object `/org/freedesktop/portal/desktop`, interface
