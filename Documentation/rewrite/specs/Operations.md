@@ -537,8 +537,14 @@ history.
   and its other names become hard links to that copy.  A file whose other
   names stay behind is copied as a file of its own.  Where no link can be
   made (a link limit, a mount point inside the destination) the name is
-  copied instead.  Behavior reference: cpdup.  Cards: none.  Test: unit
-  `rewrite/Tests/Core/t_CopyLinks.m`.
+  copied instead.  A symbolic link is copied as a link with the same text,
+  never followed, whether or not it points anywhere, and keeps its own
+  owner (where allowed) and dates (and its permissions where the system
+  gives links any).  A FIFO is made anew with its permissions, owner and
+  dates.  A character or block device is made anew with its device numbers,
+  permissions, owner and dates when the copier is the superuser; for anyone
+  else a device, like a socket, is an item error.  Behavior reference:
+  cpdup.  Cards: none.  Test: unit `rewrite/Tests/Core/t_CopyLinks.m`.
 - **S-OPS-316** A copy (and so a duplicate and a move across volumes)
   keeps every permission bit, set-user-ID, set-group-ID and sticky
   included, the owner and group where the copier may set them (any owner

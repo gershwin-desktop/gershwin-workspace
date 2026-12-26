@@ -173,6 +173,26 @@ static void ApplyMetadata(int fd, const struct stat *st)
   (void)futimens(fd, times);
 }
 
+/* The same for a link, FIFO or device, which are never opened: a device
+ * may act on being opened, and a link would be followed.  Linux cannot
+ * change the permissions of a link itself; its links have none. */
+static void ApplyMetadataAtPath(const char *path, const struct stat *st)
+{
+  if (lchown(path, st->st_uid, st->st_gid) != 0) {
+    (void)lchown(path, (uid_t)-1, st->st_gid);
+  }
+  if (!S_ISLNK(st->st_mode)) {
+    (void)fchmodat(AT_FDCWD, path, st->st_mode & 07777, 0);
+  }
+#if !defined(__linux__)
+  else {
+    (void)fchmodat(AT_FDCWD, path, st->st_mode & 07777, AT_SYMLINK_NOFOLLOW);
+  }
+#endif
+  struct timespec times[2] = { GW_ATIME(*st), GW_MTIME(*st) };
+  (void)utimensat(AT_FDCWD, path, times, AT_SYMLINK_NOFOLLOW);
+}
+
 /* The plain loop: every system has it.  Copies limit bytes or up to the
  * end of the file, from and to the descriptors' offsets. */
 static int CopyPlain(int in, int out, unsigned long long limit, GWStopCheck stop,
@@ -575,8 +595,8 @@ BOOL GWCopyFolderMetadata(NSString *source, NSString *destination)
   if (lstat([source fileSystemRepresentation], &st) != 0) {
     return NO;
   }
-  if (S_ISLNK(st.st_mode)) {
-    (void)lchown([destination fileSystemRepresentation], st.st_uid, st.st_gid);
+  if (!S_ISDIR(st.st_mode)) {
+    ApplyMetadataAtPath([destination fileSystemRepresentation], &st);
     return YES;
   }
   int from = open([source fileSystemRepresentation], O_RDONLY | O_NOFOLLOW | O_DIRECTORY);

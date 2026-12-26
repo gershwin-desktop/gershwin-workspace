@@ -1125,9 +1125,18 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
       *complete = NO;
       return [self posixError:errno path:destination];
     }
+    GWCopyFolderMetadata(source, destination);
+  }
+  else if ((S_ISCHR(st.st_mode) || S_ISBLK(st.st_mode)) && geteuid() == 0) {
+    /* Only the superuser makes device nodes (S-OPS-315). */
+    if (mknod(dst, st.st_mode, st.st_rdev) != 0) {
+      *complete = NO;
+      return [self posixError:errno path:destination];
+    }
+    GWCopyFolderMetadata(source, destination);
   }
   else {
-    /* Devices and sockets are not copied. */
+    /* Sockets, and devices for anyone but the superuser, are not copied. */
     *complete = NO;
     return [self posixError:ENOTSUP path:source];
   }

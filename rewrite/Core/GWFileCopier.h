@@ -54,7 +54,9 @@ BOOL GWCopyFileDataThrough(NSString *source, NSString *destination, GWStopCheck 
  * on systems without extended attributes). */
 BOOL GWCopyExtendedAttributes(int fromFD, int toFD);
 
-/* Gives a copied folder or link its source's metadata. */
+/* Gives a copied folder, link, FIFO or device its source's metadata: the
+ * owner where allowed, permissions and dates, set on the item itself and
+ * never through a link (S-OPS-315, S-OPS-316). */
 BOOL GWCopyFolderMetadata(NSString *source, NSString *destination);
 
 /* Removes path and everything below it without following links.  Each
