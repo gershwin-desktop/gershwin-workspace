@@ -162,17 +162,46 @@ static NSString *Range(WTPClient *c, NSNumber *w, NSString *from, NSString *to)
   return [[order sortedArrayUsingSelector: @selector(compare:)] componentsJoinedByString: @" "];
 }
 
+static BOOL PanelShown(void)
+{
+  return system("xdotool search --onlyvisible --name 'View Options$' >/dev/null 2>&1") == 0;
+}
+
+/* Takes the view options panel off the screen, as it would lie over the
+ * rows and take the clicks meant for them.  On a busy machine the
+ * application maps the panel more than once as it shows it, so a panel
+ * taken off the screen too early comes back; it is gone only once it
+ * stays off the screen. */
+static void HidePanel(WTPClient *c)
+{
+  int round;
+
+  if (!VPOLL(2.0, PanelShown()))
+    {
+      NSLog(@"no panel to hide");
+      return;
+    }
+  [c waitUntilIdle: 10.0];
+  [NSThread sleepForTimeInterval: 0.5];
+  for (round = 0; round < 10 && PanelShown(); round++)
+    {
+      if (system("xdotool search --onlyvisible --name 'View Options$' windowunmap %@ "
+                 ">/dev/null 2>&1") != 0)
+        {
+          NSLog(@"the panel cannot be hidden");
+        }
+      [c waitUntilIdle: 10.0];
+      [NSThread sleepForTimeInterval: 1.0];
+    }
+}
+
 /* Sets the sort column; the old application shows the view options panel
- * for it, which is taken off the screen as it would lie over the rows. */
+ * for it. */
 static void SortBy(WTPClient *c, NSNumber *w, NSString *column)
 {
   [c.app setViewOption: @"sortColumn" toValue: column ofWindow: w];
   [c waitUntilIdle: 10.0];
-  if (system("xdotool search --onlyvisible --name 'View Options$' windowunmap %@ "
-             ">/dev/null 2>&1") != 0)
-    {
-      NSLog(@"no panel to hide");
-    }
+  HidePanel(c);
   /* Focused again without a click and without the test protocol's focus
    * helper, which would clear the selection. */
   if (!VFlag(c, w, WTPWindowKey))
