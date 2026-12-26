@@ -6,6 +6,7 @@
 #import "GWShellServices.h"
 #import "GWDesktopWindowController.h"
 #import "GWDockWindowController.h"
+#import "GWFilePanels.h"
 #import "GWGoToFolderPanel.h"
 #import "GWInspector.h"
 #import "GWLauncher.h"
@@ -22,6 +23,7 @@ static GWShellServices *Shared;
 @implementation GWShellServices {
   __weak GWAppDelegate *_owner;
   GWFileManagerService *_bus;
+  GWFilePanels *_filePanels;
   GWVolumes *_volumes;
 }
 
@@ -44,6 +46,12 @@ static GWShellServices *Shared;
       NSLog(@"WorkspaceNext: the file manager bus service is not available");
       _bus = nil;
     }
+    /* Open and save panels for programs of other toolkits (S-PLAT-710);
+     * another holder of the name keeps it. */
+    _filePanels = [[GWFilePanels alloc] init];
+    if (![_filePanels start]) {
+      _filePanels = nil;
+    }
     _volumes = [GWVolumes systemVolumes];
     __weak GWShellServices *weakSelf = self;
     [_volumes startWatching:^(GWVolumeChanges *changes, NSArray *volumes) {
@@ -51,6 +59,15 @@ static GWShellServices *Shared;
     }];
   }
   return self;
+}
+
++ (void)stop
+{
+  /* Callers waiting for a panel get Cancel, and the name is free for the
+   * next session (S-PLAT-715). */
+  if (Shared != nil) {
+    [Shared->_filePanels stop];
+  }
 }
 
 #pragma mark - FileManager1 (S-PLAT-701)

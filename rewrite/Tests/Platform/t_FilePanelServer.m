@@ -239,6 +239,58 @@ int main(int argc, char **argv)
          "OK carries the paths, the filter and the choices");
     END_SET("replies (S-PLAT-712)")
 
+    START_SET("filters (S-PLAT-716)")
+    NSDictionary *table = GWMIMEExtensionsFromText(@"# comment\n"
+                                                    "text/plain\ttxt text  # plain\n"
+                                                    "image/png png\n"
+                                                    "image/JPEG jpg jpeg\n"
+                                                    "application/x-empty\n"
+                                                    "text/plain conf\n");
+    NSArray *resolved;
+    PASS(([[table objectForKey:@"text/plain"] isEqual:(@[ @"txt", @"text", @"conf" ])]) &&
+             [table objectForKey:@"application/x-empty"] == nil,
+         "mime.types lines give each type its extensions");
+    resolved = GWFilePanelResolvedFilters(@[
+      @{
+        @"Name" : @"Text",
+        @"Patterns" : @[ @"*.txt", @"README" ],
+        @"MIMETypes" : @[ @"text/plain" ]
+      },
+      @{@"Name" : @"Images",
+        @"Patterns" : @[],
+        @"MIMETypes" : @[ @"image/*" ]},
+      @{@"Name" : @"Odd",
+        @"Patterns" : @[],
+        @"MIMETypes" : @[ @"x/unknown" ]}
+    ],
+                                          table);
+    PASS(([[[resolved objectAtIndex:0] objectForKey:@"Patterns"]
+             isEqual:(@[ @"*.txt", @"README", @"*.text", @"*.conf" ])]),
+         "a MIME type adds the patterns of its extensions, each once");
+    PASS([[[resolved objectAtIndex:1] objectForKey:@"Patterns"] containsObject:@"*.png"] &&
+             [[[resolved objectAtIndex:1] objectForKey:@"Patterns"] containsObject:@"*.jpeg"],
+         "type/* takes every type of the family");
+    PASS([[[resolved objectAtIndex:2] objectForKey:@"Patterns"] count] == 0 &&
+             GWFilePanelNameMatchesFilter(@"anything", [resolved objectAtIndex:2]),
+         "an unknown type leaves a filter that shows everything");
+    {
+      NSDictionary *filter =
+          @{@"Patterns" : @[ @"*.txt", @"Makefile*", @"img?.[pj]ng", @"[!.]*.c" ]};
+      PASS(GWFilePanelNameMatchesFilter(@"notes.txt", filter) &&
+               GWFilePanelNameMatchesFilter(@"NOTES.TXT", filter),
+           "globs match, letter case ignored");
+      PASS(GWFilePanelNameMatchesFilter(@"Makefile.am", filter) &&
+               GWFilePanelNameMatchesFilter(@"img1.png", filter) &&
+               GWFilePanelNameMatchesFilter(@"img2.jng", filter) &&
+               !GWFilePanelNameMatchesFilter(@"img10.png", filter),
+           "* ? and [...] as in the shell");
+      PASS(GWFilePanelNameMatchesFilter(@"main.c", filter) &&
+               !GWFilePanelNameMatchesFilter(@".hidden.c", filter) &&
+               !GWFilePanelNameMatchesFilter(@"notes.txt.bak", filter),
+           "a negated set, and the whole name must match");
+    }
+    END_SET("filters (S-PLAT-716)")
+
     START_SET("the server name (S-PLAT-710)")
     PASS([GWFilePanelServerNameIn(@{}) isEqual:@"io.github.gershwin-desktop.FilePanelServer"],
          "the name the toolkit modules ask for");

@@ -7,6 +7,8 @@
 
 #import <Foundation/NSPortCoder.h>
 
+#include <stdlib.h>
+
 #if !defined(_WIN32)
 #include <errno.h>
 #include <signal.h>
@@ -201,6 +203,176 @@ NSString *GWFilePanelServerNameIn(NSDictionary *environment)
   NSString *name = [environment objectForKey:GWFilePanelServerNameVariable];
 
   return [name length] > 0 ? name : GWFilePanelServerName;
+}
+
+NSDictionary *GWMIMEExtensionsFromText(NSString *text)
+{
+  NSMutableDictionary *table = [NSMutableDictionary dictionary];
+  NSCharacterSet *blanks = [NSCharacterSet whitespaceCharacterSet];
+
+  for (NSString *entry in [text componentsSeparatedByString:@"\n"]) {
+    NSMutableArray *words = [NSMutableArray array];
+    NSString *line = entry;
+    NSArray *earlier;
+    NSString *type;
+    NSRange comment = [line rangeOfString:@"#"];
+    if (comment.location != NSNotFound) {
+      line = [line substringToIndex:comment.location];
+    }
+    for (NSString *word in [line componentsSeparatedByCharactersInSet:blanks]) {
+      if ([word length] > 0) {
+        [words addObject:[word lowercaseString]];
+      }
+    }
+    if ([words count] < 2) {
+      continue;
+    }
+    type = [words objectAtIndex:0];
+    [words removeObjectAtIndex:0];
+    /* A type listed twice keeps the extensions of both lines. */
+    earlier = [table objectForKey:type];
+    [table setObject:earlier != nil ? [earlier arrayByAddingObjectsFromArray:words] : words
+              forKey:type];
+  }
+  return table;
+}
+
+NSArray *GWFilePanelResolvedFilters(NSArray *filters, NSDictionary *extensionsByType)
+{
+  NSMutableArray *resolved = [NSMutableArray array];
+
+  for (NSDictionary *filter in filters) {
+    NSMutableArray *patterns = [NSMutableArray arrayWithArray:[filter objectForKey:@"Patterns"]];
+    NSMutableDictionary *copy = [NSMutableDictionary dictionaryWithDictionary:filter];
+    for (NSString *type in [filter objectForKey:@"MIMETypes"]) {
+      NSString *lower = [type lowercaseString];
+      BOOL family = [lower hasSuffix:@"/*"];
+      NSString *prefix = family ? [lower substringToIndex:[lower length] - 1] : nil;
+      for (NSString *known in extensionsByType) {
+        if (!(family ? [known hasPrefix:prefix] : [known isEqual:lower])) {
+          continue;
+        }
+        for (NSString *extension in [extensionsByType objectForKey:known]) {
+          NSString *pattern = [@"*." stringByAppendingString:extension];
+          if (![patterns containsObject:pattern]) {
+            [patterns addObject:pattern];
+          }
+        }
+      }
+    }
+    [copy setObject:patterns forKey:@"Patterns"];
+    [resolved addObject:copy];
+  }
+  return resolved;
+}
+
+/* Shell glob matching over lower case UTF-16 units: *, ? and [...] with
+ * ranges and ! or ^ for a negated set. */
+static BOOL GlobMatch(const unichar *pattern, NSUInteger plen, const unichar *name, NSUInteger nlen)
+{
+  NSUInteger p = 0, n = 0;
+  NSUInteger starP = NSNotFound, starN = 0;
+
+  while (n < nlen) {
+    if (p < plen && pattern[p] == '*') {
+      starP = ++p;
+      starN = n;
+      continue;
+    }
+    if (p < plen && pattern[p] == '[') {
+      NSUInteger q = p + 1;
+      BOOL negate = NO, found = NO;
+      if (q < plen && (pattern[q] == '!' || pattern[q] == '^')) {
+        negate = YES;
+        q++;
+      }
+      /* A ] right after the opening bracket is part of the set. */
+      NSUInteger first = q;
+      while (q < plen && (pattern[q] != ']' || q == first)) {
+        if (q + 2 < plen && pattern[q + 1] == '-' && pattern[q + 2] != ']') {
+          found = found || (name[n] >= pattern[q] && name[n] <= pattern[q + 2]);
+          q += 3;
+        }
+        else {
+          found = found || name[n] == pattern[q];
+          q++;
+        }
+      }
+      if (q < plen && found != negate) {
+        p = q + 1;
+        n++;
+        continue;
+      }
+    }
+    else if (p < plen && (pattern[p] == '?' || pattern[p] == name[n])) {
+      p++;
+      n++;
+      continue;
+    }
+    if (starP == NSNotFound) {
+      return NO;
+    }
+    p = starP;
+    n = ++starN;
+  }
+  while (p < plen && pattern[p] == '*') {
+    p++;
+  }
+  return p == plen;
+}
+
+BOOL GWFilePanelNameMatchesFilter(NSString *name, NSDictionary *filter)
+{
+  NSArray *patterns = [filter objectForKey:@"Patterns"];
+  NSString *lowerName = [name lowercaseString];
+  NSUInteger nlen = [lowerName length];
+  unichar *nameUnits;
+  BOOL matches = NO;
+
+  if ([patterns count] == 0) {
+    return YES;
+  }
+  nameUnits = malloc(sizeof(unichar) * (nlen + 1));
+  [lowerName getCharacters:nameUnits];
+  for (NSString *pattern in patterns) {
+    NSString *lowerPattern = [pattern lowercaseString];
+    NSUInteger plen = [lowerPattern length];
+    unichar *patternUnits = malloc(sizeof(unichar) * (plen + 1));
+    [lowerPattern getCharacters:patternUnits];
+    matches = GlobMatch(patternUnits, plen, nameUnits, nlen);
+    free(patternUnits);
+    if (matches) {
+      break;
+    }
+  }
+  free(nameUnits);
+  return matches;
+}
+
+/* The MIME table of this system, read once, off the main thread. */
+static NSDictionary *SystemMIMEExtensions(void)
+{
+  static NSDictionary *table;
+
+  @synchronized([GWFilePanelServer class]) {
+    if (table == nil) {
+      NSMutableDictionary *merged = [NSMutableDictionary dictionary];
+      for (NSString *path in
+           @[ @"/etc/mime.types", @"/usr/local/etc/mime.types", @"/usr/share/misc/mime.types" ]) {
+        NSString *text = [NSString stringWithContentsOfFile:path
+                                                   encoding:NSUTF8StringEncoding
+                                                      error:NULL];
+        NSDictionary *found = text != nil ? GWMIMEExtensionsFromText(text) : nil;
+        for (NSString *type in found) {
+          if ([merged objectForKey:type] == nil) {
+            [merged setObject:[found objectForKey:type] forKey:type];
+          }
+        }
+      }
+      table = merged;
+    }
+    return table;
+  }
 }
 
 /* S-PLAT-712: the reply as it goes back.  The documented protocol asks
@@ -433,6 +605,14 @@ NSString *GWFilePanelServerNameIn(NSDictionary *environment)
 
   if (normalized == nil || _stopped) {
     return [[GWFilePanelReply alloc] initWithReply:GWFilePanelNormalizedReply(nil)];
+  }
+  if ([[[normalized objectForKey:@"Filters"] valueForKeyPath:@"@unionOfArrays.MIMETypes"] count] >
+      0) {
+    NSMutableDictionary *resolved = [normalized mutableCopy];
+    [resolved setObject:GWFilePanelResolvedFilters([normalized objectForKey:@"Filters"],
+                                                   SystemMIMEExtensions())
+                 forKey:@"Filters"];
+    normalized = resolved;
   }
   identifier = [normalized objectForKey:@"RequestID"];
   pid = [[normalized objectForKey:@"PID"] intValue];

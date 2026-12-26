@@ -844,6 +844,31 @@ static const long sourceApplication = 1;
   return YES;
 }
 
+- (BOOL)getRootRect:(NSRect *)rect ofWindow:(GWWindowID)window
+{
+  XWindowAttributes attributes;
+  Window child;
+  int x = 0, y = 0;
+  Status status;
+
+  if (_display == NULL || window == 0) {
+    return NO;
+  }
+  [self beginTrap];
+  status = XGetWindowAttributes(_display, window, &attributes);
+  if (status) {
+    XTranslateCoordinates(_display, window, DefaultRootWindow(_display), 0, 0, &x, &y, &child);
+  }
+  [self endTrap];
+  if (!status) {
+    return NO;
+  }
+  if (rect != NULL) {
+    *rect = NSMakeRect(x, y, attributes.width, attributes.height);
+  }
+  return YES;
+}
+
 #pragma mark Activation, full screen, hiding (S-PLAT-301 to S-PLAT-307)
 
 - (BOOL)activateWindow:(GWWindowID)window
@@ -1661,6 +1686,11 @@ static const long sourceApplication = 1;
 }
 
 - (BOOL)getContentRect:(NSRect *)rect ofWindow:(GWWindowID)window
+{
+  return NO;
+}
+
+- (BOOL)getRootRect:(NSRect *)rect ofWindow:(GWWindowID)window
 {
   return NO;
 }

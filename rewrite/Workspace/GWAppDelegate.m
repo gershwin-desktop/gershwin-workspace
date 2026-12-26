@@ -220,6 +220,7 @@ static void CreateStandardFolders(void)
 {
   [_fontWatcher stop];
   [_shortcuts stop];
+  [GWShellServices stop];
   /* A second signal while the application ends takes the default way out. */
   [_termination stop];
 }

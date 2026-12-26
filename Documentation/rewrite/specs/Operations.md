@@ -1975,6 +1975,33 @@ shape.
 - **S-PLAT-715** When the application quits, the panels close, every
   waiting caller gets Cancel before the connection goes, and the name is
   given up.  Test: unit `t_FilePanelServer.m`.
+- **S-PLAT-716** Each request gets a panel of its own (the toolkit's
+  shared panel shows one request at a time), of the class the theme picks:
+  an open panel for `Open` (files, and folders with `CanChooseFolders`),
+  one for `ChooseFolder` that takes folders only, a save panel for `Save`
+  with `Name` in its name field; `File` opens its folder with it chosen,
+  `Folder` otherwise, the home folder without either.  `Title` and
+  `Prompt` replace the panel's own.  The filters are a "Show:" pop-up at
+  the current filter; the panel lists the names one of its glob patterns
+  matches (`*`, `?`, `[...]`, letter case ignored), folders always, and a
+  filter without patterns lists everything.  A MIME type of a filter adds
+  the patterns of its extensions from the system's `mime.types` (read once,
+  off the main thread; `type/*` takes the whole family); an unknown type
+  adds none.  An open panel also gets a filter of plain `*.ext` patterns as
+  its file types; a save panel does not, so the name typed is never
+  changed.  A save panel always asks before it replaces a file, whatever
+  `ConfirmOverwrite` says (the toolkit's panel cannot leave the question
+  out).  Test: unit `t_FilePanelServer.m` (filters), Shell/t_FilePanels.m.
+- **S-PLAT-717** The panel opens centered on the program's window
+  (`ParentWindow`), on the screen, and transient for it, so the window
+  manager keeps it above that window; without a parent it opens centered
+  on the screen.  The application comes to the front with it.  It does not
+  block the application nor other panels: no modal loop runs for it.  The
+  program's `Choices` are rows under the filter: a pop-up per choice with
+  options, a checkbox per choice without, at their defaults; the reply
+  carries what they show when the panel closes.  Escape and Cancel answer
+  Cancel; the window's close button too.  Test: Shell/t_FilePanels.m (the
+  old application has no such service and dashes).
 
 ## 3.9 Windows stubs (8xx)
 

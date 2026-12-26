@@ -1073,6 +1073,11 @@ add comments above this one
 "View Content as" = "Inhalt anzeigen als";
 
 
+/*** Strings from GWFilePanels.m ***/
+/* File: GWFilePanels.m:134 */
+/* Comment: file panel filter label */
+"Show:" = "Zeigen:";
+
 /*** Strings from GWGoToFolderPanel.m ***/
 /* File: GWGoToFolderPanel.m:65 */
 /* Comment: label */

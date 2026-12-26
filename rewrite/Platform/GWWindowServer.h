@@ -169,6 +169,10 @@ typedef struct {
 /* S-PLAT-205: the client window's own rectangle in root coordinates
  * (without decorations), only while it is mapped and framed. */
 - (BOOL)getContentRect:(NSRect *)rect ofWindow:(GWWindowID)window;
+/* The window's rectangle in root coordinates, as the server has it now,
+ * whether a window manager framed it or not (S-PLAT-717: the window a
+ * file panel is placed over). */
+- (BOOL)getRootRect:(NSRect *)rect ofWindow:(GWWindowID)window;
 
 /* S-PLAT-301 */
 - (BOOL)activateWindow:(GWWindowID)window;

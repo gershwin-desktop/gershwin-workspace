@@ -28,6 +28,8 @@ WorkspaceNext_OBJC_FILES += GWSearchController.m GWSearchBarLayout.m GWThumbnail
 WorkspaceNext_OBJC_FILES += GWAliasCommands.m GWLinkArrow.m
 # Go to Folder, Open in Terminal, the file manager bus and volume watch (T-027).
 WorkspaceNext_OBJC_FILES += GWShellServices.m GWGoToFolderPanel.m GWCompletionEditor.m
+# The open and save panels other toolkits ask for (S-PLAT-710 to S-PLAT-717).
+WorkspaceNext_OBJC_FILES += GWFilePanels.m
 # Folder stacks of the Dock (T-029).
 WorkspaceNext_OBJC_FILES += GWDockStack.m
 # Escape cancels a drag from any of the application's views (S-CORE-096).

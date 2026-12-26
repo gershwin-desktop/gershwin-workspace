@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* The file panel service (S-PLAT-710 to S-PLAT-715): programs of other
+/* The file panel service (S-PLAT-710 to S-PLAT-717): programs of other
  * toolkits ask the desktop for its open and save panels instead of showing
  * their own dialogs.  The toolkit modules of the global menu carry an
  * identical copy of this file (Menu/ToolkitModules/core/filepanel.h), so it
