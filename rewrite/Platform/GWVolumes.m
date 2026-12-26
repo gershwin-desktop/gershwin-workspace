@@ -9,8 +9,9 @@
 
 #import <GWCoreServices/GWTaskLaunch.h>
 
-#import "GWVolumes.h"
+#import "GWFileSystemTools.h"
 #import "GWLocalization.h"
+#import "GWVolumes.h"
 
 #import <AppKit/NSApplication.h> /* the modal run loop modes */
 
@@ -625,54 +626,97 @@ static BOOL outputSaysBusy(NSString *output)
 
 #pragma mark Rename (S-PLAT-611)
 
+static BOOL RunsAsRoot(void)
+{
+#if defined(_WIN32)
+  return NO;
+#else
+  return geteuid() == 0;
+#endif
+}
+
 - (BOOL)canRenameVolume:(GWVolume *)volume
 {
-  /* Only where the label can be read back without privilege: a rename
-   * that cannot be checked would fail silently. */
-  if (_system != GWSystemLinux && _system != GWSystemFreeBSD) {
+  /* The table lists only systems whose labels read back without privilege:
+   * a rename that cannot be checked would fail silently. */
+  const GWFileSystemTool *tool =
+      GWFileSystemToolFor([[volume fileSystemType] UTF8String], 1u << _system);
+  GWVolumeKind kind = [volume kind];
+
+  if (tool == NULL || (kind != GWVolumeKindDisk && kind != GWVolumeKindImage) ||
+      ![[volume device] hasPrefix:@"/dev/"] || [volume isFUSE] || [volume readOnly] ||
+      [[volume mountPoint] isEqual:@"/"]) {
     return NO;
   }
-  if ([volume kind] != GWVolumeKindDisk || ![[volume device] hasPrefix:@"/dev/"] ||
-      [volume isFUSE] || GWLabelLengthLimit([volume fileSystemType]) == 0) {
+  if (tool->labelProgram != NULL &&
+      _toolLocator([NSString stringWithUTF8String:tool->labelProgram]) == nil) {
     return NO;
   }
   return _renameHelperPath != nil &&
          [[NSFileManager defaultManager] isExecutableFileAtPath:_renameHelperPath] &&
-         _toolLocator(@"sudo") != nil;
+         (RunsAsRoot() || _toolLocator(@"sudo") != nil);
 }
 
-- (BOOL)renameVolume:(GWVolume *)volume to:(NSString *)name error:(NSString **)message
+- (NSString *)renameVolume:(GWVolume *)volume to:(NSString *)label error:(NSString **)message
 {
-  NSUInteger limit = GWLabelLengthLimit([volume fileSystemType]);
+  const GWFileSystemTool *tool =
+      GWFileSystemToolFor([[volume fileSystemType] UTF8String], 1u << _system);
+  NSString *mountPoint = [volume mountPoint];
+  NSMutableArray *arguments;
   NSString *output = nil;
-  int status;
+  NSString *moved = mountPoint;
 
   if (![self canRenameVolume:volume]) {
     if (message != NULL) {
-      *message = @"This disk cannot be renamed.";
+      *message = GWLocalized(@"This disk cannot be renamed.", @"disk rename refusal");
     }
-    return NO;
+    return nil;
   }
-  /* NSString lengths are UTF-16 units, as the limits are counted. */
-  if ([name length] == 0 || [name length] > limit) {
+  /* The caller shaped the name and showed the user the result. */
+  if (![label isEqual:GWVolumeLabelForName(label, [volume fileSystemType], _system)]) {
     if (message != NULL) {
-      *message = [NSString stringWithFormat:GWLocalized(@"The name must have 1 to %lu characters.",
-                                                        @"disk rename refusal"),
-                                            (unsigned long)limit];
+      *message = GWLocalized(@"This name cannot be used for this disk.", @"disk rename refusal");
     }
-    return NO;
+    return nil;
   }
   /* The name is one argument, never read by a shell. */
-  status =
-      _runner(_toolLocator(@"sudo"), @[ @"-A", _renameHelperPath, [volume device], name ], &output);
-  if (status != 0) {
-    if (message != NULL) {
-      *message = output;
+  arguments = [NSMutableArray arrayWithObjects:_renameHelperPath, [volume device], label, nil];
+  if (tool->labelOffline) {
+    /* Unmounted and mounted again: a folder the system named after the old
+     * name follows the new one, as it would after the next insertion. */
+    if ([[mountPoint lastPathComponent] isEqual:[volume name]]) {
+      NSString *folder = [label stringByReplacingOccurrencesOfString:@"/" withString:@"_"];
+      folder = [folder hasPrefix:@"."]
+                   ? [@"_" stringByAppendingString:[folder substringFromIndex:1]]
+                   : folder;
+      [arguments addObject:folder];
+      moved =
+          [[mountPoint stringByDeletingLastPathComponent] stringByAppendingPathComponent:folder];
     }
-    return NO;
+    [_removals noteUserUnmountOfPath:mountPoint at:[NSDate date]];
   }
-  [self noteVolumeAtPath:[volume mountPoint] renamedTo:name];
-  return YES;
+  /* Root needs no elevation (a session run as root, the tests). */
+  if (!RunsAsRoot()) {
+    [arguments insertObjects:@[ _toolLocator(@"sudo"), @"-A" ]
+                   atIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, 2)]];
+  }
+  if (_runner([arguments objectAtIndex:0],
+              [arguments subarrayWithRange:NSMakeRange(1, [arguments count] - 1)], &output) != 0) {
+    [_removals noteUnmountFailedForPath:mountPoint];
+    if (message != NULL) {
+      *message = [output
+          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    }
+    return nil;
+  }
+  /* The helper falls back to the old folder when the new one is taken. */
+  for (GWVolume *now in [self currentVolumes]) {
+    if ([[now mountPoint] isEqual:moved]) {
+      mountPoint = moved;
+    }
+  }
+  [self noteVolumeAtPath:mountPoint renamedTo:label];
+  return mountPoint;
 }
 
 - (void)noteVolumeAtPath:(NSString *)mountPoint renamedTo:(NSString *)name

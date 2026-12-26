@@ -7,6 +7,7 @@
  * note 3), written from the getmntent(3), getfsstat(2), statfs(2) and
  * udev label directory documentation. */
 
+#import "GWFileSystemTools.h"
 #import "GWVolumes.h"
 
 #include <dirent.h>
@@ -514,28 +515,59 @@ NSArray *GWLabelDirectories(GWSystem system)
   }
 }
 
-NSUInteger GWLabelLengthLimit(NSString *type)
+/* Cuts label to the longest run of whole characters the tool's file system
+ * takes. */
+static NSString *CutLabel(NSString *label, const GWFileSystemTool *tool)
 {
-  static NSDictionary *limits;
+  NSUInteger end = 0;
 
-  if (limits == nil) {
-    limits = @{
-      @"vfat" : @11,
-      @"msdos" : @11,
-      @"msdosfs" : @11,
-      @"exfat" : @11,
-      @"ext2" : @16,
-      @"ext3" : @16,
-      @"ext4" : @16,
-      @"ext2fs" : @16,
-      @"ntfs" : @32,
-      @"ntfs3" : @32,
-      @"ufs" : @32,
-      @"btrfs" : @255,
-      @"xfs" : @12
-    };
+  while (end < [label length]) {
+    NSRange next = [label rangeOfComposedCharacterSequenceAtIndex:end];
+    NSString *head = [label substringToIndex:NSMaxRange(next)];
+    if (GWLabelLength(tool, [head UTF8String]) > tool->labelMax) {
+      break;
+    }
+    end = NSMaxRange(next);
   }
-  return [[limits objectForKey:type] unsignedIntegerValue];
+  return [label substringToIndex:end];
+}
+
+NSString *GWVolumeLabelForName(NSString *name, NSString *type, GWSystem system)
+{
+  const GWFileSystemTool *tool = GWFileSystemToolFor([type UTF8String], 1u << system);
+  NSCharacterSet *space = [NSCharacterSet whitespaceCharacterSet];
+  NSMutableString *label = [NSMutableString string];
+  NSString *plain;
+
+  if (tool == NULL || name == nil) {
+    return nil;
+  }
+  plain = [[name componentsSeparatedByCharactersInSet:[NSCharacterSet controlCharacterSet]]
+      componentsJoinedByString:@""];
+  if (tool->labelText != GWLabelAnyText) {
+    /* Accents go, "u" stays: the letter is what other systems show. */
+    plain = [[[plain decomposedStringWithCanonicalMapping]
+        componentsSeparatedByCharactersInSet:[NSCharacterSet nonBaseCharacterSet]]
+        componentsJoinedByString:@""];
+  }
+  if (tool->labelText == GWLabelFATText) {
+    plain = [plain uppercaseString];
+  }
+  plain = [plain stringByTrimmingCharactersInSet:space];
+  for (NSUInteger i = 0; i < [plain length];) {
+    NSRange one = [plain rangeOfComposedCharacterSequenceAtIndex:i];
+    NSString *character = [plain substringWithRange:one];
+    /* A character the file system refuses becomes an underscore, so the
+     * name keeps its shape. */
+    BOOL taken = GWLabelIsValid(tool, [[@"A" stringByAppendingString:character] UTF8String]);
+    [label appendString:taken ? character : @"_"];
+    i = NSMaxRange(one);
+  }
+  if ([label hasPrefix:@"-"]) {
+    [label replaceCharactersInRange:NSMakeRange(0, 1) withString:@"_"];
+  }
+  plain = [CutLabel(label, tool) stringByTrimmingCharactersInSet:space];
+  return [plain length] > 0 ? plain : nil;
 }
 
 #pragma mark Classification (S-PLAT-601, S-PLAT-602, S-PLAT-610)
@@ -551,6 +583,7 @@ NSUInteger GWLabelLengthLimit(NSString *type)
 @property (nonatomic) BOOL removable;
 @property (nonatomic) BOOL ejectable;
 @property (nonatomic) BOOL isFUSE;
+@property (nonatomic) BOOL readOnly;
 @property (nonatomic) BOOL ofAnotherUser;
 @end
 
@@ -775,6 +808,7 @@ static void readLabelDirectory(NSString *directory, NSMutableDictionary *labels)
   [volume setFileSystemType:type];
   [volume setWholeDisk:GWWholeDiskOfDevice([entry device], _system)];
   [volume setIsFUSE:program != nil];
+  [volume setReadOnly:[[[entry options] componentsSeparatedByString:@","] containsObject:@"ro"]];
   [volume setRemovable:[self isUnderVolumeFolder:[entry mountPoint]]];
   [volume setOfAnotherUser:GWMountPointIsOfAnotherUser([entry mountPoint], _user)];
   if ([imagePrograms containsObject:program]) {

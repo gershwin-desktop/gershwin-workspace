@@ -235,15 +235,18 @@ add comments above this one
 
 
 /*** Strings from GWVolumes.m ***/
+/* File: GWVolumes.m:671 */
+/* Comment: disk rename refusal */
+"This disk cannot be renamed." = "This disk cannot be renamed.";
+/* File: GWVolumes.m:678 */
+/* Comment: disk rename refusal */
+"This name cannot be used for this disk." = "This name cannot be used for this disk.";
 /* File: GWVolumes.m:185 */
 /* Comment: why a volume cannot be ejected */
 "It is in use. Close the files and programs that use it, then try again." = "It is in use. Close the files and programs that use it, then try again.";
 /* File: GWVolumes.m:195 */
 /* Comment: why a volume cannot be ejected */
 "The administrator password was not accepted." = "The administrator password was not accepted.";
-/* File: GWVolumes.m:663 */
-/* Comment: disk rename refusal */
-"The name must have 1 to %lu characters." = "The name must have 1 to %lu characters.";
 /* File: GWVolumes.m:197 */
 /* Comment: why a volume cannot be ejected */
 "The system could not unmount it." = "The system could not unmount it.";

@@ -973,6 +973,24 @@ add comments above this one
 
 
 /*** Strings from GWDiskRename.m ***/
+/* File: GWDiskRename.m:105 */
+/* Comment: disk rename rule */
+"Names of disks in this format are in capitals, without accents." = "Names of disks in this format are in capitals, without accents.";
+/* File: GWDiskRename.m:109 */
+/* Comment: disk rename rule */
+"Names of disks in this format hold only letters, digits, - _ and dots." = "Names of disks in this format hold only letters, digits, - _ and dots.";
+/* File: GWDiskRename.m:113 */
+/* Comment: disk rename rule */
+"Disks in this format take shorter names." = "Disks in this format take shorter names.";
+/* File: GWDiskRename.m:117 */
+/* Comment: disk rename question */
+"Rename the disk to \"%@\"?" = "Rename the disk to \"%@\"?";
+/* File: GWDiskRename.m:121 */
+/* Comment: disk rename question */
+"%@ Other computers show the new name too." = "%@ Other computers show the new name too.";
+/* File: GWDiskRename.m:139 */
+/* Comment: disk rename refusal */
+"This name cannot be used for this disk." = "This name cannot be used for this disk.";
 /* File: GWDiskRename.m:94 */
 /* Comment: alert */
 "The disk could not be found." = "The disk could not be found.";

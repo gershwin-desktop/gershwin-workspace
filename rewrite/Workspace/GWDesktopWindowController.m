@@ -257,6 +257,10 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
              selector:@selector(diskDidRename:)
                  name:GWDiskDidRenameNotification
                object:nil];
+  [center addObserver:self
+             selector:@selector(diskWillRename:)
+                 name:GWDiskWillRenameNotification
+               object:nil];
   /* The eject button of a sidebar row ejects like the disk's icon does
    * (S-VIEW-372). */
   [center addObserver:self
@@ -272,10 +276,20 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   [self ejectPaths:@[ [[note userInfo] objectForKey:GWSidebarEjectPathKey] ]];
 }
 
+/* A disk unmounted to write its label goes away for a moment: no
+ * removal alert (S-PLAT-611). */
+- (void)diskWillRename:(NSNotification *)note
+{
+  [_volumes.removals noteUserUnmountOfPath:[[note userInfo] objectForKey:@"path"] at:[NSDate date]];
+}
+
 - (void)diskDidRename:(NSNotification *)note
 {
-  [_volumes noteVolumeAtPath:[[note userInfo] objectForKey:@"path"]
-                   renamedTo:[[note userInfo] objectForKey:@"name"]];
+  NSDictionary *info = [note userInfo];
+  if ([info objectForKey:@"newPath"] != nil) {
+    [_volumes noteVolumeAtPath:[info objectForKey:@"newPath"]
+                     renamedTo:[info objectForKey:@"name"]];
+  }
   [self takeVolumes:[_volumes currentVolumes]];
   [self reloadItems];
 }

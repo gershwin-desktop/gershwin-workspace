@@ -512,6 +512,8 @@ int main(void)
     END_SET("eject (S-PLAT-607)")
 
     START_SET("rename (S-PLAT-611)")
+    /* Root runs the helper itself, everyone else through sudo -A. */
+    NSArray *elevate = geteuid() == 0 ? @[] : (@[ @"/usr/sbin/sudo", @"-A" ]);
     list = [volumes currentVolumes];
     PASS(![volumes canRenameVolume:Named(list, @"/media/ada/USB STICK")],
          "no rename without the helper");
@@ -519,28 +521,61 @@ int main(void)
     PASS([volumes canRenameVolume:Named(list, @"/media/ada/USB STICK")],
          "a labelled disk on Linux can be renamed through the helper");
     PASS(![volumes canRenameVolume:Named(list, @"/mnt/nfs")] &&
-             ![volumes canRenameVolume:Named(list, @"/media/ada/Image")],
-         "a share or an image cannot");
-    PASS(GWLabelLengthLimit(@"vfat") == 11 && GWLabelLengthLimit(@"exfat") == 11 &&
-             GWLabelLengthLimit(@"ext4") == 16 && GWLabelLengthLimit(@"iso9660") == 0,
-         "label limits per file system");
+             ![volumes canRenameVolume:Named(list, @"/media/ada/Image")] &&
+             ![volumes canRenameVolume:Named(list, @"/run/media/ada/Win")] &&
+             ![volumes canRenameVolume:Named(list, @"/")],
+         "a share, a read-only image, a FUSE disk and the startup disk cannot");
     [commands removeAllObjects];
-    PASS(![volumes renameVolume:Named(list, @"/media/ada/USB STICK")
-                             to:@"TWELVE CHARS"
-                          error:&message] &&
-             [commands count] == 0,
-         "a name over the limit is refused before anything runs");
     PASS([volumes renameVolume:Named(list, @"/media/ada/USB STICK")
+                            to:@"Twelve chars"
+                         error:&message] == nil &&
+             [commands count] == 0 && [message length] > 0,
+         "a name the file system would not take as it is is refused before anything runs");
+    PASS(
+        [[volumes renameVolume:Named(list, @"/media/ada/DATA")
                             to:@"\U0001F600 Ab; rm"
-                         error:&message] &&
-             [[commands lastObject]
-                 isEqual:(@[
-                   @"/usr/sbin/sudo", @"-A", @"/bin/sh", @"/dev/sdb1", @"\U0001F600 Ab; rm"
-                 ])],
-         "the helper runs elevated with the name as one argument, counted in UTF-16 units");
-    PASS([[Named([volumes currentVolumes], @"/media/ada/USB STICK") name]
-             isEqual:@"\U0001F600 Ab; rm"],
+                         error:&message] isEqual:@"/media/ada/DATA"] &&
+            [[commands lastObject] isEqual:[elevate arrayByAddingObjectsFromArray:(@[
+                                                      @"/bin/sh", @"/dev/sdb2", @"\U0001F600 Ab; rm"
+                                                    ])]],
+        "the helper runs elevated with the name as one argument; ext stays mounted");
+    PASS([[Named([volumes currentVolumes], @"/media/ada/DATA") name] isEqual:@"\U0001F600 Ab; rm"],
          "the new name shows at once");
+    {
+      /* FAT is unmounted for its label and the system mounts it again
+       * under its new name; the helper is asked to do the same. */
+      __block NSString *table = @"/dev/sdb1 /media/ada/USB\\040STICK vfat rw 0 0\n"
+                                @"/dev/loop5 /media/ada/Pics ext4 rw 0 0\n";
+      GWVolumes *fat = MakeVolumes(GWSystemLinux, @"", @[ labels ]);
+      [fat setTableReader:^NSArray * {
+        return [GWMountEntry entriesFromTable:table];
+      }];
+      [fat setRunner:^int(NSString *tool, NSArray *arguments, NSString **output) {
+        [commands addObject:[@[ tool ] arrayByAddingObjectsFromArray:arguments]];
+        table = @"/dev/sdb1 /media/ada/PHOTOS vfat rw 0 0\n";
+        return 0;
+      }];
+      [fat setRenameHelperPath:@"/bin/sh"];
+      PASS([fat canRenameVolume:Named([fat currentVolumes], @"/media/ada/Pics")],
+           "a disk image mounted read-write can be renamed too");
+      [commands removeAllObjects];
+      PASS([[fat renameVolume:Named([fat currentVolumes], @"/media/ada/USB STICK")
+                           to:@"PHOTOS"
+                        error:&message] isEqual:@"/media/ada/PHOTOS"] &&
+               [[commands lastObject]
+                   isEqual:[elevate arrayByAddingObjectsFromArray:(@[
+                                      @"/bin/sh", @"/dev/sdb1", @"PHOTOS", @"PHOTOS"
+                                    ])]],
+           "the folder named after the old label follows the new one");
+      PASS([[fat removals] takeExpectedRemovalOfPath:@"/media/ada/USB STICK" at:[NSDate date]],
+           "and its disappearance is expected, not a removal to warn about");
+      [fat setToolLocator:^NSString *(NSString *name) {
+        return [name isEqual:@"fatlabel"] ? nil
+                                          : [@"/usr/sbin" stringByAppendingPathComponent:name];
+      }];
+      PASS(![fat canRenameVolume:Named([fat currentVolumes], @"/media/ada/PHOTOS")],
+           "not without the file system's labelling program");
+    }
     {
       GWVolumes *open = MakeVolumes(GWSystemOpenBSD, @"/dev/sd1i /media/S msdosfs rw\n", @[]);
       [open setRenameHelperPath:@"/bin/sh"];

@@ -1870,28 +1870,78 @@ shape.
   when the mount table changes; OpenBSD has no label directory.  The
   application shows the label as the disk's name everywhere (desktop, sidebar,
   Info, path bar).  Cards: Q-B-0119.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
-- **S-PLAT-611** Renaming a disk.  It is offered only where the label can
-  also be read back without privilege (Linux label links, FreeBSD GEOM
-  labels), since a rename that cannot be checked would fail silently.  The
-  work is done by a small helper run as root through the elevation tool and its
-  password prompt, with the new name as one argument (never read by a shell).
-  The helper accepts only names under the device directory that are disk
-  devices (block devices on Linux, character devices on FreeBSD), looks
-  programs up only in the system's own directories, and passes the label in
-  UTF-8, forcing a UTF-8 locale for the FAT and exFAT programs.  The length
-  limit is counted in UTF-16 units.  The new name shows at once and is
-  replaced by the real one when the mount table changes.  Workspace offers
-  renaming only where the helper would run.  The helper is `gwvolumelabel`
-  in the application bundle, called as `sudo -A gwvolumelabel DEVICE
-  LABEL`; as root it refuses a device that is a symbolic link or not a disk
-  device, one that is not mounted (the file system type is taken from the
-  mount table by device number, never from the caller), a label that is
-  empty, starts with a hyphen (the labelling programs reorder their
-  arguments and would read it as an option) or holds control characters,
-  and runs the program with execve and a fixed environment.  After a rename
-  the application announces it; the desktop shows the new name at once and
-  Info windows of the disk read it again (S-INSP-301).  Cards: Q-B-0119, Q-A-0321 to
-  Q-A-0325.  Test: unit `rewrite/Tests/Platform/t_Volumes.m` and `rewrite/Tests/Workspace/t_VolumeLabelHelper.m`.
+- **S-PLAT-611** Renaming a disk writes the file system's own label, so
+  every system that reads the disk, not only Workspace, shows the new name.
+  One table (`rewrite/Platform/GWFileSystemTools.h`, shared by GWVolumes and
+  the helper, and meant for every disk tool) names per file system and
+  system the labelling program, its arguments, the longest label, how it is
+  counted, the characters it takes, and whether the file system must be
+  unmounted for it:
+
+  | File system | System | Written by | Longest label | Mounted? |
+  |---|---|---|---|---|
+  | ext2, ext3, ext4 | Linux | `e2label DEV LABEL` | 16 bytes | stays mounted |
+  | FAT (`vfat`) | Linux | `fatlabel DEV LABEL` (boot sector and root directory entry) | 11, ASCII capitals, none of `*?.,;:/\|+=<>[]"` | unmounted |
+  | exFAT | Linux | `exfatlabel DEV LABEL` | 11 UTF-16 units | unmounted |
+  | NTFS (`ntfs3`) | Linux | `ntfslabel DEV LABEL` | 32 UTF-16 units (the file system takes 128, other systems' tools 32) | unmounted |
+  | F2FS | Linux | `f2fslabel DEV LABEL` | 255 bytes | unmounted |
+  | btrfs, XFS | Linux | the kernel's label call on the mount point (xfs_admin and xfs_io split a label at its spaces) | 255 and 12 bytes | stays mounted |
+  | FAT (`msdosfs`) | FreeBSD | `fatlabel DEV LABEL` | as on Linux | unmounted |
+  | ext2fs | FreeBSD | `e2label DEV LABEL` | 16 bytes | unmounted |
+  | UFS | FreeBSD | `tunefs -L LABEL DEV` | 31 bytes of letters, digits, `_ - .` | unmounted |
+
+  Not renamed, and the Info window's name field stays disabled: ISO 9660
+  and UDF and every volume mounted read-only, HFS+ (no system here has a
+  program that writes its name), ZFS (a pool's name is how the system finds
+  it, not a label: renaming means exporting and importing the pool and moves
+  every dataset), FUSE file systems (FreeBSD's exFAT and NTFS), the startup
+  disk, and everything on OpenBSD (FFS keeps no label) and NetBSD, where no
+  label can be read back without privilege.  It is offered only where the
+  label reads back without privilege (Linux label links, FreeBSD GEOM
+  labels), the program is installed in the system's own directories, and
+  the helper can run (as root, or through the elevation tool).  A disk image
+  mounted read-write on a loop device is renamed like a disk.
+  Before anything is written the typed name is shaped to the file system
+  (GWVolumeLabelForName): control characters go, a leading hyphen becomes an
+  underscore, a FAT name is put in capitals without accents, a character the
+  file system refuses becomes an underscore, and the name is cut at the
+  limit between whole characters, with spaces around it removed.  When that
+  changes the name, an alert says what the disk will be called and why, and
+  the user renames it or cancels.  The work is done by the helper
+  `gwvolumelabel` in the application bundle, run as root through `sudo -A
+  gwvolumelabel DEVICE LABEL [FOLDER]` with its password prompt, the name as
+  one argument (never read by a shell), on a worker thread.  As root it
+  refuses a device that is a symbolic link or not a disk device under the
+  device directory (block devices on Linux, character devices on FreeBSD),
+  one that is not mounted (the file system type is taken from the mount
+  table by device number, never from the caller), the startup disk, and a
+  label the file system would not take as it is; it runs programs with
+  execve and a fixed UTF-8 environment, drops their output and says what
+  failed in one sentence.  A file system written while mounted is told to
+  udev afterwards (`udevadm trigger --action=change`, then `settle`), so the
+  label links show the new name.  One that must be unmounted is unmounted
+  (in use: "The disk is in use, so it could not be renamed." and it stays
+  mounted), labelled and mounted again with the options it had; when its
+  folder in a volume folder (`/media`, `/run/media`) was named after the old
+  name (FOLDER given), it is mounted on a folder named after the new label
+  next to it, with the old folder's owner and mode, and the old folder is
+  removed; a folder of that name that is not empty keeps it where it was.
+  On FreeBSD a file system mounted through a GEOM label device is mounted
+  again from the provider under it (`glabel status -s`), and a FAT disk the
+  user mounted is mounted for that user again.  The application announces
+  the rename before (so the disk's brief absence is no removal alert and its
+  windows stay open) and after it; the desktop and the sidebar show the new
+  name at once, folder windows and Info windows inside the disk follow it to
+  its new mount point, and when the disk could not be mounted again its
+  windows close.  Cards: Q-B-0119, Q-A-0321 to Q-A-0326.  Test: unit
+  `rewrite/Tests/Platform/t_VolumeLabels.m` (table, commands, shaping),
+  `rewrite/Tests/Platform/t_Volumes.m` (offering, the helper's command line,
+  the new mount point), `rewrite/Tests/Workspace/t_VolumeLabelHelper.m` and
+  `t_VolumeLabelQuirks.m` (the helper's refusals); as root
+  `rewrite/Tests/Platform/t_VolumeLabelDisks.m` makes each file system in an
+  image on a loop device, renames it through GWVolumes and the helper and
+  reads the label back with blkid and the file system's own reader, and
+  takes a disk through unmount, label and mount under its new folder.
 - **S-PLAT-613** A failed unmount or eject is told in one plain sentence (in
   use, the password was not accepted, or the system could not unmount it),
   never with the output of the tools.  Dismissing the password question says

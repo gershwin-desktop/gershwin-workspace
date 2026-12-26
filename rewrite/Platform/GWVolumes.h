@@ -93,9 +93,12 @@ NSString *GWLabelFromEntryName(NSString *entryName);
 /* S-PLAT-610: the system's label directories; empty on OpenBSD. */
 NSArray *GWLabelDirectories(GWSystem system);
 
-/* S-PLAT-611: the longest label, in UTF-16 units, the file system type
- * takes; 0 when its label cannot be written. */
-NSUInteger GWLabelLengthLimit(NSString *fileSystemType);
+/* S-PLAT-611: name as a label the file system type takes on system:
+ * without control characters or a leading hyphen, cut at the file system's
+ * limit, and, where its rules ask (GWFileSystemTools.h), in capitals and
+ * without accents, with refused characters as underscores.  nil when
+ * nothing is left or the file system takes no label there. */
+NSString *GWVolumeLabelForName(NSString *name, NSString *fileSystemType, GWSystem system);
 
 @interface GWVolume : NSObject
 @property (nonatomic, readonly, copy) NSString *mountPoint;
@@ -108,6 +111,7 @@ NSUInteger GWLabelLengthLimit(NSString *fileSystemType);
 @property (nonatomic, readonly) BOOL removable; /* under a volume folder */
 @property (nonatomic, readonly) BOOL ejectable;
 @property (nonatomic, readonly) BOOL isFUSE;
+@property (nonatomic, readonly) BOOL readOnly; /* mounted read-only */
 /* A volume a user mounts: a removable disk, an image or a network share,
  * never the root; the desktop and the sidebar list these (S-DESK-016). */
 @property (nonatomic, readonly) BOOL userMounted;
@@ -217,7 +221,12 @@ typedef int (^GWCommandRunner)(NSString *tool, NSArray *arguments, NSString **ou
 
 /* S-PLAT-611 */
 - (BOOL)canRenameVolume:(GWVolume *)volume;
-- (BOOL)renameVolume:(GWVolume *)volume to:(NSString *)name error:(NSString **)message;
+/* Writes label, shaped by GWVolumeLabelForName, as the volume's file system
+ * label through the root helper; a file system that must be unmounted for
+ * it is mounted again, under a folder named after the new label when its
+ * old folder was named after the old one.  Answers the volume's mount point
+ * afterwards, nil on failure with the reason in message. */
+- (NSString *)renameVolume:(GWVolume *)volume to:(NSString *)label error:(NSString **)message;
 /* A rename done through another instance: the name shows at once and the
  * label is read again (S-PLAT-611). */
 - (void)noteVolumeAtPath:(NSString *)mountPoint renamedTo:(NSString *)name;

@@ -6,6 +6,7 @@
 #import "GWShellServices.h"
 #import "GWAlert.h"
 #import "GWDesktopWindowController.h"
+#import "GWDiskRename.h"
 #import "GWDockWindowController.h"
 #import "GWFilePanels.h"
 #import "GWGoToFolderPanel.h"
@@ -26,6 +27,7 @@ static GWShellServices *Shared;
   GWFileManagerService *_bus;
   GWFilePanels *_filePanels;
   GWVolumes *_volumes;
+  NSMutableSet *_renaming; /* mount points of disks being renamed */
 }
 
 + (void)startForOwner:(GWAppDelegate *)owner
@@ -54,6 +56,16 @@ static GWShellServices *Shared;
       _filePanels = nil;
     }
     _volumes = [GWVolumes systemVolumes];
+    _renaming = [NSMutableSet set];
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center addObserver:self
+               selector:@selector(diskWillRename:)
+                   name:GWDiskWillRenameNotification
+                 object:nil];
+    [center addObserver:self
+               selector:@selector(diskDidRename:)
+                   name:GWDiskDidRenameNotification
+                 object:nil];
     __weak GWShellServices *weakSelf = self;
     [_volumes startWatching:^(GWVolumeChanges *changes, NSArray *volumes) {
       [weakSelf volumesDisappeared:changes.disappeared];
@@ -118,17 +130,44 @@ static GWShellServices *Shared;
  * only one opened on its root. */
 - (void)volumesDisappeared:(NSArray *)gone
 {
-  if ([gone count] == 0) {
-    return;
-  }
-  for (GWViewerWindowController *viewer in [_owner viewers]) {
-    for (GWVolume *volume in gone) {
-      if (![volume.mountPoint isEqualToString:@"/"] &&
-          GWPathIsAtOrInside(viewer.path, volume.mountPoint)) {
-        [[viewer window] close];
-        break;
-      }
+  for (GWVolume *volume in gone) {
+    if (![volume.mountPoint isEqualToString:@"/"] &&
+        ![_renaming containsObject:volume.mountPoint]) {
+      [self closeViewersInside:volume.mountPoint];
     }
+  }
+}
+
+- (void)closeViewersInside:(NSString *)mountPoint
+{
+  for (GWViewerWindowController *viewer in [_owner viewers]) {
+    if (GWPathIsAtOrInside(viewer.path, mountPoint)) {
+      [[viewer window] close];
+    }
+  }
+}
+
+/* A disk unmounted to write its label keeps its windows; they follow it
+ * to the folder it is mounted on again (S-PLAT-611). */
+- (void)diskWillRename:(NSNotification *)note
+{
+  [_renaming addObject:[[note userInfo] objectForKey:@"path"]];
+}
+
+- (void)diskDidRename:(NSNotification *)note
+{
+  NSString *old = [[note userInfo] objectForKey:@"path"];
+  NSString *now = [[note userInfo] objectForKey:@"newPath"];
+  [_renaming removeObject:old];
+  for (GWViewerWindowController *viewer in [_owner viewers]) {
+    if (now != nil && ![now isEqual:old] && GWPathIsAtOrInside(viewer.path, old)) {
+      [viewer showFolder:[now stringByAppendingString:[viewer.path substringFromIndex:[old length]]]
+               selecting:nil];
+    }
+  }
+  /* A disk that could not be mounted again is gone after all. */
+  if (now == nil && ![[[_volumes volumeAtPath:old] mountPoint] isEqual:old]) {
+    [self closeViewersInside:old];
   }
 }
 

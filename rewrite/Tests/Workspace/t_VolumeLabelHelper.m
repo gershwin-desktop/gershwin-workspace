@@ -45,9 +45,9 @@ static int RunHelper(const char *device, const char *label, NSString **message, 
   return status;
 }
 
-/* A mounted disk device whose file system the helper knows, or NULL (the
- * table is read the Linux way only). */
-static const char *MountedDevice(const GWVolumeLabelTool **tool)
+/* A mounted disk device whose file system the helper knows, not the
+ * startup disk, or NULL (the table is read the Linux way only). */
+static const char *MountedDevice(const GWFileSystemTool **tool)
 {
 #if defined(__linux__)
   static char device[256];
@@ -56,9 +56,10 @@ static const char *MountedDevice(const GWVolumeLabelTool **tool)
   struct stat st;
 
   while (table != NULL && (entry = getmntent(table)) != NULL) {
-    *tool = GWVolumeLabelToolForFilesystem(entry->mnt_type);
-    if (*tool != NULL && strncmp(entry->mnt_fsname, "/dev/", 5) == 0 &&
-        lstat(entry->mnt_fsname, &st) == 0 && S_ISBLK(st.st_mode)) {
+    *tool = GWFileSystemToolFor(entry->mnt_type, GWFileSystemThisSystem());
+    if (*tool != NULL && strcmp(entry->mnt_dir, "/") != 0 &&
+        strncmp(entry->mnt_fsname, "/dev/", 5) == 0 && lstat(entry->mnt_fsname, &st) == 0 &&
+        S_ISBLK(st.st_mode)) {
       snprintf(device, sizeof(device), "%s", entry->mnt_fsname);
       endmntent(table);
       return device;
@@ -94,7 +95,7 @@ int main(void)
   END_SET("S-PLAT-611 the helper refuses what is not a disk device")
 
   START_SET("S-PLAT-611 the helper refuses unusable labels")
-  const GWVolumeLabelTool *tool = NULL;
+  const GWFileSystemTool *tool = NULL;
   const char *device = MountedDevice(&tool);
   if (device == NULL) {
     SKIP("no mounted disk with a known file system is visible here")
@@ -102,21 +103,21 @@ int main(void)
     char tooLong[300];
 
     memset(tooLong, 'a', sizeof(tooLong) - 1);
-    tooLong[tool->maxLength + 1] = '\0';
+    tooLong[tool->labelMax + 1] = '\0';
     PASS(RunHelper(device, "", &message, 3) == 1 &&
-             [message isEqual:@"This name cannot be used."],
+             [message isEqual:@"This name cannot be used for this disk."],
          "an empty label is refused");
     PASS(RunHelper(device, "-L", &message, 3) == 1 &&
-             [message isEqual:@"This name cannot be used."],
+             [message isEqual:@"This name cannot be used for this disk."],
          "a label that starts with a hyphen is refused, since it would read as an option");
     PASS(RunHelper(device, "a\nb", &message, 3) == 1 &&
-             [message isEqual:@"This name cannot be used."],
+             [message isEqual:@"This name cannot be used for this disk."],
          "a label with a control character is refused");
     PASS(RunHelper(device, "a\x7f", &message, 3) == 1 &&
-             [message isEqual:@"This name cannot be used."],
+             [message isEqual:@"This name cannot be used for this disk."],
          "so is the delete character");
     PASS(RunHelper(device, tooLong, &message, 3) == 1 &&
-             [message isEqual:@"The name is too long for this disk."],
+             [message isEqual:@"This name cannot be used for this disk."],
          "a label over the file system's limit is refused");
   }
   END_SET("S-PLAT-611 the helper refuses unusable labels")

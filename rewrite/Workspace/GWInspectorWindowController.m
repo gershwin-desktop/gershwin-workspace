@@ -647,7 +647,15 @@ static NSString *SectionTitle(NSUInteger index)
 
 - (void)diskDidRename:(NSNotification *)note
 {
-  if ([[[note userInfo] objectForKey:@"path"] isEqual:[_path stringByStandardizingPath]]) {
+  NSString *old = [[note userInfo] objectForKey:@"path"];
+  NSString *now = [[note userInfo] objectForKey:@"newPath"];
+  NSString *path = [_path stringByStandardizingPath];
+  /* The disk may have been mounted again under its new name; the window
+   * follows it, as it follows a renamed folder. */
+  if (now != nil && ![now isEqual:old] && GWPathIsAtOrInside(path, old)) {
+    [self followToPath:[now stringByAppendingString:[path substringFromIndex:[old length]]]];
+  }
+  else if ([old isEqual:path]) {
     [self reread];
   }
 }
