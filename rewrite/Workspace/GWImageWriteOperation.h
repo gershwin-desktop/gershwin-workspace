@@ -38,6 +38,9 @@
 @interface GWImageWriter : NSObject
 /* S-ISO-001: the one selected item is a disk image. */
 + (BOOL)canWritePaths:(NSArray *)paths;
+/* S-ISO-101: asks which of disks to write the image name to and whether to
+ * verify it after writing; nil when cancelled. */
++ (GWDisk *)chooseDiskFrom:(NSArray *)disks forImage:(NSString *)name verify:(BOOL *)verify;
 /* The whole dialogue: disk, confirmation, unmount, then the operation. */
 + (void)writeImageAtPath:(NSString *)path;
 /* S-ISO-005: a drop of one image onto the volume mounted at mountPoint

@@ -177,8 +177,7 @@ history.
   are the alert's accessory view below the text, in its text column
   (Gershwin's libs-gui patch alert-accessory-suppression gives NSAlert
   these).  Dialogs that take input (Go to Folder, Run, the server's name
-  and password, Write Image to Disk's disk choice, Git's branch and commit
-  message, Add Storage) and windows
+  and password, Git's branch and commit message, Add Storage) and windows
   that are no dialogs (Progress, Info, Preferences, Connect to Server, Look
   Inside, the Cloud sign-in notice that closes by itself) stay windows of
   their own.  Every question panel is 500 wide with no title text, wider

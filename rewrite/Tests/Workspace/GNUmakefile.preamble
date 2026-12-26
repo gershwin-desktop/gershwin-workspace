@@ -101,10 +101,10 @@ t_ImageWriteOperation_OBJC_FILES += GWImageWriteOperation.m \
 ../../Workspace/GWOperationsProgress.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWOperationsQuestion.m_FILE_FLAGS += -fobjc-arc
 
-# (S-OPS-009, S-DESK-049) Every message is the toolkit's alert: the
-# operations' questions are built in as they are.
+# (S-OPS-009, S-DESK-049, S-ISO-101) Every message is the toolkit's alert:
+# the operations' questions and the disk choice are built in as they are.
 t_Alerts_OBJC_FILES += GWOperationsQuestion.m GWLauncher.m GWStationery.m GWTerminalChoice.m \
-  GWExternalTool.m GWOpenQueue.m
+  GWExternalTool.m GWOpenQueue.m GWImageWriteOperation.m GWOperationsProgress.m
 
 # (S-VIEW-002 to S-VIEW-065) The icon view and the Arrange Logically glue are
 # built in as they are, with ARC like the application.

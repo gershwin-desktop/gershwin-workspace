@@ -63,6 +63,7 @@ Cards with the same cause are merged into one draft. Component totals: libs-base
 - Suspected root cause: The alert class lacks the accessory view API of the reference, and nested modal sessions inside a menu's own event loop are not supported.
 - Proposed fix: Add an accessory view and more than three buttons, and either support a nested modal run inside menu tracking or end tracking before an action runs.
 - Workaround: one custom modal panel helper in Platform builds these dialogs, and a deferred-modal runner starts any dialog after the menu has finished tracking. Cards: Q-A-0004, Q-A-0040, Q-A-0062.
+- Status: the accessory view, -layout, the suppression checkbox and more than three buttons are in Gershwin's libs-gui patch `alert-accessory-suppression` (gershwin-developer, Library/Patches/libs-gui); the conflict question (S-OPS-101), the data offer (S-OPS-408) and the disk choice of Write Image to Disk (S-ISO-101) are alerts with them.
 
 ### G-2. Rows changed while a panel is off screen are not drawn
 - Symptom: A progress panel that was updated while hidden shows stale rows when it appears.

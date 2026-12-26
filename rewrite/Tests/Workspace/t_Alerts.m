@@ -7,12 +7,14 @@
  * toolkit's alert (Operations.md, S-OPS-009): no source runs a message any
  * other way, the alert answers as the classic one does, and the messages
  * of the operations, the low disk notice included (S-DESK-049), the
- * conflict question with Apply to All (S-OPS-101) and the offer of a
- * trashed application's data (S-OPS-408), and of the launcher, the crash
- * alert included (S-SHELL-124), are NSAlerts and no windows of their own. */
+ * conflict question with Apply to All (S-OPS-101), the offer of a trashed
+ * application's data (S-OPS-408), the disk choice of Write Image to Disk
+ * (S-ISO-101), and of the launcher, the crash alert included (S-SHELL-124),
+ * are NSAlerts and no windows of their own. */
 
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWAlert.h"
+#import "GWImageWriteOperation.h"
 #import "GWLauncher.h"
 #import "GWOperationsQuestion.h"
 #import "Support/AlertRecorder.h"
@@ -65,6 +67,25 @@ static NSArray *SourcesBypassingAlert(NSString *root)
   return found;
 }
 
+/* A disk that is only its title, for the disk choice. */
+@interface FakeDisk : GWDisk
+@property (nonatomic, copy) NSString *fakeTitle;
+@end
+
+@implementation FakeDisk
+- (NSString *)title
+{
+  return self.fakeTitle;
+}
+@end
+
+static FakeDisk *Disk(NSString *title)
+{
+  FakeDisk *disk = [[[FakeDisk alloc] init] autorelease];
+  disk.fakeTitle = title;
+  return disk;
+}
+
 /* The controls of a kind in a view, top to bottom. */
 static NSArray *Controls(NSView *view, Class kind)
 {
@@ -102,6 +123,13 @@ static void ToggleList(NSAlert *alert)
   NSArray *boxes = Controls([alert accessoryView], [NSButton class]);
   [[boxes objectAtIndex:0] setState:NSOnState];
   [[boxes objectAtIndex:1] setState:NSOffState];
+}
+
+/* The user picks the second disk and unchecks verifying. */
+static void PickSecondDisk(NSAlert *alert)
+{
+  [[Controls([alert accessoryView], [NSPopUpButton class]) firstObject] selectItemAtIndex:1];
+  [[alert suppressionButton] setState:NSOffState];
 }
 
 static void Spin(NSTimeInterval seconds)
@@ -272,6 +300,36 @@ int main(void)
   [states release];
   END_SET("S-OPS-408 the offer of an application's data is an alert")
 
+  START_SET("S-ISO-101 the disk choice is an alert")
+  if (!app) {
+    SKIP("no Xvfb could start")
+  }
+  [RecordedAlerts removeAllObjects];
+  [RecordedWindows removeAllObjects];
+  NSArray *disks = @[ Disk(@"Stick (8 GB, /dev/sdb)"), Disk(@"Card (16 GB, /dev/sdc)") ];
+  BOOL verify = YES;
+  RecordedAnswerHook = PickSecondDisk;
+  GWDisk *chosen = [GWImageWriter chooseDiskFrom:disks forImage:@"os.img" verify:&verify];
+  RecordedAnswerHook = NULL;
+  NSDictionary *alert = [RecordedAlerts lastObject];
+  NSArray *menus = Controls([alert objectForKey:@"accessory"], [NSPopUpButton class]);
+  PASS([menus count] == 1 &&
+           [[[menus firstObject] itemTitles]
+               isEqual:(@[ @"Stick (8 GB, /dev/sdb)", @"Card (16 GB, /dev/sdc)" ])],
+       "the alert's accessory view is the menu of the disks");
+  PASS_EQUAL([alert objectForKey:@"suppression"], @"Verify after writing",
+             "Verify after writing is its suppression checkbox");
+  PASS([[alert objectForKey:@"suppressed"] boolValue], "checked at first");
+  PASS_EQUAL([alert objectForKey:@"buttons"], (@[ @"Continue", @"Cancel" ]),
+             "Continue is the default, Cancel beside it");
+  PASS(chosen == [disks objectAtIndex:1] && !verify, "the disk and verifying are answered");
+  RecordedAnswer = NSAlertSecondButtonReturn;
+  PASS([GWImageWriter chooseDiskFrom:disks forImage:@"os.img" verify:&verify] == nil,
+       "Cancel chooses no disk");
+  RecordedAnswer = NSAlertFirstButtonReturn;
+  PASS([RecordedWindows count] == 0, "no window of its own is shown (%s)",
+       [[RecordedWindows description] UTF8String]);
+  END_SET("S-ISO-101 the disk choice is an alert")
 
   START_SET("the launcher's alerts are alerts (S-SHELL-124, S-SHELL-117)")
   if (!app) {

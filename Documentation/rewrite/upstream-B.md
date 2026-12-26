@@ -33,6 +33,7 @@ Source: `quirks/triage-B.tsv`. Per plan decision 3 nothing outside this reposito
 - Reproduce: Look for an accessory view on NSAlert (absent in the current headers); try to show a warning panel without running it modally.
 - Suspected root cause: NSAlert lacks the 10.5 accessory view API and builds its panel lazily in runModal.
 - Proposed fix: add accessoryView and layout for it; build the panel on first access to the window; beep from the common alert path.
+- Status: the accessory view, -layout, the suppression checkbox and more than three buttons are in Gershwin's libs-gui patch `alert-accessory-suppression` (gershwin-developer, Library/Patches/libs-gui); the conflict question (S-OPS-101), the data offer (S-OPS-408) and the disk choice of Write Image to Disk (S-ISO-101) are alerts with them.
 
 ### U-B-04 Submenu title items are greyed out by auto-enabling
 - Cards: Q-B-0088

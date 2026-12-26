@@ -9,6 +9,7 @@
 #import "GWLocalization.h"
 #import "GWOperationsProgress.h"
 #import "GWOperationsQuestion.h"
+#import "GWPanelMetrics.h"
 
 #import <GWCoreServices/GWMissingProgram.h>
 #import <GWCoreServices/GWTaskLaunch.h>
@@ -410,56 +411,27 @@ static const double VerifyShare = 0.05;
   return [paths count] == 1 && GWIsDiskImagePath([paths firstObject]);
 }
 
-/* S-ISO-101: the disk and whether to verify; nil when cancelled. */
+/* S-ISO-101: an alert with the menu of the disks below its text and
+ * "Verify after writing" as its checkbox. */
 + (GWDisk *)chooseDiskFrom:(NSArray *)disks forImage:(NSString *)name verify:(BOOL *)verify
 {
-  NSPanel *panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 440, 150)
-                                              styleMask:NSTitledWindowMask
-                                                backing:NSBackingStoreBuffered
-                                                  defer:YES];
-  NSView *content = [panel contentView];
-  NSTextField *label = [[NSTextField alloc] initWithFrame:NSMakeRect(20, 104, 400, 34)];
-  NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(20, 74, 400, 24)
-                                                    pullsDown:NO];
-  NSButton *check = [[NSButton alloc] initWithFrame:NSMakeRect(20, 48, 400, 20)];
-  NSButton *cancel = [[NSButton alloc] initWithFrame:NSMakeRect(232, 12, 90, 26)];
-  NSButton *go = [[NSButton alloc] initWithFrame:NSMakeRect(330, 12, 90, 26)];
-  NSInteger answer;
-
-  [panel setTitle:GWLocalized(@"Write Image to Disk", @"window and alert title")];
-  [label
-      setStringValue:[NSString stringWithFormat:GWLocalized(@"Choose the disk to write \"%@\" to.",
-                                                            @"write image panel"),
-                                                name]];
-  [label setEditable:NO];
-  [label setBezeled:NO];
-  [label setDrawsBackground:NO];
-  [content addSubview:label];
+  NSPopUpButton *popup = [[NSPopUpButton alloc]
+      initWithFrame:NSMakeRect(0, 0, GWMetricsAlertAccessoryWidth, GWPanelFieldHeight + 2)
+          pullsDown:NO];
   for (GWDisk *disk in disks) {
     [popup addItemWithTitle:[disk title]];
   }
-  [content addSubview:popup];
-  [check setButtonType:NSSwitchButton];
-  [check setTitle:GWLocalized(@"Verify after writing", @"checkbox")];
-  [check setState:NSOnState];
-  [content addSubview:check];
-  [cancel setTitle:GWLocalized(@"Cancel", @"button")];
-  [cancel setKeyEquivalent:@"\e"];
-  [cancel setTarget:NSApp];
-  [cancel setAction:@selector(abortModal)];
-  [content addSubview:cancel];
-  [go setTitle:GWLocalized(@"Continue", @"button")];
-  [go setKeyEquivalent:@"\r"];
-  [go setTarget:NSApp];
-  [go setAction:@selector(stopModal)];
-  [content addSubview:go];
-  [panel center];
-  answer = [NSApp runModalForWindow:panel];
-  [panel orderOut:nil];
-  if (answer != NSModalResponseStop) {
+  BOOL check = YES;
+  NSUInteger answer = GWRunAlertWithAccessory(
+      [NSString stringWithFormat:GWLocalized(@"Choose the disk to write \"%@\" to.",
+                                             @"write image panel"),
+                                 name],
+      nil, @[ GWLocalized(@"Continue", @"button"), GWLocalized(@"Cancel", @"button") ], 1, nil,
+      popup, GWLocalized(@"Verify after writing", @"checkbox"), &check);
+  if (answer != 0 || [popup indexOfSelectedItem] < 0) {
     return nil;
   }
-  *verify = [check state] == NSOnState;
+  *verify = check;
   return [disks objectAtIndex:(NSUInteger)[popup indexOfSelectedItem]];
 }
 

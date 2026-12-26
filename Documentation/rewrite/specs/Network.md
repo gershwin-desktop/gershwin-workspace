@@ -497,15 +497,16 @@ progress window with Stop, and ends with one alert.
 
 ## 2.2 The erase confirmation (1xx)
 
-- **S-ISO-101** A panel picks the disk (name, size and device of each one
+- **S-ISO-101** An alert picks the disk (name, size and device of each one
   that qualifies, the first preselected) and whether to verify (on by
-  default).  Then a critical alert asks once more, naming the image, the
+  default): "Choose the disk to write "image" to.", the menu of the disks
+  as its accessory view below the text, "Verify after writing" as its
+  suppression checkbox at the bottom left, and Continue (the default) and
+  Cancel.  Then a critical alert asks once more, naming the image, the
   disk, its size, its device and the volumes on it that will be erased;
-  its default button is Cancel, the other "Erase and Write".  The alert is
-  an NSAlert (S-OPS-009); the disk choice stays a panel of its own because
-  the toolkit's NSAlert here has no accessory view for the disk menu and
-  the verify checkbox.  Cards:
-  none.  Test: missing (modal panel and alert over the real disks).
+  its default button is Cancel, the other "Erase and Write".  Both are
+  NSAlerts (S-OPS-009).  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_Alerts.m` (the disk choice).
 - **S-ISO-102** After the confirmation every volume on the disk is unmounted,
   not ejected, so the disk stays there to be written.  A volume whose
   unmount failed but whose mount point is no longer in the table counts as
