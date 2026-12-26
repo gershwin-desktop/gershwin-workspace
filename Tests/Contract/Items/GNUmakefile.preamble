@@ -17,4 +17,6 @@ ITEMS_TESTS += CopyFidelity
 ITEMS_TESTS += BusyItems
 # (S-OPS-320) Comment records travel with an item.
 ITEMS_TESTS += CommentRecord
+# (S-INSP-104) What Get Info counts.
+ITEMS_TESTS += InfoCount
 $(foreach t,$(ITEMS_TESTS),$(eval t_$(t)_OBJC_FILES += ../WTPClient.m))

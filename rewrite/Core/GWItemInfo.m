@@ -18,6 +18,7 @@
 #import "GWDSStore.h"
 #import "GWExtendedAttributes.h"
 #import "GWFileCopier.h"
+#import "GWHiddenPolicy.h"
 #import "GWLocalization.h"
 #import "GWStallGuard.h"
 
@@ -1105,8 +1106,24 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
       if (entry->fts_info == FTS_DP) {
         continue;
       }
-      if (entry->fts_level > 0) {
-        items++;
+      /* Items as the window lists them: what is never shown, and all
+       * below it, is none, though its bytes are on the disk all the same. */
+      entry->fts_number = 0;
+      if (entry->fts_level > 0 && entry->fts_parent->fts_number != 0) {
+        entry->fts_number = 1;
+      }
+      else if (entry->fts_level > 0) {
+        @autoreleasepool {
+          NSString *name = [[NSFileManager defaultManager]
+              stringWithFileSystemRepresentation:entry->fts_name
+                                          length:entry->fts_namelen];
+          if ([GWHiddenPolicy isAlwaysHiddenName:name]) {
+            entry->fts_number = 1;
+          }
+          else {
+            items++;
+          }
+        }
       }
       if (entry->fts_info == FTS_F && entry->fts_statp != NULL) {
         bytes += (unsigned long long)entry->fts_statp->st_size;

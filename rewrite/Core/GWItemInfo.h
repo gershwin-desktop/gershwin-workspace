@@ -202,7 +202,7 @@ NSData *GWFinderInfoWithLocation(NSData *finderInfo, NSPoint point);
 BOOL GWFinderInfoLocation(NSData *finderInfo, NSPoint *point);
 
 /* Counts below items in the background (S-INSP-104, 401): regular files'
- * bytes and blocks, without following links, and every entry below. */
+ * bytes and blocks, without following links, and the items below. */
 @interface GWSizeCounter : NSObject
 - (instancetype)initWithPaths:(NSArray *)paths;
 /* handler runs once on the main thread, unless cancelled first. */
@@ -212,7 +212,9 @@ BOOL GWFinderInfoLocation(NSData *finderInfo, NSPoint *point);
 - (void)runSynchronously;
 @property (nonatomic, readonly) unsigned long long bytes;
 @property (nonatomic, readonly) unsigned long long bytesOnDisk;
-/* Every entry below the paths, the paths themselves not counted. */
+/* Every entry below the paths as a window lists it, the paths themselves
+ * not counted: names that are never shown (the store, sidecars), and what
+ * is below them, are left out (S-INSP-104). */
 @property (nonatomic, readonly) NSUInteger items;
 @property (nonatomic, readonly) BOOL finished;
 @end

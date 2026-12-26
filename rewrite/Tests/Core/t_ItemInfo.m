@@ -244,6 +244,33 @@ int main(void)
          "regular files are counted, the link to / is not followed (S-INSP-104)")
     PASS(counter.items == 5, "every entry below counts as an item")
 
+    /* The items as the window lists them (S-INSP-104): the store, the
+     * sidecars and the other files that are never shown are no items, but
+     * their bytes are on the disk all the same; a dot file is an item. */
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *meta = [folder stringByAppendingPathComponent:@"meta"];
+    [fm createDirectoryAtPath:[meta stringByAppendingPathComponent:@"__MACOSX/sub"]
+        withIntermediateDirectories:YES
+                         attributes:nil
+                              error:NULL];
+    [@"hello!" writeToFile:[meta stringByAppendingPathComponent:@"f1.txt"]
+                atomically:NO
+                  encoding:NSUTF8StringEncoding
+                     error:NULL];
+    for (NSString *name in
+         @[ @".DS_Store", @"._f1.txt", @"Icon\r", @".hidden", @"__MACOSX/sub/._x" ]) {
+      [@"1234" writeToFile:[meta stringByAppendingPathComponent:name]
+                atomically:NO
+                  encoding:NSUTF8StringEncoding
+                     error:NULL];
+    }
+    GWSizeCounter *metaCounter = [[GWSizeCounter alloc] initWithPaths:@[ meta ]];
+    [metaCounter runSynchronously];
+    PASS(metaCounter.items == 2, "metadata files are no items, a dot file is one (%lu)",
+         (unsigned long)metaCounter.items)
+    PASS(metaCounter.bytes == 26, "their bytes count (%llu)", metaCounter.bytes)
+    [fm removeItemAtPath:meta error:NULL];
+
     __block BOOL delivered = NO;
     GWSizeCounter *background = [[GWSizeCounter alloc] initWithPaths:@[ stuff ]];
     [background startWithHandler:^(GWSizeCounter *done) {

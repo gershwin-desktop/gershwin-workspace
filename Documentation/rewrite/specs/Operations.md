@@ -1111,9 +1111,14 @@ the user browses on.
   A folder shows "Calculating..." first and then "size for N items", where
   the total counts regular files only (links are not followed, so a link
   into another volume does not count that volume) and the items are
-  everything below.  The walk runs in the background; the window is released
+  everything below as a window lists it: names that are never shown
+  (S-CORE-006: the store, `._` sidecars, `Icon\r`, `__MACOSX`) and what is
+  below them are no items, while their bytes still count, as they are on
+  the disk all the same; a dot file is an item.  The Summary Info counts
+  the same way.  The walk runs in the background; the window is released
   on the main thread, never on the worker.  Closing the window stops it.
-  Cards: Q-A-0080, Q-A-0081.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m`.
+  Cards: Q-A-0080, Q-A-0081.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m`,
+  contract `Items/t_InfoCount.m`.
 - **S-INSP-105** Name & Extension holds the Name field and the Hide extension
   check box.  The field shows the name exactly as it is on disk, extension
   included and untranslated; for a disk it shows the label.  The check box is
