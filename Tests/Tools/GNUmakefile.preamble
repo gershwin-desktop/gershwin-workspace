@@ -34,5 +34,9 @@ t_FSWatcherInotifyBadName_TOOL_LIBS += -lDBKit
 
 t_FSWatcherInotifyLostEvents_TOOL_LIBS += -lDBKit
 
+# GWUmountFlag.h and GWUmountMountPoint.h, shared by the umount and eject
+# wrappers and Workspace, are header-only.
+ADDITIONAL_INCLUDE_DIRS += -I../../Tools/gw-unmount
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

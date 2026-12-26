@@ -50,6 +50,8 @@ ADDITIONAL_INCLUDE_DIRS += -I../Operation -I../../Operation
 ADDITIONAL_INCLUDE_DIRS += -I../GWMetadata -I../../GWMetadata
 # GWVolumeLabelTool.h: the labeling programs, shared with volume-label-helper.
 ADDITIONAL_INCLUDE_DIRS += -I../Tools/volume-label-helper
+# GWUmountFlag.h: the unmount note, shared with the umount and eject tools.
+ADDITIONAL_INCLUDE_DIRS += -I../Tools/gw-unmount
 
 # Additional LDFLAGS to pass to the linker
 ifneq ($(findstring mingw,$(GNUSTEP_TARGET_OS)),mingw)

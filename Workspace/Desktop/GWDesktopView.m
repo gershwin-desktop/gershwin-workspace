@@ -53,6 +53,7 @@
 #import "../LookInside/GWLookInsideController.h"
 
 #import "GWFileSystemPath.h"
+#include "GWUmountFlag.h"
 
 #define DEF_ICN_SIZE 48
 #define DEF_TEXT_SIZE 12
@@ -407,32 +408,44 @@ static CGFloat desktopScaleFactor(void)
     }
 
   /* Check for CLI-triggered unmount flag file.  The eject(1) and umount(1)
-   * tools write the unmount path here before executing the real command.
-   * If any of the volumes-to-remove match, we mark them as expected to
-   * suppress the dialog and let the normal removal flow clean up icons. */
+   * tools list the unmount paths there, one per line, before executing the
+   * real command.  If any of the volumes-to-remove match, we mark them as
+   * expected to suppress the dialog and let the normal removal flow clean
+   * up icons.  GWUmountFlagRead() takes only a fresh regular file that our
+   * user or root wrote, never a link another user put there. */
   if ([volumesToRemove count] > 0)
     {
-      NSString *flagPath = @"/tmp/.gw-umount-flag";
-      NSString *flagContent = [NSString stringWithContentsOfFile: flagPath
-                                                        encoding: NSUTF8StringEncoding
-                                                           error: NULL];
-      if (flagContent)
+      char *flagContent = GWUmountFlagRead(GWUmountFlagPath, getuid(), time(NULL));
+
+      if (flagContent != NULL)
         {
-          flagContent = [flagContent stringByTrimmingCharactersInSet:
-                          [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-          if ([flagContent length] > 0)
+          NSUInteger listed = 0;
+          NSUInteger matched = 0;
+          const char *c;
+
+          for (c = flagContent; *c != '\0'; c++)
             {
-              for (i = 0; i < [volumesToRemove count]; i++)
+              if (*c == '\n')
                 {
-                  NSString *v = [volumesToRemove objectAtIndex:i];
-                  if ([v isEqualToString: flagContent])
-                    {
-                      [[Workspace gworkspace] noteUserInitiatedUnmountAtPath: v];
-                    }
+                  listed++;
                 }
             }
-          /* Remove the flag file after reading */
-          unlink(GW_FSREP(flagPath));
+          for (i = 0; i < [volumesToRemove count]; i++)
+            {
+              NSString *v = [volumesToRemove objectAtIndex:i];
+              if (GWUmountFlagListsPath(flagContent, GW_FSREP(v)))
+                {
+                  [[Workspace gworkspace] noteUserInitiatedUnmountAtPath: v];
+                  matched++;
+                }
+            }
+          free(flagContent);
+          /* Remove the flag file once every path in it is handled; a path
+           * still to go is noted for its own unmount a moment later. */
+          if (matched >= listed)
+            {
+              unlink(GWUmountFlagPath);
+            }
         }
     }
   

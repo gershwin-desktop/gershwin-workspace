@@ -32,6 +32,9 @@
 #  include <sys/mount.h>
 #endif
 
+#include "GWUmountFlag.h"
+#include "GWUmountMountPoint.h"
+
 /* Resolve our own executable's absolute path from argv[0] and PATH. */
 static NSString *resolveOwnPath(const char *argv0, NSArray *pathDirs)
 {
@@ -122,7 +125,6 @@ static NSString *findSystemTool(NSString *name)
 int main(int argc, char **argv, char **env)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
-  NSFileManager *fm = [NSFileManager defaultManager];
 
   /* Determine which command we were invoked as */
   NSString *cmdName = nil;
@@ -268,14 +270,17 @@ int main(int argc, char **argv, char **env)
       NS_ENDHANDLER
     }
 
-  /* Write flag file as backup (survives user/root boundary) */
+  /* Write flag file as backup (survives user/root boundary).  It is
+   * written as the invoking user and never through a link; when that is
+   * refused, the unmount still goes ahead, only the alert may show. */
+  BOOL wasMountPoint = NO;
   if (target && !unmountAll) {
-    const char *flagPath = "/tmp/.gw-umount-flag";
-    FILE *f = fopen(flagPath, "w");
-    if (f) {
-      fprintf(f, "%s\n", [target UTF8String]);
-      fclose(f);
+    if (GWUmountFlagRecord(GWUmountFlagPath, [target fileSystemRepresentation])
+        == GWUmountFlagRefused) {
+      fprintf(stderr, "%s: not writing %s: it is not a file of the invoking user\n",
+              [cmdName UTF8String], GWUmountFlagPath);
     }
+    wasMountPoint = GWUmountIsListedMountPoint([target fileSystemRepresentation]);
   }
 
   /* Build the argument list for the real command */
@@ -297,14 +302,11 @@ int main(int argc, char **argv, char **env)
     waitpid(pid, &status, 0);
     int exitCode = WIFEXITED(status) ? WEXITSTATUS(status) : 1;
 
-    if (exitCode == 0 && target && !unmountAll) {
-      BOOL isDir = NO;
-      if ([fm fileExistsAtPath: target isDirectory: &isDir] && isDir) {
-        NSArray *contents = [fm contentsOfDirectoryAtPath: target error: NULL];
-        if (contents && [contents count] == 0) {
-          rmdir([target fileSystemRepresentation]);
-        }
-      }
+    /* Only the directory this run unmounted, and only once nothing is
+     * mounted there any more; see GWUmountMountPoint.h. */
+    if (exitCode == 0 && target && !unmountAll && wasMountPoint
+        && !GWUmountIsListedMountPoint([target fileSystemRepresentation])) {
+      GWUmountRemoveMountPointDirectory([target fileSystemRepresentation]);
     }
 
     free(realArgv);
