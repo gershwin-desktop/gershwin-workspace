@@ -2080,7 +2080,12 @@ shape.
   without a slash) and answers YES once accepted, the work running on a
   later turn of the main run loop; and the one-way `showExternalSelection:`
   with a list of paths opens their Info windows (S-INSP-304); the
-  Open in Workspace service arrives here as well (S-SHELL-160).  The
+  Open in Workspace service arrives here as well (S-SHELL-160).  It also
+  answers NSWorkspace's `launchedApplications` and `activeApplication`
+  with the toolkit's descriptions (`NSApplicationName`,
+  `NSApplicationPath`, `NSApplicationProcessIdentifier`) of the running
+  GNUstep applications, itself included, and of the active one or nil,
+  as the old app does (plain X11 programs are in neither).  The
   `application:openFile:` that `wopen` sends is `openFile:` without an
   application.  A folder named to `openFile:` without an application opens
   in its window.  The application is always the workspace application of
@@ -2093,7 +2098,8 @@ shape.
   registered the service name.  The connection is served also while a modal
   panel is up.  Cards: Q-B-0105, Q-B-0084.  Test: Shell/t_Services.m,
   Handover/t_HandoverStart.m and Handover/t_HandoverDockClick.m (another
-  process holds the name and answers with nothing useful).
+  process holds the name and answers with nothing useful),
+  Shell/t_RunningApplications.m (the running and the active application).
 - **S-PLAT-705** Dock service.  Under the Distributed Objects name `DockIcon`,
   clients (the window manager and applications) set a badge count, whether it
   is visible, a progress value, whether progress is visible, urgency, and

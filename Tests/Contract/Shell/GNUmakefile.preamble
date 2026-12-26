@@ -136,3 +136,6 @@ t_GlobalShortcutLine_OBJC_FILES += ../WTPClient.m
 
 # (S-PLAT-305) Hide Others and Show All reach plain X11 programs.
 t_HideOthersPrograms_OBJC_FILES += ../WTPClient.m
+
+# (S-PLAT-704) Other applications ask for the running and the active one.
+t_RunningApplications_OBJC_FILES += ../WTPClient.m

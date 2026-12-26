@@ -186,6 +186,16 @@ void GWBecomeWorkspaceApplication(void)
                       arguments:[job subarrayWithRange:NSMakeRange(1, [job count] - 1)]];
 }
 
+- (NSArray *)launchedApplications
+{
+  return [[NSWorkspace sharedWorkspace] launchedApplications];
+}
+
+- (NSDictionary *)activeApplication
+{
+  return [[NSWorkspace sharedWorkspace] activeApplication];
+}
+
 - (BOOL)selectFile:(NSString *)path inFileViewerRootedAtPath:(NSString *)rootPath
 {
   NSString *checked = RequestPath(path);

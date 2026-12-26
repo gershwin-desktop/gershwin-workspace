@@ -50,6 +50,14 @@
 /* S-INSP-304: Info windows for the paths, as File > Get Info opens them. */
 - (oneway void)showExternalSelection:(NSArray *)paths;
 
+/* NSWorkspace's launchedApplications and activeApplication of another
+ * process (S-PLAT-704): the toolkit's descriptions (name, path, process
+ * identifier) of the running applications, and of the active one or nil.
+ * This process is its own workspace application, so its NSWorkspace
+ * answers from the toolkit's shared record, as it would for any caller. */
+- (NSArray *)launchedApplications;
+- (NSDictionary *)activeApplication;
+
 @end
 
 /* Makes this process the workspace application of its own NSWorkspace, so
