@@ -750,3 +750,7 @@ t_Printing_OBJC_FILES += GWPrinting.m
 t_DiskNameEdit_OBJC_FILES += GWDesktopVolumeItem.m GWItemCollectionController.m \
   GWDragEscape.m GWInteractionRules.m Support/ItemCollectionStubs.m
 ../../Workspace/GWDesktopVolumeItem.m_FILE_FLAGS += -fobjc-arc
+
+# (S-SHELL-350) The stall watch, with ARC like the application.
+t_StallWatch_OBJC_FILES += GWStallWatch.m
+../../Workspace/GWStallWatch.m_FILE_FLAGS += -fobjc-arc

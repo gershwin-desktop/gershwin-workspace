@@ -1032,6 +1032,28 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   then the viewer is activated on request, through its frame and by a
   plain focus, and is key each time).
 
+# Part 6b: the main thread stall watch (35x)
+
+- **S-SHELL-350** With the default `GWStallWatch` set (the contract
+  suites set it), a main thread that has not turned its run loop for a
+  second is written to the log with its stack, again with a new stack at
+  three and five seconds while it lasts (one call that does not return
+  shows the same stack, a run of slow ones different ones), and once more
+  with the whole length of the stall when it turns at last.  A timer on the main
+  run loop, in the default, modal panel and event tracking modes the
+  application's own loops run in, counts the turns; a thread of its own
+  looks at the count four times a second.  The stack is taken by the main
+  thread itself: the watcher sends it SIGPROF, whose handler only walks
+  its stack with the unwinder and writes a byte to a pipe; the watcher
+  names the frames (library, offset in it, and the nearest exported
+  function or method).  No stack is taken on Windows.  The contract
+  runner prints the stalls of a suite that failed, so a test that waited
+  in vain on a stuck application shows where it was stuck.  Test: unit
+  `rewrite/Tests/Workspace/t_StallWatch.m` (no report while the main
+  thread turns, also in a modal loop; a report with the stack naming the
+  method that holds it; three stacks for a long stall; the end of the
+  stall with its length; nothing once stopped).
+
 # Part 7: localization (40x)
 
 - **S-SHELL-400** Every string the user reads (menus, windows, alerts,

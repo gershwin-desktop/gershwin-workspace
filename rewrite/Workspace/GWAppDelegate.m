@@ -31,6 +31,7 @@
 #import "GWShellServices.h"
 #import "GWSidebar.h"
 #import "GWSidebarSearches.h"
+#import "GWStallWatch.h"
 #import "GWTerminationSignal.h"
 #import "GWTestProtocolServer.h"
 #import "GWTrashFlight.h"
@@ -60,6 +61,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   GWGlobalShortcuts *_shortcuts;
   GWKeyFocus *_keyFocus;
   GWTerminationSignal *_termination;
+  GWStallWatch *_stallWatch;
   /* The windows that answer a click in context help mode while it lasts. */
   NSMutableArray *_helpWindows;
 }
@@ -194,6 +196,12 @@ static void CreateStandardFolders(void)
   [_termination startWithAction:^(int signalNumber) {
     [NSApp terminate:nil];
   }];
+  /* A main thread that stops turning for a second is written to the log
+   * with its stack, when asked for (S-SHELL-350). */
+  if ([[NSUserDefaults standardUserDefaults] boolForKey:GWStallWatchDefaultsKey]) {
+    _stallWatch = [[GWStallWatch alloc] initWithThreshold:1.0 report:[GWStallWatch logReport]];
+    [_stallWatch start];
+  }
   [[GWOperations sharedOperations] watchStartupDisk];
   [[NSNotificationCenter defaultCenter] addObserver:self
                                            selector:@selector(volumesChanged:)
@@ -223,6 +231,7 @@ static void CreateStandardFolders(void)
   [GWShellServices stop];
   /* A second signal while the application ends takes the default way out. */
   [_termination stop];
+  [_stallWatch stop];
 }
 
 #pragma mark - Desktop and Dock
