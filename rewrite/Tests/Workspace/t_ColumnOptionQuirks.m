@@ -44,6 +44,8 @@ int main(void)
            [[plain objectForKey:@"showsPreviewColumn"] boolValue],
        "icons, icon preview and the preview column are on when never set")
   PASS([[plain objectForKey:@"sortKey"] integerValue] == GWSortByName, "the order is by name")
+  PASS_EQUAL([plain objectForKey:@"arrangement"], @"dnam",
+             "S-VIEW-211 and Arrange by shows Name, not None")
   /* Each option has its own key; the Finder's own names for two of them are
    * swapped, so the keys here say what they mean. */
   SetArguments(@{

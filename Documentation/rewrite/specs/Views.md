@@ -836,7 +836,9 @@ global, not per folder (E30).
   (the folder's own order) exists only in Workspace.  In column view, size
   puts folders first and the largest first, as in every other view
   (S-VIEW-017), although Finder puts the smallest first (E31).  The column
-  width has its own key (`GWColumnViewWidth`, 205).  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_ColumnOptionQuirks.m`
+  width has its own key (`GWColumnViewWidth`, 205).  Never set, the
+  arrangement is `dnam` and the pop-up shows Name, as the old application's
+  does (the columns are in name order either way).  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_ColumnOptionQuirks.m`
   (codes); size order in `rewrite/Tests/Core/t_FolderModel.m`.
 - **S-VIEW-212** Column view icon preview off draws type icons, as in
   S-VIEW-009; Finder greys the option out while icons are off.  Cards: none.

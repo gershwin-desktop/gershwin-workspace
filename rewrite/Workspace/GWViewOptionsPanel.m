@@ -105,13 +105,16 @@ static id DefaultValue(NSString *key, id fallback)
 NSDictionary *GWColumnViewOptions(void)
 {
   double textSize = [DefaultValue(ColumnTextSizeKey, @12) doubleValue];
+  /* Never set, the pop-up shows the name order the columns are in. */
+  NSString *arrangement = DefaultValue(ColumnArrangeByKey, @"dnam");
   return @{
     @"textSize" : @(MIN(16, MAX(10, textSize))),
     @"showsIcons" : DefaultValue(ColumnShowIconsKey, @YES),
     @"showsIconPreview" : DefaultValue(ColumnShowIconPreviewKey, @YES),
     @"showsPreviewColumn" : DefaultValue(ColumnShowPreviewKey, @YES),
     @"columnWidth" : DefaultValue(ColumnWidthKey, @205),
-    @"sortKey" : SortKeyOfArrangement(DefaultValue(ColumnArrangeByKey, @"none"))
+    @"arrangement" : arrangement,
+    @"sortKey" : SortKeyOfArrangement(arrangement)
   };
 }
 
@@ -648,7 +651,7 @@ void GWSetColumnViewDefault(NSString *key, id value)
     /* No effect while icons are off (S-PREF-303). */
     [[self control:@"iconPreview"] setEnabled:[[options objectForKey:@"showsIcons"] boolValue]];
     [self setState:[[options objectForKey:@"showsPreviewColumn"] boolValue] of:@"previewColumn"];
-    NSString *code = DefaultValue(ColumnArrangeByKey, @"none");
+    NSString *code = [options objectForKey:@"arrangement"];
     [self selectArrangement:[[ArrangementCodes() allKeysForObject:code] firstObject] ?: code
                        grid:NO];
   }

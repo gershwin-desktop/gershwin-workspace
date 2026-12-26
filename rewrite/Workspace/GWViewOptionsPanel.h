@@ -20,7 +20,8 @@ extern NSString *const GWViewOptionsPanelPlacementKey;
  * defaults (S-PREF-303); every column view follows this notice. */
 extern NSString *const GWColumnViewOptionsDidChangeNotification;
 /* textSize, columnWidth (NSNumber), showsIcons, showsIconPreview,
- * showsPreviewColumn (BOOL) and sortKey (GWSortKey as NSNumber). */
+ * showsPreviewColumn (BOOL), arrangement (the stored code, "dnam" when
+ * never set) and sortKey (GWSortKey as NSNumber). */
 NSDictionary *GWColumnViewOptions(void);
 /* Writes one option's own key (typed, S-VIEW-209) and announces it once;
  * a value already stored writes and announces nothing. */
