@@ -7,22 +7,15 @@
  * bus, written from the freedesktop file manager interface page, the
  * Unity launcher entry description and the libdbus reference. */
 
+#import "GWBusConnection.h"
 #import "GWServices.h"
 
 #import <AppKit/NSApplication.h> /* the modal run loop modes */
 
-#if defined(GW_HAVE_DBUS)
-#include <dbus/dbus.h>
-#endif
-
 @implementation GWFileManagerService {
 #if defined(GW_HAVE_DBUS)
-  DBusConnection *_connection;
+  GWBusConnection *_bus;
 #endif
-  NSFileHandle *_socket;
-  /* The bus library aborts the process when a filter it never got is
-   * removed, as on a name another process holds. */
-  BOOL _filtering;
 }
 
 - (instancetype)initWithDelegate:(id<GWFileManagerDelegate>)delegate
@@ -234,96 +227,22 @@ static DBusHandlerResult handleMessage(DBusConnection *connection, DBusMessage *
 
 - (BOOL)registerAtAddress:(NSString *)address
 {
-  DBusError error;
-  int fd = -1;
-  int claimed;
-
-  if (_connection != NULL) {
+  if (_bus != nil) {
     return YES;
   }
-  /* Before the connection may be used from more than one thread. */
-  dbus_threads_init_default();
-  dbus_error_init(&error);
-  if (address != nil) {
-    _connection = dbus_connection_open_private([address UTF8String], &error);
-    if (_connection != NULL && !dbus_bus_register(_connection, &error)) {
-      dbus_connection_close(_connection);
-      dbus_connection_unref(_connection);
-      _connection = NULL;
-    }
-  }
-  else {
-    _connection = dbus_bus_get_private(DBUS_BUS_SESSION, &error);
-  }
-  if (_connection == NULL) {
-    NSLog(@"GWFileManagerService: no session bus (%s)", error.message ? error.message : "");
-    dbus_error_free(&error);
-    return NO;
-  }
-  dbus_connection_set_exit_on_disconnect(_connection, FALSE);
-  claimed = dbus_bus_request_name(_connection, [GWFileManagerBusName UTF8String],
-                                  DBUS_NAME_FLAG_DO_NOT_QUEUE, &error);
-  if (claimed != DBUS_REQUEST_NAME_REPLY_PRIMARY_OWNER &&
-      claimed != DBUS_REQUEST_NAME_REPLY_ALREADY_OWNER) {
-    NSLog(@"GWFileManagerService: %@ is taken", GWFileManagerBusName);
-    dbus_error_free(&error);
-    [self unregister];
-    return NO;
-  }
-  dbus_bus_add_match(_connection, "type='signal',interface='com.canonical.Unity.LauncherEntry'",
-                     NULL);
-  _filtering = dbus_connection_add_filter(_connection, handleMessage, (__bridge void *)self, NULL);
-  if (!_filtering || !dbus_connection_get_unix_fd(_connection, &fd)) {
-    [self unregister];
-    return NO;
-  }
-  /* Served from the run loop on the socket; nothing polls. */
-  _socket = [[NSFileHandle alloc] initWithFileDescriptor:fd closeOnDealloc:NO];
-  [[NSNotificationCenter defaultCenter] addObserver:self
-                                           selector:@selector(readable:)
-                                               name:NSFileHandleDataAvailableNotification
-                                             object:_socket];
-  [_socket waitForDataInBackgroundAndNotifyForModes:runLoopModes()];
-  [self dispatch];
-  return YES;
-}
-
-- (void)dispatch
-{
-  if (_connection == NULL) {
-    return;
-  }
-  dbus_connection_read_write(_connection, 0);
-  while (dbus_connection_dispatch(_connection) == DBUS_DISPATCH_DATA_REMAINS) {
-  }
-  dbus_connection_flush(_connection);
-}
-
-- (void)readable:(NSNotification *)notification
-{
-  [self dispatch];
-  if (_connection != NULL && dbus_connection_get_is_connected(_connection)) {
-    [_socket waitForDataInBackgroundAndNotifyForModes:runLoopModes()];
-  }
+  _bus = [GWBusConnection
+      connectionAtAddress:address
+                     name:GWFileManagerBusName
+                    match:"type='signal',interface='com.canonical.Unity.LauncherEntry'"
+                   filter:handleMessage
+                     info:(__bridge void *)self];
+  return _bus != nil;
 }
 
 - (void)unregister
 {
-  if (_socket != nil) {
-    [[NSNotificationCenter defaultCenter] removeObserver:self
-                                                    name:NSFileHandleDataAvailableNotification
-                                                  object:_socket];
-    _socket = nil;
-  }
-  if (_connection != NULL) {
-    if (_filtering) {
-      dbus_connection_remove_filter(_connection, handleMessage, (__bridge void *)self);
-      _filtering = NO;
-    }
-    dbus_connection_close(_connection);
-    dbus_connection_unref(_connection);
-    _connection = NULL;
-  }
+  [_bus close];
+  _bus = nil;
 }
 
 #else /* no bus library */

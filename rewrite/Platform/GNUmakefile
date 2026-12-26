@@ -33,7 +33,8 @@ GWPlatform_OBJC_FILES = \
 	GWMountTable.m \
 	GWVolumes.m \
 	GWServices.m \
-	GWFileManagerBus.m
+	GWFileManagerBus.m \
+	GWBusConnection.m
 
 # The path decisions of Go to Folder, Open in Terminal and unmounts (T-027).
 GWPlatform_HEADER_FILES += GWShellPaths.h
