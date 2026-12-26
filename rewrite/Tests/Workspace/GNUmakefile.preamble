@@ -754,3 +754,7 @@ t_DiskNameEdit_OBJC_FILES += GWDesktopVolumeItem.m GWItemCollectionController.m 
 # (S-SHELL-350) The stall watch, with ARC like the application.
 t_StallWatch_OBJC_FILES += GWStallWatch.m
 ../../Workspace/GWStallWatch.m_FILE_FLAGS += -fobjc-arc
+
+# Whatever opens files asks GWClassicOpen which of them are Blue's.
+$(foreach t,$(filter t_%_OBJC_FILES,$(.VARIABLES)),$(if $(filter GWLauncher.m GWOpenWith.m GWDiskImageOpen.m,$($(t))),$(eval $(t) := $(sort $($(t)) GWClassicOpen.m))))
+../../Workspace/GWClassicOpen.m_FILE_FLAGS += -fobjc-arc

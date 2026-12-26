@@ -53,6 +53,7 @@ GWCore_HEADER_FILES = \
 	GWLogicalArrangement.h \
 	GWRewind.h \
 	GWStallGuard.h \
+	GWClassicFile.h \
 	FSFileOperation.h
 
 GWCore_OBJC_FILES = $(wildcard *.m)

@@ -6,6 +6,7 @@
 #import "GWOperation.h"
 #import "GWAdministrator.h"
 #import "GWAlias.h"
+#import "GWClassicFile.h"
 #import "GWDestination.h"
 #import "GWFileCopier.h"
 #import "GWItem.h"
@@ -195,6 +196,26 @@ static NSArray *DirectoryNames(NSString *path)
 {
   NSArray *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:path error:NULL];
   return [names sortedArrayUsingSelector:@selector(compare:)];
+}
+
+/* Helpers in a merged folder that belong to no item go along, unless the
+ * destination has one of that name; then the emptied helper folders go. */
+static void MoveOrphanedHelpers(NSString *source, NSString *destination)
+{
+  for (NSString *kind in GWClassicHelperNames()) {
+    NSString *folder = [source stringByAppendingPathComponent:kind];
+    for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:folder
+                                                                               error:NULL]) {
+      NSString *from = [source stringByAppendingPathComponent:name];
+      NSString *to = [destination stringByAppendingPathComponent:name];
+      struct stat st;
+      if (lstat([from fileSystemRepresentation], &st) != 0 &&
+          lstat([GWClassicHelperPath(to, kind) fileSystemRepresentation], &st) != 0) {
+        (void)GWCarryClassicHelpers(from, to, YES);
+      }
+    }
+    rmdir([folder fileSystemRepresentation]);
+  }
 }
 
 /* A "._name" entry whose item is beside it travels with that item. */
@@ -1306,6 +1327,7 @@ static int OpenFolderNoFollow(NSString *path)
       NSString *sidecar = [@"._" stringByAppendingString:name];
       (void)unlinkat(fd, [sidecar fileSystemRepresentation], 0);
       close(fd);
+      GWRemoveClassicHelpers(path);
     }
   }
   if ([changed count] > 0) {
@@ -1466,10 +1488,14 @@ static int OpenFolderNoFollow(NSString *path)
         return [self posixError:errno path:source];
       }
       [self carrySidecarFrom:source to:destination move:YES];
+      GWStep carried = GWStepDone;
+      if (!GWCarryClassicHelpers(source, destination, YES)) {
+        carried = [self posixError:errno path:source];
+      }
       [self moveCommentRecordFrom:source to:destination];
       [self countDoneAtPath:destination];
       [self recordFrom:source to:destination];
-      return GWStepDone;
+      return carried;
     }
     if (_request.options & GWOperationOptionDoNotMoveAcrossVolumes) {
       return [self itemError:OperationError(GWOperationErrorCrossVolume, source,
@@ -1487,6 +1513,12 @@ static int OpenFolderNoFollow(NSString *path)
     return GWStepFailed;
   }
   [self carrySidecarFrom:source to:destination move:NO];
+  if (!GWCarryClassicHelpers(source, destination, NO)) {
+    complete = NO;
+    if ([self posixError:errno path:source] == GWStepStop) {
+      return GWStepStop;
+    }
+  }
   [self writeCommentRecordsIn:[destination stringByDeletingLastPathComponent]];
   [self recordFrom:source to:destination];
   if ([self isMoveKind]) {
@@ -1505,6 +1537,7 @@ static int OpenFolderNoFollow(NSString *path)
     });
     if (removed) {
       unlink([GWSidecarPath(source) fileSystemRepresentation]);
+      GWRemoveClassicHelpers(source);
       [GWItemInfo setCommentRecords:@{ [source lastPathComponent] : @"" }
                            inFolder:[source stringByDeletingLastPathComponent]];
     }
@@ -1539,8 +1572,10 @@ static int OpenFolderNoFollow(NSString *path)
   if (hadSidecar) {
     rename([sidecar fileSystemRepresentation], [GWSidecarPath(aside) fileSystemRepresentation]);
   }
+  (void)GWCarryClassicHelpers(destination, aside, YES);
   GWStep step = [self place:source at:destination];
   if (step == GWStepDone) {
+    GWRemoveClassicHelpers(aside);
     GWRemoveReplacedTree(aside);
     GWRemoveTree(GWSidecarPath(aside), nil);
     return step;
@@ -1548,6 +1583,7 @@ static int OpenFolderNoFollow(NSString *path)
   /* Whatever part of the new item arrived goes; the old one comes back. */
   GWRemoveReplacedTree(destination);
   rename([aside fileSystemRepresentation], [destination fileSystemRepresentation]);
+  (void)GWCarryClassicHelpers(aside, destination, YES);
   GWRelockItem(destination, flags);
   if (hadSidecar) {
     rename([GWSidecarPath(aside) fileSystemRepresentation], [sidecar fileSystemRepresentation]);
@@ -1573,7 +1609,8 @@ static int OpenFolderNoFollow(NSString *path)
   [self addObjects:1 visible:[[source lastPathComponent] hasPrefix:@"."] ? 0 : 1];
   NSArray *names = DirectoryNames(source);
   for (NSString *name in names) {
-    if (IsCompanionSidecar(name, names)) {
+    /* Helper files travel with their items. */
+    if (IsCompanionSidecar(name, names) || GWIsClassicHelperName(name)) {
       continue;
     }
     GWStep step = [self transfer:[source stringByAppendingPathComponent:name]
@@ -1590,9 +1627,12 @@ static int OpenFolderNoFollow(NSString *path)
     }
   }
   else if (move) {
+    MoveOrphanedHelpers(source, destination);
     /* Emptied source folders go once all their items arrived. */
     if (rmdir([source fileSystemRepresentation]) == 0) {
       unlink([GWSidecarPath(source) fileSystemRepresentation]);
+      /* The destination folder keeps its own. */
+      GWRemoveClassicHelpers(source);
     }
     else {
       [_condition lock];
@@ -1795,6 +1835,7 @@ static int OpenFolderNoFollow(NSString *path)
     });
     if (removed) {
       unlink([GWSidecarPath(path) fileSystemRepresentation]);
+      GWRemoveClassicHelpers(path);
       [self recordFrom:path to:nil];
     }
     [self addObjects:objects visible:visible];
@@ -1825,6 +1866,9 @@ static int OpenFolderNoFollow(NSString *path)
     return;
   }
   [self carrySidecarFrom:source to:destination move:YES];
+  if (!GWCarryClassicHelpers(source, destination, YES)) {
+    [self posixError:errno path:source];
+  }
   [self moveCommentRecordFrom:source to:destination];
   [self recordFrom:source to:destination];
   [self addObjects:1 visible:1];

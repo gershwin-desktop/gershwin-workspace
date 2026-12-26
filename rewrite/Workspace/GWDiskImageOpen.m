@@ -5,6 +5,8 @@
 
 #import "GWDiskImageOpen.h"
 #import "GWAppDelegate.h"
+#import "GWClassicOpen.h"
+#import "GWLauncher.h"
 #import "GWCommandTable.h"
 #import "GWLocalization.h"
 #import "GWOperations.h"
@@ -79,6 +81,12 @@ void GWMountArchiveAtPath(NSString *path)
 
 BOOL GWOpenDiskImageItem(GWItem *item)
 {
+  /* An image only the classic environment can read is its to mount. */
+  if (item.kind == GWItemKindFile && GWIsClassicDiskImage(item.path) &&
+      GWClassicApplication() != nil) {
+    [GWLauncher openFile:item.path];
+    return YES;
+  }
   if (item.kind != GWItemKindFile || !GWIsAttachableImagePath(item.path)) {
     return NO;
   }

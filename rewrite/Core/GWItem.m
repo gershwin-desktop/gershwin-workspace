@@ -90,6 +90,8 @@ static void (^LauncherDecorator)(GWItem *);
   NSDate *_creationDate;
   BOOL _finderInfoLoaded;
   BOOL _isAlias;
+  BOOL _classicLoaded;
+  GWClassicRole _classicRole;
   BOOL _hasCustomIcon;
   BOOL _hasBundle;
   GWLabel _label;
@@ -243,6 +245,8 @@ static NSString *KindOfName(NSString *name)
       @"*.eps" : GWLocalizedNoop(@"PostScript Document", @"kind of a file"),
       @"*.iso" : GWLocalizedNoop(@"Disk Image", @"kind of a file"),
       @"*.dmg" : GWLocalizedNoop(@"Disk Image", @"kind of a file"),
+      @"*.dsk" : GWLocalizedNoop(@"Disk Image", @"kind of a file"),
+      @"*.toast" : GWLocalizedNoop(@"Disk Image", @"kind of a file"),
       @"*.appimage" : GWLocalizedNoop(@"AppImage Application", @"kind of a file"),
       @"*.avi" : GWLocalizedNoop(@"AVI Movie", @"kind of a file"),
       @"*.mkv" : GWLocalizedNoop(@"Matroska Movie", @"kind of a file"),
@@ -333,6 +337,11 @@ static NSString *KindOfName(NSString *name)
       if (role != nil) {
         return GWLocalizedKey(role);
       }
+      if (self.classicRole != GWClassicRoleNone) {
+        return _classicRole == GWClassicRoleApplication
+                   ? GWLocalized(@"Classic Application", @"kind of a file")
+                   : GWLocalized(@"Classic Document", @"kind of a file");
+      }
       /* Any other program is what its permissions say, not what its name
        * says. */
       [self loadAttributes];
@@ -408,6 +417,20 @@ static NSString *KindOfName(NSString *name)
   /* Read with the decoration, so views draw the program picture without
    * reading while they draw (S-SHELL-116). */
   [self executableRole];
+  [self classicRole];
+}
+
+- (GWClassicRole)classicRole
+{
+  if (_classicLoaded) {
+    return _classicRole;
+  }
+  _classicLoaded = YES;
+  _classicRole = GWClassicRoleNone;
+  if (_kind == GWItemKindFile && KindOfName(_name) == nil && ![GWStallGuard mayStallAtPath:_path]) {
+    _classicRole = GWClassicRoleOfFile(_path);
+  }
+  return _classicRole;
 }
 
 - (GWExecutableRole)executableRole

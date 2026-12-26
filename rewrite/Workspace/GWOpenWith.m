@@ -5,6 +5,7 @@
 
 #import "GWOpenWith.h"
 #import "GWAlert.h"
+#import "GWClassicOpen.h"
 #import "GWInteractionRules.h"
 #import "GWItemCollectionController.h"
 #import "GWLauncher.h"
@@ -65,7 +66,12 @@ static BOOL IsDocument(NSString *path)
   NSString *extension = [path pathExtension];
   NSString *best = nil;
   NSMutableArray *names = [NSMutableArray array];
-  if (IsDocument(path) && [extension length] > 0) {
+  BOOL classic = GWOpensInClassicEnvironment(path);
+  if (classic) {
+    best = GWClassicApplication();
+    [names addObject:best];
+  }
+  else if (IsDocument(path) && [extension length] > 0) {
     for (NSString *name in [[Workspace() infoForExtension:extension] allKeys]) {
       if (ApplicationExists(name)) {
         [names addObject:name];
@@ -256,7 +262,8 @@ static BOOL IsDocument(NSString *path)
   if ([[path pathExtension] isEqualToString:@"app"]) {
     [self noteApplication:path];
   }
-  if (application == nil && IsDocument(path) && !runsOrReads) {
+  if (application == nil && IsDocument(path) && !runsOrReads &&
+      !GWOpensInClassicEnvironment(path)) {
     /* Nobody claims it: the user is asked, as with Other.... */
     [self chooseApplicationForPaths:@[ path ]];
     return NO;
@@ -341,8 +348,10 @@ static BOOL IsDocument(NSString *path)
       break;
     }
     NSString *extension = [path pathExtension];
-    BOOL document = IsDocument(path) && [extension length] > 0;
-    NSString *key = document ? extension : @"";
+    /* Only names that say little are worth reading for. */
+    BOOL classic = [extension length] == 0 && GWOpensInClassicEnvironment(path);
+    BOOL document = classic || (IsDocument(path) && [extension length] > 0);
+    NSString *key = classic ? @"/classic" : document ? extension : @"";
     NSArray *entry = [byExtension objectForKey:key];
     if (entry == nil) {
       NSString *mine = nil;

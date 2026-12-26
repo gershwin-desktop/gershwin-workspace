@@ -6,6 +6,7 @@
 #import "GWLauncher.h"
 #import "GWAlert.h"
 #import "GWAppIdentity.h"
+#import "GWClassicOpen.h"
 #import "GWLibraryOffer.h"
 #import "GWLocalization.h"
 #import "GWOpenQueue.h"
@@ -785,6 +786,10 @@ static NSSet *LaunchedBundlePaths(void)
     BOOL opened = NO;
     if ([self openExecutableFile:path handled:&opened]) {
       return opened;
+    }
+    /* A classic application or document, or a classic disk image. */
+    if (GWOpensInClassicEnvironment(path)) {
+      return [self openFile:path withApplication:GWClassicApplication()];
     }
     NSString *claimed = nil, *type = nil;
     [workspace getInfoForFile:path application:&claimed type:&type];

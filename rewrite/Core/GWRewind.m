@@ -4,6 +4,7 @@
  */
 
 #import "GWRewind.h"
+#import "GWClassicFile.h"
 #import "GWLocalization.h"
 #import "GWOperation.h"
 #import "GWStallGuard.h"
@@ -230,6 +231,7 @@ NSString *GWRewindRestoreItem(NSString *name, NSString *snapshotFolder, NSString
     }
     return nil;
   }
+  (void)GWCarryClassicHelpers(source, target, NO);
   return target;
 }
 

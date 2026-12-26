@@ -11,6 +11,7 @@
 
 #import <Foundation/Foundation.h>
 
+#import "GWClassicFile.h"
 #import "GWExecutableRole.h"
 
 typedef NS_ENUM(NSInteger, GWItemKind) {
@@ -110,5 +111,9 @@ typedef NS_ENUM(NSInteger, GWLabel) {
  * none for anything that is no ELF file or has a known kind by its name.
  * Read once, with the other decoration or on first use. */
 @property (nonatomic, readonly) GWExecutableRole executableRole;
+
+/* A classic application or document; read like executableRole, only for a
+ * file no name explains. */
+@property (nonatomic, readonly) GWClassicRole classicRole;
 
 @end

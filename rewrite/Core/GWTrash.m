@@ -4,6 +4,7 @@
  */
 
 #import "GWTrash.h"
+#import "GWClassicFile.h"
 #import "GWDSStore.h"
 #import "GWLocalization.h"
 #import "GWOperation.h"
@@ -87,7 +88,7 @@ static NSString *const GWOriginFolderCode = @"ptbL";
   for (NSString *name in names) {
     /* The store and the sidecars belong to other items; they are not
      * something the user threw away (S-OPS-406). */
-    if ([name isEqual:GWStoreName] || [name hasPrefix:@"._"]) {
+    if ([name isEqual:GWStoreName] || [name hasPrefix:@"._"] || GWIsClassicHelperName(name)) {
       continue;
     }
     [visible addObject:name];
@@ -108,7 +109,8 @@ static NSString *const GWOriginFolderCode = @"ptbL";
   while (empty && (entry = readdir(directory)) != NULL) {
     const char *name = entry->d_name;
     empty = strcmp(name, ".") == 0 || strcmp(name, "..") == 0 ||
-            strcmp(name, [GWStoreName UTF8String]) == 0 || strncmp(name, "._", 2) == 0;
+            strcmp(name, [GWStoreName UTF8String]) == 0 || strncmp(name, "._", 2) == 0 ||
+            strcmp(name, ".finf") == 0 || strcmp(name, ".rsrc") == 0;
   }
   closedir(directory);
   return empty;

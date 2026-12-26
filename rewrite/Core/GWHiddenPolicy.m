@@ -4,6 +4,7 @@
  */
 
 #import "GWHiddenPolicy.h"
+#import "GWClassicFile.h"
 #import "GWItem.h"
 #import "GWSettings.h"
 #import "GWSort.h"
@@ -34,7 +35,7 @@
    * its own name. */
   return [name hasPrefix:@".DS_Store"] || [name hasPrefix:@"._"] ||
          [name isEqualToString:@".gwsort"] || [name isEqualToString:@"__MACOSX"] ||
-         [name isEqualToString:@"Icon\r"];
+         [name isEqualToString:@"Icon\r"] || GWIsClassicHelperName(name);
 }
 
 - (BOOL)showsItem:(GWItem *)item folderHiddenNames:(NSSet *)folderHiddenNames

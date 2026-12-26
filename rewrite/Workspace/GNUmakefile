@@ -54,6 +54,8 @@ WorkspaceNext_OBJC_FILES += GWFolderBackground.m GWViewerEffects.m GWViewerWindo
 # Dock's name labels (T-034).
 WorkspaceNext_OBJC_FILES += GWInteractionRules.m GWOpenWith.m GWSpringLoader.m GWDragPicture.m \
 	GWDockLabel.m GWOpenAnimation.m
+# Classic applications, documents and disk images go to Blue.
+WorkspaceNext_OBJC_FILES += GWClassicOpen.m
 # Disk images and AppImage icons (T-035).
 WorkspaceNext_OBJC_FILES += GWDiskImageOpen.m GWAppImageIcons.m GWExternalTool.m GWTerminalChoice.m GWDockWindowMatch.m GWDockAppControl.m GWDockLiveness.m \
 	GWDockAdoption.m GWDockPrograms.m GWDockBadge.m GWDockBounce.m GWAppIdentity.m \

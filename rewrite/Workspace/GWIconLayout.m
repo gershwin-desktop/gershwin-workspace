@@ -100,6 +100,52 @@ static NSImage *TypeIconForItem(GWItem *item, CGFloat size)
   return image;
 }
 
+/* Its pixels made four times as large without smoothing, so a 32 pixel
+ * icon stays sharp at the sizes the views draw. */
+static NSImage *ClassicIcon(GWItem *item, CGFloat size)
+{
+  static NSCache *cache;
+  if (cache == nil) {
+    cache = GWThemedIconCache(256);
+  }
+  NSString *key = [NSString stringWithFormat:@"%@:%@:%d", item.path,
+                                             item.modificationDate, (int)size];
+  id image = [cache objectForKey:key];
+  if (image == nil) {
+    enum { Side = 32, Scale = 4, Large = Side * Scale };
+    NSData *pixels = GWClassicIconPixels(item.path);
+    if (pixels != nil) {
+      NSBitmapImageRep *rep =
+          [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
+                                                  pixelsWide:Large
+                                                  pixelsHigh:Large
+                                               bitsPerSample:8
+                                             samplesPerPixel:4
+                                                    hasAlpha:YES
+                                                    isPlanar:NO
+                                              colorSpaceName:NSCalibratedRGBColorSpace
+                                                 bytesPerRow:Large * 4
+                                                bitsPerPixel:32];
+      const uint32_t *from = [pixels bytes];
+      uint32_t *to = (uint32_t *)[rep bitmapData];
+      for (int y = 0; y < Large; y++) {
+        for (int x = 0; x < Large; x++) {
+          to[y * Large + x] = from[(y / Scale) * Side + x / Scale];
+        }
+      }
+      image = [[NSImage alloc] initWithSize:NSMakeSize(Large, Large)];
+      [image addRepresentation:rep];
+      [image setScalesWhenResized:YES];
+      [image setSize:NSMakeSize(size, size)];
+    }
+    else {
+      image = [NSNull null];
+    }
+    [cache setObject:image forKey:key];
+  }
+  return image == [NSNull null] ? nil : image;
+}
+
 static NSImage *BareIconForItem(GWItem *item, CGFloat size, BOOL preview)
 {
   /* A picture's own content, once it is ready (S-LOOK-400). */
@@ -113,6 +159,13 @@ static NSImage *BareIconForItem(GWItem *item, CGFloat size, BOOL preview)
                         : GWCustomIconForItem(item, size);
   if (custom != nil) {
     return custom;
+  }
+  /* The picture a classic application or document carries. */
+  if (![item conformsToProtocol:@protocol(GWItemPicture)] && item.classicRole != GWClassicRoleNone) {
+    NSImage *classic = ClassicIcon(item, size);
+    if (classic != nil) {
+      return classic;
+    }
   }
   if ([item.launcherIcon length] > 0) {
     NSImage *own = [[NSImage alloc] initWithContentsOfFile:item.launcherIcon];

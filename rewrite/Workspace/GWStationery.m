@@ -57,6 +57,9 @@ NSString *GWStationeryOpenTarget(NSString *path)
     NSLog(@"Workspace: the stationery pad %@ cannot be copied: %@", path, error);
     return nil;
   }
+  if (!GWCarryClassicHelpers(path, copy, NO)) {
+    NSLog(@"Workspace: the helper files of the stationery pad %@ cannot be copied", path);
+  }
   /* Type, creator and label are in the Finder information, which may live
    * in the pad's sidecar instead of an attribute, so it is written
    * explicitly, without the stationery flag. */

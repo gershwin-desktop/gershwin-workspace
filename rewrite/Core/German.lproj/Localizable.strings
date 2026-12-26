@@ -7,6 +7,14 @@ add comments above this one
 
 /*** Keys found in multiple places ***/
 
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Classic Application" = "Classic-Programm";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Classic Document" = "Classic-Dokument";
+
 /* File: GWExecutableRole.m:162 */
 /* Comment: kind of a file */
 /* File: GWItem.m:299 */
