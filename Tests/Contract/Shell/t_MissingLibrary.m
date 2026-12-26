@@ -181,9 +181,8 @@ int main(void)
   END_SET("an application that misses a library")
 
   START_SET("a helper program that is missing")
-    NSString *root, *image;
+    NSString *root, *image, *said = @"";
     NSNumber *n;
-    BOOL offered;
 
     client = [WTPClient connectWithTimeout: 3.0];
     if (client == nil)
@@ -209,19 +208,43 @@ int main(void)
     NS_HANDLER
     NS_ENDHANDLER
     ShSetReplyTimeout(client, 60.0);
+    /* The alert is waited for in the log, without asking the
+     * application: the old app's alert runs modally, and while it is up
+     * the application may not answer. */
+    {
+      NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 30.0];
+
+      do
+        {
+          [NSThread sleepForTimeInterval: 0.5];
+          said = LastAlertText();
+        }
+      while ([said rangeOfString: @"squashfuse"].location == NSNotFound
+             && [deadline timeIntervalSinceNow] > 0);
+    }
+    PASS([said rangeOfString: @"squashfuse"].location != NSNotFound,
+         "S-SHELL-129 opening the image raises an alert that names squashfuse")
     /* Without a package search on this system the offer only tells; with
-     * one it offers Install.  Either way the program is named and the
-     * package question was asked. */
-    offered = PressWhereOffered(client, @"Install", 15.0)
-              || PressWhereOffered(client, @"OK", 1.0);
-    PASS(offered, "S-SHELL-129 opening the image raises an alert")
-    WTP_PASS_FIXED([LastAlertText() rangeOfString: @"squashfuse"].location != NSNotFound
-                   && ([LastAlertText() rangeOfString: @"PackageManager can install"].location
-                       != NSNotFound
-                       || [LastAlertText() rangeOfString: @"No package that provides it"].location
-                       != NSNotFound),
-                   "S-SHELL-129", "it names squashfuse and answers where its package is (%s)",
-                   [LastAlertText() UTF8String]);
+     * one it offers Install.  Either way the package question was
+     * asked. */
+    WTP_PASS_FIXED([said rangeOfString: @"PackageManager can install"].location != NSNotFound
+                   || [said rangeOfString: @"No package that provides it"].location
+                   != NSNotFound,
+                   "S-SHELL-129", "it answers where its package is (%s)", [said UTF8String]);
+    if ([said rangeOfString: @"PackageManager can install"].location != NSNotFound)
+      {
+        PressWhereOffered(client, @"Cancel", 10.0);
+      }
+    else if ([said rangeOfString: @"No package that provides it"].location != NSNotFound)
+      {
+        PressWhereOffered(client, @"OK", 10.0);
+      }
+    else
+      {
+        /* The alert takes the keyboard a moment after it is logged. */
+        [NSThread sleepForTimeInterval: 3.0];
+        ShX(@"key Return");
+      }
     [NSThread sleepForTimeInterval: 1.0];
     [client waitUntilIdle: 10.0];
     ShCloseViewersUnder(client, root);
