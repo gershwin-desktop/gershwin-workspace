@@ -742,6 +742,12 @@ static NSSet *LaunchedBundlePaths(void)
     return [self launchApplication:path];
   }
   if (application == nil) {
+    /* A location file opens the link it holds (S-SHELL-141). */
+    NSString *link = [GWLocationFile linkOfFileAtPath:path];
+    NSURL *url = link != nil ? [NSURL URLWithString:link] : nil;
+    if (url != nil) {
+      return [self openURL:url];
+    }
     if ([self isProgramFile:path]) {
       return [self runProgramFile:path] > 0;
     }

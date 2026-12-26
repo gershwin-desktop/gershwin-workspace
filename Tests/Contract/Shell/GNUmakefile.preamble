@@ -145,3 +145,7 @@ t_WopenCommand_OBJC_FILES += ../WTPClient.m
 # (S-EXT-030) An extension of the older protocol, built here from
 # LegacyExtension/ and loaded after a restart.
 t_LegacyExtension_OBJC_FILES += ../WTPClient.m
+
+# (S-SHELL-141) Location files open the link they hold.
+t_LocationLinks_OBJC_FILES += ../WTPClient.m
+t_LocationLinks_TOOL_LIBS += -lgnustep-gui

@@ -51,8 +51,49 @@ int main(void)
                                                   inFolder:root
                                                      error:NULL];
     PASS(second != nil && ![second isEqual:path], "a second drop of the same link gets a new name")
+    PASS_EQUAL([GWLocationFile linkOfFileAtPath:path], @"http://example.org/a?b=1&c=<2>",
+               "the file written is read back")
     RemoveFolder(root);
     END_SET("the file")
+
+    START_SET("S-CORE-093 reading the link")
+    NSData *xml = [GWLocationFile contentsForURL:@"sftp://bob@example.invalid:2222"];
+    PASS_EQUAL([GWLocationFile linkInContents:xml resourceFork:nil],
+               @"sftp://bob@example.invalid:2222", "an XML property list")
+    NSData *binary =
+        [NSPropertyListSerialization dataFromPropertyList:@{ @"URL" : @"https://example.org/" }
+                                                   format:NSPropertyListBinaryFormat_v1_0
+                                         errorDescription:NULL];
+    PASS_EQUAL([GWLocationFile linkInContents:binary resourceFork:nil], @"https://example.org/",
+               "a binary property list")
+    NSData *ini =
+        [@"[DEFAULT]\r\nBASEURL=http://other.invalid/\r\n[InternetShortcut]\r\n"
+         @"IDList=\r\nURL=http://example.org/x\r\n" dataUsingEncoding:NSUTF8StringEncoding];
+    PASS_EQUAL([GWLocationFile linkInContents:ini resourceFork:nil], @"http://example.org/x",
+               "the URL of the InternetShortcut group of a .url file, not another group's")
+    NSData *fork = [GWAlias
+        resourceForkWithType:"url "
+                  resourceID:256
+                        data:[@"ftp://example.org/" dataUsingEncoding:NSUTF8StringEncoding]];
+    PASS_EQUAL([GWLocationFile linkInContents:[NSData data] resourceFork:fork],
+               @"ftp://example.org/", "an empty file with the link in its classic fork")
+    PASS([GWLocationFile linkInContents:[GWLocationFile contentsForURL:@"no link"]
+                           resourceFork:nil] == nil,
+         "words are no link")
+    PASS([GWLocationFile linkInContents:[@"plain text" dataUsingEncoding:NSUTF8StringEncoding]
+                           resourceFork:nil] == nil,
+         "nor is a text file")
+    NSString *other = MakeTempFolder();
+    NSString *misnamed = [other stringByAppendingPathComponent:@"page.txt"];
+    [xml writeToFile:misnamed atomically:NO];
+    PASS([GWLocationFile linkOfFileAtPath:misnamed] == nil,
+         "a file not named as a location file is not read")
+    NSString *shortcut = [other stringByAppendingPathComponent:@"Page.URL"];
+    [ini writeToFile:shortcut atomically:NO];
+    PASS_EQUAL([GWLocationFile linkOfFileAtPath:shortcut], @"http://example.org/x",
+               "the extension is compared without case")
+    RemoveFolder(other);
+    END_SET("S-CORE-093 reading the link")
   }
   return 0;
 }

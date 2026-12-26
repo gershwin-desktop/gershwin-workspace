@@ -28,4 +28,15 @@
 /* The property list text of a location file. */
 + (NSData *)contentsForURL:(NSString *)url;
 
+/* The absolute link a location file holds (S-CORE-093): the URL key of a
+ * property list in any of its forms, the URL line of the InternetShortcut
+ * group of a .url file, or, for a file whose data holds neither, the url
+ * resource an older Finder kept in the classic fork.  nil for anything
+ * else. */
++ (NSString *)linkInContents:(NSData *)contents resourceFork:(NSData *)fork;
+
+/* The same for the file at path; only files named as location files are
+ * read, so opening any other file costs nothing. */
++ (NSString *)linkOfFileAtPath:(NSString *)path;
+
 @end

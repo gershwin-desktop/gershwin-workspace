@@ -579,6 +579,15 @@ int main(void)
          "with the address as one argument and the launch environment");
     Spin(0.3);
     PASS([Alerts count] == 0, "and no alert");
+    [[NSFileManager defaultManager] removeItemAtPath:seen error:NULL];
+    NSString *shortcut = [dir stringByAppendingPathComponent:@"Saved.url"];
+    [@"[InternetShortcut]\r\nURL=zzweb://saved/link\r\n" writeToFile:shortcut
+                                                          atomically:NO
+                                                            encoding:NSUTF8StringEncoding
+                                                               error:NULL];
+    PASS([GWLauncher openFile:shortcut], "S-SHELL-141 opening a location file opens its link");
+    PASS(WaitForFile(seen) && [Slurp(seen) isEqualToString:@"--new zzweb://saved/link|1"],
+         "in the handler of the link, not as a document");
     PASS(![GWLauncher openURL:[NSURL URLWithString:@"zznone://x"]],
          "an address nobody handles fails");
     PASS(WaitFor(AlertSeen, 5) && Contains([[Alerts firstObject] objectAtIndex:0], @"zznone"),

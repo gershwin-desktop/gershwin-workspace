@@ -392,6 +392,19 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   bit (user decision): a downloaded file must not run under a name and
   picture of its own choosing.  Test: Platform/t_URLOpener.m, Workspace/t_Launcher.m,
   Contract Shell/t_Opening.m.
+- **S-SHELL-141** Location files.  Opening a file named as a location file
+  (`.webloc`, `.inetloc`, `.ftploc`, `.afploc`, `.mailloc`, `.newsloc`,
+  `.fileloc`, `.url`, any case) without choosing an application opens the
+  link it holds through the URL opener (S-SHELL-300): an sftp link shows
+  Connect to Server filled in (S-NET-206), a web link goes to the browser.
+  The link is the URL key of a property list (XML, binary or text), the URL
+  line of the InternetShortcut group of a `.url` file, or, in an empty file,
+  the url resource (id 256) of the classic fork.  A file that holds no
+  absolute link, or is larger than 64 KB, opens as any document.  Only files
+  so named are read.  Observed in the old application: srv.webloc and
+  srv2.url with sftp links open Connect to Server filled in.  Test:
+  Core/t_LocationFile.m, Workspace/t_Launcher.m, Contract
+  Shell/t_LocationLinks.m.
 
 ## 1.6 Files for an application that is starting (15x)
 

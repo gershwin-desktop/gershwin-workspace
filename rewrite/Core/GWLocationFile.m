@@ -43,6 +43,41 @@ static NSString *SchemeOf(NSString *url)
   return scheme;
 }
 
+/* The extensions of the files that hold a link; anything else is not
+ * read when opened. */
+static BOOL NamesLocationFile(NSString *path)
+{
+  NSSet *extensions = [NSSet setWithObjects:@"webloc", @"inetloc", @"ftploc", @"afploc", @"mailloc",
+                                            @"newsloc", @"fileloc", @"url", nil];
+  return [extensions containsObject:[[path pathExtension] lowercaseString]];
+}
+
+/* A location file is a few hundred bytes; a large one is something else. */
+static const unsigned long long LocationFileLimit = 64 * 1024;
+
+/* The URL key of the InternetShortcut group, the form other systems write;
+ * keys and the group name are compared without case, as they read them. */
+static NSString *ShortcutLink(NSString *text)
+{
+  BOOL inGroup = NO;
+  for (NSString *raw in
+       [text componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
+    NSString *line = [raw stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if ([line hasPrefix:@"["]) {
+      inGroup = [[line lowercaseString] isEqualToString:@"[internetshortcut]"];
+      continue;
+    }
+    NSRange equals = [line rangeOfString:@"="];
+    if (inGroup && equals.location != NSNotFound &&
+        [[[[line substringToIndex:equals.location]
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]
+            lowercaseString] isEqualToString:@"url"]) {
+      return [line substringFromIndex:NSMaxRange(equals)];
+    }
+  }
+  return nil;
+}
+
 static NSString *XMLEscaped(NSString *text)
 {
   NSMutableString *escaped = [text mutableCopy];
@@ -102,6 +137,51 @@ static NSString *XMLEscaped(NSString *text)
                                               @"</plist>\n",
                                               XMLEscaped(url)];
   return [text dataUsingEncoding:NSUTF8StringEncoding];
+}
+
++ (NSString *)linkInContents:(NSData *)contents resourceFork:(NSData *)fork
+{
+  NSString *link = nil;
+  if ([contents length] > 0) {
+    id plist = [NSPropertyListSerialization propertyListFromData:contents
+                                                mutabilityOption:NSPropertyListImmutable
+                                                          format:NULL
+                                                errorDescription:NULL];
+    if ([plist isKindOfClass:[NSDictionary class]]) {
+      link = [plist objectForKey:@"URL"];
+    }
+    else {
+      NSString *text = [[NSString alloc] initWithData:contents encoding:NSUTF8StringEncoding];
+      link = ShortcutLink(
+          text ?: [[NSString alloc] initWithData:contents encoding:NSISOLatin1StringEncoding]);
+    }
+  }
+  else if (fork != nil) {
+    NSData *resource = [GWAlias resourceOfType:"url " resourceID:URLResourceID inResourceFork:fork];
+    link = resource != nil ? [[NSString alloc] initWithData:resource encoding:NSUTF8StringEncoding]
+                           : nil;
+  }
+  if (![link isKindOfClass:[NSString class]]) {
+    return nil;
+  }
+  link = [link stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  return SchemeOf(link) != nil ? link : nil;
+}
+
++ (NSString *)linkOfFileAtPath:(NSString *)path
+{
+  if (!NamesLocationFile(path)) {
+    return nil;
+  }
+  NSDictionary *attributes = [[NSFileManager defaultManager] attributesOfItemAtPath:path
+                                                                              error:NULL];
+  if (![[attributes fileType] isEqualToString:NSFileTypeRegular] ||
+      [attributes fileSize] > LocationFileLimit) {
+    return nil;
+  }
+  NSData *contents = [NSData dataWithContentsOfFile:path];
+  return [self linkInContents:contents
+                 resourceFork:[contents length] == 0 ? [GWAlias resourceForkAtPath:path] : nil];
 }
 
 + (NSString *)freePathForName:(NSString *)name inFolder:(NSString *)folder
