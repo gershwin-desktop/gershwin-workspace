@@ -43,6 +43,13 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
  * runs open.  What open answered. */
 BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL (^open)(void));
 
+/* An item renamed in a way of its own instead of as a file: a disk takes a
+ * new label (S-DESK-053).  Its name field opens unless it is nameLocked, and
+ * the name typed there goes to the item. */
+@protocol GWItemRenaming <NSObject>
+- (void)renameTo:(NSString *)name;
+@end
+
 @interface GWItemCollectionController : NSObject <GWSelectionObserver>
 
 @property (nonatomic, weak) id<GWCollectionOwner> owner;

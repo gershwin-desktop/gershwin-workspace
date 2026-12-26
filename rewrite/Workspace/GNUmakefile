@@ -46,7 +46,7 @@ WorkspaceNext_OBJC_FILES += GWExtensionRules.m GWExtensionsManager.m GWLegacyExt
 WorkspaceNext_OBJC_FILES += GWNetworkCommands.m GWImageWriteOperation.m GWServerStore.m \
   GWConnectToServerPanel.m GWNetworkPictures.m GWNetworkHeader.m
 # Disk rename, custom icons, saved searches, request services (T-032).
-WorkspaceNext_OBJC_FILES += GWDiskRename.m GWRequestServices.m GWCustomIcons.m \
+WorkspaceNext_OBJC_FILES += GWDiskRename.m GWDesktopVolumeItem.m GWRequestServices.m GWCustomIcons.m \
 	GWSavedSearchCommands.m GWNativeImage.m
 # Folder backgrounds and window effects of the viewers (T-033).
 WorkspaceNext_OBJC_FILES += GWFolderBackground.m GWViewerEffects.m GWViewerWindowRules.m

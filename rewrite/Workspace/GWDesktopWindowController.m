@@ -8,6 +8,7 @@
 #import "GWAliasCommands.h"
 #import "GWCommandTable.h"
 #import "GWDesktopArea.h"
+#import "GWDesktopVolumeItem.h"
 #import "GWDiskImageOpen.h"
 #import "GWDiskRename.h"
 #import "GWExtensionsManager.h"
@@ -24,7 +25,6 @@
 #import "GWViewerEffects.h"
 #import "GWViewerWindowController.h"
 #import "GWViewerWindowRules.h"
-#import "GWVolumePictures.h"
 #import <GNUstepGUI/GSTheme.h>
 #import <GWPlatform/GWPlatform.h>
 
@@ -43,67 +43,6 @@ static const NSTimeInterval PositionWriteDelay = 0.35;
 static const NSTimeInterval ScreenSettleDelay = 0.5;
 
 static NSString *const DesktopInfoKey = @"desktopinfo";
-
-#pragma mark - Disks
-
-/* A disk on the desktop: the root or a mounted volume, named by its label
- * and drawn with a disk's picture (S-DESK-016, S-DESK-017). */
-@interface GWDesktopVolumeItem : GWItem <GWItemPicture>
-- (instancetype)initWithMountPoint:(NSString *)path name:(NSString *)name;
-@end
-
-@implementation GWDesktopVolumeItem {
-  NSString *_mountPoint;
-  NSString *_volumeName;
-}
-
-- (instancetype)initWithMountPoint:(NSString *)path name:(NSString *)name
-{
-  NSString *key = [@"volume:" stringByAppendingString:path];
-  self = [super initWithFolder:[path stringByDeletingLastPathComponent]
-                          name:[path lastPathComponent]
-                          kind:GWItemKindFolder
-                      identity:[GWItemIdentity identityWithName:key]];
-  if (self != nil) {
-    _mountPoint = [path copy];
-    _volumeName = [name copy];
-    /* A disk is renamed through its own tool, never as a file. */
-    self.nameLocked = YES;
-  }
-  return self;
-}
-
-- (NSString *)name
-{
-  return _volumeName;
-}
-
-- (NSString *)displayName
-{
-  return _volumeName;
-}
-
-- (NSString *)path
-{
-  return _mountPoint;
-}
-
-- (NSString *)kindDescription
-{
-  return GWLocalized(@"Volume", @"kind of a disk");
-}
-
-- (NSImage *)itemPicture
-{
-  /* (T-039) The system disk is a hard disk, not a computer (S-DESK-016);
-   * so is every volume that is no disc and no share. */
-  NSImage *picture = [_mountPoint isEqualToString:@"/"] ? GWThemeHardDiskPicture() : nil;
-  /* A disc and a share wear the application's own pictures (S-DESK-050). */
-  picture = picture ?: GWVolumePictureForPath(_mountPoint);
-  return picture ?: [[NSWorkspace sharedWorkspace] iconForFile:_mountPoint];
-}
-
-@end
 
 #pragma mark - Window
 

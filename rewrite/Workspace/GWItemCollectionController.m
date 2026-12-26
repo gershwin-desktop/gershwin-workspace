@@ -800,7 +800,9 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
   if (item == nil || item.nameLocked) {
     return;
   }
-  NSString *refusal = [[GWOperations sharedOperations] renameRefusalForPath:item.path];
+  /* The file rules are no rules of an item renamed its own way. */
+  BOOL own = [item conformsToProtocol:@protocol(GWItemRenaming)];
+  NSString *refusal = own ? nil : [[GWOperations sharedOperations] renameRefusalForPath:item.path];
   if (refusal != nil) {
     [self reportRenameRefusal:refusal];
     return;
@@ -848,6 +850,10 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
   _editor = nil;
   [[document window] makeFirstResponder:document];
   if (!commit || [typed isEqualToString:item.displayName]) {
+    return;
+  }
+  if ([item conformsToProtocol:@protocol(GWItemRenaming)]) {
+    [(id<GWItemRenaming>)item renameTo:typed];
     return;
   }
   /* The name written back keeps a hidden extension (S-CORE-082). */

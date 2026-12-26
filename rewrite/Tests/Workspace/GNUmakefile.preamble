@@ -744,3 +744,9 @@ t_LookInsideOpening_OBJC_FILES += $(filter-out t_LookInsideSelection.m,$(t_LookI
 # application.
 t_Printing_OBJC_FILES += GWPrinting.m
 ../../Workspace/GWPrinting.m_FILE_FLAGS += -fobjc-arc
+
+# (S-DESK-053) A disk's name field: the desktop's disk item and the
+# collection, with the disk rename stood in for by the test.
+t_DiskNameEdit_OBJC_FILES += GWDesktopVolumeItem.m GWItemCollectionController.m \
+  GWDragEscape.m GWInteractionRules.m Support/ItemCollectionStubs.m
+../../Workspace/GWDesktopVolumeItem.m_FILE_FLAGS += -fobjc-arc

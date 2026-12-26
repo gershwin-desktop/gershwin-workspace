@@ -222,6 +222,18 @@ Dock and the menu bar.
   The window manager may keep a minimized window mapped while the Dock shows
   it live; it then must let the pointer through it.  Test:
   Shell/t_DesktopPointer.m.
+- **S-DESK-053** A disk's name on the desktop is edited in place like a
+  file's (S-CORE-075: a click on the name of the only selected icon, or
+  Return), with the same name field, where its label can be written by the
+  rules of the Info window (S-INSP-202, S-PLAT-611).  The startup disk, a
+  read-only disk, a disc, a disc image and a share open no field.  The name
+  typed goes through the same disk rename as the Info window's Name field:
+  it is shaped to what the disk's format takes, a name that changes is shown
+  first, the label is written by the helper, and a failure shows one alert
+  titled "The disk could not be renamed." with the reason.  The rules for
+  renaming files (S-CORE-080, S-CORE-081) are not asked.  The sidebar's
+  disks and the window of the startup disk are not renamed in place, as in
+  the old application.  Test: unit `rewrite/Tests/Workspace/t_DiskNameEdit.m`.
 - **S-DESK-018** A volume's icon reads its label again when it is shown, so
   a rename made since is visible.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_Volumes.m` (a rename shows at once).
 
