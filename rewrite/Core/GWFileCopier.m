@@ -27,6 +27,7 @@
 #if defined(__linux__)
 #include <sys/xattr.h>
 #elif defined(__FreeBSD__)
+#include <sys/acl.h>
 #include <sys/extattr.h>
 #endif
 
@@ -157,6 +158,78 @@ BOOL GWCopyExtendedAttributes(int fromFD, int toFD)
   (void)fromFD;
   (void)toFD;
   return YES;
+#endif
+}
+
+/* Copies the access control lists of one open file to another, and as
+ * the superuser what only the superuser may set (file capabilities and
+ * trusted attributes on Linux), after owner and permissions, which would
+ * change or drop them (S-OPS-318).  A destination without such lists does
+ * without, as it does without permissions it cannot hold. */
+static void CopyAccessLists(int fromFD, int toFD, BOOL folder)
+{
+#if defined(__linux__)
+  ssize_t size = flistxattr(fromFD, NULL, 0);
+  if (size <= 0) {
+    return;
+  }
+  NSMutableData *names = [NSMutableData dataWithLength:(NSUInteger)size];
+  size = flistxattr(fromFD, [names mutableBytes], (size_t)size);
+  const char *cursor = [names bytes];
+  const char *end = cursor + (size > 0 ? size : 0);
+  BOOL superuser = geteuid() == 0;
+  for (; cursor < end; cursor += strlen(cursor) + 1) {
+    /* The lists are kept as attributes of the system namespace. */
+    BOOL list = strcmp(cursor, "system.posix_acl_access") == 0 ||
+                (folder && strcmp(cursor, "system.posix_acl_default") == 0);
+    BOOL privileged = superuser && (strncmp(cursor, "trusted.", 8) == 0 ||
+                                    strcmp(cursor, "security.capability") == 0);
+    if (!list && !privileged) {
+      continue;
+    }
+    ssize_t length = fgetxattr(fromFD, cursor, NULL, 0);
+    if (length < 0) {
+      continue;
+    }
+    NSMutableData *value = [NSMutableData dataWithLength:(NSUInteger)length];
+    length = fgetxattr(fromFD, cursor, [value mutableBytes], (size_t)length);
+    if (length >= 0) {
+      (void)fsetxattr(toFD, cursor, [value bytes], (size_t)length, 0);
+    }
+  }
+#elif defined(__FreeBSD__)
+  /* A volume keeps either NFSv4 lists or POSIX ones, which folders add a
+   * default list to; a list the destination cannot keep is not converted. */
+  acl_type_t types[2] = { ACL_TYPE_NFS4, ACL_TYPE_NFS4 };
+  int count = 0;
+  if (fpathconf(fromFD, _PC_ACL_NFS4) > 0) {
+    count = 1;
+  }
+  else if (fpathconf(fromFD, _PC_ACL_EXTENDED) > 0) {
+    types[0] = ACL_TYPE_ACCESS;
+    types[1] = ACL_TYPE_DEFAULT;
+    count = folder ? 2 : 1;
+  }
+  for (int i = 0; i < count; i++) {
+    acl_t acl = acl_get_fd_np(fromFD, types[i]);
+    if (acl == NULL) {
+      continue;
+    }
+    /* A list that says only what the permission bits say is left out. */
+    int trivial = 0;
+    acl_entry_t entry;
+    BOOL empty = acl_get_entry(acl, ACL_FIRST_ENTRY, &entry) != 1;
+    BOOL plain = types[i] != ACL_TYPE_DEFAULT && acl_is_trivial_np(acl, &trivial) == 0 && trivial;
+    if (!empty && !plain) {
+      (void)acl_set_fd_np(toFD, acl, types[i]);
+    }
+    acl_free(acl);
+  }
+#else
+  /* OpenBSD has no access control lists. */
+  (void)fromFD;
+  (void)toFD;
+  (void)folder;
 #endif
 }
 
@@ -459,6 +532,7 @@ BOOL GWCopyFileDataThrough(NSString *source, NSString *destination, GWStopCheck 
     if (!GWCopyExtendedAttributes(in, out) && attributesFailed != NULL) {
       *attributesFailed = YES;
     }
+    CopyAccessLists(in, out, NO);
 #if defined(POSIX_FADV_DONTNEED)
     /* Keep a big copy from pushing the user's programs out of memory.  The
      * source's pages are normally clean and go at no cost; the copy's go only once
@@ -605,6 +679,7 @@ BOOL GWCopyFolderMetadata(NSString *source, NSString *destination)
   if (ok) {
     ok = GWCopyExtendedAttributes(from, to);
     ApplyMetadata(to, &st);
+    CopyAccessLists(from, to, YES);
   }
   if (from >= 0) {
     close(from);

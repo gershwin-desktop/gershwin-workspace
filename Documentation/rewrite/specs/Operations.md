@@ -560,6 +560,17 @@ history.
   file holding one block takes one block in the copy too.  A skipped hole
   counts as copied bytes for the progress.  Cards: none.  Test: unit
   `rewrite/Tests/Core/t_CopyFidelity.m`.
+- **S-OPS-318** Access control lists travel with a copy, a folder's
+  default list included: on Linux the POSIX lists, on FreeBSD the NFSv4 or
+  POSIX lists of the volume (a list that only repeats the permission bits
+  is left out, and a list the destination cannot keep is not converted).
+  As the superuser a copy on Linux also keeps file capabilities (as ping
+  carries them) and trusted attributes; other users cannot set them.  The
+  lists are set after owner and permissions, which would change or drop
+  them.  A destination without lists does without, as it does without
+  permission bits it cannot hold.  OpenBSD has none.  This goes beyond
+  cpdup, which keeps neither.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_CopyAccess.m`.
 
 ## 1.5 Trash (4xx)
 
