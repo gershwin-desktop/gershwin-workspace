@@ -94,7 +94,7 @@ static BOOL HasMiniature(NSString *window)
 
 static unsigned long WindowNumber(NSString *window)
 {
-  return strtoul([window UTF8String], NULL, 0);
+  return window != nil ? strtoul([window UTF8String], NULL, 0) : 0;
 }
 
 static unsigned long ActiveWindow(void)
@@ -226,6 +226,7 @@ int main(void)
 
   START_SET("Dock: Hide is not minimize")
     NSString *geometry, *supported, *a, *b, *c;
+    __block NSString *foundA = nil, *foundB = nil, *foundC = nil;
     NSArray *names = [NSArray arrayWithObjects: @"wtphidea", @"wtphideb", @"wtphidec", nil];
     NSMutableArray *argv = [NSMutableArray arrayWithObjects: @"openapp", @"TextEdit", nil];
     NSUInteger i;
@@ -263,13 +264,23 @@ int main(void)
         [argv addObject: path];
       }
     ShSpawn(argv);
-    PASS(WaitFor(^BOOL { return Shown(DocumentWindow(@"wtphidea"))
-                                && Shown(DocumentWindow(@"wtphideb"))
-                                && Shown(DocumentWindow(@"wtphidec")); }, 30.0),
+    /* The windows are kept from the lookup that saw them shown: a later
+     * search can come back empty while the window manager or the Dock
+     * changes windows (xdotool gives up on a window that goes away under
+     * it), and a lost window made every later check about it fail. */
+    PASS(WaitFor(^BOOL { foundA = DocumentWindow(@"wtphidea");
+                         foundB = DocumentWindow(@"wtphideb");
+                         foundC = DocumentWindow(@"wtphidec");
+                         return Shown(foundA) && Shown(foundB) && Shown(foundC); },
+                 30.0),
          "TextEdit shows three documents")
-    a = DocumentWindow(@"wtphidea");
-    b = DocumentWindow(@"wtphideb");
-    c = DocumentWindow(@"wtphidec");
+    a = foundA;
+    b = foundB;
+    c = foundC;
+    if (a == nil || b == nil || c == nil)
+      {
+        SKIP("TextEdit did not show its documents")
+      }
 
     /* The first is minimized, the third is key. */
     ShX([NSString stringWithFormat: @"windowminimize %@", a]);
