@@ -1665,6 +1665,18 @@ schedule file.
   Option is held, because the global menu sends the choice with no modifier
   flags (S-PLAT-403); the command asks the keyboard for Option when it runs
   (the event's flags count as well, which a click in the sidebar carries).
+  The keys of these three items work with Option held as well:
+  Option-Shift-Command-A opens the USER Applications folder,
+  Option-Shift-Command-H Computer and Option-Shift-Command-C Home, and the
+  keys without Option open the places themselves.  The toolkit takes a key
+  as an item's only with exactly the item's modifiers, so the menu bar
+  matches the key of an item whose command reads Option once more with
+  Option added to the item's modifiers when nothing matched as it is; the
+  command then finds Option in the key press, the same decision as for a
+  choice with the pointer.  A key that is an item's with Option among its
+  own modifiers still wins, and Option with the key of any other item
+  (Desktop, Utilities, the other places) is no key of the menu and does
+  nothing, as in the old app.
   If the counterpart folder does not exist, the place itself opens, so the
   choice never does nothing and no folder is created.  A Go place shows in
   the browsing window that was active last, and never in one that has
@@ -1673,8 +1685,11 @@ schedule file.
   app opens the counterpart the same way and shows no alternate titles;
   the Utilities, Documents and the other places do nothing different with
   Option there either.  Cards: Q-B-0038, Q-B-0091, Q-B-0245.  Test: unit
-  `rewrite/Tests/Workspace/t_PlaceCounterpart.m`; contract
-  `Tests/Contract/Shell/t_PlaceCounterpart.m` (both applications).
+  `rewrite/Tests/Workspace/t_PlaceCounterpart.m` and
+  `rewrite/Tests/Workspace/t_OptionKeyEquivalents.m` (the keys); contract
+  `Tests/Contract/Shell/t_PlaceCounterpart.m` and
+  `Tests/Contract/Keys/t_GoDomainKeys.m` (real key presses), both
+  applications.
 - **S-VIEW-364** Modal dialogs and the menu.  While a dialog runs modally,
   the application's commands must not act behind it: every menu command the
   application validates is disabled, except Cut, Copy, Paste, Select All,

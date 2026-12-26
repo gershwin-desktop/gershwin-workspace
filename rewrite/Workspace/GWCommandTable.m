@@ -82,6 +82,74 @@ static NSMenuItem *ItemNamed(NSMenu *menu, NSString *english)
 
 @end
 
+/* The Go places with a counterpart in the other domain (S-VIEW-363): their
+ * command reads Option itself, from the key press or from the keyboard. */
+static BOOL ActionReadsOption(SEL action)
+{
+  return action != NULL && (sel_isEqual(action, @selector(goToHome:)) ||
+                            sel_isEqual(action, @selector(goToComputer:)) ||
+                            sel_isEqual(action, @selector(goToApplications:)));
+}
+
+/* The item of menu or of its submenus whose command reads Option and whose
+ * key is pressed with Option held in addition, or nil.  The toolkit's rule
+ * otherwise: Shift counts only for function and control keys. */
+static NSMenuItem *OptionItem(NSMenu *menu, NSString *key, NSUInteger flags)
+{
+  NSUInteger relevant = NSCommandKeyMask | NSAlternateKeyMask | NSControlKeyMask;
+  if ((flags & NSFunctionKeyMask) != 0 ||
+      [[NSCharacterSet controlCharacterSet] characterIsMember:[key characterAtIndex:0]]) {
+    relevant |= NSShiftKeyMask;
+  }
+  for (NSMenuItem *item in [menu itemArray]) {
+    if ([item submenu] != nil) {
+      NSMenuItem *found = OptionItem([item submenu], key, flags);
+      if (found != nil) {
+        return found;
+      }
+    }
+    else if (ActionReadsOption([item action]) && [[item keyEquivalent] isEqualToString:key] &&
+             (flags & relevant) ==
+                 (([item keyEquivalentModifierMask] | NSAlternateKeyMask) & relevant)) {
+      return item;
+    }
+  }
+  return nil;
+}
+
+/* The menu bar.  The toolkit takes a key as an item's only with exactly the
+ * item's modifiers, so with Option held the key of a Go place matched
+ * nothing; such a key is the item's too, and the command it sends finds
+ * Option in the key press, as it finds it on the keyboard when the item is
+ * chosen with the pointer (S-PLAT-403): one decision for both.  A key that
+ * is an item's with Option among its own modifiers still wins. */
+@interface GWMainMenu : NSMenu
+@end
+
+@implementation GWMainMenu
+
+- (BOOL)performKeyEquivalent:(NSEvent *)event
+{
+  if ([super performKeyEquivalent:event]) {
+    return YES;
+  }
+  NSString *key = [event charactersIgnoringModifiers];
+  if (([event type] != NSKeyDown) || [key length] == 0 ||
+      ([event modifierFlags] & NSAlternateKeyMask) == 0) {
+    return NO;
+  }
+  NSMenuItem *item = OptionItem(self, key, [event modifierFlags]);
+  if (item == nil) {
+    return NO;
+  }
+  NSMenu *menu = [item menu];
+  [menu update];
+  [menu performActionForItemAtIndex:[menu indexOfItem:item]];
+  return YES;
+}
+
+@end
+
 @implementation GWCommandTable
 
 + (NSArray *)commands
@@ -349,7 +417,7 @@ static NSMenuItem *ItemNamed(NSMenu *menu, NSString *english)
 
 + (NSMenu *)buildMainMenu
 {
-  NSMenu *main = [[NSMenu alloc] initWithTitle:@"Main Menu"];
+  NSMenu *main = [[GWMainMenu alloc] initWithTitle:@"Main Menu"];
   for (GWCommand *command in [self commands]) {
     NSMenuItem *item = [self makeItem:command title:nil];
     [[self menuAtPath:command.menuPath in:main] addItem:item];

@@ -21,6 +21,7 @@ Contract/Items/t_StoreCarry.m 2 3
 Contract/Items/t_StoreLayout.m 6 5
 Contract/Keys/t_DesktopArrange.m 23 25
 Contract/Keys/t_DesktopKeys.m 53 58
+Contract/Keys/t_GoDomainKeys.m 80 80
 Contract/Keys/t_KeyCommands.m 48 49
 Contract/Keys/t_KeyRules.m 33 38
 Contract/Keys/t_KeyScript.m 1 1
