@@ -102,6 +102,11 @@ ifeq ($(DBUS_PKG),yes)
   GWPlatform_LIBRARIES_DEPEND_UPON += $(shell pkg-config --libs dbus-1)
 endif
 
+# The file panel service other toolkits ask for open and save panels
+# (S-PLAT-710 to S-PLAT-716).
+GWPlatform_HEADER_FILES += GWFilePanelProtocol.h GWFilePanelServer.h
+GWPlatform_OBJC_FILES += GWFilePanelServer.m
+
 # Which launch notices belong to this session (S-DOCK-023).
 GWPlatform_HEADER_FILES += GWProcessOwnership.h
 GWPlatform_OBJC_FILES += GWProcessOwnership.m

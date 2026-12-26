@@ -1929,6 +1929,52 @@ shape.
   a second start finds the running one through its address instead of
   starting another (S-EXT-204).  Cards: Q-B-0073.  Test: none (no helper to
   observe).
+- **S-PLAT-710** File panel service.  Programs of other toolkits (GTK,
+  Qt, Tk, Java, egui, the browsers built on them) show the desktop's open
+  and save panels instead of their own dialogs: the toolkit modules of the
+  global menu ask the application over Distributed Objects, under the name
+  `io.github.gershwin-desktop.FilePanelServer` on the default port name
+  server (the one the menu server uses); `GAD_FILEPANEL_SERVER_NAME` in the
+  environment names another server, for tests.  The protocol is
+  `GWFilePanelServer` in `rewrite/Platform/GWFilePanelProtocol.h`, of which
+  the modules carry an identical copy: `runFilePanel:` takes a request
+  dictionary and returns when the user closes the panel; the one-way
+  `cancelFilePanel:` with a request id closes the panel of a program that
+  gave up its dialog.  When another process holds the name the application
+  leaves it there and goes on without the service; the name is given up on
+  quit.  Nothing in the desktop depends on portals or the session bus for
+  this.  Test: unit `rewrite/Tests/Platform/t_FilePanelServer.m`.
+- **S-PLAT-711** The request: `RequestID` and `Mode` (`Open`, `Save`,
+  `ChooseFolder`) are required, else the answer is Cancel without a panel.
+  Optional: `Title`, `Prompt` (the accept button), `AllowsMultiple`,
+  `CanChooseFolders` (Open: files and folders), `Filters` (each a `Name`,
+  glob `Patterns` and `MIMETypes`), `CurrentFilter` (an index into
+  `Filters`), `Folder`, `Name` (the proposed save name), `File` (an item to
+  preselect), `ConfirmOverwrite` (Save, on unless turned off),
+  `ParentWindow` (the X11 window id), `AppName`, `PID` and `Choices` (each
+  an `ID`, `Label`, `Options` of `ID` and `Label`, a checkbox without
+  options, and a `Default`).  A key of the wrong type, a relative path and a
+  filter index out of range are left out; a filter or choice without its
+  shape is dropped.  Test: unit `t_FilePanelServer.m`.
+- **S-PLAT-712** The reply: `Result` `OK` with `Paths` (absolute paths,
+  at least one), the `CurrentFilter` in effect and the `Choices` made (the
+  option id, or `true`/`false`), or `Result` `Cancel` alone.  It always
+  arrives as a copy, never as a proxy into the application.  Test: unit
+  `t_FilePanelServer.m`.
+- **S-PLAT-713** Requests never wait for each other: one panel per
+  request, each program's panel open at the same time as another's, and a
+  panel answered first returns to its program at once, whatever was opened
+  after it.  One thread at a time listens for requests and hands listening
+  on to a new thread before it waits for its panel; the main thread never
+  waits for a caller.  At most 32 requests wait at a time; a request id
+  already waiting is answered Cancel.  Test: unit `t_FilePanelServer.m`.
+- **S-PLAT-714** `cancelFilePanel:` closes the panel and its caller gets
+  Cancel, also when the cancel overtakes the request.  The panel of a
+  program that ended (its `PID` is gone) closes by itself within a second
+  or two.  Test: unit `t_FilePanelServer.m`.
+- **S-PLAT-715** When the application quits, the panels close, every
+  waiting caller gets Cancel before the connection goes, and the name is
+  given up.  Test: unit `t_FilePanelServer.m`.
 
 ## 3.9 Windows stubs (8xx)
 
