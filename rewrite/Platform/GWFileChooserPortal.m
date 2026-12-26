@@ -15,6 +15,12 @@ const unsigned GWFileChooserPortalVersion = 4;
 static NSString *const FileChooserInterface = @"org.freedesktop.portal.FileChooser";
 static NSString *const RequestInterface = @"org.freedesktop.portal.Request";
 
+/* The standard error names, spelled out: minibus's headers name only the
+ * errors its library itself raises. */
+static const char *const UnknownInterfaceError = "org.freedesktop.DBus.Error.UnknownInterface";
+static const char *const UnknownPropertyError = "org.freedesktop.DBus.Error.UnknownProperty";
+static const char *const PropertyReadOnlyError = "org.freedesktop.DBus.Error.PropertyReadOnly";
+
 NSString *GWFileURIFromPath(NSString *path)
 {
   const char *bytes = [path fileSystemRepresentation];
@@ -588,8 +594,7 @@ static DBusHandlerResult HandleMessage(DBusConnection *connection, DBusMessage *
     }
   }
   if (![interface isKindOfClass:[NSString class]] || ![interface isEqual:FileChooserInterface]) {
-    Reply(connection,
-          dbus_message_new_error(message, DBUS_ERROR_UNKNOWN_INTERFACE, "No such interface"));
+    Reply(connection, dbus_message_new_error(message, UnknownInterfaceError, "No such interface"));
     return;
   }
   if ([method isEqual:@"GetAll"]) {
@@ -611,11 +616,10 @@ static DBusHandlerResult HandleMessage(DBusConnection *connection, DBusMessage *
     Reply(connection, reply);
   }
   else if ([method isEqual:@"Get"]) {
-    Reply(connection,
-          dbus_message_new_error(message, DBUS_ERROR_UNKNOWN_PROPERTY, "No such property"));
+    Reply(connection, dbus_message_new_error(message, UnknownPropertyError, "No such property"));
   }
   else {
-    Reply(connection, dbus_message_new_error(message, DBUS_ERROR_PROPERTY_READ_ONLY, "Read only"));
+    Reply(connection, dbus_message_new_error(message, PropertyReadOnlyError, "Read only"));
   }
 }
 
