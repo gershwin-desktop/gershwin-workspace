@@ -149,3 +149,4 @@ t_LegacyExtension_OBJC_FILES += ../WTPClient.m
 # (S-SHELL-141) Location files open the link they hold.
 t_LocationLinks_OBJC_FILES += ../WTPClient.m
 t_LocationLinks_TOOL_LIBS += -lgnustep-gui
+t_OpenInTerminal_OBJC_FILES += ../WTPClient.m

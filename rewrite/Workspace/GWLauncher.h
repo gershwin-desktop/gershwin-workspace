@@ -83,6 +83,12 @@ extern NSString *const GWLauncherDidStartApplicationNotification;
 /* The same; a new process gets the arguments. */
 + (BOOL)launchApplication:(NSString *)application arguments:(NSArray *)arguments;
 
+/* Starts a new process of the application (a name or a path) in directory,
+ * whether or not one runs: Open in Terminal, as the Terminal application
+ * opens its first window in the folder it was started in.  YES when it was
+ * started. */
++ (BOOL)startApplication:(NSString *)application inDirectory:(NSString *)directory;
+
 /* Opens the file in the application that claims it. */
 + (BOOL)openFile:(NSString *)path;
 

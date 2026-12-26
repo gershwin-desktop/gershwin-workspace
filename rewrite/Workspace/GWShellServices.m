@@ -176,11 +176,17 @@ static GWShellServices *Shared;
 + (void)openTerminalAt:(NSString *)folder
 {
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  if ([defaults boolForKey:@"terminal_services"] && [GWLauncher openFile:folder
-                                                         withApplication:@"Terminal"]) {
+  NSString *preference = [defaults stringForKey:@"defxterm"];
+  /* The desktop's own Terminal, as in the old application; the program of
+   * the preferences is the fallback, and the choice of one of the user's
+   * own (S-PREF-402).  Terminal takes no folder to open, so a process of
+   * its own starts in the folder, where its window's shell then runs. */
+  BOOL installed = [[NSWorkspace sharedWorkspace] fullPathForApplication:@"Terminal"] != nil;
+  if (GWTerminalUsesApplication([defaults boolForKey:@"terminal_services"], preference,
+                                installed) &&
+      [GWLauncher startApplication:@"Terminal" inDirectory:folder]) {
     return;
   }
-  NSString *preference = [defaults stringForKey:@"defxterm"];
   NSString *program = GWTerminalProgramName(preference);
   NSString *launchPath = GWTerminalProgram(preference);
   if (launchPath == nil) {

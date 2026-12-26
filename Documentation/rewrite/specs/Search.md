@@ -1469,8 +1469,18 @@ behaviour as a window is S-VIEW-308; its content is here.
   requests; Terminal opens Open in Terminal.  The folder (the one selected folder, else
   the window's) and the program (the preference, xterm when empty; an
   absolute path as it is, a name on the search path) are decided by plain
-  functions in `GWTerminalChoice`.  Cards: Q-B-0085.  Test: unit
-  `rewrite/Tests/Core/t_SearchSpecPins.m`, `rewrite/Tests/Workspace/t_TerminalChoice.m`.
+  functions in `GWTerminalChoice`.  Where the Terminal application is
+  installed it opens Open in Terminal, as in the old application (observed:
+  Terminal starts with `defxterm` xterm and `terminal_services` off): a new
+  process of it starts in the folder, since Terminal takes no folder to
+  open and runs its window's shell where it was started.  The program of
+  the preferences runs instead where Terminal is missing, or when the user
+  chose one other than xterm without asking for the terminal service.  The
+  old application ignores such a choice and its shell runs in its own
+  working folder, not the one selected (old-app bugs).  Cards: Q-B-0085.
+  Test: unit `rewrite/Tests/Core/t_SearchSpecPins.m`,
+  `rewrite/Tests/Workspace/t_TerminalChoice.m`, `t_Launcher.m`; contract
+  Shell/t_OpenInTerminal.m.
 
 ### 3.6 Design notes (Preferences)
 

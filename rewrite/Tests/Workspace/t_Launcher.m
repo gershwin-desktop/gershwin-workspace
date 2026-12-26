@@ -243,6 +243,17 @@ int main(void)
     Spin(1.5);
     PASS([Alerts count] == 0, "and no alert was raised");
     PASS(![GWLauncher launchApplication:@"/nonexistent/Quokka.app"], "a missing application fails");
+    NSString *walker = [dir stringByAppendingPathComponent:@"Wombat.app"];
+    NSString *where = [dir stringByAppendingPathComponent:@"where.txt"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:walker
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+    WriteExecutable([walker stringByAppendingPathComponent:@"Wombat"],
+                    [NSString stringWithFormat:@"#!/bin/sh\npwd -P > %@\n", where]);
+    PASS([GWLauncher startApplication:walker inDirectory:@"/usr"] && WaitForFile(where) &&
+             [Slurp(where) isEqualToString:[@"/usr" stringByResolvingSymlinksInPath]],
+         "S-PREF-402 an application started in a folder runs there");
     NSString *bad = [dir stringByAppendingPathComponent:@"Numbat.app"];
     [[NSFileManager defaultManager] createDirectoryAtPath:bad
                               withIntermediateDirectories:YES

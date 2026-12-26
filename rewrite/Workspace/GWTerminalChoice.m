@@ -17,6 +17,11 @@ NSString *GWTerminalProgramName(NSString *preference)
   return [preference length] > 0 ? preference : @"xterm";
 }
 
+BOOL GWTerminalUsesApplication(BOOL service, NSString *preference, BOOL installed)
+{
+  return installed && (service || [GWTerminalProgramName(preference) isEqualToString:@"xterm"]);
+}
+
 NSString *GWTerminalProgram(NSString *preference)
 {
   NSString *program = GWTerminalProgramName(preference);

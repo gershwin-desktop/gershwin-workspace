@@ -651,8 +651,10 @@ static NSSet *LaunchedBundlePaths(void)
 }
 
 /* Starts a new process of the application with the arguments the system's
- * own launch would pass. */
-+ (BOOL)startApplication:(NSString *)application arguments:(NSArray *)arguments
+ * own launch would pass, in directory when it is not nil. */
++ (BOOL)startApplication:(NSString *)application
+               arguments:(NSArray *)arguments
+               directory:(NSString *)directory
 {
   NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
   NSString *binary = [workspace locateApplicationBinary:application];
@@ -676,7 +678,7 @@ static NSSet *LaunchedBundlePaths(void)
   GWLaunchOutcome outcome = [self startProgramAtPath:binary
                                                 name:name
                                            arguments:arguments
-                                           directory:nil
+                                           directory:directory
                                                 task:&task];
   NSMutableDictionary *started = [launch mutableCopy];
   [started setObject:@(outcome == GWLaunchStarted ? [task processIdentifier] : 0)
@@ -717,7 +719,14 @@ static NSSet *LaunchedBundlePaths(void)
     [self bringForward:bundle];
     return YES;
   }
-  return [self startApplication:application arguments:arguments];
+  return [self startApplication:application arguments:arguments directory:nil];
+}
+
++ (BOOL)startApplication:(NSString *)application inDirectory:(NSString *)directory
+{
+  return [self bundlePathOfApplication:application] != nil && [self startApplication:application
+                                                                           arguments:nil
+                                                                           directory:directory];
 }
 
 + (BOOL)openFile:(NSString *)path
@@ -830,7 +839,9 @@ static NSSet *LaunchedBundlePaths(void)
     [self queue:open forApplication:bundle];
     return YES;
   }
-  return [self startApplication:open.application arguments:[self launchArgumentsOf:open]];
+  return [self startApplication:open.application
+                      arguments:[self launchArgumentsOf:open]
+                      directory:nil];
 }
 
 + (void)queue:(GWQueuedOpen *)open forApplication:(NSString *)bundle

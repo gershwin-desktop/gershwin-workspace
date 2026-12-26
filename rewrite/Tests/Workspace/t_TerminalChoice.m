@@ -50,6 +50,15 @@ int main(void)
   [fm removeFileAtPath:dir handler:nil];
   END_SET("S-PREF-402 the terminal program")
 
+  START_SET("S-PREF-402 the Terminal application")
+  PASS(GWTerminalUsesApplication(NO, nil, YES), "with no choice the installed Terminal opens");
+  PASS(GWTerminalUsesApplication(NO, @"xterm", YES), "and with the default choice of xterm");
+  PASS(!GWTerminalUsesApplication(NO, @"myterm", YES),
+       "a program the user chose runs in its place");
+  PASS(GWTerminalUsesApplication(YES, @"myterm", YES), "unless the terminal service is asked for");
+  PASS(!GWTerminalUsesApplication(YES, nil, NO), "a Terminal that is not installed is not asked");
+  END_SET("S-PREF-402 the Terminal application")
+
   [pool release];
   return 0;
 }
