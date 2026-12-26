@@ -5,6 +5,7 @@
 
 #import "GWFolderViewState.h"
 #import "GSFileMetadata.h"
+#import "GWAlias.h"
 #import "GWDSStore.h"
 #import "GWExtendedAttributes.h"
 #import "GWHiddenPolicy.h"
@@ -26,6 +27,7 @@ static NSString *const ViewStyleCode = @"vstl";
 static NSString *const LegacyWindowCode = @"fwi0";
 static NSString *const StoreName = @".DS_Store";
 static NSString *const LegacySettingsName = @".gwdir";
+static NSString *const BackgroundAliasKey = @"backgroundImageAlias";
 static NSString *const NoNetworkStoresKey = @"DSDontWriteNetworkStores";
 
 /* The view style codes of vstl and the names the app uses. */
@@ -631,6 +633,28 @@ static NSString *FileSystemTypeOfPath(NSString *path)
     [values removeObjectForKey:key];
   }
   [[_changedKeys objectForKey:code] addObject:key];
+}
+
+- (NSString *)backgroundPicture
+{
+  NSData *record = [self option:BackgroundAliasKey ofRecord:GWViewRecordIcons];
+  if ([[self option:@"backgroundType" ofRecord:GWViewRecordIcons] integerValue] != 2 ||
+      ![record isKindOfClass:[NSData class]]) {
+    return nil;
+  }
+  /* By the path the record names, never by a search: the picture of
+   * another system's folder is not here. */
+  NSString *path = [[GWAlias aliasWithRecord:record] targetPath];
+  return [[NSFileManager defaultManager] fileExistsAtPath:path] ? path : nil;
+}
+
+- (void)setBackgroundPicture:(NSString *)path
+{
+  GWAlias *alias = [path length] > 0 ? [GWAlias aliasForPath:path] : nil;
+  [self setOption:@(alias != nil ? 2 : 0) forKey:@"backgroundType" ofRecord:GWViewRecordIcons];
+  if (alias != nil) {
+    [self setOption:[alias record] forKey:BackgroundAliasKey ofRecord:GWViewRecordIcons];
+  }
 }
 
 - (BOOL)storeListSortColumn:(NSString *)column

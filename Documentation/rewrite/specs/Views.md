@@ -1304,12 +1304,16 @@ is persisted; everything else is shared.
   (browsing or spatial), the path, and a uniquing number for extra root
   windows; a legacy key shared by both kinds is read only as a fallback and
   never written.  Cards: Q-C-0110.  Test: unit `rewrite/Tests/Core/t_FolderViewState.m` (kind, path and uniquing number).  Built: the number is 0 for the first window of a folder, whose key is the plain one so stored settings keep working, and 1, 2, ... (the lowest not in use) appended as `#n` for an extra browsing window of a folder that another window already shows (the New Browser command); a window keeps its number when it navigates.  The old key's exact text for the number is not documented in the cards, so this form is a decision.
-- **S-VIEW-334** Background picture: stored as an alias record that Finder
-  resolves by path (the older path records still written for old Workspace
-  versions); the volume name is the mount point name, the name the oracle gives
-  for the root volume.  Colour backgrounds are `icvp`
+- **S-VIEW-334** Background picture: `icvp` `backgroundType` 2 with the
+  picture's alias record (`GWAlias`, the one alias writer) under
+  `backgroundImageAlias`, so the choice travels with the folder; nothing of
+  it is kept in the user's defaults.  It is read by the path the record
+  names, never by a search: an alias of a picture that is not on this system
+  shows no picture and is written back unchanged.  Choosing no picture
+  stores `backgroundType` 0.  Colour backgrounds are `icvp`
   `backgroundType` 1 with three reals.  Cards: Q-C-0035, Q-C-0046.  Test:
-  Viewers (needs WTP, see Items/WTP-NEEDS.md Q-A-0032).
+  unit t_FolderViewState.m, contract Misc/t_FolderInfoState.m (the old
+  application's protocol hook does not store the picture: a dashed hope).
 - **S-VIEW-383** The .DS_Store records (S-VIEW-325) and the user defaults
   are the only places a folder's view and window state is kept: none of it
   is mirrored into the other system's file manager preferences file in the

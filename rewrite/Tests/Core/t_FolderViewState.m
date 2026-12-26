@@ -462,6 +462,50 @@ int main(void)
     PASS(![fiAgain getLegacyWindowRect:&legacy], "once a window record exists it wins")
     END_SET("S-VIEW-325 the folder's Finder information gives the window bounds")
 
+    START_SET("S-VIEW-334 the background picture travels with the folder as an alias")
+    MakeFolder(root, @"pictured");
+    NSString *pictured = [root stringByAppendingPathComponent:@"pictured"];
+    NSString *picture = [root stringByAppendingPathComponent:@"picture.png"];
+    [[NSData dataWithBytes:"png" length:3] writeToFile:picture atomically:YES];
+    GWFolderViewState *bg = [[[GWFolderViewState alloc] initWithFolder:pictured
+                                                               spatial:NO
+                                                              defaults:defaults] autorelease];
+    PASS(bg.backgroundPicture == nil, "a folder has no picture to begin with")
+    bg.backgroundPicture = picture;
+    [bg saveWithBarSnapshot:nil];
+    NSDictionary *icons = [[GWDSStore storeAtPath:Store(root)] plistForName:@"pictured"
+                                                                       code:GWViewRecordIcons];
+    PASS([[icons objectForKey:@"backgroundType"] intValue] == 2,
+         "the icon options say picture (%s)", [[icons description] UTF8String])
+    NSData *alias = [icons objectForKey:@"backgroundImageAlias"];
+    PASS([alias isKindOfClass:[NSData class]] && [alias length] > 150,
+         "and hold the alias record of the picture")
+    NSDictionary *remainder =
+        [defaults dictionaryForKey:[GWFolderViewState defaultsKeyForPath:bg.path spatial:NO]];
+    PASS([remainder objectForKey:@"backgroundPicture"] == nil,
+         "the picture is kept in the folder, not in the user's defaults")
+    GWFolderViewState *bgAgain = [[[GWFolderViewState alloc] initWithFolder:pictured
+                                                                    spatial:NO
+                                                                   defaults:defaults] autorelease];
+    PASS_EQUAL(bgAgain.backgroundPicture, [picture stringByResolvingSymlinksInPath],
+               "a new window of the folder finds the picture through the alias")
+    [fm removeItemAtPath:picture error:NULL];
+    bgAgain = [[[GWFolderViewState alloc] initWithFolder:pictured spatial:NO
+                                                defaults:defaults] autorelease];
+    PASS(bgAgain.backgroundPicture == nil, "a picture that is gone is no picture")
+    [bgAgain setOption:@64 forKey:@"iconSize" ofRecord:GWViewRecordIcons];
+    [bgAgain saveWithBarSnapshot:nil];
+    icons = [[GWDSStore storeAtPath:Store(root)] plistForName:@"pictured" code:GWViewRecordIcons];
+    PASS([[icons objectForKey:@"backgroundImageAlias"] isEqual:alias] &&
+             [[icons objectForKey:@"backgroundType"] intValue] == 2,
+         "but its alias is written back unchanged, for the system it is on")
+    bgAgain.backgroundPicture = nil;
+    [bgAgain saveWithBarSnapshot:nil];
+    icons = [[GWDSStore storeAtPath:Store(root)] plistForName:@"pictured" code:GWViewRecordIcons];
+    PASS([[icons objectForKey:@"backgroundType"] intValue] == 0,
+         "no picture is the default background")
+    END_SET("S-VIEW-334 the background picture travels with the folder as an alias")
+
     START_SET("S-VIEW-326 DSDontWriteNetworkStores keeps stores off network volumes")
     NSUserDefaults *quiet = defaults;
     [quiet setBool:YES forKey:@"DSDontWriteNetworkStores"];

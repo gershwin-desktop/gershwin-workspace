@@ -118,6 +118,13 @@ extern NSString *const GWViewRecordList;   /* lsvp */
  * least), else the application's appSize (S-VIEW-349). */
 - (double)iconSizeWithDefault:(double)appSize;
 
+/* The background picture of the icon view (S-VIEW-334): the file named by
+ * the alias record in the icon options, so the choice travels with the
+ * folder; nil when there is none or its file is not on this system.  A path
+ * stores its alias and the picture background, nil or "" the default
+ * background; an alias this system cannot resolve stays in the record. */
+@property (nonatomic, copy) NSString *backgroundPicture;
+
 /* Icon positions: name -> NSValue of the icon centre in store
  * coordinates (origin top left, y down). */
 @property (nonatomic, readonly, copy) NSDictionary *iconPositions;

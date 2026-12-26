@@ -815,7 +815,7 @@ static NSDictionary *SortKeyNames(void)
                        green:[[_state option:@"backgroundColorGreen" ofRecord:icons] doubleValue]
                         blue:[[_state option:@"backgroundColorBlue" ofRecord:icons] doubleValue]
                        alpha:1];
-  folderLayout.backgroundPicturePath = [_state remainderValueForKey:@"backgroundPicture"];
+  folderLayout.backgroundPicturePath = _state.backgroundPicture;
 }
 
 - (void)applyListOptions
@@ -859,7 +859,9 @@ static NSDictionary *SortKeyNames(void)
 /* A record is written whole, so what the folder shows from the app's own
  * defaults rather than the stored ones is pinned first and the look is
  * kept (S-VIEW-349). */
-- (void)setStateOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code
+/* A record is written whole: what the window shows goes in with the first
+ * change, so the size and columns stored are the ones the user sees. */
+- (void)prepareStateRecord:(NSString *)code
 {
   if ([code isEqualToString:GWViewRecordIcons] && ![_state hasStoredOption:@"iconSize"
                                                                   ofRecord:code]) {
@@ -869,6 +871,11 @@ static NSDictionary *SortKeyNames(void)
                                                                  ofRecord:code]) {
     [_state setOption:[_listLayout effectiveColumns] forKey:@"columns" ofRecord:code];
   }
+}
+
+- (void)setStateOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code
+{
+  [self prepareStateRecord:code];
   [_state setOption:value forKey:key ofRecord:code];
 }
 
@@ -1090,17 +1097,15 @@ static NSDictionary *SortKeyNames(void)
 
 - (void)setBackgroundPicture:(NSString *)path
 {
-  [self setStateOption:@([path length] > 0 ? 2 : 0)
-                forKey:@"backgroundType"
-              ofRecord:GWViewRecordIcons];
-  [_state setRemainderValue:path forKey:@"backgroundPicture"];
+  [self prepareStateRecord:GWViewRecordIcons];
+  _state.backgroundPicture = path;
   [self applyIconOptions];
   [self touch];
 }
 
 - (NSString *)backgroundPicture
 {
-  return [_state remainderValueForKey:@"backgroundPicture"];
+  return _state.backgroundPicture;
 }
 
 /* One set for every column view, followed at once (S-PREF-303). */
