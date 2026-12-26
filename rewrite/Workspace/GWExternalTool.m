@@ -3,6 +3,8 @@
  * Copyright (c) 2026 Simon Peter
  */
 
+#import <GWCoreServices/GWTaskLaunch.h>
+
 #import "GWExternalTool.h"
 
 NSString *GWFindTool(NSString *name)
@@ -26,10 +28,8 @@ BOOL GWRunTool(NSString *tool, NSArray *arguments, NSTimeInterval limit)
   [task setArguments:arguments];
   [task setStandardOutput:[NSFileHandle fileHandleWithNullDevice]];
   [task setStandardError:[NSFileHandle fileHandleWithNullDevice]];
-  @try {
-    [task launch];
-  }
-  @catch (NSException *e) {
+  /* Callers run this on worker threads that may end first (S-OPS-708). */
+  if (!GWLaunchTask(task, NULL)) {
     return NO;
   }
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:limit];

@@ -55,3 +55,6 @@ ADDITIONAL_LIB_DIRS += -L../../CoreServices/GWCoreServices.framework/Versions/1
 ADDITIONAL_TOOL_LIBS += -lGWCoreServices
 ADDITIONAL_LDFLAGS += -Wl,-rpath,$(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1 \
   -Wl,--disable-new-dtags
+# The built framework must win over an installed GWCoreServices, whose
+# directory gnustep-make puts on the link line before ADDITIONAL_LIB_DIRS.
+ADDITIONAL_LDFLAGS += -L$(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1

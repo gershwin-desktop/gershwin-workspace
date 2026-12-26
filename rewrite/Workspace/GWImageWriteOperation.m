@@ -8,6 +8,7 @@
 #import "GWOperationsProgress.h"
 #import "GWOperationsQuestion.h"
 
+#import <GWCoreServices/GWTaskLaunch.h>
 #import <GWPlatform/ISOWriteState.h>
 
 #include <errno.h>
@@ -222,12 +223,12 @@ static const double VerifyShare = 0.05;
     [task setArguments:GWImageWriteArguments(_helper, _image, _disk.device, _verify)];
     [task setStandardOutput:pipe];
     [task setStandardError:pipe];
-    @try {
-      [task launch];
-    }
-    @catch (NSException *exception) {
+    /* This thread ends with the write, maybe before the helper is
+     * collected (S-OPS-708). */
+    NSString *reason = nil;
+    if (!GWLaunchTask(task, &reason)) {
       [self performSelectorOnMainThread:@selector(finishWithStatus:)
-                             withObject:@[ @(-1), [exception reason] ?: @"" ]
+                             withObject:@[ @(-1), reason ?: @"" ]
                           waitUntilDone:NO];
       return;
     }

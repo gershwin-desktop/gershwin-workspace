@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
  */
 
+#import <GWCoreServices/GWTaskLaunch.h>
+
 #import "CloudSignIn.h"
 
 NSString *const CloudSignInErrorDomain = @"CloudSignInErrorDomain";
@@ -148,20 +150,16 @@ static NSURL *CloudSignInLink(NSString *line)
   [_lock lock];
   cancelled = _cancelled;
   if (!cancelled) {
-    NS_DURING
-    {
-      [task launch];
-      ASSIGN(_task, task);
-    }
-    NS_HANDLER
-    {
+    NSString *reason = nil;
+    /* This runs on a worker thread that may end first (S-OPS-708). */
+    if (!GWLaunchTask(task, &reason)) {
       [_lock unlock];
       if (error != NULL) {
-        *error = CloudSignInError(CloudSignInFailed, [localException reason]);
+        *error = CloudSignInError(CloudSignInFailed, reason);
       }
-      NS_VALUERETURN(nil, NSDictionary *);
+      return nil;
     }
-    NS_ENDHANDLER
+    ASSIGN(_task, task);
   }
   [_lock unlock];
   if (cancelled) {

@@ -30,7 +30,7 @@ ADDITIONAL_OBJCFLAGS += $(shell pkg-config --cflags x11 2>/dev/null)
 # links the tree's Core and Platform.
 ADDITIONAL_LIB_DIRS += -L../../Core/GWCore.framework/Versions/1 \
   -L../../Platform/GWPlatform.framework/Versions/1
-ADDITIONAL_TOOL_LIBS += -lGWCore -lGWPlatform
+ADDITIONAL_TOOL_LIBS += -lGWCore -lGWPlatform -lGWCoreServices
 # GWCore needs GWCoreServices, from the tree as well.  The search path is
 # an RPATH, not a RUNPATH: only an RPATH also serves the libraries' own
 # dependencies, and nothing is installed where the CI runs these.
@@ -257,6 +257,8 @@ t_SearchBarLayout_OBJC_FILES += GWSearchController.m GWSearchBarLayout.m
 # with ARC like the application.
 t_LookInsidePreviews_OBJC_FILES += GWLookInsidePreview.m \
   GWExternalTool.m
+# (S-OPS-708) A helper program collected after its worker ended.
+t_ToolReaping_OBJC_FILES += GWExternalTool.m
 ../../Workspace/GWExternalTool.m_FILE_FLAGS += -fobjc-arc
 
 # (S-SRCH-400) The list that shows search results is built in as it

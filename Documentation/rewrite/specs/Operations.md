@@ -827,12 +827,17 @@ history.
   launched it, from whichever thread's run loop collects the task first,
   and raises when that thread ended between its check and the hand-over.
   So no worker launches a tool itself: the operations (Compress, Extract),
-  attaching and mounting images, mounting shares and unmounting volumes
-  launch theirs through `GWLaunchTask` (GWCoreServices), from one thread
-  that runs as long as the process and takes the ends in its run loop.
-  Test: unit `rewrite/Tests/Core/t_OpsArchiveReaping.m` (the operation's
-  thread is held until another thread collected its tool, which hands
-  over only after the thread ended, ten times).
+  attaching and mounting images, mounting shares, unmounting volumes,
+  writing an image to a disk, the preview and print helpers and the cloud
+  sign-in launch theirs through `GWLaunchTask` (GWCoreServices), from one
+  thread that runs as long as the process and takes the ends in its run
+  loop.  Tools whose end is observed (the launcher, the font watcher,
+  Git) are launched on the thread that observes it, which outlives them.
+  Test: unit `rewrite/Tests/Core/t_OpsArchiveReaping.m` and
+  `rewrite/Tests/Workspace/t_ToolReaping.m`, with the hooks of
+  `rewrite/Tests/TaskReaping.h` (the worker is held until another thread
+  collected its tool, which hands over only after the worker ended, ten
+  times each).
 
 ## 1.9 Finishing promptly (8xx)
 
