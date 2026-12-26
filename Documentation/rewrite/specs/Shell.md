@@ -272,8 +272,8 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
 - **S-SHELL-124** The alert is scheduled from a timer in the default mode
   on the main thread, not sent as a performer.  Card: Q-B-0067.  It is the
   toolkit's alert (NSAlert, GWAlert.h), as every message of the application
-  is (Operations.md, S-OPS-009): application-modal, with one OK button that
-  Return presses; a long stderr tail scrolls inside the alert and can be
+  is (Operations.md, S-OPS-009): application-modal, under the system's
+  caution sign, with one OK button that Return presses; a long stderr tail scrolls inside the alert and can be
   copied.  Several failures are told one after another.  Decision (the user
   asked for the standard alert; the old application, run Dec 26, shows the
   same modal alert headed "Application Error"): it replaces the non-modal

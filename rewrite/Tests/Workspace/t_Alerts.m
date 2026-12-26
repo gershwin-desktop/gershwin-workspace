@@ -152,6 +152,7 @@ int main(void)
        "saying how it ended and what it printed");
   PASS_EQUAL([crash objectForKey:@"buttons"], @[ @"OK" ], "with one OK button");
   PASS_EQUAL([crash objectForKey:@"keys"], @[ @"\r" ], "which Return presses");
+  PASS([[crash objectForKey:@"caution"] boolValue], "under the caution sign, as a warning");
   [RecordedAlerts removeAllObjects];
   NSString *bare = [NSTemporaryDirectory()
       stringByAppendingPathComponent:[NSString stringWithFormat:@"t_Alerts-%d", (int)getpid()]];

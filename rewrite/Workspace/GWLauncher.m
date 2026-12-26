@@ -176,7 +176,9 @@ static NSDictionary *URLEnvironment = nil;
     AlertHandler([info objectForKey:@"title"], [info objectForKey:@"message"]);
     return;
   }
-  GWShowAlert([info objectForKey:@"title"], [info objectForKey:@"message"]);
+  /* A failed launch warns, under the system's caution sign as the classic alert does. */
+  GWRunAlertWithPicture([info objectForKey:@"title"], [info objectForKey:@"message"],
+                        @[ GWLocalized(@"OK", @"button") ], 0, [NSImage imageNamed:@"NSCaution"]);
 }
 
 #pragma mark - Programs without their bit

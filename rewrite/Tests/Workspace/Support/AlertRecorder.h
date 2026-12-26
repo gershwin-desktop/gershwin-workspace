@@ -12,7 +12,8 @@
 #import <AppKit/AppKit.h>
 #include <objc/runtime.h>
 
-/* message, information, buttons (titles) and keys (key equivalents). */
+/* message, information, buttons (titles), keys (key equivalents) and
+ * caution (whether it wears the system's caution sign). */
 static NSMutableArray *RecordedAlerts;
 /* Class names of the windows other than alerts that were ordered in. */
 static NSMutableArray *RecordedWindows;
@@ -31,7 +32,8 @@ static NSInteger RecordRunModal(id self, SEL _cmd)
     @"message" : [self messageText] ?: @"",
     @"information" : [self informativeText] ?: @"",
     @"buttons" : titles,
-    @"keys" : keys
+    @"keys" : keys,
+    @"caution" : @([self icon] != nil && [self icon] == [NSImage imageNamed:@"NSCaution"])
   }];
   return RecordedAnswer;
 }
