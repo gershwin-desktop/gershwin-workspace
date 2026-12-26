@@ -1194,17 +1194,148 @@ int main(void)
              [error isEqual:@"smbnetfs is needed to connect to SMB servers, and it is not "
                             @"installed."],
          "without smbnetfs the message names it (S-NET-301)");
-    ResetSMB(1, YES, @"");
-    error = nil;
-    PASS([smbMounter mount:[GWServerAddress addressWithString:@"davs://cloud/files" error:NULL]
-                      user:nil
-                  password:nil
-                     guest:NO
-                mountPoint:&mounted
-                     error:&error] == GWMountFailed &&
-             [error length] > 0 && started == nil && [commands count] == 0,
-         "WebDAV servers are not mounted");
     END_SET("S-NET-308, S-NET-402 SMB through smbnetfs")
+
+    START_SET("S-NET-202, S-NET-309 WebDAV spellings and AVFS")
+    NSArray *spellings = @[
+      @[ @"dav://h:8080/x", @"dav://h:8080/x" ], @[ @"webdav://h:8080/x", @"dav://h:8080/x" ],
+      @[ @"WebDAV://h/x/", @"dav://h/x" ], @[ @"http://h/x", @"dav://h/x" ],
+      @[ @"davs://h/x", @"davs://h/x" ], @[ @"webdavs://u@h:8443/x", @"davs://u@h:8443/x" ],
+      @[ @"WEBDAVS://h", @"davs://h" ], @[ @"https://h/x", @"davs://h/x" ]
+    ];
+    for (NSArray *spelling in spellings) {
+      GWServerAddress *dav = [GWServerAddress addressWithString:[spelling objectAtIndex:0]
+                                                          error:NULL];
+      PASS_EQUAL([dav URLString], [spelling objectAtIndex:1], "%s is kept as %s",
+                 [[spelling objectAtIndex:0] UTF8String], [[spelling objectAtIndex:1] UTF8String]);
+    }
+    PASS([GWServerAddress addressWithString:@"webdav://h" error:NULL].protocol ==
+                 GWNetworkProtocolWebDAV &&
+             [GWServerAddress addressWithString:@"webdavs://h" error:NULL].protocol ==
+                 GWNetworkProtocolWebDAVS,
+         "webdav:// is WebDAV and webdavs:// WebDAV over TLS, as in the old application");
+
+    NSString *avfs = [root stringByAppendingPathComponent:@"avfs"];
+    GWNetworkMounter *davMounter = Mounter(GWSystemLinux, root, @[]);
+    davMounter.avfsFolder = avfs;
+    GWServerAddress *dav = [GWServerAddress addressWithString:@"webdav://127.0.0.1:8099/dav"
+                                                        error:NULL];
+    NSString *davFolder = [avfs stringByAppendingPathComponent:@"#dav:http:127.0.0.1:8099/dav"];
+    PASS_EQUAL([davMounter avfsPathFor:dav], davFolder, "a WebDAV folder in the AVFS tree");
+    PASS_EQUAL(
+        [davMounter avfsPathFor:[GWServerAddress addressWithString:@"davs://cloud" error:NULL]],
+        [avfs stringByAppendingPathComponent:@"#dav:https:cloud"], "over TLS, and without a path");
+    PASS_EQUAL([davMounter avfsPathFor:[GWServerAddress addressWithString:@"dav://[fe80::1]:81/a"
+                                                                    error:NULL]],
+               [avfs stringByAppendingPathComponent:@"#dav:http:[fe80::1]:81/a"],
+               "an IPv6 host in brackets");
+
+    [commands removeAllObjects];
+    [inputs removeAllObjects];
+    [answers removeAllObjects];
+    Answer(@"ls", @[ @[
+             @2, [NSString stringWithFormat:@"ls: cannot access '%@': Permission "
+                                            @"denied\n",
+                                            davFolder]
+           ] ]);
+    error = nil;
+    NSString *mounted = nil;
+    PASS([davMounter mount:dav user:nil password:nil guest:NO mountPoint:&mounted
+                     error:&error] == GWMountNeedsPassword,
+         "a server that wants a login asks for one");
+    PASS([Joined(0) isEqual:[@"avfsd " stringByAppendingString:avfs]] &&
+             [Joined(1) isEqual:[@"ls " stringByAppendingString:davFolder]] &&
+             [commands count] == 2,
+         "AVFS is started on its folder, then the server's folder is listed (%s)",
+         [[commands description] UTF8String]);
+
+    GWMountEntry *running = [[[GWMountEntry alloc] initWithMountPoint:avfs
+                                                               device:@"avfsd"
+                                                       fileSystemType:@"fuse.avfsd"
+                                                              options:@"rw"] autorelease];
+    GWNetworkMounter *davAgain = Mounter(GWSystemLinux, root, @[ running ]);
+    davAgain.avfsFolder = avfs;
+    [commands removeAllObjects];
+    [inputs removeAllObjects];
+    Answer(@"ls", @[ @[ @0, @"davmarker.txt\n" ] ]);
+    PASS([davAgain mount:dav
+                    user:@"davuser"
+                password:@"davpass"
+                   guest:NO
+              mountPoint:&mounted
+                   error:&error] == GWMountDone &&
+             [mounted isEqual:davFolder],
+         "with a login the server's folder in the AVFS tree opens");
+    NSString *account = [avfs stringByAppendingPathComponent:@"#dav_ctl:127.0.0.1@"];
+    NSString *writeUser = [NSString stringWithFormat:@"dd of=%@/username conv=notrunc", account];
+    NSString *writePassword =
+        [NSString stringWithFormat:@"dd of=%@/password conv=notrunc", account];
+    PASS([Joined(0) hasPrefix:@"stat "] && [Joined(1) isEqual:writeUser] &&
+             [Joined(2) isEqual:writePassword] && [Joined(3) hasPrefix:@"ls "] &&
+             [commands count] == 4,
+         "a running AVFS is used, and the login goes to its control files for the server "
+         "(%s)",
+         [[commands description] UTF8String]);
+    PASS([[inputs objectAtIndex:1] isEqual:@"davuser\n"] &&
+             [[inputs objectAtIndex:2] isEqual:@"davpass\n"] &&
+             [[[commands valueForKey:@"description"] componentsJoinedByString:@" "]
+                 rangeOfString:@"davpass"]
+                     .location == NSNotFound,
+         "the password is written to AVFS, never put on a command line (S-NET-402)");
+
+    [commands removeAllObjects];
+    Answer(@"stat", @[ @[ @1, @"stat: Transport endpoint is not connected\n" ] ]);
+    Answer(@"ls", @[ @[ @0, @"" ] ]);
+    [davAgain mount:dav user:nil password:nil guest:NO mountPoint:&mounted error:&error];
+    PASS([Joined(1) isEqual:[@"fusermount3 -u " stringByAppendingString:avfs]] &&
+             [Joined(2) isEqual:[@"avfsd " stringByAppendingString:avfs]],
+         "an AVFS that stopped answering is unmounted and started again (%s)",
+         [[commands description] UTF8String]);
+    [answers removeObjectForKey:@"stat"];
+
+    Answer(@"ls", @[ @[ @2, @"ls: cannot access 'x': Permission denied\n" ] ]);
+    error = nil;
+    PASS([davAgain mount:dav
+                    user:@"davuser"
+                password:@"wrong"
+                   guest:NO
+              mountPoint:&mounted
+                   error:&error] == GWMountFailed &&
+             [error isEqual:@"The server did not accept the user name or password."],
+         "a login the server refuses says so");
+    Answer(@"ls", @[ @[ @2, @"ls: cannot access 'x': Connection refused\n" ] ]);
+    [davAgain mount:dav user:nil password:nil guest:NO mountPoint:&mounted error:&error];
+    PASS_EQUAL(error, @"No WebDAV server answers at this address.", "a closed port says so");
+    Answer(@"ls", @[ @[ @2, @"ls: cannot access 'x': No such file or directory\n" ] ]);
+    [davAgain mount:dav user:nil password:nil guest:NO mountPoint:&mounted error:&error];
+    PASS_EQUAL(error, @"The folder was not found on the server.", "a missing folder says so");
+    Answer(@"ls", @[ @[ @-2, @"" ] ]);
+    [davAgain mount:dav user:nil password:nil guest:NO mountPoint:&mounted error:&error];
+    PASS([error rangeOfString:@"did not answer"].location != NSNotFound,
+         "a listing past its deadline fails the attempt (S-NET-307)");
+    [commands removeAllObjects];
+    PASS([davAgain mount:[GWServerAddress addressWithString:@"dav://h/a#b" error:NULL]
+                    user:nil
+                password:nil
+                   guest:NO
+              mountPoint:&mounted
+                   error:&error] == GWMountFailed &&
+             [commands count] == 0,
+         "a # in the address, which AVFS would read as its own, is refused");
+    PASS([davAgain unmountPath:davFolder error:&error] && [commands count] == 0,
+         "a WebDAV folder has nothing of its own to unmount");
+    GWNetworkMounter *noTool = Mounter(GWSystemOpenBSD, root, @[]);
+    noTool.toolLocator = [[^NSString *(NSString *name) {
+      return (NSString *)nil;
+    } copy] autorelease];
+    noTool.avfsFolder = avfs;
+    PASS([noTool mount:dav user:nil password:nil guest:NO mountPoint:&mounted
+                  error:&error] == GWMountFailed &&
+             [error isEqual:@"AVFS is needed to connect to WebDAV servers, and it is not "
+                            @"installed."],
+         "without AVFS the message names it (S-NET-301)");
+    [answers removeAllObjects];
+    END_SET("S-NET-202, S-NET-309 WebDAV spellings and AVFS")
 
     START_SET("S-NET-501 the alert names the server, not a folder")
     NSArray *servers = @[

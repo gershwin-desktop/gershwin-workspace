@@ -31,6 +31,7 @@ t_ParityMenus_OBJC_FILES += ../WTPClient.m
 t_ParityMenus_TOOL_LIBS += -lgnustep-gui
 t_SftpLink_OBJC_FILES += ../WTPClient.m
 t_SftpLegacyServer_OBJC_FILES += ../WTPClient.m
+t_ConnectWebDAV_OBJC_FILES += ../WTPClient.m
 t_ConnectToServer_OBJC_FILES += ../WTPClient.m
 t_NetworkDevices_OBJC_FILES += ../WTPClient.m
 t_SftpLink_TOOL_LIBS += -lgnustep-gui

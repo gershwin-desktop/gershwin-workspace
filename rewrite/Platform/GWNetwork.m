@@ -452,8 +452,10 @@ static void Fail(NSString **error, NSString *message)
       @"ssh" : @(GWNetworkProtocolSFTP),
       @"dav" : @(GWNetworkProtocolWebDAV),
       @"http" : @(GWNetworkProtocolWebDAV),
+      @"webdav" : @(GWNetworkProtocolWebDAV),
       @"davs" : @(GWNetworkProtocolWebDAVS),
-      @"https" : @(GWNetworkProtocolWebDAVS)
+      @"https" : @(GWNetworkProtocolWebDAVS),
+      @"webdavs" : @(GWNetworkProtocolWebDAVS)
     };
   }
   if (separator.location != NSNotFound) {

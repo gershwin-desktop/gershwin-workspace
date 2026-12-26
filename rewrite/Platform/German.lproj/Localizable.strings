@@ -193,9 +193,24 @@ add comments above this one
 /* File: GWNetworkMounter.m:704 */
 /* Comment: SFTP failure reason */
 "The server's name could not be found." = "Der Name des Servers wurde nicht gefunden.";
-/* File: GWNetworkMounter.m:1138 */
+/* File: GWNetworkMounter.m */
 /* Comment: connection failure */
-"WebDAV servers are listed, but connecting to them is not supported." = "WebDAV-Server werden angezeigt, Verbindungen zu ihnen werden aber nicht unterstützt.";
+"AVFS is needed to connect to WebDAV servers, and it is not installed." = "Für Verbindungen zu WebDAV-Servern wird AVFS benötigt, es ist aber nicht installiert.";
+/* File: GWNetworkMounter.m */
+/* Comment: connection failure */
+"AVFS could not be started." = "AVFS konnte nicht gestartet werden.";
+/* File: GWNetworkMounter.m */
+/* Comment: connection failure */
+"The user name or password could not be passed to AVFS." = "Der Benutzername oder das Kennwort konnte nicht an AVFS übergeben werden.";
+/* File: GWNetworkMounter.m */
+/* Comment: connection failure */
+"No WebDAV server answers at this address." = "Unter dieser Adresse antwortet kein WebDAV-Server.";
+/* File: GWNetworkMounter.m */
+/* Comment: connection failure */
+"The folder was not found on the server." = "Der Ordner wurde auf dem Server nicht gefunden.";
+/* File: GWNetworkMounter.m */
+/* Comment: connection failure */
+"The connection to the server failed." = "Die Verbindung zum Server ist fehlgeschlagen.";
 /* File: GWNetworkMounter.m:1044 */
 /* Comment: connection failure */
 "smbnetfs could not be started." = "smbnetfs konnte nicht gestartet werden.";

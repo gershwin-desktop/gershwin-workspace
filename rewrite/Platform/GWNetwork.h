@@ -137,7 +137,9 @@ typedef NS_ENUM(NSInteger, GWLinkRoute) {
   GWLinkRouteRefused
 };
 
-/* S-NET-202, S-NET-203: an address typed into Connect to Server. */
+/* S-NET-202, S-NET-203: an address typed into Connect to Server.  Every
+ * WebDAV spelling (dav, webdav, http and their TLS forms) is kept as dav://
+ * or davs://. */
 @interface GWServerAddress : NSObject
 + (instancetype)addressWithString:(NSString *)text error:(NSString **)error;
 + (instancetype)addressWithService:(GWNetworkService *)service;
@@ -257,7 +259,7 @@ typedef id<GWNetworkProcess> (^GWNetworkStarter)(NSString *tool, NSArray *argume
  * Removing it forgets every server. */
 extern NSString *const GWApprovedAlgorithmsKey;
 
-/* S-NET-301 to S-NET-308, S-NET-401, S-NET-402, S-NET-404. */
+/* S-NET-301 to S-NET-309, S-NET-401, S-NET-402, S-NET-404. */
 @interface GWNetworkMounter : NSObject
 - (instancetype)initWithSystem:(GWSystem)system;
 @property (nonatomic, copy) GWNetworkRunner runner;
@@ -274,6 +276,10 @@ extern NSString *const GWApprovedAlgorithmsKey;
 @property (nonatomic, copy) NSString *configurationFolder;
 /* The application's known hosts file (S-NET-401). */
 @property (nonatomic, copy) NSString *knownHostsFile;
+/* Where AVFS shows its tree, which holds the WebDAV servers (S-NET-309):
+ * $AVFSBASE when set (the user's own, as mountavfs(1) reads it), else AVFS
+ * in the application's folder. */
+@property (nonatomic, copy) NSString *avfsFolder;
 /* How long a mount may take to come up: 60 s (S-NET-307). */
 @property (nonatomic) NSTimeInterval mountDeadline;
 /* The algorithms allowed per server (S-NET-404), as GWApprovedAlgorithmsKey
@@ -351,6 +357,8 @@ extern NSString *const GWApprovedAlgorithmsKey;
                                   user:(NSString *)user
                               password:(NSString *)password
                                  error:(NSString **)message;
+/* S-NET-309: the folder of a WebDAV address in the AVFS tree. */
+- (NSString *)avfsPathFor:(GWServerAddress *)address;
 /* S-NET-304: the mount table entry of an sshfs mount of address. */
 - (GWMountEntry *)existingMountOf:(GWServerAddress *)address;
 /* S-NET-302: a free folder for address under mountFolder (not made). */

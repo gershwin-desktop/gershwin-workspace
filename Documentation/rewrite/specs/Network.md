@@ -194,8 +194,10 @@ for discovery: the window opens at once and fills as servers are found.
   `rewrite/Tests/Workspace/t_NetworkConnect.m`, `t_ServerStore.m`,
   Shell/t_ConnectToServer.m, Shell/t_PanelPlace.m.
 - **S-NET-202** Addresses: `smb://` (and `cifs://`), `sftp://` (and
-  `ssh://`), `dav://` or `http://` for WebDAV, `davs://` or `https://` for
-  WebDAV over TLS.  An address without a scheme is SMB.  A user name may be
+  `ssh://`), `dav://`, `webdav://` or `http://` for WebDAV, `davs://`,
+  `webdavs://` or `https://` for WebDAV over TLS (`webdav://` and
+  `webdavs://` are the spellings the old application listed); every WebDAV
+  spelling is kept with the recent servers as `dav://` or `davs://`.  An address without a scheme is SMB.  A user name may be
   given as `name@host`, a port after a colon, a share or folder after the
   host.  A password in the address is refused (it would be stored with the
   recent servers): the password is asked for.  Other schemes (`afp`, `ftp`,
@@ -259,14 +261,43 @@ for discovery: the window opens at once and fills as servers are found.
 ## 1.4 Mounting and unmounting (3xx)
 
 - **S-NET-301** Tools per protocol, each run without a shell, its arguments
-  as separate words: SFTP through `sshfs`, SMB through `smbnetfs`; both are
-  FUSE file systems run as the user, so no root is needed.  No GNOME, GLib
-  or GTK program or library is used (no gvfs, no `gio`); WebDAV servers are
-  listed but not mounted, as in the old application.  The mount runs off
+  as separate words: SFTP through `sshfs`, SMB through `smbnetfs`, WebDAV
+  through AVFS (S-NET-309), as the old application did; all are FUSE file
+  systems run as the user, so no root is needed.  No GNOME, GLib or GTK
+  program or library is used (no gvfs, no `gio`).  The mount runs off
   the main thread; the window opens on the share only after a real mount.
   A missing tool fails the attempt with a message naming it ("smbnetfs is
-  needed to connect to SMB servers, and it is not installed.").  Cards:
+  needed to connect to SMB servers, and it is not installed.", "AVFS is
+  needed to connect to WebDAV servers, and it is not installed.").  Cards:
   Q-B-0062, Q-B-0223.  Test: unit `rewrite/Tests/Platform/t_Network.m`.
+- **S-NET-309** A WebDAV server is a folder of the AVFS tree
+  (`#dav:http:HOST[:PORT]/PATH`, `#dav:https:` over TLS), opened in a
+  window once it lists.  The tree is the user's own AVFS when `AVFSBASE`
+  names it (as mountavfs(1) reads it), else `AVFS` in the application's
+  per-user temporary folder, not `~/.avfs` (which the old application
+  used): a tree that mirrors the whole system does not belong in the home,
+  where every program that walks the home would enter it.  `avfsd FOLDER`
+  is started when no live AVFS serves the folder (a dead one, as after a
+  crash of its daemon, is unmounted first, S-NET-304).  The first attempt
+  sends no login; a server that refuses it ("Permission denied") gets the
+  credentials panel of S-NET-402 (name and password, no guest), and the
+  name and password are written, as davpass(1) does, to AVFS's control
+  files `#dav_ctl:HOST@/username` and `password` (any realm): AVFS keeps
+  them in its memory, so the password reaches no disk and no command line.
+  They are written with `dd conv=notrunc`, since AVFS 1.2 ends on a
+  control file that is truncated (the old application lost its AVFS that
+  way).  A refused login says "The server did not accept the user name or
+  password."; a closed port or an unknown name "No WebDAV server answers at
+  this address."; a missing folder "The folder was not found on the
+  server."; an address with a `#` (AVFS's own separator) is refused.
+  Ejecting a WebDAV folder unmounts nothing: the AVFS tree is shared.
+  Decision: where AVFS is not installed (it is not packaged on every
+  system) the attempt fails naming it; davfs2 is no alternative, since
+  only root or an fstab entry per server may mount it.  Cards: none.  Test:
+  unit `rewrite/Tests/Platform/t_Network.m`; contract
+  `Tests/Contract/Shell/t_ConnectWebDAV.m` (rclone serving WebDAV on
+  127.0.0.1, with and without a login; dashes without rclone, avfsd or a
+  usable FUSE device).
 - **S-NET-308** An SMB mount: smbnetfs is started in the foreground
   (`smbnetfs -f MOUNTPOINT`), so its process is the mount and ending it is
   the unmount.  Its configuration is written to a private folder made for
@@ -394,7 +425,9 @@ for discovery: the window opens at once and fills as servers are found.
   "host", "dav://127.0.0.1:8099/dav" as "127.0.0.1:8099".  The credentials
   panel and the question of S-NET-404 name it the same way.  Cards:
   Q-B-0064, Q-B-0226.  Test: unit `rewrite/Tests/Platform/t_Network.m`,
-  `rewrite/Tests/Workspace/t_NetworkConnect.m`.
+  `rewrite/Tests/Workspace/t_NetworkConnect.m`; contract
+  `Tests/Contract/Shell/t_ConnectWebDAV.m` (closed ports with a folder,
+  sftp and webdav).
 - **S-NET-502** A failed mount leaves nothing behind: the folder made for it
   is removed with rmdir.  Cards: Q-C-0226.  Test: unit `rewrite/Tests/Platform/t_Network.m`.
 - **S-NET-503** A failed SFTP connection shows the reason ssh gave, not
@@ -626,5 +659,5 @@ versus parser) is an implementation choice; the parse results are pinned.
 Open questions:
 
 1. Decided on 2026-12-16: nothing GNOME, GLib or GTK is used.  SMB goes
-   through smbnetfs (S-NET-308), WebDAV is not mounted, passwords are not
-   kept in a keyring (S-NET-402).
+   through smbnetfs (S-NET-308), WebDAV through AVFS (S-NET-309), passwords
+   are not kept in a keyring (S-NET-402).

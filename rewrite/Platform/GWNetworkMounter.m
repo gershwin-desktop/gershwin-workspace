@@ -3,9 +3,10 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* Mounting and unmounting shares (S-NET-301 to S-NET-308, S-NET-401,
+/* Mounting and unmounting shares (S-NET-301 to S-NET-309, S-NET-401,
  * S-NET-402, S-NET-404), written from the sshfs(1), ssh(1), ssh_config(5),
- * smbnetfs(1), smbnetfs's sample configuration and smbclient(1).  Every tool runs
+ * smbnetfs(1), smbnetfs's sample configuration, smbclient(1), and AVFS's
+ * README, mountavfs and davpass.  Every tool runs
  * without a shell, through the injectable runner with a deadline, or the
  * injectable starter for smbnetfs, whose process is the mount. */
 
@@ -215,6 +216,11 @@ NSString *const GWApprovedAlgorithmsKey = @"GWSFTPApprovedAlgorithms";
     _mountProbe = ^BOOL(NSString *path) {
       return IsMountPoint(path);
     };
+    /* The user's own AVFS when there is one; else one in the application's
+     * folder, not in the home, where it would show the whole system to every
+     * program that walks the home. */
+    NSString *avfs = [[[NSProcessInfo processInfo] environment] objectForKey:@"AVFSBASE"];
+    _avfsFolder = [avfs length] > 0 ? avfs : [base stringByAppendingPathComponent:@"AVFS"];
     _mountFolder = [base stringByAppendingPathComponent:@"Volumes"];
     _configurationFolder = [base stringByAppendingPathComponent:@"SMB"];
     _knownHostsFile = [base stringByAppendingPathComponent:@"known_hosts"];
@@ -1087,6 +1093,143 @@ static void EndSMBMount(id<GWNetworkProcess> process, NSString *mountPoint, NSSt
   return GWMountDone;
 }
 
+#pragma mark WebDAV through AVFS (S-NET-309)
+
+- (NSString *)avfsPathFor:(GWServerAddress *)address
+{
+  NSString *host = [address.host rangeOfString:@":"].location != NSNotFound
+                       ? [NSString stringWithFormat:@"[%@]", address.host]
+                       : address.host;
+  NSMutableString *name = [NSMutableString
+      stringWithFormat:@"#dav:%@:%@",
+                       address.protocol == GWNetworkProtocolWebDAVS ? @"https" : @"http", host];
+
+  if (address.port > 0) {
+    [name appendFormat:@":%ld", (long)address.port];
+  }
+  [name appendString:address.path];
+  return [_avfsFolder stringByAppendingPathComponent:name];
+}
+
+/* AVFS is started as mountavfs(1) starts it, unless it serves its folder
+ * already; one that stopped answering, as after a crash of its daemon, is
+ * unmounted first.  avfsd goes to the background once its tree is up. */
+- (BOOL)startAVFS:(NSString *)avfsd
+{
+  @synchronized([GWNetworkMounter class]) {
+    for (GWMountEntry *entry in _tableReader()) {
+      if ([[entry mountPoint] isEqual:_avfsFolder] && [[entry fuseProgram] isEqual:@"avfsd"]) {
+        if ([self isAlive:_avfsFolder]) {
+          return YES;
+        }
+        [self unmountFUSE:_avfsFolder output:NULL];
+        break;
+      }
+    }
+    [[NSFileManager defaultManager] createDirectoryAtPath:_avfsFolder
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+    return _runner(avfsd, @[ _avfsFolder ], nil, _mountDeadline, NULL) == 0;
+  }
+}
+
+/* The login goes to AVFS's control files for the server, for any realm, as
+ * davpass(1) writes it: the daemon keeps it in memory, so the password is
+ * on no disk and no command line (S-NET-402).  dd writes without
+ * truncating, since AVFS ends on a control file that is truncated. */
+- (BOOL)giveAVFSUser:(NSString *)user password:(NSString *)password for:(GWServerAddress *)address
+{
+  NSString *dd = _toolLocator(@"dd");
+  NSString *account = [_avfsFolder
+      stringByAppendingPathComponent:[NSString stringWithFormat:@"#dav_ctl:%@@", address.host]];
+  NSCharacterSet *breaks = [NSCharacterSet newlineCharacterSet];
+
+  if (dd == nil || [user rangeOfCharacterFromSet:breaks].location != NSNotFound ||
+      [password rangeOfCharacterFromSet:breaks].location != NSNotFound) {
+    return NO;
+  }
+  for (NSArray *value in @[ @[ @"username", user ], @[ @"password", password ] ]) {
+    NSString *file = [account stringByAppendingPathComponent:[value objectAtIndex:0]];
+    if (_runner(dd, @[ [@"of=" stringByAppendingString:file], @"conv=notrunc" ],
+                [[value objectAtIndex:1] stringByAppendingString:@"\n"], ListDeadline, NULL) != 0) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
+/* The reason a listing in the AVFS tree failed, from ls's last words
+ * (the system's message for the error AVFS gave). */
+static NSString *AVFSReason(NSString *output)
+{
+  NSString *line = FirstErrorLine(output);
+  NSRange colon = [line rangeOfString:@": " options:NSBackwardsSearch];
+  NSString *error =
+      colon.location != NSNotFound ? [line substringFromIndex:NSMaxRange(colon)] : line;
+
+  if (Says(error, @"Connection refused")) {
+    return GWLocalized(@"No WebDAV server answers at this address.", @"connection failure");
+  }
+  if (Says(error, @"No such file")) {
+    return GWLocalized(@"The folder was not found on the server.", @"connection failure");
+  }
+  if (Says(error, @"Input/output error")) {
+    return GWLocalized(@"The connection to the server failed.", @"connection failure");
+  }
+  return error;
+}
+
+- (GWMountResult)mountWebDAV:(GWServerAddress *)address
+                        user:(NSString *)user
+                    password:(NSString *)password
+                  mountPoint:(NSString **)mountPoint
+                       error:(NSString **)message
+{
+  NSString *avfsd = _toolLocator(@"avfsd");
+  NSString *ls = _toolLocator(@"ls");
+  NSString *folder = [self avfsPathFor:address];
+  NSString *output = nil;
+  int status;
+
+  if (avfsd == nil) {
+    return Failed(message, GWLocalized(@"AVFS is needed to connect to WebDAV servers, and it is "
+                                       @"not installed.",
+                                       @"connection failure"));
+  }
+  /* AVFS reads a # as the start of another of its handlers. */
+  if ([[address URLString] rangeOfString:@"#"].location != NSNotFound) {
+    return Failed(message, GWLocalized(@"The address contains characters that cannot be used.",
+                                       @"address refusal"));
+  }
+  if (ls == nil || ![self startAVFS:avfsd]) {
+    return Failed(message, GWLocalized(@"AVFS could not be started.", @"connection failure"));
+  }
+  if (password != nil &&
+      ![self giveAVFSUser:user ?: (address.user ?: @"") password:password for:address]) {
+    return Failed(message, GWLocalized(@"The user name or password could not be passed to AVFS.",
+                                       @"connection failure"));
+  }
+  status = _runner(ls, @[ folder ], nil, _mountDeadline, &output);
+  if (status == 0) {
+    if (mountPoint != NULL) {
+      *mountPoint = folder;
+    }
+    return GWMountDone;
+  }
+  if (status == -2) {
+    return Failed(message, GWLocalized(@"The server did not answer.", @"connection failure"));
+  }
+  if (Says(output, @"Permission denied")) {
+    if (password == nil) {
+      return GWMountNeedsPassword;
+    }
+    return Failed(message, GWLocalized(@"The server did not accept the user name or password.",
+                                       @"SFTP failure reason"));
+  }
+  return Failed(message, AVFSReason(output));
+}
+
 - (GWMountResult)mount:(GWServerAddress *)address
                   user:(NSString *)user
               password:(NSString *)password
@@ -1128,9 +1271,11 @@ static void EndSMBMount(id<GWNetworkProcess> process, NSString *mountPoint, NSSt
                      error:message];
   }
   if (address.protocol != GWNetworkProtocolSMB) {
-    return Failed(message, GWLocalized(@"WebDAV servers are listed, but connecting to them is not "
-                                       @"supported.",
-                                       @"connection failure"));
+    return [self mountWebDAV:address
+                        user:user
+                    password:password
+                  mountPoint:mountPoint
+                       error:message];
   }
   if ([address share] == nil) {
     return GWMountNeedsShare;
@@ -1221,6 +1366,11 @@ static void EndSMBMount(id<GWNetworkProcess> process, NSString *mountPoint, NSSt
   if (smb != nil) {
     /* S-NET-308: smbnetfs in the foreground is the mount. */
     EndSMBMount([smb objectAtIndex:0], path, [smb objectAtIndex:1]);
+    return YES;
+  }
+  if ([path hasPrefix:[_avfsFolder stringByAppendingPathComponent:@"#dav:"]]) {
+    /* S-NET-309: a WebDAV server is a folder of the AVFS tree, which other
+     * servers and programs share; there is nothing of its own to unmount. */
     return YES;
   }
   for (GWMountEntry *entry in _tableReader()) {
