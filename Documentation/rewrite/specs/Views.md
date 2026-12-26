@@ -1235,7 +1235,9 @@ is persisted; everything else is shared.
   read), and the cache is cleaned on success.  The remainder (such as the
   last selection) goes to user defaults.  A parent that cannot be written
   keeps the cache as the only record (a root, home folder and read-only
-  parent included).  Cards: Q-C-0069, Q-C-0083, Q-C-0085, Q-C-0160.  Test:
+  parent included), and so does a folder on a network share while the
+  user's `DSDontWriteNetworkStores` default is set (stores there are still
+  read; unit t_FolderViewState.m, the type rule `GWFileSystemTypeIsNetwork`).  Cards: Q-C-0069, Q-C-0083, Q-C-0085, Q-C-0160.  Test:
   Viewers/t_ViewStateStore.m.
 - **S-VIEW-327** Legacy per-folder settings migrate once into the store,
   filling only missing fields, then are deleted.  Legacy records

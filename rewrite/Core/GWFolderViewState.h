@@ -133,6 +133,11 @@ extern NSString *const GWViewRecordList;   /* lsvp */
  * written into the window record (S-VIEW-316). */
 - (void)saveWithBarSnapshot:(NSDictionary *)bars;
 
+/* Whether folder stores are written on a volume of type: not on a network
+ * share while the user's DSDontWriteNetworkStores is set, whose settings go
+ * to the per-volume cache instead (S-VIEW-326); defaults may be nil. */
++ (BOOL)writesStoresOnFileSystemType:(NSString *)type defaults:(NSUserDefaults *)defaults;
+
 /* The per-volume cache file that serves path. */
 + (NSString *)cacheFileForPath:(NSString *)path;
 /* The cache file of the volume mounted at mountPoint holding a file system of type; the

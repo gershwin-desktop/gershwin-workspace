@@ -5,6 +5,7 @@
 
 #import "GWFolderViewState.h"
 #import "GWDSStore.h"
+#import "GWExtendedAttributes.h"
 #import "GWHiddenPolicy.h"
 #import "GWItemInfo.h"
 #import "GWStallGuard.h"
@@ -24,6 +25,7 @@ static NSString *const ViewStyleCode = @"vstl";
 static NSString *const LegacyWindowCode = @"fwi0";
 static NSString *const StoreName = @".DS_Store";
 static NSString *const LegacySettingsName = @".gwdir";
+static NSString *const NoNetworkStoresKey = @"DSDontWriteNetworkStores";
 
 /* The view style codes of vstl and the names the app uses. */
 static NSDictionary *ViewStyleNames(void)
@@ -730,12 +732,31 @@ static NSString *FileSystemTypeOfPath(NSString *path)
   }
 }
 
++ (BOOL)writesStoresOnFileSystemType:(NSString *)type defaults:(NSUserDefaults *)defaults
+{
+  return ![(defaults ?: [NSUserDefaults standardUserDefaults]) boolForKey:NoNetworkStoresKey] ||
+         !GWFileSystemTypeIsNetwork(type);
+}
+
+/* Whether a store may be written into directory: the type of its volume
+ * is asked only when the user keeps stores off shares, as statfs is not
+ * free there. */
+- (BOOL)mayWriteStoreIn:(NSString *)directory
+{
+  if (!DirectoryIsWritable(directory)) {
+    return NO;
+  }
+  return ![_defaults boolForKey:NoNetworkStoresKey] ||
+         [GWFolderViewState writesStoresOnFileSystemType:GWFileSystemTypeAtPath(directory)
+                                                defaults:_defaults];
+}
+
 - (BOOL)saveRecordsWithBars:(NSDictionary *)bars
 {
   NSString *directory = [self recordStoreDirectory];
   NSString *storePath = [directory stringByAppendingPathComponent:StoreName];
   NSString *cachePath = [GWFolderViewState cacheFileForPath:_path];
-  if (DirectoryIsWritable(directory)) {
+  if ([self mayWriteStoreIn:directory]) {
     GWDSStore *store = [GWDSStore storeAtPath:storePath];
     if (store != nil) {
       [self applyRecordsToStore:store name:[self recordName] bars:bars];
@@ -763,7 +784,7 @@ static NSString *FileSystemTypeOfPath(NSString *path)
 - (void)savePositions
 {
   NSString *storePath = [_path stringByAppendingPathComponent:StoreName];
-  BOOL ownStore = DirectoryIsWritable(_path);
+  BOOL ownStore = [self mayWriteStoreIn:_path];
   NSString *target = ownStore ? storePath : [GWFolderViewState cacheFileForPath:_path];
   GWDSStore *store = [GWDSStore storeAtPath:target];
   if (store == nil) {

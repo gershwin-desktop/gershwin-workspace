@@ -9,6 +9,7 @@
 #endif
 
 #import "GWDestination.h"
+#import "GWExtendedAttributes.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -120,19 +121,6 @@ static NSArray *CurrentMounts(void)
 
 #pragma mark - Classification
 
-static BOOL IsNetworkType(NSString *type)
-{
-  static NSSet *types;
-  if (types == nil) {
-    types = [NSSet setWithObjects:@"nfs", @"nfs4", @"cifs", @"smb3", @"smbfs", @"ncpfs", @"afs",
-                                  @"afpfs", @"davfs", @"webdav", @"ceph", @"glusterfs", @"9p",
-                                  @"fuse.sshfs", @"sshfs", @"fusefs.sshfs", @"fuse.rclone",
-                                  @"fuse.davfs2", @"fuse.afpfs", @"fuse.glusterfs",
-                                  @"fuse.curlftpfs", @"fuse.smbnetfs", @"fusefs.smbnetfs", nil];
-  }
-  return [types containsObject:type];
-}
-
 static BOOL IsFATType(NSString *type)
 {
   static NSSet *types;
@@ -208,7 +196,7 @@ GWDestinationClass GWDestinationClassOfMount(GWDestinationMount *mount, NSString
     return GWDestinationLocal;
   }
   NSString *type = mount.fileSystemType;
-  if (IsNetworkType(type)) {
+  if (GWFileSystemTypeIsNetwork(type)) {
     return GWDestinationNetwork;
   }
   if (IsFATType(type)) {

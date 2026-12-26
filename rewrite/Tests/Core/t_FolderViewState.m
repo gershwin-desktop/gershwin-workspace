@@ -430,6 +430,21 @@ int main(void)
     [defaults removeObjectForKey:spatialKey];
     END_SET("S-VIEW-324 a state read for one kind of window becomes the other's")
 
+    START_SET("S-VIEW-326 DSDontWriteNetworkStores keeps stores off network volumes")
+    NSUserDefaults *quiet = defaults;
+    [quiet setBool:YES forKey:@"DSDontWriteNetworkStores"];
+    PASS(![GWFolderViewState writesStoresOnFileSystemType:@"nfs" defaults:quiet] &&
+             ![GWFolderViewState writesStoresOnFileSystemType:@"cifs" defaults:quiet] &&
+             ![GWFolderViewState writesStoresOnFileSystemType:@"fuse.sshfs" defaults:quiet],
+         "with the default set no store is written on a share")
+    PASS([GWFolderViewState writesStoresOnFileSystemType:@"ext4" defaults:quiet],
+         "a local disk still keeps its stores")
+    [quiet setBool:NO forKey:@"DSDontWriteNetworkStores"];
+    PASS([GWFolderViewState writesStoresOnFileSystemType:@"nfs" defaults:quiet],
+         "without it shares keep stores as other folders do")
+    [quiet removeObjectForKey:@"DSDontWriteNetworkStores"];
+    END_SET("S-VIEW-326 DSDontWriteNetworkStores keeps stores off network volumes")
+
     RemoveFolder(root);
   }
   return 0;

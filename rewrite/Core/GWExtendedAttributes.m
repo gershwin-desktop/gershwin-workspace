@@ -263,6 +263,19 @@ BOOL GWFileSystemTypeIsSMB(NSString *type)
          [lower isEqualToString:@"smb2"] || [lower isEqualToString:@"smbfs"];
 }
 
+BOOL GWFileSystemTypeIsNetwork(NSString *type)
+{
+  static NSSet *types;
+  if (types == nil) {
+    types = [NSSet setWithObjects:@"nfs", @"nfs4", @"cifs", @"smb3", @"smbfs", @"ncpfs", @"afs",
+                                  @"afpfs", @"davfs", @"webdav", @"ceph", @"glusterfs", @"9p",
+                                  @"fuse.sshfs", @"sshfs", @"fusefs.sshfs", @"fuse.rclone",
+                                  @"fuse.davfs2", @"fuse.afpfs", @"fuse.glusterfs",
+                                  @"fuse.curlftpfs", @"fuse.smbnetfs", @"fusefs.smbnetfs", nil];
+  }
+  return [types containsObject:type];
+}
+
 BOOL GWFileSystemTypeHasCatalogIDs(NSString *type)
 {
   /* The kernel drivers and the FUSE one of the BSDs. */

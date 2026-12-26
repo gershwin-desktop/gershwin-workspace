@@ -41,6 +41,9 @@ BOOL GWXattrRefused(int code);
 NSString *GWFileSystemTypeAtPath(NSString *path);
 /* Network shares of the SMB family. */
 BOOL GWFileSystemTypeIsSMB(NSString *type);
+/* Any network share: NFS, SMB, AFP, WebDAV, SSH and the like, by the
+ * names this file's reader and the mount tables give. */
+BOOL GWFileSystemTypeIsNetwork(NSString *type);
 /* HFS and HFS Plus volumes, whose inode numbers are the catalog ids
  * other systems resolve aliases by. */
 BOOL GWFileSystemTypeHasCatalogIDs(NSString *type);

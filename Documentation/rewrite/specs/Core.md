@@ -1039,7 +1039,7 @@ Cards: Q-B-0208.  Test: unit `rewrite/Tests/Core/t_CoreSpecPins.m` (stored befor
 | `defaulteditor` | string | built-in | Name of the editor application. |
 | `defxterm`, `defaultxtermargs`, `terminal_services` | string, string, bool | built-in, none, false | Terminal program, its arguments, and whether the terminal service is used. |
 | `GSMetadataIndexingEnabled` | bool | false | Start the content indexer. |
-| `DSDontWriteNetworkStores` | bool | false | Do not write folder stores on network volumes. |
+| `DSDontWriteNetworkStores` | bool | false | Do not write folder stores on network volumes; their view settings go to the per-volume cache (S-VIEW-326). |
 | `GSScaleFactor` | text | 1.0 | Interface scale (S-CORE-108). |
 | `GSReduceMotion`, `GSWindowAnimationEnabled` | bool | false, true | Reduce or disable open and close animations. |
 
