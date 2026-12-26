@@ -352,6 +352,17 @@ fresh_home() {
 died_lines=30
 [ -n "${CONTRACT_GDB:-}" ] && died_lines=400
 
+# WorkspaceNext writes each second-long stall of its main thread to its log,
+# with the stack it was stuck in (S-SHELL-350); the old application has no
+# such watch and is started as before.
+watch=""
+[ "$app" = new ] && watch="-GWStallWatch YES"
+
+# stalls LOG: the stall reports in an application log, each with its stack.
+stalls() {
+  awk '/Stall watch:/ { n = 70; print; next } n > 0 && /^ *[0-9]+ / { n--; print; next } { n = 0 }' "$1"
+}
+
 failed=""
 for suite in $suites; do
   name=$(echo "$suite" | tr / -)
@@ -375,9 +386,9 @@ for suite in $suites; do
     # taken while the process is still there.
     gdb -q -batch -ex 'set debuginfod enabled off' -ex 'handle all nostop noprint pass' \
       -ex 'handle SIGSEGV SIGBUS SIGABRT SIGILL SIGFPE stop print' -ex run -ex 'thread apply all bt 25' \
-      --args "$ws" -d $appargs >"$logs/$name-app.log" 2>&1 </dev/null &
+      --args "$ws" -d $watch $appargs >"$logs/$name-app.log" 2>&1 </dev/null &
   else
-    "$ws" -d $appargs >"$logs/$name-app.log" 2>&1 &
+    "$ws" -d $watch $appargs >"$logs/$name-app.log" 2>&1 &
   fi
   wspid=$!
   if ! wait_for 60 have_desktop; then
@@ -390,7 +401,7 @@ for suite in $suites; do
   pidfile=$work/app-$name.pid
   (cd "$work/Tests" &&
     WTP_APP=$app WTP_APP_NAME=$(basename "$ws") WTP_DISPLAY=$DISPLAY WTP_USER=$user WTP_HOME=$home \
-      WTP_APP_PATH=$ws WTP_APP_ARGS="-d $appargs" WTP_APP_PIDFILE=$pidfile \
+      WTP_APP_PATH=$ws WTP_APP_ARGS="-d $watch $appargs" WTP_APP_PIDFILE=$pidfile \
       WTP_APP_LOG="$logs/$name-app.log" \
       gnustep-tests --sequential "$suite") >"$logs/$name.out" 2>&1 || status=$?
   # A test restarted the application: the copy it started is the one to
@@ -406,6 +417,11 @@ for suite in $suites; do
     failed="$failed $suite"
     grep -B 2 -A 12 '^Failed \|^Uncaught\|aborted without\|error:' "$logs/$name-tests.log" | head -n 200
     kill -0 "$wspid" 2>/dev/null || { echo "the application died:"; tail -n "$died_lines" "$logs/$name-app.log"; }
+    # A test that waited in vain may have met a stuck main thread.
+    if [ -n "$(stalls "$logs/$name-app.log")" ]; then
+      echo "the application's main thread stalled:"
+      stalls "$logs/$name-app.log" | head -n 400
+    fi
   fi
 done
 
