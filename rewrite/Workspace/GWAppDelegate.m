@@ -552,6 +552,13 @@ static void GWTakeOffForReplacement(GWViewerWindowController *viewer)
   }
 }
 
+/* For every window and the desktop at once: the setting is the user's,
+ * not a window's (S-CORE-011). */
+- (void)toggleHiddenFiles:(id)sender
+{
+  [[GWSettings sharedSettings] toggleHideDotFiles];
+}
+
 - (void)setBrowsingAsDefault:(id)sender
 {
   [[NSUserDefaults standardUserDefaults] setBool:NO forKey:DefaultSpatialKey];
@@ -943,6 +950,12 @@ static void GWTakeOffForReplacement(GWViewerWindowController *viewer)
   BOOL answer = NO;
   if ([self validateMainMenuItem:item answer:&answer]) {
     return answer;
+  }
+  if (sel_isEqual(action, @selector(toggleHiddenFiles:))) {
+    [item setTitle:[GWSettings sharedSettings].hideDotFiles
+                       ? GWLocalized(@"Show Hidden Files", @"menu item")
+                       : GWLocalized(@"Hide Hidden Files", @"menu item")];
+    return YES;
   }
   /* (T-039) Tools and Help need nothing in front. */
   if (sel_isEqual(action, @selector(runCommand:)) ||

@@ -44,6 +44,9 @@ typedef NS_ENUM(NSInteger, GWExtensionDisplayMode) {
 
 @property (nonatomic) BOOL hideDotFiles;            /* GSFileBrowserHideDotFiles */
 @property (nonatomic, copy) NSArray *hiddenPaths;   /* hiddendirs */
+/* View > Show Hidden Files (S-CORE-011): flips hideDotFiles and tells the
+ * other programs that follow the setting. */
+- (void)toggleHideDotFiles;
 @property (nonatomic) GWSortKey defaultSortKey;     /* default_sortorder */
 
 /* Read on each use, never cached (S-CORE-106); an unknown value reads as

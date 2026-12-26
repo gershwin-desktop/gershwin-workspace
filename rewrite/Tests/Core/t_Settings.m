@@ -198,6 +198,14 @@ int main(void)
     [defaults setBool:NO forKey:@"GSFileBrowserHideDotFiles"];
     PASS([recorder.notices count] == 4 && !settings.hideDotFiles,
          "writes by other tools are read, with no notice of ours")
+    [settings toggleHideDotFiles];
+    PASS(settings.hideDotFiles && [recorder.notices count] == 5 &&
+             [[[recorder.notices lastObject] objectForKey:GWSettingsGroupKey]
+                 isEqual:GWSettingsGroupHiddenFiles],
+         "S-CORE-011 the View menu command hides dot files and announces it")
+    [settings toggleHideDotFiles];
+    PASS(!settings.hideDotFiles && [recorder.notices count] == 6,
+         "and chosen again shows them again")
     [[NSNotificationCenter defaultCenter] removeObserver:recorder];
     END_SET("writes and notices")
   }

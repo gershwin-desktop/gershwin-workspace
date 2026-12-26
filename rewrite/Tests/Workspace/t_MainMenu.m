@@ -12,7 +12,8 @@
  * which is what a real press delivers.  Items
  * of the rewrite with no counterpart in the old application: as Item Flow,
  * Sort By None, Date Created and Label, Eject, Write Image to Disk, Clear
- * Menu, and the keys of Delete Immediately and Enclosing Folder.  The same
+ * Menu, Show Hidden Files, and the keys of Delete Immediately and Enclosing
+ * Folder.  The same
  * tree without those is checked against the running old application by
  * Tests/Contract/Shell/t_MenuTree.m. */
 
@@ -170,6 +171,7 @@ int main(void)
                        @"  Show Sidebar\n"
                        @"  Show Path Bar\n"
                        @"  Show Status Bar\n"
+                       @"  Show Hidden Files [120000+.]\n"
                        @"  -\n"
                        @"  Hide Toolbar [180000+t]\n"
                        @"  Customize Toolbar...\n"

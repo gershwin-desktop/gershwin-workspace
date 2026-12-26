@@ -49,6 +49,7 @@
 
 #import <GNUstepGUI/GSDisplayServer.h>
 
+#include <X11/XKBlib.h>
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -1330,6 +1331,19 @@ static const long sourceApplication = 1;
   return [self keysymIsDown:keysym];
 }
 
+- (NSString *)unshiftedCharacterOfKeyCode:(unsigned short)keyCode
+{
+  /* Level 0 of the first group: the key as it types alone.  Latin-1 keysyms
+   * are their characters. */
+  KeySym keysym =
+      _display == NULL || keyCode == 0 ? NoSymbol : XkbKeycodeToKeysym(_display, keyCode, 0, 0);
+  if (keysym < 0x20 || keysym > 0xff || (keysym > 0x7e && keysym < 0xa0)) {
+    return nil;
+  }
+  unichar character = (unichar)keysym;
+  return [NSString stringWithCharacters:&character length:1];
+}
+
 - (BOOL)keysymIsDown:(KeySym)keysym
 {
   char keys[32];
@@ -1794,6 +1808,11 @@ static const long sourceApplication = 1;
 - (BOOL)escapeKeyIsDown
 {
   return NO;
+}
+
+- (NSString *)unshiftedCharacterOfKeyCode:(unsigned short)keyCode
+{
+  return nil;
 }
 
 - (BOOL)spaceKeyIsDown

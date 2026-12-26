@@ -6,6 +6,7 @@
 #import "GWCommandTable.h"
 #import "GWLocalization.h"
 #import <GWCore/GWCore.h>
+#import <GWPlatform/GWWindowServer.h>
 
 /* The menus and submenus the paths of the table name: a path is English,
  * and each of its names is shown as the user's language has it. */
@@ -91,9 +92,23 @@ static BOOL ActionReadsOption(SEL action)
                             sel_isEqual(action, @selector(goToApplications:)));
 }
 
-/* The item of menu or of its submenus whose command reads Option and whose
- * key is pressed with Option held in addition, or nil.  The toolkit's rule
- * otherwise: Shift counts only for function and control keys. */
+/* The first item of menu or of its submenus that match takes, or nil. */
+static NSMenuItem *FindItem(NSMenu *menu, BOOL (^match)(NSMenuItem *item))
+{
+  for (NSMenuItem *item in [menu itemArray]) {
+    NSMenuItem *found = [item submenu] != nil ? FindItem([item submenu], match)
+                        : match(item)         ? item
+                                              : nil;
+    if (found != nil) {
+      return found;
+    }
+  }
+  return nil;
+}
+
+/* The item whose command reads Option and whose key is pressed with Option
+ * held in addition, or nil.  The toolkit's rule otherwise: Shift counts
+ * only for function and control keys. */
 static NSMenuItem *OptionItem(NSMenu *menu, NSString *key, NSUInteger flags)
 {
   NSUInteger relevant = NSCommandKeyMask | NSAlternateKeyMask | NSControlKeyMask;
@@ -101,20 +116,30 @@ static NSMenuItem *OptionItem(NSMenu *menu, NSString *key, NSUInteger flags)
       [[NSCharacterSet controlCharacterSet] characterIsMember:[key characterAtIndex:0]]) {
     relevant |= NSShiftKeyMask;
   }
-  for (NSMenuItem *item in [menu itemArray]) {
-    if ([item submenu] != nil) {
-      NSMenuItem *found = OptionItem([item submenu], key, flags);
-      if (found != nil) {
-        return found;
-      }
-    }
-    else if (ActionReadsOption([item action]) && [[item keyEquivalent] isEqualToString:key] &&
-             (flags & relevant) ==
-                 (([item keyEquivalentModifierMask] | NSAlternateKeyMask) & relevant)) {
-      return item;
-    }
-  }
-  return nil;
+  return FindItem(menu, ^BOOL(NSMenuItem *item) {
+    return ActionReadsOption([item action]) && [[item keyEquivalent] isEqualToString:key] &&
+           (flags & relevant) ==
+               (([item keyEquivalentModifierMask] | NSAlternateKeyMask) & relevant);
+  });
+}
+
+/* The item with Shift among its modifiers on a printing key that is no
+ * letter (Command-Shift-period) that the press is on, or nil.  It carries
+ * the key's own character, which Shift turns into another one that depends
+ * on the layout, so the press is matched by the key it is on as well as by
+ * its character.  Control and function keys (Command-Shift-Backspace) do
+ * not change with Shift and keep the toolkit's rule. */
+static NSMenuItem *ShiftSymbolItem(NSMenu *menu, NSEvent *event)
+{
+  NSString *pressed = [event charactersIgnoringModifiers];
+  NSString *unshifted = [[GWWindowServer sharedServer] unshiftedCharacterOfKeyCode:[event keyCode]];
+  return FindItem(menu, ^BOOL(NSMenuItem *item) {
+    NSString *key = [item keyEquivalent];
+    unichar c = [key length] == 1 ? [key characterAtIndex:0] : 0;
+    return ([item keyEquivalentModifierMask] & NSShiftKeyMask) != 0 && c > ' ' && c < 0x7f &&
+           ![[NSCharacterSet letterCharacterSet] characterIsMember:c] &&
+           ([key isEqualToString:pressed] || [key isEqualToString:unshifted]);
+  });
 }
 
 /* The menu bar.  The toolkit takes a key as an item's only with exactly the
@@ -130,20 +155,36 @@ static NSMenuItem *OptionItem(NSMenu *menu, NSString *key, NSUInteger flags)
 
 - (BOOL)performKeyEquivalent:(NSEvent *)event
 {
+  NSString *key = [event charactersIgnoringModifiers];
+  if ([event type] != NSKeyDown || [key length] == 0) {
+    return [super performKeyEquivalent:event];
+  }
+  NSUInteger relevant = NSCommandKeyMask | NSShiftKeyMask | NSAlternateKeyMask | NSControlKeyMask;
+  /* A Shift symbol key is that item's with exactly its modifiers and
+   * nothing else's: the toolkit, which ignores Shift on it, would take it
+   * without Shift too. */
+  NSMenuItem *item = ShiftSymbolItem(self, event);
+  if (item != nil) {
+    return ([event modifierFlags] & relevant) == ([item keyEquivalentModifierMask] & relevant) &&
+           [self performItem:item];
+  }
   if ([super performKeyEquivalent:event]) {
     return YES;
   }
-  NSString *key = [event charactersIgnoringModifiers];
-  if (([event type] != NSKeyDown) || [key length] == 0 ||
-      ([event modifierFlags] & NSAlternateKeyMask) == 0) {
+  if (([event modifierFlags] & NSAlternateKeyMask) == 0) {
     return NO;
   }
-  NSMenuItem *item = OptionItem(self, key, [event modifierFlags]);
-  if (item == nil) {
-    return NO;
-  }
+  item = OptionItem(self, key, [event modifierFlags]);
+  return item != nil && [self performItem:item];
+}
+
+- (BOOL)performItem:(NSMenuItem *)item
+{
   NSMenu *menu = [item menu];
   [menu update];
+  if (![item isEnabled]) {
+    return NO;
+  }
   [menu performActionForItemAtIndex:[menu indexOfItem:item]];
   return YES;
 }
@@ -309,6 +350,10 @@ static NSMenuItem *OptionItem(NSMenu *menu, NSString *key, NSUInteger flags)
     { @"View", GWLocalizedNoop(@"Show Sidebar", @"menu item"), @"", 0, "toggleSidebar:", 0 },
     { @"View", GWLocalizedNoop(@"Show Path Bar", @"menu item"), @"", 0, "togglePathBar:", 0 },
     { @"View", GWLocalizedNoop(@"Show Status Bar", @"menu item"), @"", 0, "toggleStatusBar:", 0 },
+    /* Not in the old menu, whose key only said "not implemented"; the title
+     * names what a choice does (S-CORE-011). */
+    { @"View", GWLocalizedNoop(@"Show Hidden Files", @"menu item"), @".", cmd | shift,
+      "toggleHiddenFiles:", 0 },
     { @"View", @"-", @"", 0, NULL, 0 },
     { @"View", GWLocalizedNoop(@"Hide Toolbar", @"menu item"), @"t", cmd | option,
       "toggleToolbar:", 0 },

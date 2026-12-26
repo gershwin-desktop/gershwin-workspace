@@ -638,7 +638,8 @@ static NSPredicate *PredicateForRow(GWSearchRow *row, NSDate *now)
     @"text" : _text ?: @"",
     @"match" : @(_match),
     @"rows" : rows,
-    @"excluded" : _excludedPaths
+    @"excluded" : _excludedPaths,
+    @"hidesDotFiles" : @(_hidesDotFiles)
   };
 }
 
@@ -672,6 +673,7 @@ static NSPredicate *PredicateForRow(GWSearchRow *row, NSDate *now)
   if ([excluded isKindOfClass:[NSArray class]]) {
     spec->_excludedPaths = [excluded copy];
   }
+  spec.hidesDotFiles = [[plist objectForKey:@"hidesDotFiles"] boolValue];
   return spec;
 }
 

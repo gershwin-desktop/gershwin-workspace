@@ -166,6 +166,16 @@ static NSString *const MountNamesNotice = @"GSReservedMountNamesDidChangeNotific
   [self store:@(hideDotFiles) forKey:HideDotFilesKey group:GWSettingsGroupHiddenFiles];
 }
 
+- (void)toggleHideDotFiles
+{
+  BOOL hide = !self.hideDotFiles;
+  self.hideDotFiles = hide;
+  [[NSDistributedNotificationCenter defaultCenter]
+      postNotificationName:HideNotice
+                    object:nil
+                  userInfo:@{ @"hide" : @(hide), GWSettingsSenderKey : @(getpid()) }];
+}
+
 - (NSArray *)hiddenPaths
 {
   NSArray *paths = [_defaults arrayForKey:HiddenPathsKey];

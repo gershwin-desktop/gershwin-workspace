@@ -314,6 +314,11 @@ back end only is marked in the table.
   S-CORE-006) are never results, so the list and the count agree.  The
   folders that hold them are searched like any other.  Cards: Q-C-0172.  Test:
   Items/t_Search.m (a companion file and a store file are left out).
+- **S-SRCH-221** While dot files are hidden (S-CORE-008, S-CORE-011) a search
+  neither lists a name that starts with a dot nor walks into such a folder, so
+  it finds what the windows show.  The setting is read when the search runs and
+  sent to the walker with the query; results already listed stay a snapshot
+  (S-SRCH-231).  Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-230** Dates in the query are turned into calendar days when the
   search runs, so a saved "today" means the day it is run on; "is today"
   covers from the start of the day to now; a count of days before is

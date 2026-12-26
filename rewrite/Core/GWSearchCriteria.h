@@ -130,6 +130,9 @@ extern NSString *const GWSearchScopeComputer;
 @property (nonatomic, copy) NSArray *rows;
 /* Folders a walk of the computer never enters (S-SRCH-212); data. */
 @property (nonatomic, readonly, copy) NSArray *excludedPaths;
+/* Dot files are neither results nor walked into, as the windows do not
+ * show them (S-SRCH-221): the setting when the search runs, sent along. */
+@property (nonatomic) BOOL hidesDotFiles;
 
 /* The roots to walk: the folder, or "/" for the computer. */
 - (NSArray *)roots;

@@ -884,6 +884,16 @@ add comments above this one
 /* Comment: menu item */
 "Hide View Options" = "Hide View Options";
 
+
+/* File: GWCommandTable.m */
+/* Comment: menu item */
+/* File: GWAppDelegate.m */
+/* Comment: menu item */
+"Show Hidden Files" = "Show Hidden Files";
+
+/* File: GWAppDelegate.m */
+/* Comment: menu item */
+"Hide Hidden Files" = "Hide Hidden Files";
 /* File: GWCommandTable.m:251 */
 /* Comment: menu item */
 "Show View Options" = "Show View Options";

@@ -776,6 +776,7 @@ static NSString *Quoted(NSString *text)
   [_query stopQuery];
   [_items removeAllObjects];
   _resultItems = @[];
+  _spec.hidesDotFiles = [GWSettings sharedSettings].hideDotFiles;
   _query.spec = _spec;
   [_query startQuery];
   [self updateState];

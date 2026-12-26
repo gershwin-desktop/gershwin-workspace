@@ -96,9 +96,21 @@ list, re-filters every open model.  The affected items appear or disappear as an
 ordinary insert or remove batch; open windows keep their position and selection
 where the selected items remain.  The change is driven by the setting, so the
 View menu command and the distributed notice (section 3) behave the same.
-Cards: Q-C-0237 (typed settings notices).  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
-Note: the old application only reads the key at launch and its menu command is
-a stub that says "not implemented".  The new behaviour is the rule above.
+The command is View > Show Hidden Files, key Command-Shift-period.  It is one
+setting for the application, not a window's: every folder window in every view,
+the desktop and the next search (S-SRCH-221) follow it at once.  The item is
+titled "Show Hidden Files" while dot files are hidden and "Hide Hidden Files"
+while they are shown.  Choosing it stores the new value in
+`GSFileBrowserHideDotFiles` (so it persists) and posts the distributed notice
+with the new value.  The key is the period key itself, whatever character Shift
+makes of it on the keyboard layout (">" on a US keyboard); Command-period
+without Shift is not the item's.
+Cards: Q-C-0237 (typed settings notices).  Test: unit `rewrite/Tests/Core/t_FolderModel.m`,
+`rewrite/Tests/Core/t_Settings.m`, `rewrite/Tests/Workspace/t_OptionKeyEquivalents.m`,
+`t_MainMenu.m`; contract `Keys/t_HiddenFiles.m`.
+Note: the old application only reads the key at launch, has no menu item, and
+its key shows a modal "not implemented" alert.  The new behaviour is the rule
+above.
 
 **S-CORE-012** A selected item that becomes hidden is dropped from the selection
 at the same time it leaves the model.  Hidden items cannot be reached by

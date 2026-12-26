@@ -400,6 +400,9 @@ NSArray *GWSearchTagsOfPath(NSString *path)
       NSString *name =
           [[NSFileManager defaultManager] stringWithFileSystemRepresentation:entry->d_name
                                                                       length:strlen(entry->d_name)];
+      if (_spec.hidesDotFiles && entry->d_name[0] == '.') {
+        continue;
+      }
       NSString *path = [folder isEqualToString:@"/"] ? [@"/" stringByAppendingString:name]
                                                      : [folder stringByAppendingPathComponent:name];
       struct stat st;

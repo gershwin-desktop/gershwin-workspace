@@ -416,6 +416,22 @@ int main(void)
     RemoveFolder(root);
     END_SET("S-SRCH-200 S-SRCH-211 S-SRCH-232 running a walk")
 
+    START_SET("S-SRCH-221 dot files follow the hidden-files setting")
+    root = MakeTempFolder();
+    WriteFile(root, @"a.txt", 1);
+    WriteFile(root, @".b.txt", 1);
+    MakeFolder(root, @".inside");
+    WriteFile([root stringByAppendingPathComponent:@".inside"], @"c.txt", 1);
+    GWSearchSpec *dots = RowsSpec(root, @[ R(GWSearchName, GWSearchContains, @"txt") ]);
+    PASS_EQUAL(Walk(dots), (@[ @".b.txt", @"a.txt", @"c.txt" ]),
+               "with dot files shown, they and what dot folders hold are found")
+    dots.hidesDotFiles = YES;
+    PASS_EQUAL(Walk([GWSearchSpec specWithPropertyList:[dots propertyList]]), (@[ @"a.txt" ]),
+               "hidden, they are not, nor anything inside a dot folder, also after the query "
+               "went to the walker")
+    RemoveFolder(root);
+    END_SET("S-SRCH-221 dot files follow the hidden-files setting")
+
     START_SET("S-SRCH-210 which back end answers")
     GWSearchSpec *both = RowsSpec(@"/tmp", @[ R(GWSearchName, GWSearchContains, @"x") ]);
     PASS([both backends] == (GWSearchBackendWalker | GWSearchBackendIndex),

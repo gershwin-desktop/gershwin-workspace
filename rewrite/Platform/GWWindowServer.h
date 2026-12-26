@@ -231,6 +231,11 @@ typedef struct {
  * else the left Alt) and for Escape, which a drag session never delivers. */
 - (BOOL)commandKeyIsDown;
 - (BOOL)escapeKeyIsDown;
+/* The character the key with this code types without Shift, nil when it is
+ * no plain Latin-1 character or the window system cannot tell: a Shift
+ * key equivalent on a symbol key (Command-Shift-period) names the key, and
+ * what Shift makes of it depends on the keyboard layout. */
+- (NSString *)unshiftedCharacterOfKeyCode:(unsigned short)keyCode;
 /* The same for Space, which springs a folder open during a drag. */
 - (BOOL)spaceKeyIsDown;
 /* S-PLAT-401: whether the pointer is over a window that a process other
