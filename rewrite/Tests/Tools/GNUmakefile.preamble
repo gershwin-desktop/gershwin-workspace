@@ -1,0 +1,12 @@
+#
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Simon Peter
+#
+
+# Tests of the command-line tools (S-PLAT-730).  Each test includes the one
+# source file it covers.  Manual reference counting, as the ObjectTesting
+# macros use.
+ADDITIONAL_INCLUDE_DIRS += -I../../Tools
+
+# The tree's headers before installed ones.
+include ../../LocalHeaders.make

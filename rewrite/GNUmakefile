@@ -5,11 +5,12 @@
 # The rewrite of Workspace (Documentation/rewrite/PLAN.md).  Built from the
 # root only with "./configure --enable-rewrite", or here on its own.  It
 # installs as WorkspaceNext.app with its own framework names, so it never
-# collides with the shipping application.  The one exception is the eject
-# and umount commands (Tools): they must have the system commands' names
+# collides with the shipping application.  The one exception is the
+# commands of Tools: eject and umount must have the system commands' names
 # to stand in for them, and they speak the same announcement as the
 # shipping application's copies, so either copy serves either application
-# (S-DESK-043).
+# (S-DESK-043); wopen keeps the name scripts know, and serves either
+# application in the same way (S-PLAT-734).
 
 PACKAGE_NAME = workspace-next
 include $(GNUSTEP_MAKEFILES)/common.make

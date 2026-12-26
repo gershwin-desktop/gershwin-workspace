@@ -364,7 +364,7 @@ jobs:
           sh gershwin-workspace/Tests/ci-system-layer.sh load ci-system/apps.tar.zst
           . /System/Library/Makefiles/GNUstep.sh
           . gershwin-workspace/Tests/ci-font-env.sh
-          cd gershwin-workspace/rewrite/Tests && { gnustep-tests CoreServices Core Platform Workspace Extensions ||
+          cd gershwin-workspace/rewrite/Tests && { gnustep-tests CoreServices Core Platform Workspace Extensions Tools ||
             { sh ../../Tests/print-failed-tests.sh; exit 1; }; }
 
       - name: Multi-monitor tests (Xorg dummy driver)

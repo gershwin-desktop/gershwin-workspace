@@ -2256,6 +2256,48 @@ shape.
   (`GtkFileChooserNative` with `GTK_USE_PORTAL=1`) and GTK 4
   (`GtkFileDialog` with `GDK_DEBUG=portals`): open, save and cancel.
 
+The `wopen` command opens paths from a shell in the running application,
+through the request of S-PLAT-704 (`application:openFile:` to the
+Distributed Objects name `Workspace` of this host, which both applications
+serve).  Observed of the shipping command: it opens only its first
+argument, takes a relative path from the shell's folder (an empty one is
+that folder), prints nothing in any case (no usage for `--help`, no word
+for a missing path or when no application runs) and always exits 0.
+
+- **S-PLAT-730** `wopen [--] path ...` opens every path named, in order, as
+  a double click opens it (a folder in its window, a document in its
+  application, an application started).  A relative path is taken from the
+  shell's current folder and cleaned up (`.` and `..`); an empty argument
+  is that folder.  An argument of the form `scheme://...` goes to the
+  application as it is, which opens the address (S-NET-206).  Decision:
+  every argument is opened, not only the first.  Cards: none.  Test: unit
+  `rewrite/Tests/Tools/t_OpenCommand.m`, Shell/t_WopenCommand.m.
+- **S-PLAT-731** `-h` and `--help` print the usage on the standard output
+  and exit 0; without a path the usage goes to the error output and the
+  status is 1; another word starting with `-` before `--` is an unknown
+  option: it is named with the usage, nothing is opened, status 1.  The
+  application is not looked for in any of these cases.  Decision: the
+  shipping command has no usage and succeeds.  Cards: none.  Test: unit
+  `rewrite/Tests/Tools/t_OpenCommand.m`.
+- **S-PLAT-732** A path that does not exist is named on the error output
+  (`wopen: <path>: No such file or directory`) and makes the status 1; the
+  other paths are opened all the same.  A request the application refuses
+  (`wopen: <path>: Workspace did not accept it`) makes the status 1 too.
+  An application that does not answer within 20 seconds ends the command
+  with `Workspace did not answer`, status 1, so a hung application never
+  hangs the shell.  Decision: the shipping command says nothing.  Cards:
+  none.  Test: unit `rewrite/Tests/Tools/t_OpenCommand.m`,
+  Shell/t_WopenCommand.m (missing path; dashed on the old app).
+- **S-PLAT-733** When no application serves the name, the command says
+  `wopen: Workspace is not running` once and exits 1.  Cards: none.  Test:
+  unit `rewrite/Tests/Tools/t_OpenCommand.m`.
+- **S-PLAT-734** The command is built in `rewrite/Tools` and installed into
+  the System tools folder as `wopen`, the shipping application's copy's
+  path, as eject and umount are (S-DESK-043): the two copies send the same
+  request to the same name, so either serves either application, and
+  whichever was installed last is the one scripts run.  Cards: none.  Test: an install
+  check.
+
 ## 3.9 Windows stubs (8xx)
 
 - **S-PLAT-801** On Windows the same interfaces exist and answer as follows,
