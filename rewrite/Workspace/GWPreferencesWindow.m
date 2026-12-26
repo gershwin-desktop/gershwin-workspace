@@ -825,7 +825,9 @@ static NSString *DraggedPicture(id<NSDraggingInfo> info)
         }
         break;
       case GWSettingText:
-        if ([[control window] firstResponder] != [control currentEditor]) {
+        /* Kept while the user types in it; a pane being built is in no
+         * window yet, so it shows the value (the default program too). */
+        if ([control currentEditor] == nil) {
           [control setStringValue:value ?: @""];
         }
         /* Not selectable while the Terminal service is used (S-PREF-101). */

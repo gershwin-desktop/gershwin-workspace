@@ -121,6 +121,14 @@ int main(void)
   PASS_EQUAL([defaults objectForKey:@"defxterm"], @"st", "and so does leaving the field");
   END_SET("S-PREF-101 a text applies once it is entered")
 
+  START_SET("S-PREF-101 the program field shows the default program when none is stored")
+  [defaults removeObjectForKey:@"defxterm"];
+  [prefs showPane:@"History"];
+  [prefs showPane:@"Terminal"];
+  NSTextField *program = [FieldOf(prefs, "_controlsByKey") objectForKey:@"defxterm"];
+  PASS_EQUAL([program stringValue], @"xterm", "the field reads xterm as soon as the pane shows");
+  END_SET("S-PREF-101 the program field shows the default program when none is stored")
+
   START_SET("S-PREF-104 thumbnails are on unless the user turned them off")
   [defaults removeObjectForKey:@"use_thumbnails"];
   [prefs showPane:@"Icons"];

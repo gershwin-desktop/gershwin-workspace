@@ -1131,12 +1131,15 @@ and types are those in Core 3.3 unless stated.
   a window), `rewrite/Tests/Workspace/t_PreferencesWindow.m` (the layout).
 - **S-PREF-101** Terminal.  A checkbox "Use Terminal service" and two text
   fields: the program and its arguments, each written once it is entered
-  (S-PREF-004).  While the service is used the fields are not selectable.  A
+  (S-PREF-004); with no program stored the program field shows "xterm", the
+  one used.  While the service is used the fields are not selectable.  A
   program name with a space is refused with a message and the field shows the
   stored value again; the arguments may be empty but may not be only
   spaces.  Keys: `terminal_services`, `defxterm`, `defaultxtermargs`.  A
   change applies to the next Open in Terminal.  Cards: none.  Test: unit
-  `rewrite/Tests/Core/t_SearchSpecPins.m` and `t_PreferencesDescriptions.m`.
+  `rewrite/Tests/Core/t_SearchSpecPins.m` and `t_PreferencesDescriptions.m`,
+  `rewrite/Tests/Workspace/t_PrefsImmediate.m`; contract
+  Shell/t_PreferencesPanes.m.
 - **S-PREF-102** No Browser pane and no column width setting.  The old
   application offers "Column width" (`browserColsWidth`, 120 to 362) in a
   Browser pane, but its column views stay 205 wide whatever the value says:

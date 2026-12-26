@@ -89,6 +89,8 @@ t_TrashFlight_TOOL_LIBS += -lX11 -lXext
 t_PreferencesFront_OBJC_FILES += ../WTPClient.m
 t_PreferencesFront_TOOL_LIBS += -lX11
 t_PreferencesWindow_OBJC_FILES += ../WTPClient.m
+# (S-PREF-101, S-PREF-106, S-PREF-107) What the panes show, in either application.
+t_PreferencesPanes_OBJC_FILES += ../WTPClient.m
 
 t_DesktopIconSize_OBJC_FILES += ../WTPClient.m
 
