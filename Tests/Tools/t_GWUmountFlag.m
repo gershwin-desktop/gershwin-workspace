@@ -192,8 +192,9 @@ int main(void)
     setenv("SUDO_UID", "65534", 1);
     PASS(GWUmountFlagRecord(flag, "/media/disk") == GWUmountFlagWritten,
          "the note is written for sudo's user");
-    PASS(stat(flag, &st) == 0 && st.st_uid == 65534 && st.st_gid == 65533,
-         "as sudo's user, not as root");
+    /* Only the owner: on the BSDs a new file takes the group of its
+     * directory, whoever creates it. */
+    PASS(stat(flag, &st) == 0 && st.st_uid == 65534, "as sudo's user, not as root");
     unlink(flag);
 
     writeFile(victim, Victim);

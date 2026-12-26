@@ -53,7 +53,10 @@
 #import "../LookInside/GWLookInsideController.h"
 
 #import "GWFileSystemPath.h"
+/* The umount and eject wrappers that write the note exist only on Unix. */
+#ifndef _WIN32
 #include "GWUmountFlag.h"
+#endif
 
 #define DEF_ICN_SIZE 48
 #define DEF_TEXT_SIZE 12
@@ -407,6 +410,7 @@ static CGFloat desktopScaleFactor(void)
                                                           inTable: nil]];
     }
 
+#ifndef _WIN32
   /* Check for CLI-triggered unmount flag file.  The eject(1) and umount(1)
    * tools list the unmount paths there, one per line, before executing the
    * real command.  If any of the volumes-to-remove match, we mark them as
@@ -448,7 +452,8 @@ static CGFloat desktopScaleFactor(void)
             }
         }
     }
-  
+#endif
+
   if ([volumesToRemove count] > 0)
     {
       NSDate *now = [NSDate date];
