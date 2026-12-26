@@ -4,10 +4,12 @@
  */
 
 #import "GWLibraryOffer.h"
+#import "GWAlert.h"
 #import "GWExternalTool.h"
 #import "GWLauncher.h"
 #import "GWLocalization.h"
 #import <AppKit/AppKit.h>
+#import <GWCoreServices/GWMissingProgram.h>
 #import <GWPlatform/GWPlatform.h>
 
 /* PackageManager's installer: given a request file, it installs what the
@@ -51,14 +53,30 @@ static BOOL (^HandOffHandler)(NSString *) = nil;
   [NSThread detachNewThreadSelector:@selector(prepare:) toTarget:self withObject:job];
 }
 
-/* The packages the system's file search finds for the library. */
-+ (NSArray *)providersOf:(NSString *)library
++ (BOOL)offerTitle:(NSString *)title text:(NSString *)text
+{
+  NSString *program = GWMissingProgramInText(text);
+  if (program == nil) {
+    return NO;
+  }
+  NSMutableDictionary *job = [NSMutableDictionary dictionary];
+  [job setObject:@[ program ] forKey:@"programs"];
+  [job setObject:program forKey:@"name"];
+  [job setObject:title ?: @"" forKey:@"title"];
+  [job setObject:text forKey:@"text"];
+  [NSThread detachNewThreadSelector:@selector(prepare:) toTarget:self withObject:job];
+  return YES;
+}
+
+/* The packages the system's file search finds for the file: a library,
+ * or a program when program is YES. */
++ (NSArray *)providersOf:(NSString *)file program:(BOOL)program
 {
   if (Resolver != nil) {
-    return Resolver(library) ?: @[];
+    return Resolver(file) ?: @[];
   }
   GWPackageSystem system = GWPackageSystemCurrent();
-  NSArray *query = GWProviderQuery(library, system);
+  NSArray *query = program ? GWProgramProviderQuery(file, system) : GWProviderQuery(file, system);
   NSString *tool = query != nil ? GWFindTool([query firstObject]) : nil;
   if (tool == nil) {
     return @[];
@@ -80,7 +98,10 @@ static BOOL (^HandOffHandler)(NSString *) = nil;
     NSMutableArray *found = [NSMutableArray array];
     if ([GWPackagesOfRequest(dependencies) count] == 0) {
       for (NSString *library in [job objectForKey:@"libraries"]) {
-        [found addObjectsFromArray:[self providersOf:library]];
+        [found addObjectsFromArray:[self providersOf:library program:NO]];
+      }
+      for (NSString *program in [job objectForKey:@"programs"]) {
+        [found addObjectsFromArray:[self providersOf:program program:YES]];
       }
     }
     NSDictionary *request = GWPackageRequest(dependencies, found);
@@ -120,19 +141,13 @@ static BOOL (^HandOffHandler)(NSString *) = nil;
   if (QuestionHandler != nil) {
     return QuestionHandler(message, information, action);
   }
-  NSAlert *alert = [[NSAlert alloc] init];
-  [alert setAlertStyle:NSWarningAlertStyle];
-  [alert setMessageText:message];
-  [alert setInformativeText:information];
   if (action == nil) {
-    [alert addButtonWithTitle:GWLocalized(@"OK", @"button")];
-    [alert runModal];
+    GWShowAlert(message, information);
     return NO;
   }
   /* Installing is what the user came for, so it is the default. */
-  [alert addButtonWithTitle:action];
-  [alert addButtonWithTitle:GWLocalized(@"Cancel", @"button")];
-  return [alert runModal] == NSAlertFirstButtonReturn;
+  NSArray *buttons = @[ action, GWLocalized(@"Cancel", @"button") ];
+  return GWRunAlert(message, information, buttons, 1) == 0;
 }
 
 + (void)ask:(NSTimer *)timer
@@ -140,15 +155,20 @@ static BOOL (^HandOffHandler)(NSString *) = nil;
   NSDictionary *job = [timer userInfo];
   NSString *name = [job objectForKey:@"name"];
   NSArray *packages = [job objectForKey:@"packages"];
-  NSString *message = [NSString
-      stringWithFormat:GWLocalized(@"\"%@\" cannot be opened because software it needs is "
-                                   @"missing.",
-                                   @"alert: program name"),
-                       name];
-  NSString *needs = [NSString
-      stringWithFormat:GWLocalized(@"It needs %@, which cannot be found on this computer.",
-                                   @"alert: the missing libraries"),
-                       [[job objectForKey:@"libraries"] componentsJoinedByString:@", "]];
+  /* A helper program's alert keeps the words of whoever needed it. */
+  NSString *message = [job objectForKey:@"title"];
+  NSString *needs = [job objectForKey:@"text"];
+  if (message == nil) {
+    message = [NSString
+        stringWithFormat:GWLocalized(@"\"%@\" cannot be opened because software it needs is "
+                                     @"missing.",
+                                     @"alert: program name"),
+                         name];
+    needs = [NSString
+        stringWithFormat:GWLocalized(@"It needs %@, which cannot be found on this computer.",
+                                     @"alert: the missing libraries"),
+                         [[job objectForKey:@"libraries"] componentsJoinedByString:@", "]];
+  }
   if ([packages count] == 0) {
     NSString *unknown = GWLocalized(@"No package that provides it is known.", @"alert");
     [self askMessage:message

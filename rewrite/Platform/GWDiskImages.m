@@ -3,6 +3,7 @@
  * Copyright (c) 2026 Simon Peter
  */
 
+#import <GWCoreServices/GWMissingProgram.h>
 #import <GWCoreServices/GWTaskLaunch.h>
 
 #import "GWDiskImages.h"
@@ -86,10 +87,9 @@ static NSString *FindTool(NSString *name)
 
 /* The FUSE programs serve one kind of image each and run as the user, so
  * no disk service is asked to map images (PLAN section 7). */
-- (NSArray *)commandsForImage:(NSString *)image mountPoint:(NSString *)mountPoint
+- (NSArray *)programsForImage:(NSString *)image
 {
   NSString *extension = [[image pathExtension] lowercaseString];
-  NSMutableArray *commands = [NSMutableArray array];
   NSArray *fuse = @[];
   if ([extension isEqualToString:@"iso"] || [extension isEqualToString:@"img"]) {
     fuse = @[ @"fuseiso" ];
@@ -100,7 +100,13 @@ static NSString *FindTool(NSString *name)
   else if ([extension isEqualToString:@"squashfs"] || [extension isEqualToString:@"sqfs"]) {
     fuse = @[ @"squashfuse" ];
   }
-  for (NSString *name in fuse) {
+  return fuse;
+}
+
+- (NSArray *)commandsForImage:(NSString *)image mountPoint:(NSString *)mountPoint
+{
+  NSMutableArray *commands = [NSMutableArray array];
+  for (NSString *name in [self programsForImage:image]) {
     NSString *tool = _toolLocator(name);
     if (tool != nil) {
       [commands addObject:@[ tool, image, mountPoint ]];
@@ -173,7 +179,16 @@ static NSString *FindTool(NSString *name)
   NSString *mountPoint = [self mountPointForImage:image];
   NSArray *commands = mountPoint != nil ? [self commandsForImage:image mountPoint:mountPoint] : @[];
   if ([commands count] == 0) {
-    if (message != NULL) {
+    NSArray *programs = [self programsForImage:image];
+    if (message != NULL && mountPoint != nil && [programs count] == 1) {
+      /* The one program that serves this kind is named, so its package
+       * can be offered (S-SHELL-129). */
+      *message = GWMissingProgramMessage(
+          [programs firstObject], GWLocalized(@"The program %@ is needed for this, but it is not "
+                                              @"installed.",
+                                              @"disk image failure"));
+    }
+    else if (message != NULL) {
       *message = @"No program that attaches disk images of this kind is installed.";
     }
     return nil;
@@ -189,10 +204,13 @@ static NSString *FindTool(NSString *name)
   if (command == nil) {
     /* Named, and nothing else tried in its place (S-OPS-707). */
     if (message != NULL) {
-      *message = mountPoint != nil ? @"The program archivemount is needed for this, but it is "
-                                     @"not installed."
-                                   : GWLocalized(@"No free folder could be found to mount it on.",
-                                                 @"disk image failure");
+      *message = mountPoint != nil
+                     ? GWMissingProgramMessage(@"archivemount",
+                                               GWLocalized(@"The program %@ is needed for this, "
+                                                           @"but it is not installed.",
+                                                           @"disk image failure"))
+                     : GWLocalized(@"No free folder could be found to mount it on.",
+                                   @"disk image failure");
     }
     return nil;
   }

@@ -12,6 +12,7 @@
  * Labels, comments, forks and every other user attribute travel in the
  * AppleDouble companions of the other side's convention (S-OPS-709). */
 
+#import <GWCoreServices/GWMissingProgram.h>
 #import <GWCoreServices/GWTaskLaunch.h>
 
 #import "GSAppleDouble.h"
@@ -466,15 +467,12 @@ static void ApplyCompanions(NSString *scratch)
 {
   NSString *tool = GWArchiveToolPath(name, nil);
   if (tool == nil) {
-    [self
-        failArchive:GWOperationErrorArchiveToolMissing
-               path:path
-              title:title
-               text:[NSString stringWithFormat:GWLocalized(
-                                                   @"The program %@ is needed for this, but it is "
-                                                   @"not installed.",
-                                                   @"alert"),
-                                               name]];
+    [self failArchive:GWOperationErrorArchiveToolMissing
+                 path:path
+                title:title
+                 text:GWMissingProgramMessage(name, GWLocalized(@"The program %@ is needed for "
+                                                                @"this, but it is not installed.",
+                                                                @"alert"))];
   }
   return tool;
 }

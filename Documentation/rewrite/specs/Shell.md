@@ -336,6 +336,29 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   Test: Platform/t_MissingLibraries.m ("the request PackageManager gets"),
   Workspace/t_Launcher.m, Contract Shell/t_MissingLibrary.m (a stand-in
   OnDemand in ~/Applications records the request).
+- **S-SHELL-129** Missing helper programs.  A helper program the
+  application runs that is not installed (smbnetfs and sshfs for network
+  mounts, fuseiso, squashfuse and archivemount for disk images and
+  archives, bsdtar for Compress and Extract, sudo for writing images) gets
+  the offer of S-SHELL-126 to S-SHELL-128 through the same code: the alert
+  keeps its own title and text, and adds 'PackageManager can install
+  <packages>.' with Install and Cancel, or 'No package that provides it is
+  known.' with OK.  The package is found by the file search for an
+  executable of that name in a bin or sbin folder (`apt-file search -l -x
+  '/s?bin/X$'`, `pacman -Fq /usr/bin/X`, `pkg provides '/s?bin/X$'`,
+  `pkg_locate /bin/X`), and the request is named after the program.  The
+  text that says a program is missing is made in one place
+  (GWMissingProgramMessage in GWCoreServices), which remembers the last 32
+  such texts with their programs, so the alert that shows one (operations,
+  disk images, Connect to Server, image writing) knows it again, also
+  inside a longer sentence, without the layers between carrying the name.
+  A disk image kind that only one program serves names that program.  The
+  cloud extension's rclone is not covered (an extension links nothing of the
+  application).  Decision (the old app names the install command of
+  smbnetfs, dev 55148a1f; here PackageManager installs it, as for
+  libraries).  Test: CoreServices/t_MissingProgram.m,
+  Platform/t_MissingLibraries.m, Workspace/t_Launcher.m, Contract
+  Shell/t_MissingLibrary.m ("a helper program that is missing").
 
 ## 1.4 Out-of-memory score (13x)
 

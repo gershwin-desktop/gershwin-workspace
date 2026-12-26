@@ -45,6 +45,10 @@ GWPackageSystem GWPackageSystemCurrent(void);
  * packages providing library on system, nil where there is none. */
 NSArray *GWProviderQuery(NSString *library, GWPackageSystem system);
 
+/* The same for a helper program (S-SHELL-129): the package that installs
+ * an executable of that name in a bin or sbin folder. */
+NSArray *GWProgramProviderQuery(NSString *program, GWPackageSystem system);
+
 /* The package names, each once and in order, in what that command
  * printed; names only, without versions or repositories. */
 NSArray *GWProvidersInQueryOutput(NSString *output, GWPackageSystem system);

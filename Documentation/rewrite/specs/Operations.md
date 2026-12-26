@@ -852,8 +852,8 @@ history.
   `gershwin-images`, as a disk image is (S-PLAT-609), on a background
   thread; a window opens on it once it is mounted.  The mount is a volume:
   it is on the desktop and in the sidebar, and ejects like a disk image.
-  When `archivemount` is not installed one alert names it and nothing else
-  is tried; OpenBSD has no port of it.  Test: Shell/t_ArchiveOps.m
+  When `archivemount` is not installed one alert names it, offers its
+  package with PackageManager (S-SHELL-129) and nothing else is tried; OpenBSD has no port of it.  Test: Shell/t_ArchiveOps.m
   (skipped without FUSE), unit `rewrite/Tests/Platform/t_DiskImages.m` and
   `rewrite/Tests/Platform/t_Volumes.m`.
 

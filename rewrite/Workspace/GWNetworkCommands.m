@@ -8,6 +8,7 @@
 #import "GWConnectToServerPanel.h"
 #import "GWImageWriteOperation.h"
 #import "GWItemCollectionController.h"
+#import "GWLibraryOffer.h"
 #import "GWLocalization.h"
 #import "GWNetworkHeader.h"
 #import "GWNetworkPictures.h"
@@ -541,12 +542,17 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
       }
       break;
     case GWMountFailed:
-      /* S-NET-501: one alert, after every route was tried. */
-      GWShowAlert(
-          GWLocalized(@"Connect to Server", @"window title"),
-          [NSString
-              stringWithFormat:GWLocalized(@"The server \"%@\" cannot be connected: %@", @"alert"),
-                               [address serverName], [answer objectForKey:@"message"] ?: @""]);
+      /* S-NET-501: one alert, after every route was tried.  A helper
+       * program that is not installed is offered (S-SHELL-129). */
+      {
+        NSString *title = GWLocalized(@"Connect to Server", @"window title");
+        NSString *text = [NSString
+            stringWithFormat:GWLocalized(@"The server \"%@\" cannot be connected: %@", @"alert"),
+                             [address serverName], [answer objectForKey:@"message"] ?: @""];
+        if (!GWOfferMissingProgram(title, text)) {
+          GWShowAlert(title, text);
+        }
+      }
       break;
   }
 }

@@ -120,7 +120,7 @@ add comments above this one
 "%@ on %@" = "%@ on %@";
 /* File: GWNetworkMounter.m:801 */
 /* Comment: connection failure */
-"Connecting to SFTP servers needs the program sshfs, which is not installed." = "Connecting to SFTP servers needs the program sshfs, which is not installed.";
+"Connecting to SFTP servers needs the program %@, which is not installed." = "Connecting to SFTP servers needs the program %@, which is not installed.";
 /* File: GWNetworkMounter.m:1079 */
 /* Comment: connection failure */
 "Could not connect to %@.  Check the user name and password." = "Could not connect to %@.  Check the user name and password.";
@@ -216,7 +216,7 @@ add comments above this one
 "smbnetfs could not be started." = "smbnetfs could not be started.";
 /* File: GWNetworkMounter.m:1021 */
 /* Comment: connection failure */
-"smbnetfs is needed to connect to SMB servers, and it is not installed." = "smbnetfs is needed to connect to SMB servers, and it is not installed.";
+"%@ is needed to connect to SMB servers, and it is not installed." = "%@ is needed to connect to SMB servers, and it is not installed.";
 /* File: GWNetworkMounter.m:408 */
 /* Comment: part of the SFTP consent question */
 "the cipher %@" = "the cipher %@";
@@ -265,3 +265,7 @@ add comments above this one
 /* File: GWVolumes.m:197 */
 /* Comment: why a volume cannot be ejected */
 "The system could not unmount it." = "The system could not unmount it.";
+
+/*** Strings from GWDiskImages.m ***/
+/* Comment: disk image failure */
+"The program %@ is needed for this, but it is not installed." = "The program %@ is needed for this, but it is not installed.";

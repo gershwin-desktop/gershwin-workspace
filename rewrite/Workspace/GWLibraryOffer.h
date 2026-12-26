@@ -12,6 +12,11 @@
  * a Dependencies.plist to PackageManager's installer, OnDemand, which
  * installs what it lists.
  *
+ * A helper program the application runs (smbnetfs, sshfs, fuseiso, the
+ * archive and image tools) that is not installed gets the same offer
+ * (S-SHELL-129): its message is made with GWMissingProgramMessage, and the
+ * alert that shows it comes here first.
+ *
  * Main thread only. */
 
 #import <Foundation/Foundation.h>
@@ -22,8 +27,14 @@
  * found none of libraries. */
 + (void)offerLibraries:(NSArray *)libraries forProgram:(NSString *)name atPath:(NSString *)path;
 
+/* When text holds a message of GWMissingProgramMessage, shows title and
+ * text with the offer to install the program's package (after the search,
+ * on a worker) and answers YES; NO for any other text, which the caller
+ * shows as it would have. */
++ (BOOL)offerTitle:(NSString *)title text:(NSString *)text;
+
 /* The seam of the tests: when set, the packages that provide a library
- * come from this block (called on the worker) instead of the system's
+ * or program come from this block (called on the worker) instead of the system's
  * file search. */
 + (void)setResolver:(NSArray * (^)(NSString *library))resolver;
 
@@ -38,3 +49,13 @@
 + (void)setHandOffHandler:(BOOL (^)(NSString *requestPath))handler;
 
 @end
+
+/* [GWLibraryOffer offerTitle:text:] for the alerts of operations, disk
+ * images, network mounts and image writing.  Their sources are also built
+ * into unit tests that have no launcher, so the class is looked up by name
+ * rather than linked. */
+static inline BOOL GWOfferMissingProgram(NSString *title, NSString *text)
+{
+  Class offer = NSClassFromString(@"GWLibraryOffer");
+  return offer != Nil && [offer offerTitle:title text:text];
+}

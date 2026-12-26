@@ -268,7 +268,8 @@ for discovery: the window opens at once and fills as servers are found.
   the main thread; the window opens on the share only after a real mount.
   A missing tool fails the attempt with a message naming it ("smbnetfs is
   needed to connect to SMB servers, and it is not installed.", "AVFS is
-  needed to connect to WebDAV servers, and it is not installed.").  Cards:
+  needed to connect to WebDAV servers, and it is not installed."), and the
+  alert offers its package with PackageManager (S-SHELL-129).  Cards:
   Q-B-0062, Q-B-0223.  Test: unit `rewrite/Tests/Platform/t_Network.m`.
 - **S-NET-309** A WebDAV server is a folder of the AVFS tree
   (`#dav:http:HOST[:PORT]/PATH`, `#dav:https:` over TLS), opened in a

@@ -13,6 +13,7 @@
 #import "Testing.h"
 #import <AppKit/AppKit.h>
 #import <GWCore/GWCore.h>
+#import <GWCoreServices/GWMissingProgram.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -509,6 +510,30 @@ int main(void)
     WaitFor(AlertSeen, 5);
     PASS_EQUAL([[Alerts firstObject] objectAtIndex:0], @"Application Error",
                "any other failure keeps the crash alert");
+    /* S-SHELL-129: a helper program that is not installed gets the same offer. */
+    [offers removeAllObjects];
+    [searched removeAllObjects];
+    [handed removeAllObjects];
+    providers = @[ @"wtp-tool-package" ];
+    NSString *said = GWMissingProgramMessage(@"wtptool", @"Mounting needs %@, which is missing.");
+    PASS(![GWLibraryOffer offerTitle:@"Mount" text:@"The server did not answer."],
+         "an ordinary failure is left to its own alert");
+    NSString *failure = [NSString stringWithFormat:@"It failed: %@", said];
+    PASS([GWLibraryOffer offerTitle:@"Mount" text:failure], "a missing helper program is offered");
+    until = [NSDate dateWithTimeIntervalSinceNow:5];
+    while ([handed count] == 0 && [until timeIntervalSinceNow] > 0) {
+      Spin(0.05);
+    }
+    PASS_EQUAL(searched, @[ @"wtptool" ], "the system is searched for the program");
+    PASS([offers count] == 1 && [[[offers firstObject] objectAtIndex:0] isEqual:@"Mount"] &&
+             Contains([[offers firstObject] objectAtIndex:1], said) &&
+             Contains([[offers firstObject] objectAtIndex:1], @"wtp-tool-package"),
+         "the alert keeps its own words and names the package");
+    PASS_EQUAL([[handed firstObject] lastPathComponent], @"wtptool.plist",
+               "PackageManager gets a request named after the program");
+    PASS_EQUAL(
+        [[NSDictionary dictionaryWithContentsOfFile:[handed firstObject]] objectForKey:@"packages"],
+        @[ @"wtp-tool-package" ], "that lists its package");
     [Alerts removeAllObjects];
     [GWLibraryOffer setQuestionHandler:nil];
     [GWLibraryOffer setResolver:nil];

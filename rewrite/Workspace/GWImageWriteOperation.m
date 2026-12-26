@@ -5,10 +5,12 @@
 
 #import "GWImageWriteOperation.h"
 #import "GWAlert.h"
+#import "GWLibraryOffer.h"
 #import "GWLocalization.h"
 #import "GWOperationsProgress.h"
 #import "GWOperationsQuestion.h"
 
+#import <GWCoreServices/GWMissingProgram.h>
 #import <GWCoreServices/GWTaskLaunch.h>
 #import <GWPlatform/ISOWriteState.h>
 
@@ -461,6 +463,19 @@ static const double VerifyShare = 0.05;
   return [disks objectAtIndex:(NSUInteger)[popup indexOfSelectedItem]];
 }
 
+/* What is said when the helper or sudo is missing; sudo is a package of
+ * the system, so it is offered (S-SHELL-129); the helper is Workspace's
+ * own. */
++ (NSString *)missingHelperText:(NSString *)helper
+{
+  NSString *format =
+      GWLocalized(@"Writing images needs %@, which is not installed.", @"alert: program");
+  if (helper == nil) {
+    return [NSString stringWithFormat:format, @"the helper gwimagewrite of Workspace"];
+  }
+  return GWMissingProgramMessage(@"sudo", format);
+}
+
 + (void)writeImageAtPath:(NSString *)path
 {
   NSString *name = [path lastPathComponent];
@@ -499,12 +514,12 @@ static const double VerifyShare = 0.05;
     return;
   }
   if (helper == nil || elevator == nil) {
-    GWShowAlert(GWLocalized(@"Write Image to Disk", @"window and alert title"),
-                [NSString stringWithFormat:GWLocalized(@"Writing images needs %@, which is not "
-                                                       @"installed.",
-                                                       @"alert: program"),
-                                           helper == nil ? @"the helper gwimagewrite of Workspace"
-                                                         : @"sudo"]);
+    /* sudo is offered for installation (S-SHELL-129). */
+    NSString *title = GWLocalized(@"Write Image to Disk", @"window and alert title");
+    NSString *text = [self missingHelperText:helper];
+    if (!GWOfferMissingProgram(title, text)) {
+      GWShowAlert(title, text);
+    }
     return;
   }
   disk = [self chooseDiskFrom:usable forImage:name verify:&verify];
@@ -590,14 +605,8 @@ static const double VerifyShare = 0.05;
     return YES;
   }
   if (helper == nil || elevator == nil) {
-    [GWOperationsQuestion
-        tellTitle:GWLocalized(@"Write Image to Disk", @"window and alert title")
-             text:[NSString
-                      stringWithFormat:GWLocalized(
-                                           @"Writing images needs %@, which is not installed.",
-                                           @"alert: program"),
-                                       helper == nil ? @"the helper gwimagewrite of Workspace"
-                                                     : @"sudo"]];
+    [GWOperationsQuestion tellTitle:GWLocalized(@"Write Image to Disk", @"window and alert title")
+                               text:[self missingHelperText:helper]];
     return YES;
   }
   NSString *volumeNames = [[disk.volumes valueForKey:@"name"] componentsJoinedByString:@"\", \""];
@@ -671,12 +680,14 @@ static const double VerifyShare = 0.05;
     return;
   }
   if (helper == nil || elevator == nil) {
+    /* sudo is offered for installation (S-SHELL-129); the helper is
+     * Workspace's own. */
+    NSString *format =
+        GWLocalized(@"Formatting needs %@, which is not installed.", @"alert: program");
     [GWOperationsQuestion
         tellTitle:title
-             text:[NSString stringWithFormat:GWLocalized(@"Formatting needs %@, which is not "
-                                                         @"installed.",
-                                                         @"alert: program"),
-                                             helper == nil ? @"gwimagewrite" : @"sudo"]];
+             text:helper == nil ? [NSString stringWithFormat:format, @"gwimagewrite"]
+                                : GWMissingProgramMessage(@"sudo", format)];
     return;
   }
   for (GWVolume *each in disk.volumes) {

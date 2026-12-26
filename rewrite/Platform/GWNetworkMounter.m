@@ -10,6 +10,7 @@
  * without a shell, through the injectable runner with a deadline, or the
  * injectable starter for smbnetfs, whose process is the mount. */
 
+#import <GWCoreServices/GWMissingProgram.h>
 #import <GWCoreServices/GWTaskLaunch.h>
 
 #import "GWLocalization.h"
@@ -797,9 +798,10 @@ static GWMountResult Failed(NSString **message, NSString *text)
   }
   if (sshfs == nil) {
     return Failed(message,
-                  GWLocalized(@"Connecting to SFTP servers needs the program sshfs, which is not "
-                              @"installed.",
-                              @"connection failure"));
+                  GWMissingProgramMessage(@"sshfs", GWLocalized(@"Connecting to SFTP servers "
+                                                                @"needs the program %@, which is "
+                                                                @"not installed.",
+                                                                @"connection failure")));
   }
   for (NSString *option in allowed) {
     algorithms = [GWNetworkMounter algorithms:algorithms
@@ -1017,9 +1019,10 @@ static void EndSMBMount(id<GWNetworkProcess> process, NSString *mountPoint, NSSt
 
   if (smbnetfs == nil) {
     return Failed(message,
-                  GWLocalized(@"smbnetfs is needed to connect to SMB servers, and it is not "
-                              @"installed.",
-                              @"connection failure"));
+                  GWMissingProgramMessage(@"smbnetfs", GWLocalized(@"%@ is needed to connect to "
+                                                                   @"SMB servers, and it is not "
+                                                                   @"installed.",
+                                                                   @"connection failure")));
   }
   if (configuration == nil) {
     return GWMountFailed;
@@ -1193,9 +1196,13 @@ static NSString *AVFSReason(NSString *output)
   int status;
 
   if (avfsd == nil) {
-    return Failed(message, GWLocalized(@"AVFS is needed to connect to WebDAV servers, and it is "
-                                       @"not installed.",
-                                       @"connection failure"));
+    /* The message names no program, but its package is offered as for
+     * the others (S-SHELL-129). */
+    return Failed(message,
+                  GWMissingProgramMessage(@"avfsd", GWLocalized(@"AVFS is needed to connect to "
+                                                                @"WebDAV servers, and it is not "
+                                                                @"installed.",
+                                                                @"connection failure")));
   }
   /* AVFS reads a # as the start of another of its handlers. */
   if ([[address URLString] rangeOfString:@"#"].location != NSNotFound) {

@@ -5,4 +5,5 @@
 
 #import <GWCoreServices/FSEvents.h>
 #import <GWCoreServices/GWEventStream.h>
+#import <GWCoreServices/GWMissingProgram.h>
 #import <GWCoreServices/GWTaskLaunch.h>

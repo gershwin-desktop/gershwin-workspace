@@ -8,7 +8,9 @@
  * but an alert that offers to install the package with PackageManager,
  * and Install hands PackageManager's installer (OnDemand) a request that
  * lists the package.  A stand-in OnDemand in ~/Applications records what
- * it is given, so nothing is installed. */
+ * it is given, so nothing is installed.  S-SHELL-129: a helper program
+ * that is not installed (squashfuse for a squashfs image) gets the same
+ * offer. */
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
@@ -78,11 +80,12 @@ static BOOL Titled(WTPClient *client, NSString *title)
   return NO;
 }
 
-/* The text of the last alert the theme logged, "" when none. */
+/* The text of the last alert the theme logged, all its lines, "" when
+ * none. */
 static NSString *LastAlertText(void)
 {
-  return ShSh(@"grep -a 'EauAlertPanel runModal' \"$CONTRACT_KEEP\"/Contract-Shell-app.log "
-              @"| tail -n 1", NULL);
+  return ShSh(@"awk '/EauAlertPanel runModal/ { b = \"\" } { b = b $0 \"\\n\" } END { printf \"%s\", b }'"
+              @" \"$CONTRACT_KEEP\"/Contract-Shell-app.log", NULL);
 }
 
 int main(void)
@@ -149,9 +152,9 @@ int main(void)
     NS_ENDHANDLER
     ShSetReplyTimeout(client, 60.0);
     offered = PressWhereOffered(client, @"Install", 15.0);
-    PASS([LastAlertText() rangeOfString: @"Application Error"].location == NSNotFound
-         && !Titled(client, @"Application Error"),
-         "S-SHELL-126 a missing library raises no crash alert")
+    WTP_PASS_FIXED([LastAlertText() rangeOfString: @"Application Error"].location == NSNotFound
+                   && !Titled(client, @"Application Error"),
+                   "S-SHELL-126", "a missing library raises no crash alert");
     WTP_PASS_FIXED(offered, "S-SHELL-126", "the alert offers to install what is missing");
     WTP_PASS_FIXED([LastAlertText() rangeOfString: @"software it needs is missing"].location
                    != NSNotFound, "S-SHELL-126", "and says that software is missing");
@@ -176,6 +179,54 @@ int main(void)
     [fm removeItemAtPath: log error: NULL];
     ShSh(@"make_services >/dev/null 2>&1", NULL);
   END_SET("an application that misses a library")
+
+  START_SET("a helper program that is missing")
+    NSString *root, *image;
+    NSNumber *n;
+    BOOL offered;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    if ([ShSh(@"command -v squashfuse", NULL) length] > 0)
+      {
+        SKIP("squashfuse is installed, so nothing is missing")
+      }
+    [client waitUntilIdle: 20.0];
+    root = ShFixture(@"missingtool");
+    image = [root stringByAppendingPathComponent: @"wtp.squashfs"];
+    ShWrite(image, @"not really a file system");
+    [client.app openFolder: root newBrowser: YES];
+    [client waitUntilIdle: 10.0];
+    n = [ShViewerFor(client, root, 5.0) objectForKey: WTPWindowNumber];
+    [client.app selectItems: [NSArray arrayWithObject: @"wtp.squashfs"] inWindow: n];
+    [client waitUntilIdle: 10.0];
+    ShSetReplyTimeout(client, 8.0);
+    NS_DURING
+      [client.app performMenuItem: @"File > Open"];
+    NS_HANDLER
+    NS_ENDHANDLER
+    ShSetReplyTimeout(client, 60.0);
+    /* Without a package search on this system the offer only tells; with
+     * one it offers Install.  Either way the program is named and the
+     * package question was asked. */
+    offered = PressWhereOffered(client, @"Install", 15.0)
+              || PressWhereOffered(client, @"OK", 1.0);
+    PASS(offered, "S-SHELL-129 opening the image raises an alert")
+    WTP_PASS_FIXED([LastAlertText() rangeOfString: @"squashfuse"].location != NSNotFound
+                   && ([LastAlertText() rangeOfString: @"PackageManager can install"].location
+                       != NSNotFound
+                       || [LastAlertText() rangeOfString: @"No package that provides it"].location
+                       != NSNotFound),
+                   "S-SHELL-129", "it names squashfuse and answers where its package is (%s)",
+                   [LastAlertText() UTF8String]);
+    [NSThread sleepForTimeInterval: 1.0];
+    [client waitUntilIdle: 10.0];
+    ShCloseViewersUnder(client, root);
+    [[NSFileManager defaultManager] removeItemAtPath: root error: NULL];
+  END_SET("a helper program that is missing")
 
   [pool release];
   return 0;

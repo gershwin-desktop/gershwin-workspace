@@ -5,6 +5,7 @@
 
 #import "GWOperationsQuestion.h"
 #import "GWAlert.h"
+#import "GWLibraryOffer.h"
 #import "GWLocalization.h"
 #import "GWPanelMetrics.h"
 
@@ -147,6 +148,10 @@ static BOOL Showing;
 
 + (void)tellTitle:(NSString *)title text:(NSString *)text
 {
+  /* A helper program that is not installed is offered (S-SHELL-129). */
+  if (GWOfferMissingProgram(title, text)) {
+    return;
+  }
   [self askTitle:title
              text:text
           buttons:@[ GWLocalized(@"OK", @"button") ]

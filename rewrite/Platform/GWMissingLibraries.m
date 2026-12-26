@@ -130,6 +130,28 @@ NSArray *GWProviderQuery(NSString *library, GWPackageSystem system)
   return nil;
 }
 
+NSArray *GWProgramProviderQuery(NSString *program, GWPackageSystem system)
+{
+  if ([program length] == 0 || [program rangeOfString:@"/"].location != NSNotFound ||
+      [program hasPrefix:@"-"]) {
+    return nil;
+  }
+  NSString *file = [@"/s?bin/" stringByAppendingString:Literal(program)];
+  switch (system) {
+    case GWPackageSystemDebian:
+      return @[ @"apt-file", @"search", @"-l", @"-x", [file stringByAppendingString:@"$"] ];
+    case GWPackageSystemArch:
+      return @[ @"pacman", @"-Fq", [@"/usr/bin/" stringByAppendingString:program] ];
+    case GWPackageSystemFreeBSD:
+      return @[ @"pkg", @"provides", [file stringByAppendingString:@"$"] ];
+    case GWPackageSystemOpenBSD:
+      return @[ @"pkg_locate", [@"/bin/" stringByAppendingString:program] ];
+    case GWPackageSystemNone:
+      break;
+  }
+  return nil;
+}
+
 /* A package name of the form NAME-VERSION without the version: the part
  * before the last hyphen that is followed by a digit. */
 static NSString *WithoutVersion(NSString *name)

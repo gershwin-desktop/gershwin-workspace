@@ -76,6 +76,21 @@ int main(void)
              GWProviderQuery(@"", GWPackageSystemArch) == nil,
          "a name that is no library file is never asked for");
 
+    PASS_EQUAL(GWProgramProviderQuery(@"smbnetfs", GWPackageSystemDebian),
+               (@[ @"apt-file", @"search", @"-l", @"-x", @"/s?bin/smbnetfs$" ]),
+               "a program is looked for in the bin and sbin folders (S-SHELL-129)");
+    PASS_EQUAL(GWProgramProviderQuery(@"7z", GWPackageSystemArch),
+               (@[ @"pacman", @"-Fq", @"/usr/bin/7z" ]), "Arch asks for the program's path");
+    PASS_EQUAL(GWProgramProviderQuery(@"fuse.iso", GWPackageSystemFreeBSD),
+               (@[ @"pkg", @"provides", @"/s?bin/fuse\\.iso$" ]),
+               "FreeBSD asks for the exact name");
+    PASS_EQUAL(GWProgramProviderQuery(@"sshfs", GWPackageSystemOpenBSD),
+               (@[ @"pkg_locate", @"/bin/sshfs" ]), "OpenBSD asks pkg_locate");
+    PASS(GWProgramProviderQuery(@"a/b", GWPackageSystemDebian) == nil &&
+             GWProgramProviderQuery(@"-x", GWPackageSystemDebian) == nil &&
+             GWProgramProviderQuery(@"sshfs", GWPackageSystemNone) == nil,
+         "no query for a path, an option or a system without one");
+
     PASS_EQUAL(GWProvidersInQueryOutput(@"libsdl1.2debian\nlibsdl1.2-compat\nlibsdl1.2debian\n",
                                         GWPackageSystemDebian),
                (@[ @"libsdl1.2debian", @"libsdl1.2-compat" ]), "apt-file's package names");
