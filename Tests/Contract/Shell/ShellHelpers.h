@@ -331,10 +331,25 @@ static inline NSString *ShDisplay(void)
   return d != nil ? d : [[[NSProcessInfo processInfo] environment] objectForKey: @"DISPLAY"];
 }
 
-/* xdotool with the session's display; returns standard output. */
+/* xdotool with the session's display; returns standard output.  A search
+ * walks the whole window tree, and a window that any program destroys
+ * meanwhile kills xdotool with an X error before it prints anything: the
+ * search then misses even windows that stay mapped all along (about one
+ * search in thirty while other windows come and go).  A search only reads,
+ * so it is made again until it walks the tree without such an error. */
 static inline NSString *ShX(NSString *args)
 {
-  return ShSh([NSString stringWithFormat: @"DISPLAY=%@ xdotool %@", ShDisplay(), args], NULL);
+  NSString *x = [NSString stringWithFormat: @"DISPLAY=%@ xdotool %@", ShDisplay(), args];
+
+  if ([args hasPrefix: @"search "])
+    {
+      return ShSh([NSString stringWithFormat:
+                     @"e=$(mktemp); i=0; while :; do out=$(%@ 2>\"$e\"); "
+                     @"grep -q 'X Error' \"$e\" || break; i=$((i + 1)); "
+                     @"[ $i -lt 10 ] || break; done; rm -f \"$e\"; "
+                     @"[ -z \"$out\" ] || printf '%%s\\n' \"$out\"", x], NULL);
+    }
+  return ShSh(x, NULL);
 }
 
 /* The pids of the processes of the session user called name that still
