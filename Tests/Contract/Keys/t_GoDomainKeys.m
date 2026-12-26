@@ -23,20 +23,28 @@ static NSString *DomainApplications(NSSearchPathDomainMask domain)
   return [NSSearchPathForDirectoriesInDomains(NSApplicationDirectory, domain, YES) firstObject];
 }
 
-/* Whether a folder window shows path after chord is pressed in a folder
- * window on start, with the right Alt key held when option. */
-static BOOL KeyGoes(NSString *start, NSString *chord, BOOL option, NSString *path)
+/* Closes every folder window, so that the next test starts as it found
+ * the application: this one opens the places of both domains. */
+static void CloseViewers(void)
 {
   NSArray *viewers = ShWindowsOfKind(client, WTPKindViewer);
   NSUInteger i;
-  NSNumber *w;
-  BOOL shown;
 
   for (i = 0; i < [viewers count]; i++)
     {
       [client.app closeWindow: [[viewers objectAtIndex: i] objectForKey: WTPWindowNumber]];
     }
   [client waitUntilIdle: 10.0];
+}
+
+/* Whether a folder window shows path after chord is pressed in a folder
+ * window on start, with the right Alt key held when option. */
+static BOOL KeyGoes(NSString *start, NSString *chord, BOOL option, NSString *path)
+{
+  NSNumber *w;
+  BOOL shown;
+
+  CloseViewers();
   w = VOpen(client, start, YES);
   if (w == nil || !VFocus(client, w))
     {
@@ -103,7 +111,7 @@ int main(void)
     PASS(KeyGoes(start, @"alt+shift+a", NO, system),
          "S-VIEW-363 the key is up again afterwards: Shift-Command-A opens the SYSTEM folder")
     ShX(@"keyup Alt_R");
-    ShCloseViewersUnder(client, VCanon(root));
+    CloseViewers();
     VRemove(root);
   END_SET("Option with the keys of the Go places")
   [pool release];
