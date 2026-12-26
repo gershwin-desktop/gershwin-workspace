@@ -1849,6 +1849,15 @@ shape.
   Q-A-0221, Q-B-0081 (upstream U-B-OS: the rule stays in this layer).
   Test: unit `rewrite/Tests/Platform/t_IdleHeapTrim.m`.
 
+- **S-PLAT-651** The trim is made on a thread of its own, never on the
+  main thread.  It walks every heap of the process, the threads' too, and
+  takes 0.2 seconds when the Git extension watches a large tree (the
+  viewer of the startup disk shows `/Developer`); made on the main thread
+  after a viewer closed, it held up a click on the Dock that came
+  meanwhile (S-DOCK-031).  A trim asked for while one runs is that one.
+  Cards: none.  Test: unit `rewrite/Tests/Platform/t_IdleHeapTrim.m` (the
+  idle trim calls `malloc_trim` once, off the main thread).
+
 ## 3.8 Services (7xx)
 
 - **S-PLAT-701** Bus service `org.freedesktop.FileManager1`, object path

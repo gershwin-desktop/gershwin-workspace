@@ -24,6 +24,9 @@ BOOL GWHeapTrimNow(void)
 
 static NSString *const GWIdleHeapTrimNotification = @"GWIdleHeapTrimNotification";
 
+/* 1 while a thread trims; a trim asked for meanwhile is that one. */
+static int TrimRunning;
+
 @implementation GWIdleHeapTrim
 
 + (GWIdleHeapTrim *)sharedTrimmer
@@ -40,7 +43,7 @@ static NSString *const GWIdleHeapTrimNotification = @"GWIdleHeapTrimNotification
   self = [super init];
   if (self != nil) {
     _trimAction = [^{
-      GWHeapTrimNow();
+      [GWIdleHeapTrim trimInBackground];
     } copy];
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(idle:)
@@ -59,6 +62,27 @@ static NSString *const GWIdleHeapTrimNotification = @"GWIdleHeapTrimNotification
                       coalesceMask:NSNotificationCoalescingOnName |
                                    NSNotificationCoalescingOnSender];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+/* The trim walks every heap of the process, the threads' too: 0.2 seconds
+ * with a large tree watched for the Git extension.  Made on the main
+ * thread, it held up a click that came meanwhile (S-PLAT-651); on a thread
+ * of its own it holds up only an allocation of the heap it is trimming. */
++ (void)trimInBackground
+{
+#if defined(__GLIBC__)
+  if (__atomic_exchange_n(&TrimRunning, 1, __ATOMIC_SEQ_CST) == 0) {
+    [NSThread detachNewThreadSelector:@selector(trimOnThread:) toTarget:self withObject:nil];
+  }
+#endif
+}
+
++ (void)trimOnThread:(id)unused
+{
+  @autoreleasepool {
+    GWHeapTrimNow();
+  }
+  __atomic_store_n(&TrimRunning, 0, __ATOMIC_SEQ_CST);
 }
 
 - (void)requestTrim

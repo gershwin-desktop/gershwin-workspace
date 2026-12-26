@@ -29,7 +29,8 @@ BOOL GWHeapTrimNow(void);
  * events of a burst of work.  Not a timer. */
 - (void)requestTrim;
 
-/* What a trim does; GWHeapTrimNow by default.  Tests count calls. */
+/* What a trim does, called at the idle point; by default GWHeapTrimNow
+ * on a thread of its own (S-PLAT-651).  Tests count calls. */
 @property (nonatomic, copy) void (^trimAction)(void);
 
 @end
