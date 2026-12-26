@@ -370,8 +370,14 @@ int main(void)
          WTPStr(type))
     ShX(@"mousemove 400 300");
 
+    /* Later tests find the desktop as it was.  A click that took the tile
+     * the Dock had there before it followed the pointer may have opened a
+     * viewer of the startup disk; left open it covers the desktop, and the
+     * next test's drags off desktop icons would start in it instead. */
     ShStopProgram(@"TextEdit", 10.0);
     [client waitUntilIdle: 30.0];
+    ShCloseViewersUnder(client, @"/");
+    PASS([client windowForPath: @"/"] == nil, "the test leaves no viewer of the startup disk open")
   END_SET("one click right after a fast move along the magnified Dock")
 
   [pool release];
