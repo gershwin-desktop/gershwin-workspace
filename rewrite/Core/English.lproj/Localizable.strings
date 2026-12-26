@@ -188,9 +188,6 @@ add comments above this one
 /* File: GWItem.m:231 */
 /* Comment: kind of a file */
 "BMP Image" = "BMP Image";
-/* File: GWItem.m:246 */
-/* Comment: kind of a file */
-"Bzip2 Archive" = "Bzip2 Archive";
 /* File: GWItem.m:238 */
 /* Comment: kind of a file */
 "C Header" = "C Header";
@@ -200,19 +197,6 @@ add comments above this one
 /* File: GWItem.m:241 */
 /* Comment: kind of a file */
 "CSS Stylesheet" = "CSS Stylesheet";
-/* File: GWItem.m:248 */
-/* Comment: kind of a file */
-/* File: GWItem.m:249 */
-/* Comment: kind of a file */
-/* File: GWItem.m:250 */
-/* Comment: kind of a file */
-/* File: GWItem.m:251 */
-/* Comment: kind of a file */
-/* File: GWItem.m:252 */
-/* Comment: kind of a file */
-/* File: GWItem.m:253 */
-/* Comment: kind of a file */
-"Compressed Tar Archive" = "Compressed Tar Archive";
 /* File: GWItem.m:233 */
 /* Comment: kind of a file */
 "Disk Image" = "Disk Image";
@@ -222,9 +206,6 @@ add comments above this one
 /* File: GWItem.m:230 */
 /* Comment: kind of a file */
 "GIF Image" = "GIF Image";
-/* File: GWItem.m:245 */
-/* Comment: kind of a file */
-"Gzip Archive" = "Gzip Archive";
 /* File: GWItem.m:242 */
 /* Comment: kind of a file */
 "HTML Document" = "HTML Document";
@@ -254,9 +235,6 @@ add comments above this one
 /* File: GWItem.m:244 */
 /* Comment: kind of a file */
 "Tar Archive" = "Tar Archive";
-/* File: GWItem.m:247 */
-/* Comment: kind of a file */
-"XZ Archive" = "XZ Archive";
 /* File: GWItem.m:243 */
 /* Comment: kind of a file */
 "ZIP Archive" = "ZIP Archive";
@@ -873,3 +851,104 @@ add comments above this one
 /* File: GWUndoStack.m:218 */
 /* Comment: reason, made a sentence */
 "the name is taken" = "the name is taken";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Rich Text Document" = "Rich Text Document";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"TIFF Image" = "TIFF Image";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"SVG Image" = "SVG Image";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"WebP Image" = "WebP Image";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"PDF Document" = "PDF Document";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"PostScript Document" = "PostScript Document";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Matroska Movie" = "Matroska Movie";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"MOV Movie" = "MOV Movie";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"MPEG-4 Movie" = "MPEG-4 Movie";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"MP3 Audio" = "MP3 Audio";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"WAV Audio" = "WAV Audio";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Ogg Audio" = "Ogg Audio";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Objective-C Source" = "Objective-C Source";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"C++ Source" = "C++ Source";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Python Script" = "Python Script";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Shell Script" = "Shell Script";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"XML Document" = "XML Document";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Markdown Document" = "Markdown Document";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Spreadsheet" = "Spreadsheet";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Property List" = "Property List";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Microsoft Word Document" = "Microsoft Word Document";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Microsoft Excel Spreadsheet" = "Microsoft Excel Spreadsheet";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"OpenDocument Text" = "OpenDocument Text";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Compressed Archive" = "Compressed Archive";
+
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Package" = "Package";
+

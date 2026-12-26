@@ -44,6 +44,9 @@ int main(void)
     PWrite(root, @"a.txt", 8);
     VMkdir(root, @"Dir");
     PWrite(root, @"p.html", 13);
+    PWrite(root, @"pic.tiff", 13);
+    PWrite(root, @"sound.wav", 13);
+    VMkdir(root, @"Doc.rtfd");
 
     w = VOpen(client, root, YES);
     [client.app setViewType: WTPViewTypeList ofWindow: w];
@@ -68,6 +71,15 @@ int main(void)
     kind = PCell(client, w, @"p.html", @"kind");
     WTP_PASS_FIXED([kind isEqual: @"HTML Document"], "S-VIEW-101",
                    "S-VIEW-101 the Kind of an HTML file (%s)", WTPStr(kind));
+    kind = PCell(client, w, @"pic.tiff", @"kind");
+    WTP_PASS_FIXED([kind isEqual: @"TIFF Image"], "S-VIEW-101",
+                   "S-VIEW-101 the Kind of a TIFF file (%s)", WTPStr(kind));
+    kind = PCell(client, w, @"sound.wav", @"kind");
+    WTP_PASS_FIXED([kind isEqual: @"WAV Audio"], "S-VIEW-101",
+                   "S-VIEW-101 the Kind of a WAV file (%s)", WTPStr(kind));
+    kind = PCell(client, w, @"Doc.rtfd", @"kind");
+    WTP_PASS_FIXED([kind isEqual: @"Rich Text Document"], "S-VIEW-101",
+                   "S-VIEW-101 a document package is the document it holds (%s)", WTPStr(kind));
 
     /* S-VIEW-109: the check mark follows the sort. */
     VFocus(client, w);

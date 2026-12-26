@@ -224,33 +224,65 @@ static NSString *KindOfName(NSString *name)
   if (kinds == nil) {
     kinds = @{
       @"*.txt" : GWLocalizedNoop(@"Plain Text Document", @"kind of a file"),
+      @"*.log" : GWLocalizedNoop(@"Plain Text Document", @"kind of a file"),
+      @"*.rtf" : GWLocalizedNoop(@"Rich Text Document", @"kind of a file"),
+      @"*.rtfd" : GWLocalizedNoop(@"Rich Text Document", @"kind of a file"),
       @"*.png" : GWLocalizedNoop(@"PNG Image", @"kind of a file"),
       @"*.jpg" : GWLocalizedNoop(@"JPEG Image", @"kind of a file"),
       @"*.jpeg" : GWLocalizedNoop(@"JPEG Image", @"kind of a file"),
       @"*.gif" : GWLocalizedNoop(@"GIF Image", @"kind of a file"),
       @"*.bmp" : GWLocalizedNoop(@"BMP Image", @"kind of a file"),
+      @"*.tiff" : GWLocalizedNoop(@"TIFF Image", @"kind of a file"),
+      @"*.tif" : GWLocalizedNoop(@"TIFF Image", @"kind of a file"),
+      @"*.svg" : GWLocalizedNoop(@"SVG Image", @"kind of a file"),
+      @"*.webp" : GWLocalizedNoop(@"WebP Image", @"kind of a file"),
       @"*.ico" : GWLocalizedNoop(@"Icon Image", @"kind of a file"),
+      @"*.pdf" : GWLocalizedNoop(@"PDF Document", @"kind of a file"),
+      @"*.ps" : GWLocalizedNoop(@"PostScript Document", @"kind of a file"),
+      @"*.eps" : GWLocalizedNoop(@"PostScript Document", @"kind of a file"),
       @"*.iso" : GWLocalizedNoop(@"Disk Image", @"kind of a file"),
+      @"*.dmg" : GWLocalizedNoop(@"Disk Image", @"kind of a file"),
       @"*.appimage" : GWLocalizedNoop(@"AppImage Application", @"kind of a file"),
       @"*.avi" : GWLocalizedNoop(@"AVI Movie", @"kind of a file"),
+      @"*.mkv" : GWLocalizedNoop(@"Matroska Movie", @"kind of a file"),
+      @"*.mov" : GWLocalizedNoop(@"MOV Movie", @"kind of a file"),
+      @"*.mp4" : GWLocalizedNoop(@"MPEG-4 Movie", @"kind of a file"),
+      @"*.mp3" : GWLocalizedNoop(@"MP3 Audio", @"kind of a file"),
+      @"*.wav" : GWLocalizedNoop(@"WAV Audio", @"kind of a file"),
+      @"*.ogg" : GWLocalizedNoop(@"Ogg Audio", @"kind of a file"),
       @"*.flac" : GWLocalizedNoop(@"FLAC Audio", @"kind of a file"),
       @"*.c" : GWLocalizedNoop(@"C Source", @"kind of a file"),
       @"*.h" : GWLocalizedNoop(@"C Header", @"kind of a file"),
+      @"*.m" : GWLocalizedNoop(@"Objective-C Source", @"kind of a file"),
+      @"*.cc" : GWLocalizedNoop(@"C++ Source", @"kind of a file"),
+      @"*.cpp" : GWLocalizedNoop(@"C++ Source", @"kind of a file"),
       @"*.js" : GWLocalizedNoop(@"JavaScript Source", @"kind of a file"),
+      @"*.py" : GWLocalizedNoop(@"Python Script", @"kind of a file"),
+      @"*.sh" : GWLocalizedNoop(@"Shell Script", @"kind of a file"),
       @"*.json" : GWLocalizedNoop(@"JSON Document", @"kind of a file"),
+      @"*.xml" : GWLocalizedNoop(@"XML Document", @"kind of a file"),
       @"*.css" : GWLocalizedNoop(@"CSS Stylesheet", @"kind of a file"),
       @"*.html" : GWLocalizedNoop(@"HTML Document", @"kind of a file"),
+      @"*.htm" : GWLocalizedNoop(@"HTML Document", @"kind of a file"),
+      @"*.md" : GWLocalizedNoop(@"Markdown Document", @"kind of a file"),
+      @"*.csv" : GWLocalizedNoop(@"Spreadsheet", @"kind of a file"),
+      @"*.plist" : GWLocalizedNoop(@"Property List", @"kind of a file"),
+      @"*.doc" : GWLocalizedNoop(@"Microsoft Word Document", @"kind of a file"),
+      @"*.docx" : GWLocalizedNoop(@"Microsoft Word Document", @"kind of a file"),
+      @"*.xls" : GWLocalizedNoop(@"Microsoft Excel Spreadsheet", @"kind of a file"),
+      @"*.odt" : GWLocalizedNoop(@"OpenDocument Text", @"kind of a file"),
       @"*.zip" : GWLocalizedNoop(@"ZIP Archive", @"kind of a file"),
       @"*.tar" : GWLocalizedNoop(@"Tar Archive", @"kind of a file"),
-      @"*.gz" : GWLocalizedNoop(@"Gzip Archive", @"kind of a file"),
-      @"*.bz2" : GWLocalizedNoop(@"Bzip2 Archive", @"kind of a file"),
-      @"*.xz" : GWLocalizedNoop(@"XZ Archive", @"kind of a file"),
-      @"*.tar.gz" : GWLocalizedNoop(@"Compressed Tar Archive", @"kind of a file"),
-      @"*.tar.bz2" : GWLocalizedNoop(@"Compressed Tar Archive", @"kind of a file"),
-      @"*.tar.xz" : GWLocalizedNoop(@"Compressed Tar Archive", @"kind of a file"),
-      @"*.tgz" : GWLocalizedNoop(@"Compressed Tar Archive", @"kind of a file"),
-      @"*.tbz2" : GWLocalizedNoop(@"Compressed Tar Archive", @"kind of a file"),
-      @"*.txz" : GWLocalizedNoop(@"Compressed Tar Archive", @"kind of a file")
+      @"*.gz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+      @"*.bz2" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+      @"*.xz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+      @"*.7z" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+      @"*.tar.gz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+      @"*.tar.bz2" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+      @"*.tar.xz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+      @"*.tgz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+      @"*.tbz2" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+      @"*.txz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file")
     };
     patterns =
         [[kinds allKeys] sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
@@ -275,10 +307,18 @@ static NSString *KindOfName(NSString *name)
 - (NSString *)kindDescription
 {
   switch (_kind) {
-    case GWItemKindFolder:
-      return [[_name pathExtension] isEqualToString:@"app"]
-                 ? GWLocalized(@"Application", @"kind of a file")
-                 : GWLocalized(@"Folder", @"kind of a file");
+    case GWItemKindFolder: {
+      /* A document package is the document it holds (Doc.rtfd). */
+      NSString *known = KindOfName(_name);
+      if (known != nil) {
+        return GWLocalizedKey(known);
+      }
+      if ([[_name pathExtension] isEqualToString:@"app"]) {
+        return GWLocalized(@"Application", @"kind of a file");
+      }
+      return self.isPackage ? GWLocalized(@"Package", @"kind of a file")
+                            : GWLocalized(@"Folder", @"kind of a file");
+    }
     case GWItemKindSymbolicLink:
       return GWLocalized(@"symbolic link", @"kind of a file");
     case GWItemKindFile: {

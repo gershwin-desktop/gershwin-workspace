@@ -120,13 +120,68 @@ int main(void)
     NSString * (^kind)(NSString *) = ^(NSString *name) {
       return [GWItemInfo infoForPath:[folder stringByAppendingPathComponent:name]].kindDescription;
     };
-    PASS_EQUAL(kind(@"a.tar.gz"), @"Compressed Tar Archive",
-               "a.tar.gz matches the longer pattern, not only its last extension")
-    PASS_EQUAL(kind(@"b.gz"), @"Gzip Archive", "a plain .gz is a Gzip Archive")
-    PASS_EQUAL(kind(@"c.TAR.GZ"), @"Compressed Tar Archive", "in either case")
-    PASS_EQUAL(kind(@"d.tgz"), @"Compressed Tar Archive", "the short form is the same kind")
+    PASS_EQUAL(kind(@"a.tar.gz"), @"Compressed Archive",
+               "a.tar.gz is compressed, not taken for a plain tar")
+    PASS_EQUAL(kind(@"b.gz"), @"Compressed Archive", "a plain .gz is a Compressed Archive")
+    PASS_EQUAL(kind(@"c.TAR.GZ"), @"Compressed Archive", "in either case")
+    PASS_EQUAL(kind(@"d.tgz"), @"Compressed Archive", "the short form is the same kind")
     PASS_EQUAL(kind(@"e.tar"), @"Tar Archive", "a plain tar is a Tar Archive")
     END_SET("Q-A-0220 the most specific name pattern names the kind")
+
+    START_SET("S-VIEW-101 kinds named as the old application names them")
+    NSString * (^kind)(NSString *) = ^(NSString *name) {
+      return [GWItemInfo infoForPath:[folder stringByAppendingPathComponent:name]].kindDescription;
+    };
+    NSDictionary *files = @{
+      @"a.log" : @"Plain Text Document",
+      @"a.rtf" : @"Rich Text Document",
+      @"a.tiff" : @"TIFF Image",
+      @"a.tif" : @"TIFF Image",
+      @"a.svg" : @"SVG Image",
+      @"a.webp" : @"WebP Image",
+      @"a.pdf" : @"PDF Document",
+      @"a.eps" : @"PostScript Document",
+      @"a.htm" : @"HTML Document",
+      @"a.xml" : @"XML Document",
+      @"a.m" : @"Objective-C Source",
+      @"a.cpp" : @"C++ Source",
+      @"a.py" : @"Python Script",
+      @"a.sh" : @"Shell Script",
+      @"a.md" : @"Markdown Document",
+      @"a.csv" : @"Spreadsheet",
+      @"a.plist" : @"Property List",
+      @"a.docx" : @"Microsoft Word Document",
+      @"a.xls" : @"Microsoft Excel Spreadsheet",
+      @"a.odt" : @"OpenDocument Text",
+      @"a.7z" : @"Compressed Archive",
+      @"a.dmg" : @"Disk Image",
+      @"a.mkv" : @"Matroska Movie",
+      @"a.mp4" : @"MPEG-4 Movie",
+      @"a.mp3" : @"MP3 Audio",
+      @"a.wav" : @"WAV Audio",
+      @"a.ogg" : @"Ogg Audio",
+      @"a.java" : @"Document"
+    };
+    for (NSString *name in files) {
+      WriteFile(folder, name, 10);
+      PASS_EQUAL(kind(name), [files objectForKey:name], "%s", [name UTF8String])
+    }
+    NSDictionary *folders = @{
+      @"Doc.rtfd" : @"Rich Text Document",
+      @"Tool.bundle" : @"Package",
+      @"Main.gorm" : @"Package",
+      @"Kit.framework" : @"Folder",
+      @"Plain" : @"Folder"
+    };
+    for (NSString *name in folders) {
+      [[NSFileManager defaultManager]
+                createDirectoryAtPath:[folder stringByAppendingPathComponent:name]
+          withIntermediateDirectories:YES
+                           attributes:nil
+                                error:NULL];
+      PASS_EQUAL(kind(name), [folders objectForKey:name], "the folder %s", [name UTF8String])
+    }
+    END_SET("S-VIEW-101 kinds named as the old application names them")
 
     START_SET("the Finder flags word")
     unsigned char raw[32] = { 0 };

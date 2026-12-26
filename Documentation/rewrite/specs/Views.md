@@ -547,7 +547,14 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   Kind, Label, Version, Comments and Date Last Opened, named in the store as
   `name`, `dateModified`, `dateCreated`, `size`, `kind`, `label`, `version`,
   `comments`, `dateLastOpened` in that default order.  Columns with no Finder
-  name are left out of the stored order.  Cards: Q-A-0260.  Test: Items
+  name are left out of the stored order.  The Kind column names the kind as
+  the old application does (measured on it): by the name's extension from
+  one table in GWItem (Plain Text Document, Rich Text Document, TIFF Image,
+  WAV Audio, Compressed Archive for every compressed archive...), a
+  document package such as Doc.rtfd by the document it holds, an
+  application folder Application, any other package Package, else Folder,
+  Executable or Document.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m`,
+  Viewers/t_ListParity.m.  Cards: Q-A-0260.  Test: Items
   (`Tests/FSNodeListView` white-box); contract missing.
 - **S-VIEW-102** Name is always the first column at the left edge, cannot be
   hidden, and cannot be dragged away from the left edge: dropping another
