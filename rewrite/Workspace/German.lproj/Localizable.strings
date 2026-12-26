@@ -880,6 +880,10 @@ add comments above this one
 /* File: GWCommandTable.m:243 */
 /* Comment: menu item */
 "Show Status Bar" = "Statusleiste einblenden";
+/* File: GWViewerWindowController.m */
+/* Comment: menu item */
+"Hide View Options" = "Ansichtsoptionen ausblenden";
+
 /* File: GWCommandTable.m:251 */
 /* Comment: menu item */
 "Show View Options" = "Ansichtsoptionen einblenden";

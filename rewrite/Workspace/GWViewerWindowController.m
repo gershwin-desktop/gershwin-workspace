@@ -1928,6 +1928,12 @@ static BOOL ItemFlowBuiltIn(void)
   else if (sel_isEqual(action, @selector(togglePreview:))) {
     state = [self previewShown];
   }
+  else if (sel_isEqual(action, @selector(showViewOptions:))) {
+    /* The same item puts the panel away (S-PREF-300). */
+    [item setTitle:[[GWViewOptionsPanel sharedPanel] isVisible]
+                       ? GWLocalized(@"Hide View Options", @"menu item")
+                       : GWLocalized(@"Show View Options", @"menu item")];
+  }
   else if (sel_isEqual(action, @selector(makeBrowsing:))) {
     state = !_spatial;
   }

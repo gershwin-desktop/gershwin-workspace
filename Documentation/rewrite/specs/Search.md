@@ -1330,7 +1330,9 @@ behaviour as a window is S-VIEW-308; its content is here.
   is front.  The panel is not hidden when the application is deactivated and
   keeps the window it acts on across the use of a menu in the menu process
   (which deactivates it): the window it acts on is the one that was main last.
-  Command-J again closes it.  It takes the keyboard when shown, so that Close
+  Command-J again closes it; while it is shown the item, in the View menu
+  and in the empty-space context menu, reads Hide View Options
+  (Viewers/t_ViewToggles.m).  It takes the keyboard when shown, so that Close
   Window closes it (S-DESK-051).
   Cards: Q-C-0247, Q-C-0250 (isolate-external, Menu draft M1).  Test:
   Keys/t_KeyCommands.m (second Command-J),
