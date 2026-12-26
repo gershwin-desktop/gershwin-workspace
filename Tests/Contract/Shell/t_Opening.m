@@ -426,9 +426,11 @@ int main(void)
       /* The program crashes 3 seconds after it starts; the end of a child
        * reaches the run loop late on a loaded machine (CI took 9
        * seconds), and an earlier test's alert is the last one logged
-       * until this one comes, so wait for this one and its window. */
+       * until this one comes.  The theme may log the alert after its
+       * window maps, so wait for the alert's text itself. */
       {
-        NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 30.0];
+        NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 60.0];
+        BOOL logged = NO;
 
         do
           {
@@ -436,13 +438,12 @@ int main(void)
 
             [NSThread sleepForTimeInterval: 0.5];
             said = ShLastAlertText();
+            logged = [said rangeOfString: @"WtpCrash"].location != NSNotFound;
             added = [NSMutableSet setWithSet: ShXWindowIds()];
             [added minusSet: before];
-            raised = [added count] > 0
-                     || [said rangeOfString: @"WtpCrash"].location != NSNotFound;
+            raised = raised || logged || [added count] > 0;
           }
-        while (!raised && [deadline timeIntervalSinceNow] > 0);
-        [NSThread sleepForTimeInterval: 0.5];
+        while (!logged && [deadline timeIntervalSinceNow] > 0);
       }
       PASS(raised, "S-SHELL-123 an application that crashes raises an alert")
       /* It is the toolkit's alert, which the theme logs, headed as the
