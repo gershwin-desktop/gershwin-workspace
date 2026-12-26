@@ -107,8 +107,15 @@ stderr and not all of it; the out-of-memory reset (Q-B-0041, 0042) is ported.
   place for an environment, a stderr log or a watch.  Card: Q-B-0055.
   Test: Workspace/t_Launcher.m ("applications").
 - **S-SHELL-106** A launch that has no program (no executable, not
-  executable) fails without an alert; the caller decides what to show (the
-  Dock drops the tile's running state, Run beeps and keeps the dialog).
+  executable) fails.  For an application bundle that exists (a damaged or
+  half-copied application, opened, launched from the Dock or asked for by
+  another program) the user is told in the launcher's alert, title
+  "Application Failed to Launch", message 'The application "<name>" could
+  not be launched.', as the old application says (observed; it adds the
+  error of its task in the system's terms, which is left out).  A program
+  path that does not exist fails without an alert; the caller decides what
+  to show (the Dock drops the tile's running state, Run beeps and keeps the
+  dialog).  Test: Workspace/t_Launcher.m, Contract Shell/t_ProgramBit.m.
 
 - **S-SHELL-107** Applications opened as files.  Opening an application
   bundle (double click, Open) starts it through this launcher, with its

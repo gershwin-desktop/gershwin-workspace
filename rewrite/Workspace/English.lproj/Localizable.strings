@@ -1378,9 +1378,13 @@ add comments above this one
 
 
 /*** Strings from GWLauncher.m ***/
+/* Comment: alert title */
+"Application Failed to Launch" = "Application Failed to Launch";
 /* File: GWLauncher.m:482 */
 /* Comment: alert title */
 "Application Error" = "Application Error";
+/* Comment: alert: application */
+"The application \"%@\" could not be launched." = "The application \"%@\" could not be launched.";
 
 
 /*** Strings from GWListLayout.m ***/

@@ -305,6 +305,37 @@ int main(void)
     [[NSFileManager defaultManager] removeItemAtPath: root error: NULL];
   END_SET("programs without the executable bit")
 
+  START_SET("S-SHELL-106 an application bundle without its program")
+    WTPClient *client;
+    NSString *root, *said;
+    NSNumber *n, *told;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    [client waitUntilIdle: 20.0];
+    /* In the home folder, where a user keeps a half-copied application. */
+    root = [ShHome() stringByAppendingPathComponent: @"wtp-brokenapp"];
+    ShWrite([root stringByAppendingPathComponent: @"WtpBroken.app/Resources/Info-gnustep.plist"],
+            @"{ NSExecutable = WtpBroken; }");
+    [client.app openFolder: root newBrowser: YES];
+    [client waitUntilIdle: 10.0];
+    n = [ShViewerFor(client, root, 5.0) objectForKey: WTPWindowNumber];
+    OpenSelected(client, n, @"WtpBroken.app");
+    told = WaitModal(client, 10.0);
+    said = ShLastAlertText();
+    PASS(told != nil && Says(said, @"Application Failed to Launch")
+         && Says(said, @"The application \"WtpBroken\" could not be launched."),
+         "S-SHELL-106 opening it says it could not be launched (%s)", WTPStr(said))
+    PASS(told != nil && [WTPClient succeeded: [client.app pressButton: @"OK" inWindow: told]],
+         "S-SHELL-106 in a message closed with OK")
+    CancelAnyModal(client);
+    ShCloseViewersUnder(client, root);
+    [[NSFileManager defaultManager] removeItemAtPath: root error: NULL];
+  END_SET("S-SHELL-106 an application bundle without its program")
+
   [pool release];
   return 0;
 }

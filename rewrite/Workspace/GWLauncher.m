@@ -650,6 +650,18 @@ static NSSet *LaunchedBundlePaths(void)
   }
 }
 
+/* A bundle whose program is missing or cannot run, a damaged or half-copied
+ * application, says so as the old application does (S-SHELL-106). */
++ (void)alertApplicationFailed:(NSString *)bundle
+{
+  NSString *name = [[bundle lastPathComponent] stringByDeletingPathExtension];
+  [self scheduleAlertWithTitle:GWLocalized(@"Application Failed to Launch", @"alert title")
+                       message:[NSString stringWithFormat:GWLocalized(@"The application \"%@\" "
+                                                                      @"could not be launched.",
+                                                                      @"alert: application"),
+                                                          name]];
+}
+
 /* Starts a new process of the application with the arguments the system's
  * own launch would pass, in directory when it is not nil. */
 + (BOOL)startApplication:(NSString *)application
@@ -659,7 +671,13 @@ static NSSet *LaunchedBundlePaths(void)
   NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
   NSString *binary = [workspace locateApplicationBinary:application];
   NSString *bundle = [self bundlePathOfApplication:application];
-  if (binary == nil || bundle == nil) {
+  BOOL folder = NO;
+  if (bundle == nil ||
+      ![[NSFileManager defaultManager] fileExistsAtPath:bundle isDirectory:&folder] || !folder) {
+    return NO;
+  }
+  if (binary == nil) {
+    [self alertApplicationFailed:bundle];
     return NO;
   }
   NSString *name = [[bundle lastPathComponent] stringByDeletingPathExtension];
@@ -691,6 +709,10 @@ static NSSet *LaunchedBundlePaths(void)
                         object:self
                       userInfo:started];
   if (outcome != GWLaunchStarted) {
+    /* A refused program has told the user why already. */
+    if (outcome == GWLaunchFailed) {
+      [self alertApplicationFailed:bundle];
+    }
     return NO;
   }
   [[self starting] setObject:@{ @"task" : task, @"since" : [NSDate date] } forKey:bundle];

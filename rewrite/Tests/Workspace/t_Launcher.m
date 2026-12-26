@@ -263,6 +263,26 @@ int main(void)
     PASS([GWLauncher openFile:bad], "opening the bundle itself starts it");
     PASS(WaitFor(AlertSeen, 5) && Contains(AlertMessage(), @"\"Numbat\" exited with status 4."),
          "with the launcher watching it");
+    [Alerts removeAllObjects];
+    NSString *broken = [dir stringByAppendingPathComponent:@"Broken.app"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:broken
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+    PASS(![GWLauncher openFile:broken], "S-SHELL-106 a bundle with no program does not start");
+    PASS(WaitFor(AlertSeen, 5) &&
+             [[[Alerts firstObject] objectAtIndex:0] isEqual:@"Application Failed to Launch"] &&
+             [AlertMessage() isEqual:@"The application \"Broken\" could not be launched."],
+         "S-SHELL-106 and says it could not be launched");
+    [Alerts removeAllObjects];
+    [@"#!/bin/sh\n" writeToFile:[broken stringByAppendingPathComponent:@"Broken"]
+                     atomically:NO
+                       encoding:NSUTF8StringEncoding
+                          error:NULL];
+    PASS(![GWLauncher launchApplication:broken] && WaitFor(AlertSeen, 5) &&
+             Contains(AlertMessage(), @"\"Broken\" could not be launched"),
+         "S-SHELL-106 so does one whose program cannot be run");
+    [Alerts removeAllObjects];
     END_SET("applications (S-SHELL-104, S-SHELL-105)")
 
     START_SET("S-VIEW-365 every file open of a stationery pad opens a copy")
