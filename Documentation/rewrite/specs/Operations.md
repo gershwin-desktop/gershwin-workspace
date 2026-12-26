@@ -624,6 +624,18 @@ history.
   is locked again.  A hard link to an immutable copy (S-OPS-315) is made
   the same way.  Behavior reference: cpdup.  Cards: none.  Test: unit
   `rewrite/Tests/Core/t_CopyFlags.m`.
+- **S-OPS-320** A comment also travels as its record in the store
+  (`.DS_Store`, code `cmmt`) of the folder the item lands in: other systems
+  show a comment only when that store holds its record, so the attribute of
+  S-OPS-302 alone is not enough.  Copies, duplicates, moves (within and
+  across volumes), renames, Move to Trash and Put Back write it, also for
+  every commented item inside a copied folder (one store write per folder,
+  after its items, so the folder's own copied store is not in the way); a
+  moved or renamed item leaves no record under its old name.  A store that
+  cannot be read is left alone (S-INSP-204).  Behavior reference: the old
+  application.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_OpsCommentRecord.m`, contract
+  `Items/t_CommentRecord.m`.
 
 ## 1.5 Trash (4xx)
 

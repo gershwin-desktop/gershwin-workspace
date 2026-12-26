@@ -15,4 +15,6 @@ ITEMS_TESTS += Administrator FileAlerts
 ITEMS_TESTS += CopyFidelity
 # (S-OPS-007a) The items of a running operation.
 ITEMS_TESTS += BusyItems
+# (S-OPS-320) Comment records travel with an item.
+ITEMS_TESTS += CommentRecord
 $(foreach t,$(ITEMS_TESTS),$(eval t_$(t)_OBJC_FILES += ../WTPClient.m))

@@ -831,31 +831,43 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
     }
     return NO;
   }
-  /* Readers show a comment only when the folder's store has its record;
-   * a store that cannot be read is never replaced. */
   NSString *folder = [path stringByDeletingLastPathComponent];
-  NSString *storePath = [folder stringByAppendingPathComponent:@".DS_Store"];
-  GWDSStore *store = [GWDSStore storeAtPath:storePath];
-  if (store == nil) {
-    return YES;
-  }
-  NSString *name = [path lastPathComponent];
-  if (empty) {
-    if ([store recordForName:name code:CommentRecordCode] == nil) {
-      return YES;
-    }
-    [store removeRecordsForName:name codes:[NSSet setWithObject:CommentRecordCode]];
-  }
-  else {
-    [store setString:comment forName:name code:CommentRecordCode];
-  }
-  if (![store writeToPath:storePath]) {
+  if (![self setCommentRecords:@{ [path lastPathComponent] : empty ? @"" : comment }
+                      inFolder:folder]) {
     if (error != NULL) {
       *error = @"The comment could not be stored in the folder.";
     }
     return NO;
   }
   return YES;
+}
+
+/* Readers show a comment only when the folder's store has its record; a
+ * store that cannot be read is never replaced, and one that would not
+ * change is not written. */
++ (BOOL)setCommentRecords:(NSDictionary *)comments inFolder:(NSString *)folder
+{
+  NSString *storePath = [folder stringByAppendingPathComponent:@".DS_Store"];
+  GWDSStore *store = [GWDSStore storeAtPath:storePath];
+  if (store == nil) {
+    return YES;
+  }
+  NSSet *codes = [NSSet setWithObject:CommentRecordCode];
+  BOOL changed = NO;
+  for (NSString *name in comments) {
+    NSString *comment = [comments objectForKey:name];
+    if ([comment length] == 0) {
+      if ([store recordForName:name code:CommentRecordCode] != nil) {
+        [store removeRecordsForName:name codes:codes];
+        changed = YES;
+      }
+    }
+    else if (![[store stringForName:name code:CommentRecordCode] isEqualToString:comment]) {
+      [store setString:comment forName:name code:CommentRecordCode];
+      changed = YES;
+    }
+  }
+  return !changed || [store writeToPath:storePath];
 }
 
 /* Changes the Finder flags word: the bits of mask become those of value. */

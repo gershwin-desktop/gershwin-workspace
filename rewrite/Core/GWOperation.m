@@ -9,6 +9,7 @@
 #import "GWDestination.h"
 #import "GWFileCopier.h"
 #import "GWItem.h"
+#import "GWItemInfo.h"
 #import "GWLocalization.h"
 #import "GWOperationPrivate.h"
 #import "GWThumbnailStore.h"
@@ -403,6 +404,9 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   NSMutableDictionary *_linkedCopies;
   NSString *_sidecarFolder;
   BOOL _sidecarFolderAnswer;
+  /* Destination folder to {name: comment} of copied items, written into
+   * the folder's store once its items are all there (S-OPS-320). */
+  NSMutableDictionary *_commentRecords;
 
   /* (T-036) What the administrator question names. */
   NSString *_blockedPath;
@@ -1041,6 +1045,9 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
         return GWStepStop;
       }
     }
+    /* After the items, so the folder's own store, copied among them,
+     * is not in the way of a record. */
+    [self writeCommentRecordsIn:destination];
     BOOL carried = GWCopyFolderMetadata(source, destination);
     if (!carried || [self keepsMetadataInSidecarAt:destination]) {
       carried = [self moveMetadataOf:source toSidecarOf:destination];
@@ -1087,6 +1094,7 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
       if (linked) {
         [self addBytes:(unsigned long long)st.st_size];
         [self noteCopiedSource:source stat:&st];
+        [self noteCommentOf:source at:destination];
         [self addObjects:1 visible:visible ? 1 : 0];
         return GWStepDone;
       }
@@ -1149,9 +1157,56 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   }
   if (step == GWStepDone) {
     [self noteCopiedSource:source stat:&st];
+    [self noteCommentOf:source at:destination];
   }
   [self addObjects:1 visible:visible ? 1 : 0];
   return step;
+}
+
+#pragma mark Comment records (S-OPS-320)
+
+- (void)noteCommentOf:(NSString *)source at:(NSString *)destination
+{
+  NSString *comment = [GWItemInfo commentForPath:source];
+  if ([comment length] == 0) {
+    return;
+  }
+  NSString *folder = [destination stringByDeletingLastPathComponent];
+  if (_commentRecords == nil) {
+    _commentRecords = [NSMutableDictionary dictionary];
+  }
+  NSMutableDictionary *records = [_commentRecords objectForKey:folder];
+  if (records == nil) {
+    records = [NSMutableDictionary dictionary];
+    [_commentRecords setObject:records forKey:folder];
+  }
+  [records setObject:comment forKey:[destination lastPathComponent]];
+}
+
+- (void)writeCommentRecordsIn:(NSString *)folder
+{
+  NSDictionary *records = [_commentRecords objectForKey:folder];
+  if (records != nil) {
+    [GWItemInfo setCommentRecords:records inFolder:folder];
+    [_commentRecords removeObjectForKey:folder];
+  }
+}
+
+/* An item that left source's folder takes its record along, and none
+ * stays under its old name. */
+- (void)moveCommentRecordFrom:(NSString *)source to:(NSString *)destination
+{
+  NSString *from = [source stringByDeletingLastPathComponent];
+  NSString *to = [destination stringByDeletingLastPathComponent];
+  NSMutableDictionary *records = [NSMutableDictionary dictionary];
+  [records setObject:@"" forKey:[source lastPathComponent]];
+  if (![from isEqualToString:to]) {
+    [GWItemInfo setCommentRecords:records inFolder:from];
+    [records removeAllObjects];
+  }
+  [records setObject:[GWItemInfo commentForPath:destination] ?: @""
+              forKey:[destination lastPathComponent]];
+  [GWItemInfo setCommentRecords:records inFolder:to];
 }
 
 #pragma mark Deferred removal (S-OPS-309)
@@ -1411,6 +1466,7 @@ static int OpenFolderNoFollow(NSString *path)
         return [self posixError:errno path:source];
       }
       [self carrySidecarFrom:source to:destination move:YES];
+      [self moveCommentRecordFrom:source to:destination];
       [self countDoneAtPath:destination];
       [self recordFrom:source to:destination];
       return GWStepDone;
@@ -1431,6 +1487,7 @@ static int OpenFolderNoFollow(NSString *path)
     return GWStepFailed;
   }
   [self carrySidecarFrom:source to:destination move:NO];
+  [self writeCommentRecordsIn:[destination stringByDeletingLastPathComponent]];
   [self recordFrom:source to:destination];
   if ([self isMoveKind]) {
     /* A source that lost anything stays: it would exist nowhere else
@@ -1448,6 +1505,8 @@ static int OpenFolderNoFollow(NSString *path)
     });
     if (removed) {
       unlink([GWSidecarPath(source) fileSystemRepresentation]);
+      [GWItemInfo setCommentRecords:@{ [source lastPathComponent] : @"" }
+                           inFolder:[source stringByDeletingLastPathComponent]];
     }
   }
   return complete ? GWStepDone : GWStepFailed;
@@ -1766,6 +1825,7 @@ static int OpenFolderNoFollow(NSString *path)
     return;
   }
   [self carrySidecarFrom:source to:destination move:YES];
+  [self moveCommentRecordFrom:source to:destination];
   [self recordFrom:source to:destination];
   [self addObjects:1 visible:1];
 }

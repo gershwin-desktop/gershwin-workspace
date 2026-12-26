@@ -144,6 +144,9 @@ NSString *GWBundleVersionAtPath(NSString *path);
  * known; a locked item is unlocked for the write and locked again. */
 @interface GWItemInfo (Writing)
 + (BOOL)setComment:(NSString *)comment ofPath:(NSString *)path error:(NSString **)error;
+/* Only the comment records in folder's store, one write for all: names to
+ * comments, an empty comment removing the name's record (S-OPS-320). */
++ (BOOL)setCommentRecords:(NSDictionary *)comments inFolder:(NSString *)folder;
 + (BOOL)setFinderFlag:(unsigned)flag on:(BOOL)on ofPath:(NSString *)path error:(NSString **)error;
 + (BOOL)setMode:(unsigned)mode ofPath:(NSString *)path error:(NSString **)error;
 /* The colour label in the Finder flags (S-CORE-026, S-INSP-203); the other
