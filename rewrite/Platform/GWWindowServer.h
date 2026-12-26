@@ -193,6 +193,10 @@ typedef struct {
 
 /* S-PLAT-305 */
 - (BOOL)minimizeWindow:(GWWindowID)window;
+/* Brings a minimized window back without making it active: mapping an
+ * iconic window is the ICCCM way back to the normal state, so the program
+ * that asked for Show All keeps the focus. */
+- (BOOL)restoreWindow:(GWWindowID)window;
 /* The graceful close request: WM_DELETE_WINDOW where the window takes it,
  * else the window manager's close request. */
 - (BOOL)closeWindow:(GWWindowID)window;

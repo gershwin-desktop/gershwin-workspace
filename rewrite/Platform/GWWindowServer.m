@@ -987,6 +987,18 @@ static const long sourceApplication = 1;
   return status != 0;
 }
 
+- (BOOL)restoreWindow:(GWWindowID)window
+{
+  if (_display == NULL || window == 0) {
+    return NO;
+  }
+  [self beginTrap];
+  XMapWindow(_display, window);
+  XFlush(_display);
+  [self endTrap];
+  return YES;
+}
+
 - (BOOL)closeWindow:(GWWindowID)window
 {
   long values[2];
@@ -1742,6 +1754,11 @@ static const long sourceApplication = 1;
 }
 
 - (BOOL)minimizeWindow:(GWWindowID)window
+{
+  return NO;
+}
+
+- (BOOL)restoreWindow:(GWWindowID)window
 {
   return NO;
 }

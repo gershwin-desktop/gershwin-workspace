@@ -133,3 +133,6 @@ t_PrintPanel_OBJC_FILES += ../WTPClient.m
 
 # (S-SHELL-224) A global shortcut the user recorded runs its command.
 t_GlobalShortcutLine_OBJC_FILES += ../WTPClient.m
+
+# (S-PLAT-305) Hide Others and Show All reach plain X11 programs.
+t_HideOthersPrograms_OBJC_FILES += ../WTPClient.m

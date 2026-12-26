@@ -64,12 +64,33 @@ int main(void)
     PASS(![server minimizeWindow:0], "no window, nothing to minimize");
     END_SET("S-PLAT-305 Hide minimizes the application's windows")
 
+    START_SET("S-PLAT-305 Show All maps the windows again")
+    {
+      XEvent event;
+      BOOL mapRequested = NO;
+      PASS([server restoreWindow:window], "restoring is requested");
+      for (int tries = 0; tries < 100 && !mapRequested; tries++) {
+        while (XPending(wm) > 0) {
+          XNextEvent(wm, &event);
+          if (event.type == MapRequest && event.xmaprequest.window == window) {
+            mapRequested = YES;
+          }
+        }
+        usleep(10000);
+      }
+      PASS(mapRequested, "as a map of the window, the way out of the iconic state");
+      PASS(![server restoreWindow:0], "no window, nothing to restore");
+    }
+    END_SET("S-PLAT-305 Show All maps the windows again")
+
     START_SET("S-PLAT-305 without a display")
     {
       GWWindowServer *absent = [[[GWWindowServer alloc] initWithDisplayName:@":1999"] autorelease];
       BOOL minimized = [absent minimizeWindow:window];
       BOOL closed = [absent closeWindow:window];
-      PASS(!minimized && !closed, "minimizing and closing answer NO and never raise");
+      BOOL restored = [absent restoreWindow:window];
+      PASS(!minimized && !closed && !restored,
+           "minimizing, restoring and closing answer NO and never raise");
     }
     END_SET("S-PLAT-305 without a display")
 

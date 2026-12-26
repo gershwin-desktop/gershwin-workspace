@@ -598,6 +598,17 @@ static BOOL IsPlainFolder(NSString *path)
                 selector:@selector(applicationDidTerminate:)
                     name:NSWorkspaceDidTerminateApplicationNotification
                   object:nil];
+  /* A GNUstep application's Hide Others and Show All reach every GNUstep
+   * application through these; the programs that hear nothing of them
+   * are hidden and shown here (S-PLAT-305). */
+  [workspace addObserver:self
+                selector:@selector(hideOtherApplications:)
+                    name:@"GSHideOtherApplicationsNotification"
+                  object:nil];
+  [workspace addObserver:self
+                selector:@selector(unhideAllApplications:)
+                    name:@"GSUnhideAllApplicationsNotification"
+                  object:nil];
   NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
   /* Every launch of the user's ends in the launcher, which says so before
    * it starts the process: the tile bounces from the request on, whoever
@@ -3551,16 +3562,7 @@ static BOOL IsPlainFolder(NSString *path)
     }
     return;
   }
-  /* Only the windows on the screen are put away: one minimized before
-   * keeps its miniature and stays minimized when the program is shown. */
-  NSArray *windows =
-      [self shownWindowsAmong:program ? tile.windowIDs : [self windowIDsOfTile:tile]];
-  [_putAway noteWindows:windows];
-  [self markPutAwayWindows];
-  if (_hiddenPids == nil) {
-    _hiddenPids = [NSMutableSet set];
-  }
-  [_hiddenPids addObject:@(tile.pid)];
+  NSArray *windows = [self putAwayWindowsOfTile:tile];
   id<GWDockApplicationRequests> application = program ? nil : [self applicationProxyOf:tile];
   if (application != nil) {
     @try {
@@ -3575,6 +3577,81 @@ static BOOL IsPlainFolder(NSString *path)
   for (NSNumber *window in windows) {
     [server minimizeWindow:[window unsignedLongValue]];
   }
+}
+
+/* Records the tile as hidden and the windows of it on the screen as put
+ * away, and returns those.  Only the windows on the screen are put away:
+ * one minimized before keeps its miniature and stays minimized when the
+ * program is shown. */
+- (NSArray *)putAwayWindowsOfTile:(GWDockTile *)tile
+{
+  NSArray *windows =
+      [self shownWindowsAmong:tile.kind == GWDockTileProgram ? tile.windowIDs
+                                                             : [self windowIDsOfTile:tile]];
+  [_putAway noteWindows:windows];
+  [self markPutAwayWindows];
+  if (_hiddenPids == nil) {
+    _hiddenPids = [NSMutableSet set];
+  }
+  if (tile.pid > 0) {
+    [_hiddenPids addObject:@(tile.pid)];
+  }
+  return windows;
+}
+
+/* The running tiles of programs that serve no GNUstep application name:
+ * they do not hear the toolkit's Hide Others and Show All.  A plain X11
+ * program need not publish its process, so it counts by its windows.
+ * Looking up the name asks the local name server only, not the program. */
+- (NSArray *)tilesDeafToWorkspaceNotices
+{
+  NSMutableArray *deaf = [NSMutableArray array];
+  NSPortNameServer *names = [NSPortNameServer systemDefaultPortNameServer];
+  for (GWDockTile *tile in _tiles) {
+    if (tile.kind == GWDockTileProgram) {
+      if (tile.running && [tile.windowIDs count] > 0) {
+        [deaf addObject:tile];
+      }
+      continue;
+    }
+    if (tile.kind == GWDockTileWorkspace || ![self tileIsLive:tile]) {
+      continue;
+    }
+    if ([tile.name length] > 0 && [names portForName:tile.name onHost:@""] != nil) {
+      continue;
+    }
+    [deaf addObject:tile];
+  }
+  return deaf;
+}
+
+/* S-PLAT-305: Hide Others of any GNUstep application, Workspace's own
+ * included, minimizes the windows of the other programs. */
+- (void)hideOtherApplications:(NSNotification *)notice
+{
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  for (GWDockTile *tile in [self tilesDeafToWorkspaceNotices]) {
+    for (NSNumber *window in [self putAwayWindowsOfTile:tile]) {
+      [server minimizeWindow:[window unsignedLongValue]];
+    }
+  }
+}
+
+/* S-PLAT-305: Show All brings back what a Hide put away, without taking
+ * the focus from the application that asked. */
+- (void)unhideAllApplications:(NSNotification *)notice
+{
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  for (GWDockTile *tile in [self tilesDeafToWorkspaceNotices]) {
+    [_hiddenPids removeObject:@(tile.pid)];
+    NSArray *putAway = [_putAway
+        windowsAmong:tile.kind == GWDockTileProgram ? tile.windowIDs : [self windowIDsOfTile:tile]];
+    [_putAway forgetWindows:putAway];
+    for (NSNumber *window in putAway) {
+      [server restoreWindow:[window unsignedLongValue]];
+    }
+  }
+  [self markPutAwayWindows];
 }
 
 - (void)bringTileToFront:(NSMenuItem *)sender
