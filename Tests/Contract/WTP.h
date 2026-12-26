@@ -292,6 +292,10 @@
  * view. */
 - (NSDictionary *)setViewOption:(NSString *)option toValue:(bycopy id)value ofWindow:(NSNumber *)window;
 
+/* The additions below are answered by WorkspaceNext only; the shipping
+ * application leaves them out, and a test that needs one dashes there. */
+@optional
+
 /* An addition: the controls of any window (a panel, a dialog, a sheet), as
  * WTPControl* dictionaries, first the content view, then its controls in
  * view order; the controls of a table's rows and of a toolbar are left out. */
