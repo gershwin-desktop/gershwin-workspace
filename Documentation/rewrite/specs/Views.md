@@ -1306,6 +1306,16 @@ is persisted; everything else is shared.
   for the root volume.  Colour backgrounds are `icvp`
   `backgroundType` 1 with three reals.  Cards: Q-C-0035, Q-C-0046.  Test:
   Viewers (needs WTP, see Items/WTP-NEEDS.md Q-A-0032).
+- **S-VIEW-383** The .DS_Store records (S-VIEW-325) and the user defaults
+  are the only places a folder's view and window state is kept: none of it
+  is mirrored into the other system's file manager preferences file in the
+  home, not on a change, on close nor on quit, and that file is never read.
+  An early version of the old application mirrored the window bounds and
+  view style there; it dropped the mirror because the other system reads
+  per-folder state from the stores and never from that file, and the old
+  application running now writes none, so building one would be neither
+  parity nor interop.  Test: contract Misc/t_WorkspaceQuitPreferences.m
+  (both applications pass).
 
 ### 4.5 Full screen, activation, animations
 
