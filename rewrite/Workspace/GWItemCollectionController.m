@@ -579,6 +579,14 @@ static __weak GWItemCollectionController *Highlighting;
  * (S-OPS-402), and Left and Right besides the brackets (S-VIEW-373). */
 - (SEL)commandOfKey:(NSString *)characters modifiers:(NSUInteger)modifiers
 {
+  /* Option-Return and Control-Return are File > Open, which puts each
+   * selected folder in a window of its own, as the old application does
+   * (S-CORE-070); a bare Return renames instead. */
+  if (([characters isEqualToString:@"\r"] || [characters isEqualToString:@"\x03"]) &&
+      (modifiers & (NSCommandKeyMask | NSShiftKeyMask)) == 0 &&
+      (modifiers & (NSAlternateKeyMask | NSControlKeyMask)) != 0) {
+    return NSSelectorFromString(@"openSelection:");
+  }
   if ((modifiers & NSCommandKeyMask) == 0 || (modifiers & NSControlKeyMask) != 0 ||
       [characters length] != 1) {
     return NULL;
@@ -668,8 +676,8 @@ static __weak GWItemCollectionController *Highlighting;
       return YES;
     case '\r':
     case 0x03:
-      /* Only a bare Return renames; with Shift, Option or Control it does
-       * nothing (S-CORE-070). */
+      /* Only a bare Return renames; with Shift it does nothing, with
+       * Option it opened above (S-CORE-070). */
       if ((modifiers & (NSShiftKeyMask | NSAlternateKeyMask)) == 0 &&
           [[self selectedItems] count] == 1) {
         [self beginRenameOfItem:[[self selectedItems] firstObject]];

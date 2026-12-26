@@ -472,6 +472,14 @@ int main(void)
        "Shift-Return renames nothing");
   PASS([collection handleKeyDown:KeyEvent(@"\r", NSAlternateKeyMask)] && ![collection isRenaming],
        "and neither does Option-Return");
+  PASS_EQUAL(NSStringFromSelector([collection commandOfKey:@"\r" modifiers:NSAlternateKeyMask]),
+             @"openSelection:", "Option-Return opens the selection as File > Open does");
+  PASS_EQUAL(NSStringFromSelector([collection commandOfKey:@"\r" modifiers:NSControlKeyMask]),
+             @"openSelection:", "and so does Control-Return");
+  PASS([collection commandOfKey:@"\r" modifiers:0] == NULL &&
+           [collection commandOfKey:@"\r" modifiers:NSShiftKeyMask] == NULL &&
+           [collection commandOfKey:@"\r" modifiers:NSShiftKeyMask | NSAlternateKeyMask] == NULL,
+       "Return alone or with Shift opens nothing");
   END_SET("S-CORE-070 Return")
 
   START_SET("S-CORE-070 Command-Down opens")

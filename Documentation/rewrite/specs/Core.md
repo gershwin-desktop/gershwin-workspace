@@ -565,11 +565,13 @@ the selection.  They also end a name edit in progress first.
 Cards: Q-A-0225.  Test: Misc/t_Navigation.m (selection stays, view scrolls).
 
 **S-CORE-070** Return (and Enter) on exactly one selected item with no modifiers
-starts renaming it (Shift-Return and Option-Return do nothing).  Command-Down opens
+starts renaming it (Shift-Return does nothing).  Command-Down opens
 the selection like a double click, so a folder opens in place in a browsing window.
-Command-O (File > Open), and Command-Shift-Down, put a folder in a window of its
-own; files open the same way in all of them.
-Cards: Q-A-0198.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
+Command-O (File > Open), Command-Shift-Down, Option-Return and Control-Return
+put each selected folder in a window of its own, in front, and leave the window
+they were typed in as it was; files open the same way in all of them.
+Cards: Q-A-0198.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`; contract
+`Keys/t_ReturnOpens.m`.
 
 **S-CORE-071** Select All is Command-A and works from the keyboard even when the
 item view has not been clicked.
@@ -1091,8 +1093,8 @@ Open:
 2. Count of settings keys.  PLAN says 216 keys; this spec found about 100
    distinct key names in the product code (more exist inside per-folder
    dictionaries).  Recount when the Settings area is built.
-3. Option-Return and Control-Return in an item view open the item in a new
-   window in the old application.  Keep or drop?
+3. Settled: Option-Return and Control-Return in an item view open the
+   selection as File > Open does, as in the old application (S-CORE-070).
 4. Mouse and drag contract tests need WTP additions (point-level mouse events,
    held drags, drops at a point; see `Tests/Contract/Items/WTP-NEEDS.md`).
    Until they exist, S-CORE-056 to 064 and 084 to 097 have no contract test.

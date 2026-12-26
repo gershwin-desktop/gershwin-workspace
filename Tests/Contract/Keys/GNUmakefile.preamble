@@ -17,3 +17,4 @@ t_RenamePlace_OBJC_FILES += ../WTPClient.m
 t_DesktopArrange_OBJC_FILES += ../WTPClient.m
 t_KeyWindows_OBJC_FILES += ../WTPClient.m
 t_GoDomainKeys_OBJC_FILES += ../WTPClient.m
+t_ReturnOpens_OBJC_FILES += ../WTPClient.m
