@@ -27,11 +27,16 @@ NSArray *GWWindowClassNamesOfBundle(NSString *path)
     [names addObject:GWFoldedWindowClass(name)];
   }
   NSDictionary *info = GWBundleInfoAtPath(path);
-  id declared = [info objectForKey:@"GWWindowClass"];
-  if ([declared isKindOfClass:[NSString class]]) {
-    declared = [NSArray arrayWithObject:declared];
-  }
-  if ([declared isKindOfClass:[NSArray class]]) {
+  /* The wrapper maker writes the class of the program a wrapper starts
+   * under GSX11WindowClass; bundles of our own may declare GWWindowClass. */
+  for (NSString *key in @[ @"GWWindowClass", @"GSX11WindowClass" ]) {
+    id declared = [info objectForKey:key];
+    if ([declared isKindOfClass:[NSString class]]) {
+      declared = [NSArray arrayWithObject:declared];
+    }
+    if (![declared isKindOfClass:[NSArray class]]) {
+      continue;
+    }
     for (id entry in declared) {
       if ([entry isKindOfClass:[NSString class]] && [entry length] > 0) {
         [names addObject:GWFoldedWindowClass(entry)];

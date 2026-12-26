@@ -13,8 +13,9 @@
 #import <Foundation/Foundation.h>
 
 /* The names a bundle answers to: its name and the window classes its
- * Info.plist declares under GWWindowClass (a string or a list), each
- * folded as GWFoldedWindowClass does. */
+ * Info.plist declares under GWWindowClass or GSX11WindowClass (the key the
+ * wrapper maker writes), each a string or a list, folded as
+ * GWFoldedWindowClass does.  The one lookup of declared classes. */
 NSArray *GWWindowClassNamesOfBundle(NSString *path);
 
 /* Lower case, without spaces, hyphens or underscores. */

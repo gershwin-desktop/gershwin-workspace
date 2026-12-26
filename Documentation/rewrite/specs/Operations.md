@@ -1778,7 +1778,8 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   reads the client list once for all such tiles; the first window that does not skip the
   taskbar, publishes its process and whose class or instance names the
   bundle (its name, or a class its Info.plist declares under
-  `GWWindowClass`, a string or a list, folded as in S-PLAT-502) gives the
+  `GWWindowClass` or `GSX11WindowClass`, the key the wrapper maker writes,
+  a string or a list, folded as in S-PLAT-502) gives the
   tile its process, which is then watched like any other (S-PLAT-506).
   Cards: Q-B-0109, Q-B-0231.  Test: white-box
   `rewrite/Tests/Workspace/t_DockWindowMatch.m`.

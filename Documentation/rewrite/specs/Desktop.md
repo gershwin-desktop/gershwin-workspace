@@ -1531,7 +1531,8 @@ not a separate process.
   starts (a bundle's executable, a desktop entry's Exec program found on
   PATH, the file itself), links resolved, or comes from the tile's AppImage
   (its `APPIMAGE` variable); (3) the window class: the class or instance,
-  folded, is one the file declares or is named as (`GWWindowClass`, the
+  folded, is one the file declares or is named as (`GWWindowClass` or
+  `GSX11WindowClass`, which the wrapper maker writes, the
   bundle name, `StartupWMClass`, the desktop id and its last part, the
   Exec program's name, an AppImage's name without version and processor).
   A title never identifies a program.  A matched program shows on its kept

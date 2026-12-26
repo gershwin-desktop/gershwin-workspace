@@ -67,6 +67,23 @@ int main(void)
   PASS(GWProcessOfWindowNamed(@[ Window(@"Other", @"other", 41, NO) ], names) == 0,
        "a window of another application never counts");
   PASS(GWProcessOfWindowNamed(windows, @[]) == 0, "nothing answers to no name");
+  /* A wrapper bundle names its program's class under the key the wrapper
+   * maker writes. */
+  NSString *wrapper = [folder stringByAppendingPathComponent:@"Brave Origin.app"];
+  NSString *wrapperResources = [wrapper stringByAppendingPathComponent:@"Resources"];
+  [[NSFileManager defaultManager] createDirectoryAtPath:wrapperResources
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  [@{
+    @"GSX11WindowClass" : @"brave-browser",
+    @"GWWindowClass" : @[ @"Navigator" ]
+  } writeToFile:[wrapperResources stringByAppendingPathComponent:@"Info-gnustep.plist"]
+      atomically:YES];
+  NSArray *wrapped = GWWindowClassNamesOfBundle(wrapper);
+  PASS([wrapped containsObject:@"braveorigin"] && [wrapped containsObject:@"bravebrowser"] &&
+           [wrapped containsObject:@"navigator"],
+       "a wrapper answers to the class it declares under GSX11WindowClass as well");
   [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
   END_SET("S-PLAT-508 window scan")
 
