@@ -33,8 +33,11 @@ static NSDictionary *MergedTable(void)
     }
   }
   /* A new defaults object reads the file again; the shared one keeps what
-   * it read first (Q-B-0034). */
+   * it read first (Q-B-0034).  A new object holds no persistent domain
+   * until it is synchronized, so without that the user's lines were never
+   * seen. */
   NSUserDefaults *fresh = [[NSUserDefaults alloc] init];
+  [fresh synchronize];
   NSDictionary *user = [fresh persistentDomainForName:GWGlobalShortcutsDomain];
   if (user != nil) {
     [tables addObject:user];

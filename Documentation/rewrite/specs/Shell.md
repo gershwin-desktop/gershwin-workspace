@@ -632,7 +632,11 @@ of the user.
     persistent defaults domain named `GlobalShortcuts`, whose dictionary is
     the table itself (combination text to command line).  A later line with
     the same text replaces an earlier one; a missing file is an empty table.
-    The user domain is read through a fresh defaults object (Q-B-0034).
+    The user domain is read through a fresh defaults object (Q-B-0034),
+    synchronized before it is asked: a new defaults object holds no
+    persistent domain until then, so without it no line the user recorded
+    was ever grabbed.  The table is read at the start and on the change
+    notice; a line written without a notice waits for the next start.
   - Notices, on the distributed notification center with the object
     `GlobalShortcuts`: `GSGlobalShortcutsConfigurationChanged` after the
     pane saved; its user info holds `shortcuts`, an array of dictionaries
@@ -651,7 +655,8 @@ of the user.
   Cards: Q-B-0033, Q-B-0034.  Test: unit
   `rewrite/Tests/Platform/t_GlobalShortcuts.m` (merge, payload) and
   `rewrite/Tests/Workspace/t_GlobalShortcutsManager.m` (the notices, called
-  directly).
+  directly, and the user's domain written by another process); contract
+  Shell/t_GlobalShortcutLine.m (a recorded line runs on the real keyboard).
 
 ## Cards covered and open questions (part 2)
 

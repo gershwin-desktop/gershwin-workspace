@@ -130,3 +130,6 @@ t_DockScreenShrink_OBJC_FILES += ../WTPClient.m
 
 # (S-OPS-908) File > Print shows the standard Print panel.
 t_PrintPanel_OBJC_FILES += ../WTPClient.m
+
+# (S-SHELL-224) A global shortcut the user recorded runs its command.
+t_GlobalShortcutLine_OBJC_FILES += ../WTPClient.m

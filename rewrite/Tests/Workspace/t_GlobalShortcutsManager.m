@@ -208,6 +208,41 @@ int main(void)
         "the names of the notices are the pane's");
     END_SET("S-SHELL-224 the pane's notices")
 
+    START_SET("S-SHELL-224 the user's domain")
+    /* The default table is what the user recorded, read from the disk: a
+     * line written by another process (the pane, the defaults tool) is
+     * grabbed at the start and after a reload. */
+    NSUserDefaults *shared = [NSUserDefaults standardUserDefaults];
+    NSDictionary *saved =
+        [[[shared persistentDomainForName:GWGlobalShortcutsDomain] copy] autorelease];
+    [shared setPersistentDomain:@{ @"ctrl+shift+F11" : @"/bin/true" }
+                        forName:GWGlobalShortcutsDomain];
+    [shared synchronize];
+    FakeGrabber *grabber = [[[FakeGrabber alloc] init] autorelease];
+    GWGlobalShortcuts *shortcuts =
+        [[[GWGlobalShortcuts alloc] initWithGrabber:grabber] autorelease];
+    [shortcuts start];
+    PASS([grabber->grabbed containsObject:@"ctrl+shift+f11"],
+         "a line of the user's domain is grabbed at the start");
+    NSTask *tool = [NSTask launchedTaskWithLaunchPath:@"/bin/sh"
+                                            arguments:@[
+                                              @"-c", @"sleep 1; defaults write GlobalShortcuts "
+                                                     @"ctrl+shift+F12 /bin/true"
+                                            ]];
+    [tool waitUntilExit];
+    [shortcuts reload];
+    PASS([grabber->grabbed containsObject:@"ctrl+shift+f12"],
+         "a line another process wrote is grabbed after a reload");
+    [shortcuts stop];
+    if (saved != nil) {
+      [shared setPersistentDomain:saved forName:GWGlobalShortcutsDomain];
+    }
+    else {
+      [shared removePersistentDomainForName:GWGlobalShortcutsDomain];
+    }
+    [shared synchronize];
+    END_SET("S-SHELL-224 the user's domain")
+
     START_SET("S-SHELL-220 pressed keys")
     FakeGrabber *grabber = [[[FakeGrabber alloc] init] autorelease];
     GWGlobalShortcuts *shortcuts =
