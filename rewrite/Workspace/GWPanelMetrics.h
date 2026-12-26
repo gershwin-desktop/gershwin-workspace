@@ -79,3 +79,7 @@ static const CGFloat GWMetricsTextLeft = 104;
 /* Radio buttons and checkboxes, and their lines. */
 static const CGFloat GWMetricsRadioButtonSize = 18;
 static const CGFloat GWMetricsRadioLineSpacing = 20;
+/* An alert's accessory view fills its text column, so it does not widen
+ * the alert. */
+static const CGFloat GWMetricsAlertAccessoryWidth =
+    GWMetricsWindowMinWidth - GWMetricsTextLeft - GWMetricsContentSideMargin;

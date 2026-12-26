@@ -6,9 +6,10 @@
 /* Every message and question of the application and its extensions is the
  * toolkit's alert (Operations.md, S-OPS-009): no source runs a message any
  * other way, the alert answers as the classic one does, and the messages
- * of the operations, the low disk notice included (S-DESK-049), and of the
- * launcher, the crash alert included (S-SHELL-124), are NSAlerts and no
- * windows of their own. */
+ * of the operations, the low disk notice included (S-DESK-049), the
+ * conflict question with Apply to All (S-OPS-101) and the offer of a
+ * trashed application's data (S-OPS-408), and of the launcher, the crash
+ * alert included (S-SHELL-124), are NSAlerts and no windows of their own. */
 
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWAlert.h"
@@ -62,6 +63,45 @@ static NSArray *SourcesBypassingAlert(NSString *root)
     }
   }
   return found;
+}
+
+/* The controls of a kind in a view, top to bottom. */
+static NSArray *Controls(NSView *view, Class kind)
+{
+  NSMutableArray *found = [NSMutableArray array];
+  if ([view isKindOfClass:kind]) {
+    [found addObject:view];
+  }
+  NSArray *subviews = [view subviews];
+  for (NSUInteger i = 0; i < [subviews count]; i++) {
+    [found addObjectsFromArray:Controls([subviews objectAtIndex:i], kind)];
+  }
+  [found sortUsingComparator:^NSComparisonResult(NSView *a, NSView *b) {
+    CGFloat ya = NSMaxY([a convertRect:[a bounds] toView:nil]);
+    CGFloat yb = NSMaxY([b convertRect:[b bounds] toView:nil]);
+    return ya > yb ? NSOrderedAscending : ya < yb ? NSOrderedDescending : NSOrderedSame;
+  }];
+  return found;
+}
+
+/* The user unchecks the suppression checkbox. */
+static void UncheckSuppression(NSAlert *alert)
+{
+  [[alert suppressionButton] setState:NSOffState];
+}
+
+/* The user checks the suppression checkbox. */
+static void CheckSuppression(NSAlert *alert)
+{
+  [[alert suppressionButton] setState:NSOnState];
+}
+
+/* The user checks the first box of the list and unchecks the second. */
+static void ToggleList(NSAlert *alert)
+{
+  NSArray *boxes = Controls([alert accessoryView], [NSButton class]);
+  [[boxes objectAtIndex:0] setState:NSOnState];
+  [[boxes objectAtIndex:1] setState:NSOffState];
 }
 
 static void Spin(NSTimeInterval seconds)
@@ -132,6 +172,106 @@ int main(void)
   PASS([RecordedWindows count] == 0, "no window of its own is shown (%s)",
        [[RecordedWindows description] UTF8String]);
   END_SET("the operations' messages are alerts (S-OPS-009, S-DESK-049)")
+
+  START_SET("the alert holds an accessory view, a checkbox and more buttons")
+  if (!app) {
+    SKIP("no Xvfb could start")
+  }
+  [RecordedAlerts removeAllObjects];
+  NSView *extra = [[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 200, 40)] autorelease];
+  BOOL checked = YES;
+  RecordedAnswer = NSAlertThirdButtonReturn + 2;
+  RecordedAnswerHook = UncheckSuppression;
+  NSUInteger index = GWRunAlertWithAccessory(@"Pick?", nil, @[ @"A", @"B", @"C", @"D", @"E" ], 4,
+                                             nil, extra, @"Apply to All", &checked);
+  RecordedAnswerHook = NULL;
+  RecordedAnswer = NSAlertFirstButtonReturn;
+  NSDictionary *alert = [RecordedAlerts lastObject];
+  PASS(index == 4, "the fifth button answers its index");
+  PASS_EQUAL([alert objectForKey:@"buttons"], (@[ @"A", @"B", @"C", @"D", @"E" ]),
+             "all five buttons are on the alert");
+  PASS_EQUAL([alert objectForKey:@"keys"], (@[ @"\r", @"", @"", @"", @"\e" ]),
+             "Return presses the first, Escape the cancel choice");
+  PASS([alert objectForKey:@"accessory"] == extra, "the accessory view is shown");
+  PASS_EQUAL([alert objectForKey:@"suppression"], @"Apply to All",
+             "the checkbox is the alert's suppression checkbox");
+  PASS([[alert objectForKey:@"suppressed"] boolValue], "it starts in the state given");
+  PASS(!checked, "and its state when the alert ended is answered");
+  END_SET("the alert holds an accessory view, a checkbox and more buttons")
+
+  START_SET("S-OPS-101 the conflict question is an alert")
+  if (!app) {
+    SKIP("no Xvfb could start")
+  }
+  [RecordedAlerts removeAllObjects];
+  [RecordedWindows removeAllObjects];
+  __block NSUInteger answered = 99;
+  __block BOOL applyToAll = NO;
+  RecordedAnswer = NSAlertSecondButtonReturn;
+  RecordedAnswerHook = CheckSuppression;
+  [GWOperationsQuestion askTitle:@"An item named \"a\" already exists in this location."
+                            text:@"Keep Both keeps the existing item."
+                         buttons:@[ @"Keep Both", @"Skip", @"Replace", @"Stop" ]
+                     cancelIndex:3
+                      checkboxes:@[ @"Apply to All" ]
+                          states:nil
+                           reply:^(NSUInteger i, NSArray *boxes) {
+                             answered = i;
+                             applyToAll = [[boxes firstObject] boolValue];
+                           }];
+  WaitForAlert(5);
+  Spin(0.2);
+  RecordedAnswerHook = NULL;
+  RecordedAnswer = NSAlertFirstButtonReturn;
+  NSDictionary *alert = [RecordedAlerts lastObject];
+  PASS_EQUAL([alert objectForKey:@"buttons"], (@[ @"Keep Both", @"Skip", @"Replace", @"Stop" ]),
+             "every choice is a button of the alert");
+  PASS_EQUAL([alert objectForKey:@"suppression"], @"Apply to All",
+             "Apply to All is its suppression checkbox");
+  PASS(![[alert objectForKey:@"suppressed"] boolValue], "unchecked at first");
+  PASS([[alert objectForKey:@"accessory"] isEqual:[NSNull null]], "with no accessory view");
+  PASS(answered == 1 && applyToAll, "the choice and the checkbox are answered");
+  PASS([RecordedWindows count] == 0, "no window of its own is shown (%s)",
+       [[RecordedWindows description] UTF8String]);
+  END_SET("S-OPS-101 the conflict question is an alert")
+
+  START_SET("S-OPS-408 the offer of an application's data is an alert")
+  if (!app) {
+    SKIP("no Xvfb could start")
+  }
+  [RecordedAlerts removeAllObjects];
+  [RecordedWindows removeAllObjects];
+  __block NSArray *states = nil;
+  __block NSUInteger answered = 99;
+  RecordedAnswerHook = ToggleList;
+  [GWOperationsQuestion askTitle:@"Do you also want to move the data of \"App\" to the Trash?"
+                            text:@"These items belong to the application."
+                         buttons:@[ @"Move to Trash", @"Cancel" ]
+                     cancelIndex:1
+                      checkboxes:@[ @"~/.App", @"~/GNUstep/Defaults/App.plist", @"~/.cache/App" ]
+                          states:@[ @NO, @YES, @YES ]
+                           reply:^(NSUInteger i, NSArray *boxes) {
+                             answered = i;
+                             states = [boxes copy];
+                           }];
+  WaitForAlert(5);
+  Spin(0.2);
+  RecordedAnswerHook = NULL;
+  NSDictionary *alert = [RecordedAlerts lastObject];
+  NSArray *boxes = Controls([alert objectForKey:@"accessory"], [NSButton class]);
+  PASS([boxes count] == 3, "the alert's accessory view holds a checkbox per item (%lu)",
+       (unsigned long)[boxes count]);
+  PASS([boxes count] == 3 && [[[boxes objectAtIndex:0] title] isEqual:@"~/.App"] &&
+           [[[boxes objectAtIndex:2] title] isEqual:@"~/.cache/App"],
+       "in the order given, top to bottom");
+  PASS_EQUAL([alert objectForKey:@"suppression"], @"", "and no suppression checkbox");
+  PASS(answered == 0 && [states isEqual:(@[ @YES, @NO, @YES ])],
+       "the states as the user left them are answered (%s)", [[states description] UTF8String]);
+  PASS([RecordedWindows count] == 0, "no window of its own is shown (%s)",
+       [[RecordedWindows description] UTF8String]);
+  [states release];
+  END_SET("S-OPS-408 the offer of an application's data is an alert")
+
 
   START_SET("the launcher's alerts are alerts (S-SHELL-124, S-SHELL-117)")
   if (!app) {

@@ -158,36 +158,40 @@ history.
     duplicate "name"?" (Duplicate); "... move "name" to the Trash?"
     (Move to Trash); "... put back "name"?" (Put Back).
   Paths and names in the text are never used as a format string.  Every
-  question and alert with up to three buttons and no checkbox is the
-  toolkit's alert panel, the one Help > Workspace Help shows, with the
-  application's icon: the confirmations above, the refusals and errors
-  (S-OPS-004 to S-OPS-007, S-OPS-113), the "could not be ejected" alert and
-  the other alerts of the application, so they all look and answer alike.
-  Escape presses the question's cancel choice, whatever it is called.  This
-  holds for every message of the application and its extensions (the
-  launcher's, S-SHELL-123, the low disk notice, S-DESK-049, Connect to
-  Server, Open With, Rename, Rewind, Preferences, Git and Cloud): all run
-  through one inline helper (`GWAlert.h`) that builds an NSAlert, and no
-  source runs one any other way (no NSRunAlertPanel family, no message
-  window of its own).  The theme shows an alert as a sheet of its window
-  where it does so.  Only the conflict question (S-OPS-101), with more
-  choices and a checkbox than the alert holds (the toolkit's NSAlert has no
-  room for more than three buttons, a suppression checkbox or an accessory
-  view), is a panel of its own laid out the same way.  Dialogs that take
-  input (Go to Folder, Run, the server's name and password, Write Image to
-  Disk's disk choice, Git's branch and commit message, Add Storage) and
-  windows that are no dialogs (Progress, Info, Preferences, Connect to
-  Server, Look Inside, the Cloud sign-in notice that closes by itself)
-  stay windows of their own.  Every question panel is
-  500 wide with no title text.  The alert panel is placed where the theme
-  places Workspace Help's, centred just below the menu bar like the small
-  dialogs, which is where a confirmation before the work starts (the three
-  kinds above) belongs; the conflict question opens in the middle of the
-  screen.  The Progress window does not show behind a question while the
-  operation waits for the answer (S-OPS-201).  Cards: Q-A-0112,
-  Q-A-0005.  Test: unit `rewrite/Tests/Workspace/t_OperationWords.m`,
-  `rewrite/Tests/Workspace/t_QuestionRules.m`, `rewrite/Tests/Workspace/t_Alerts.m`, Misc/t_QuestionPlacement.m
-  (width and place, no Progress window).
+  question and alert is the toolkit's alert panel, the one Help > Workspace
+  Help shows, with the application's icon: the confirmations above, the
+  refusals and errors (S-OPS-004 to S-OPS-007, S-OPS-113), the conflict
+  question (S-OPS-101), the offer of an application's data (S-OPS-408), the
+  "could not be ejected" alert and the other alerts of the application, so
+  they all look and answer alike.  Escape presses the question's cancel
+  choice, whatever it is called.  This holds for every message of the
+  application and its extensions (the launcher's, S-SHELL-123, the low disk
+  notice, S-DESK-049, Connect to Server, Open With, Rename, Rewind,
+  Preferences, Git and Cloud): all run through one inline helper
+  (`GWAlert.h`) that builds an NSAlert, and no source runs one any other
+  way (no NSRunAlertPanel family, no message window of its own).  The theme
+  shows an alert as a sheet of its window where it does so.  A question
+  with more than three choices has them all as buttons of the alert; a
+  single checkbox ("Apply to All", "Verify after writing") is the alert's
+  suppression checkbox at the bottom left, and more checkboxes or a menu
+  are the alert's accessory view below the text, in its text column
+  (Gershwin's libs-gui patch alert-accessory-suppression gives NSAlert
+  these).  Dialogs that take input (Go to Folder, Run, the server's name
+  and password, Write Image to Disk's disk choice, Git's branch and commit
+  message, Add Storage) and windows
+  that are no dialogs (Progress, Info, Preferences, Connect to Server, Look
+  Inside, the Cloud sign-in notice that closes by itself) stay windows of
+  their own.  Every question panel is 500 wide with no title text, wider
+  only where its buttons need it.  The alert panel is placed where the
+  theme places Workspace Help's, centred just below the menu bar like the
+  small dialogs; the conflict question is centred across the screen and
+  lies wholly in its visible part.  The Progress window does not show
+  behind a question while the operation waits for the answer (S-OPS-201).
+  Cards: Q-A-0112, Q-A-0005.  Test: unit
+  `rewrite/Tests/Workspace/t_OperationWords.m`,
+  `rewrite/Tests/Workspace/t_QuestionRules.m`,
+  `rewrite/Tests/Workspace/t_Alerts.m`, Misc/t_QuestionPlacement.m (width
+  and place, no Progress window).
 - **S-OPS-010** A caller that has already asked the user (the data-trash
   dialog of S-OPS-408, an external Trash request with its confirmed flag,
   Undo) passes that fact with the request and the operation does not ask
@@ -266,13 +270,12 @@ history.
   - Stop: end the whole operation.
   The default is Merge for two folders and Keep Both otherwise.  Replace is
   never the default and never sits next to the default button, because it
-  deletes what is there.  The dialog has five choices and an "Apply to All"
-  checkbox.  It is a panel of its own laid out as the alert is, not an
-  NSAlert with "Apply to All" as its suppression button, only because the
-  toolkit's NSAlert here (GNUstep) has no suppression button, no accessory
-  view and room for three buttons; once it has them, this question becomes
-  an NSAlert like every other (S-OPS-009).  Cards: Q-A-0106, Q-A-0062.
-  Test: unit `rewrite/Tests/Core/t_OpsConflicts.m`.
+  deletes what is there.  The dialog has up to five choices and an "Apply
+  to All" checkbox.  It is an NSAlert like every other (S-OPS-009): the
+  choices are its buttons, the first rightmost, and "Apply to All" is its
+  suppression checkbox at the bottom left, unchecked at first.  Cards:
+  Q-A-0106, Q-A-0062.  Test: unit `rewrite/Tests/Core/t_OpsConflicts.m`,
+  `rewrite/Tests/Workspace/t_Alerts.m`, Misc/t_ConflictAlert.m.
 - **S-OPS-102** Wording, in English.  Two folders: "A folder named "name"
   already exists in this location. Do you want to merge it with the one
   you're moving?" (or "copying" for a copy), with the explanation "Merge
@@ -697,14 +700,14 @@ history.
   dot-separated part; nothing is found by scanning, and nothing is offered
   for a path that is not a bundle).  Each entry has a checkbox; preference
   files start unchecked, everything else checked; toggling a box does not
-  close the dialog.  The dialog is a window of its own laid out as the alert
-  is (the toolkit's NSAlert here has no accessory view to hold the list),
-  beeps when shown like an alert, wraps its message to the wrapped
-  height and sizes its buttons to their titles so translations never clip.
+  close the dialog.  The dialog is an NSAlert (S-OPS-009) whose accessory
+  view holds the list below the text, one checkbox per item, in the text
+  column so the alert keeps its width; it beeps when shown.
   What is confirmed goes to the Trash with the bundle; a missing or failing
   item is skipped without stopping the others or the bundle; a name clash
   gets the copy name.  The user is then not asked a second time.  Cards:
-  Q-B-0002 to Q-B-0008.  Test: Shell/t_AppData.m.
+  Q-B-0002 to Q-B-0008.  Test: Shell/t_AppData.m,
+  `rewrite/Tests/Workspace/t_Alerts.m`.
 - **S-OPS-409** Trash flight.  After a confirmed Move to Trash, when the
   Dock's Trash icon is on screen, the items' icons fly from where they are
   shown to the Trash icon.  Sources are taken from the key window's

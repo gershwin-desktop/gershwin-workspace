@@ -4,12 +4,10 @@
  */
 
 /* The modal questions of the operations (S-OPS-009, S-OPS-101, S-OPS-109,
- * S-OPS-113), the refusals before one starts (S-OPS-004 to S-OPS-007) and
- * the notices (S-DESK-049).  They are the toolkit's alert (GWAlert.h); only
- * a question the alert cannot hold, the conflict question with its five
- * choices and checkbox (S-OPS-101), has a panel of its own.  Questions are
- * shown one at a time, in the order they were asked; an answer is given to
- * the asker's block exactly once. */
+ * S-OPS-113, S-OPS-408), the refusals before one starts (S-OPS-004 to
+ * S-OPS-007) and the notices (S-DESK-049).  They are the toolkit's alert
+ * (GWAlert.h).  Questions are shown one at a time, in the order they were
+ * asked; an answer is given to the asker's block exactly once. */
 
 #import <AppKit/AppKit.h>
 
@@ -19,8 +17,10 @@
  * button pressed (the last one for Escape when cancelIndex is negative,
  * else cancelIndex).  checkboxes: titles, each starting in the state of
  * the NSNumber at its index in states (off when missing); their states
- * come with the answer.  The panel is queued and shown on a later turn of
- * the run loop, so the caller never waits for it (S-OPS-011). */
+ * come with the answer.  One checkbox is the alert's suppression checkbox
+ * at the bottom left ("Apply to All"), more are a list below the text.
+ * The alert is queued and shown on a later turn of the run loop, so the
+ * caller never waits for it (S-OPS-011). */
 + (void)askTitle:(NSString *)title
             text:(NSString *)text
          buttons:(NSArray *)buttons
@@ -36,9 +36,8 @@
      cancelIndex:(NSInteger)cancelIndex
            reply:(void (^)(NSUInteger index))reply;
 
-/* A confirmation before the work starts (S-OPS-009): as the question above.  A question of
- * its own panel opens under the menu bar like the small dialogs, where one during the work
- * opens in the middle of the screen; the alert panel is placed by the theme. */
+/* A confirmation before the work starts (S-OPS-009): as the question above; the alert panel
+ * is placed by the theme. */
 + (void)confirmTitle:(NSString *)title
                 text:(NSString *)text
              buttons:(NSArray *)buttons

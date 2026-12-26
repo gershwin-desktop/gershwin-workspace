@@ -12,14 +12,6 @@
 #import "GWLocalization.h"
 #import <AppKit/AppKit.h>
 
-/* Whether the alert can hold a question: it has room for one to three
- * buttons and no checkbox, so the conflict question (S-OPS-101) has a
- * panel of its own. */
-static inline BOOL GWAlertHolds(NSUInteger buttonCount, NSUInteger checkboxCount)
-{
-  return buttonCount > 0 && buttonCount <= 3 && checkboxCount == 0;
-}
-
 /* The button Escape presses: cancelIndex when it names one, else the last. */
 static inline NSUInteger GWAlertCancelIndex(NSUInteger buttonCount, NSInteger cancelIndex)
 {
@@ -42,15 +34,18 @@ static inline NSUInteger GWAlertIndexForReturn(NSInteger code, NSUInteger button
   return GWAlertCancelIndex(buttonCount, cancelIndex);
 }
 
-/* Runs an alert with a bold message, the information below it and up to
- * three buttons (the toolkit's alert holds no more), the first the default
- * on Return and the one at cancelIndex on Escape, whatever it is called
- * (the last when cancelIndex is negative).  picture is shown beside the
- * text, the application's icon when nil.  Answers the index of the button
- * pressed. */
-static inline NSUInteger GWRunAlertWithPicture(NSString *message, NSString *information,
-                                               NSArray *buttons, NSInteger cancelIndex,
-                                               NSImage *picture)
+/* Runs an alert with a bold message, the information below it and its
+ * buttons, the first the default on Return and the one at cancelIndex on
+ * Escape, whatever it is called (the last when cancelIndex is negative).
+ * picture is shown beside the text, the application's icon when nil.
+ * accessory, when given, is shown below the information.  checkbox, when
+ * given, titles the alert's suppression checkbox at the bottom left
+ * ("Apply to All"), which starts and ends in *checked.  Answers the index
+ * of the button pressed. */
+static inline NSUInteger GWRunAlertWithAccessory(NSString *message, NSString *information,
+                                                 NSArray *buttons, NSInteger cancelIndex,
+                                                 NSImage *picture, NSView *accessory,
+                                                 NSString *checkbox, BOOL *checked)
 {
   NSAlert *alert = [[NSAlert alloc] init];
   NSUInteger count = [buttons count];
@@ -67,7 +62,25 @@ static inline NSUInteger GWRunAlertWithPicture(NSString *message, NSString *info
       [button setKeyEquivalentModifierMask:0];
     }
   }
-  return GWAlertIndexForReturn([alert runModal], count, cancelIndex);
+  [alert setAccessoryView:accessory];
+  if (checkbox != nil) {
+    [alert setShowsSuppressionButton:YES];
+    [[alert suppressionButton] setTitle:checkbox];
+    [[alert suppressionButton] setState:checked != NULL && *checked ? NSOnState : NSOffState];
+  }
+  NSUInteger index = GWAlertIndexForReturn([alert runModal], count, cancelIndex);
+  if (checkbox != nil && checked != NULL) {
+    *checked = [[alert suppressionButton] state] == NSOnState;
+  }
+  return index;
+}
+
+static inline NSUInteger GWRunAlertWithPicture(NSString *message, NSString *information,
+                                               NSArray *buttons, NSInteger cancelIndex,
+                                               NSImage *picture)
+{
+  return GWRunAlertWithAccessory(message, information, buttons, cancelIndex, picture, nil, nil,
+                                 NULL);
 }
 
 static inline NSUInteger GWRunAlert(NSString *message, NSString *information, NSArray *buttons,

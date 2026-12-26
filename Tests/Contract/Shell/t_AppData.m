@@ -36,6 +36,30 @@ static NSUInteger CountContaining(NSArray *names, NSString *part)
   return n;
 }
 
+/* The application's own nameless windows, the offer among them, that are mapped now but were
+ * not in before.  The windows the window manager maps for it (a frame for the viewer, a layer
+ * under a dialog) have no class and are left out. */
+static NSUInteger NewNameless(NSSet *before)
+{
+  NSEnumerator *e = [ShXWindowIds() objectEnumerator];
+  NSString *wid;
+  NSUInteger n = 0;
+
+  while ((wid = [e nextObject]) != nil)
+    {
+      if (![before containsObject: wid]
+          && [ShSh([NSString stringWithFormat: @"xprop -id %@ WM_CLASS", wid], NULL)
+                rangeOfString: @"\""].location != NSNotFound
+          && [[ShX([NSString stringWithFormat: @"getwindowname %@", wid])
+                 stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]]
+                length] == 0)
+        {
+          n++;
+        }
+    }
+  return n;
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -57,7 +81,8 @@ int main(void)
         stringByAppendingPathComponent: ident];
     NSString *decoyScratch;
     NSDictionary *w;
-    NSUInteger base, afterOffer;
+    NSUInteger base;
+    NSSet *baseIds;
     NSArray *trash;
 
     client = [WTPClient connectWithTimeout: 3.0];
@@ -92,14 +117,15 @@ int main(void)
     [client waitUntilIdle: 10.0];
 
     base = ShXWindowCount();
+    baseIds = ShXWindowIds();
     ShX(@"key alt+BackSpace");
-    PASS(ShWaitXCountChange(base, 5.0), "Q-B-0236 trashing a bundle offers to trash its data")
-    afterOffer = ShXWindowCount();
+    PASS(ShWaitXCountChange(base, 5.0) && NewNameless(baseIds) == 1,
+         "Q-B-0236 trashing a bundle offers to trash its data")
     /* The panel needs a moment to take the key focus; press until it closes. */
     {
       int tries;
 
-      for (tries = 0; tries < 6 && ShXWindowCount() >= afterOffer; tries++)
+      for (tries = 0; tries < 6 && NewNameless(baseIds) > 0; tries++)
         {
           [NSThread sleepForTimeInterval: 0.6];
           ShX(@"key Return");
@@ -107,8 +133,7 @@ int main(void)
         }
     }
     [NSThread sleepForTimeInterval: 1.0];
-    PASS(ShXWindowCount() < afterOffer && ShXWindowCount() <= base,
-         "Q-B-0236 the offer is made once and no second panel follows")
+    PASS(NewNameless(baseIds) == 0, "Q-B-0236 the offer is made once and no second panel follows")
     [client waitUntilIdle: 20.0];
 
     trash = TrashNames();

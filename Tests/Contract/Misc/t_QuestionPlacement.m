@@ -6,7 +6,7 @@
 /* t_QuestionPlacement.m - where the small modal dialogs and questions open and how wide they are
  * (S-OPS-009, S-OPS-201, S-DESK-048a), seen from the X side because a
  * modal panel does not answer the test protocol: Go to Folder and the Empty Trash question open
- * under the menu bar, the file conflict question in the middle of the screen, all 500 wide with
+ * under the menu bar, the file conflict question centred across the screen, all 500 wide with
  * an empty title bar, the Empty Trash question as the Workspace Help alert, and no Progress
  * window shows while a question is up. */
 
@@ -98,8 +98,8 @@ int main(void)
     ShX(@"key Escape");
     [NSThread sleepForTimeInterval: 0.7];
 
-    /* The file conflict question: in the middle of the visible screen, and no Progress window
-     * behind it while it waits. */
+    /* The file conflict question: centred across the screen and wholly in its visible part,
+     * where the theme places the alert, and no Progress window behind it while it waits. */
     ShSetReplyTimeout(client, 4.0);
     [client.app dragItems: [NSArray arrayWithObject: @"file1.txt"]
                  inWindow: [win objectForKey: WTPWindowNumber]
@@ -109,11 +109,10 @@ int main(void)
     frame = NamelessFrame();
     PASS(frame.size.width == 500, "the conflict question is 500 wide (%s)",
          WTPStr(NSStringFromRect(frame)))
-    /* The visible area starts under the 22 point menu bar and ends at the Dock's reserved strip
-     * once the application has seen it, else at the foot of the 600 point screen. */
-    double middle = frame.origin.y + frame.size.height / 2;
-    PASS(frame.origin.x == 150 && (fabs(middle - 279) <= 8 || fabs(middle - 311) <= 8),
-         "the conflict question is centred in the visible screen (%s)",
+    /* The visible area starts under the 22 point menu bar and ends at the foot of the 600
+     * point screen at the latest. */
+    PASS(frame.origin.x == 150 && frame.origin.y >= 22 && NSMaxY(frame) <= 600,
+         "the conflict question is centred across the visible screen (%s)",
          WTPStr(NSStringFromRect(frame)))
     ShX(@"key Escape");
     [NSThread sleepForTimeInterval: 1.0];
