@@ -122,3 +122,6 @@ t_OpenInService_TOOL_LIBS += -lgnustep-gui
 
 # (S-INSP-501, S-INSP-502) The live Inspector, switched on in the Preferences.
 t_LiveInspector_OBJC_FILES += ../WTPClient.m
+
+# (S-DOCK-002) The Dock on a root window that became smaller.
+t_DockScreenShrink_OBJC_FILES += ../WTPClient.m

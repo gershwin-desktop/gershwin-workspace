@@ -29,6 +29,7 @@
 #import "GWPanelMetrics.h"
 #import "GWPreferencesWindow.h"
 #import "GWVolumePictures.h"
+#import <GNUstepGUI/GSDisplayServer.h>
 #import <GWCore/GWCore.h>
 #import <GWPlatform/GWPlatform.h>
 
@@ -51,6 +52,8 @@ static const CGFloat DefaultLargeIcon = 96;
 static const CGFloat LargestIcon = 128;
 static const CGFloat Spread = 4;
 static const NSTimeInterval EaseTime = 0.2;
+/* As long as the desktop waits for a changed screen to settle. */
+static const NSTimeInterval ScreenSettleDelay = 0.5;
 static const NSTimeInterval FrameInterval = 1.0 / 30;
 static const NSTimeInterval SlowReadInterval = 0.25;
 static const CGFloat NearDistance = 120;
@@ -737,9 +740,27 @@ static BOOL IsPlainFolder(NSString *path)
   [self updateMiniatureTiles];
 }
 
+/* The server's geometry is read at once, but the toolkit, which turns the
+ * window's frame into a place on the root by its own idea of the screen,
+ * brings that up to date only after this notice: laid out at once, the
+ * Dock went where the old screen had its bottom, off a root that had
+ * become smaller.  So it waits for the screen to settle, as the desktop
+ * does (S-DOCK-002). */
 - (void)screenChanged:(NSNotification *)note
 {
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(screenSettled)
+                                             object:nil];
+  [self performSelector:@selector(screenSettled) withObject:nil afterDelay:ScreenSettleDelay];
+}
+
+- (void)screenSettled
+{
   [self layOut];
+  /* The toolkit skips a frame equal to the one it holds, but the same
+   * frame on a screen of another height is another place on the root. */
+  NSWindow *window = [self window];
+  [GSServerForWindow(window) placewindow:[window frame]:(int)[window windowNumber]];
 }
 
 - (NSInteger)style

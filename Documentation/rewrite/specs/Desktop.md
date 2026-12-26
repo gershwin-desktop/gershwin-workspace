@@ -715,7 +715,16 @@ not a separate process.
 - **S-DOCK-002** There is one Dock per session and it is on the primary
   monitor (S-DESK-010).  It follows when another monitor becomes primary.  On
   a monitor that does not reach the root window's edge, the strut is its own
-  (S-DOCK-004).  Cards: Q-B-0146, Q-B-0198, Q-B-0210.  Test: unit `rewrite/Tests/Platform/t_Geometry.m`.
+  (S-DOCK-004).  When the root window becomes smaller than the screen was
+  (a smaller mode, a virtual machine's window, or the output switched off
+  while the root shrinks), the Dock moves into what is left of the root and
+  sits on its edge, as the old application's does: it lays itself out once
+  the screen has settled, as the desktop does, because the toolkit brings
+  its own idea of the screen up to date only after the change notice, and
+  it is placed again even when its frame is unchanged, since the same frame
+  on a screen of another height is another place.  Cards: Q-B-0146,
+  Q-B-0198, Q-B-0210.  Test: unit `rewrite/Tests/Platform/t_Geometry.m`,
+  contract `Shell/t_DockScreenShrink.m`.
 - **S-DOCK-003** The edge is the default `dockposition`: 0 left, 1 right
   (default), 2 bottom.  The values are stored user data and never change.  An
   unknown value is ignored and leaves the edge as it is.  Choosing an edge
