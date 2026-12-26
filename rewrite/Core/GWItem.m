@@ -106,6 +106,7 @@ static void (^LauncherDecorator)(GWItem *);
 
 @synthesize badge = _badge;
 @synthesize cut = _cut;
+@synthesize busy = _busy;
 
 - (instancetype)initWithFolder:(NSString *)folder
                           name:(NSString *)name
@@ -560,6 +561,12 @@ static NSString *KindOfName(NSString *name)
 {
   other.badge = _badge;
   other.cut = _cut;
+  other.busy = _busy;
+}
+
+- (BOOL)dimmed
+{
+  return _cut || _busy;
 }
 
 @end

@@ -121,3 +121,28 @@ static inline NSDictionary *ItemsItem(WTPClient *client, NSString *name, NSNumbe
 
   return d == nil ? nil : [NSDictionary dictionaryWithDictionary: d];
 }
+
+/* The window number of the modal panel that is up, waiting up to secs;
+ * nil when none appears. */
+static inline NSNumber *ItemsModalPanel(WTPClient *c, NSTimeInterval secs)
+{
+  NSDate *until = [NSDate dateWithTimeIntervalSinceNow: secs];
+
+  while ([until timeIntervalSinceNow] > 0)
+    {
+      NSArray *ws = [NSArray arrayWithArray: [c.app windows]];
+      NSUInteger i;
+
+      for (i = 0; i < [ws count]; i++)
+        {
+          NSDictionary *d = [NSDictionary dictionaryWithDictionary: [ws objectAtIndex: i]];
+
+          if ([[d objectForKey: WTPWindowModal] boolValue])
+            {
+              return [NSNumber numberWithInteger: [[d objectForKey: WTPWindowNumber] integerValue]];
+            }
+        }
+      usleep(100000);
+    }
+  return nil;
+}

@@ -286,7 +286,7 @@ static NSNumber *NumberOf(NSWindow *window)
       WTPItemIconFrame : NSStringFromRect([viewer screenRectOfPart:GWItemPartIcon forItem:item]),
       WTPItemLabelFrame : NSStringFromRect([viewer screenRectOfPart:GWItemPartLabel forItem:item]),
       WTPItemSelected : @([collection isSelected:item]),
-      WTPItemDimmed : @(item.cut),
+      WTPItemDimmed : @(item.dimmed),
       WTPItemLabel : @((int)item.label),
       WTPItemEditing : @([collection isRenaming] && [collection isSelected:item]),
       WTPItemVisible : @([viewer itemIsVisible:item])

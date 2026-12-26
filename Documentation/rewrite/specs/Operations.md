@@ -102,6 +102,25 @@ history.
   still be read as a source.  The destination of any running operation
   and the folders around and inside it are locked against changes.  A
   delete locks only the paths it deletes.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsRefusals.m`.
+- **S-OPS-007a** Busy items.  Once an operation has run for 0.5 s (the
+  delay of the Progress window, S-OPS-201) and until it ends, whether it
+  is done, stopped or failed, or its confirmation is cancelled, its items
+  are busy: the items it reads, takes away or deletes, with everything
+  inside them, the new items whose names are known before it runs (a copy,
+  move, link or alias in another folder, a rename, a put back), and the
+  folder it puts them in (alone, not what else that folder holds).  An
+  operation that ends sooner never shows.  Every item view (icon, list,
+  column, the list under Item Flow and its picture, the desktop) draws a
+  busy item as it draws a cut one: icon and name at 40 percent.  A busy
+  item starts no drag, a drag that carries one is refused, and nothing is
+  dropped on a busy folder; it can still be selected and opened.  A
+  command on it that would change it is refused by S-OPS-007 with its
+  alert.  The views hear of the change from the engine, not by asking.
+  The earlier Workspace was meant to do this (its locked items) but dims
+  nothing and drags busy items, which an operation then refuses with the
+  S-OPS-007 alert.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_OpsBusyItems.m`, `rewrite/Tests/Workspace/t_BusyItemsDimmed.m`,
+  `rewrite/Tests/Workspace/t_DragSource.m`; contract `Tests/Contract/Items/t_BusyItems.m`.
 - **S-OPS-008** Confirmation.  Delete immediately and Empty Trash ask
   before they start; no other operation asks by default, because a copy or
   move the user just dragged needs no second thought and the others can be

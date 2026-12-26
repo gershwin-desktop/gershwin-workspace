@@ -36,6 +36,11 @@ NSArray *GWMainModes(void);
  * (S-OPS-007). */
 @property (nonatomic, copy) NSArray *exclusivePaths;
 @property (nonatomic, copy) NSArray *sharedPaths;
+/* What the operation's items are while it runs (S-OPS-007a): the paths it
+ * reads, takes away or creates, with everything inside them, and the
+ * folder it puts them in, alone. */
+@property (nonatomic, copy) NSArray *busyItems;
+@property (nonatomic, copy) NSString *busyFolder;
 /* Operations of one undo or redo never lock each other out. */
 @property (nonatomic) NSUInteger group;
 /* Operations with the same key run one after the other. */

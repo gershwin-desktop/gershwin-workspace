@@ -12,8 +12,6 @@ static NSString *const TopLeftKey = @"GWProgressPanelTopLeft";
 static const CGFloat PanelWidth = 460;
 static const CGFloat RowHeight = 64;
 static const NSUInteger VisibleRows = 4;
-/* Quick operations never flash a window (S-OPS-201). */
-static const NSTimeInterval ShowDelay = 0.5;
 
 #pragma mark - Titles and time
 
@@ -494,7 +492,7 @@ static NSString *DestinationOf(GWOperation *operation)
   [self layoutRows];
   [self performSelector:@selector(showIfStillRunning:)
              withObject:operation
-             afterDelay:ShowDelay
+             afterDelay:GWOperationNoticeDelay
                 inModes:@[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
 }
 
@@ -508,7 +506,7 @@ static NSString *DestinationOf(GWOperation *operation)
      * question, and shows only after the answer if the work then takes long. */
     [self performSelector:@selector(showIfStillRunning:)
                withObject:operation
-               afterDelay:ShowDelay
+               afterDelay:GWOperationNoticeDelay
                   inModes:@[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
     return;
   }

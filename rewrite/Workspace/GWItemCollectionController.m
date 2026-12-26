@@ -964,7 +964,7 @@ static __weak GWItemCollectionController *Highlighting;
                            modifiers:(NSUInteger)modifiers
                               mounts:(NSArray *)mounts
 {
-  if ([self refusesDrops]) {
+  if ([self refusesDrops] || AnyPathIsBusy(paths) || [GWOperationQueue pathIsBusy:destination]) {
     return NSDragOperationNone;
   }
   /* A drop on the Trash moves the items into it whatever the keys
@@ -1076,6 +1076,18 @@ static NSString *DraggedLink(NSPasteboard *board)
   return [GWLocationFile fileNameForURL:link] != nil ? link : nil;
 }
 
+/* Items of a running operation may not be dragged, nor dropped on
+ * (S-OPS-007a). */
+static BOOL AnyPathIsBusy(NSArray *paths)
+{
+  for (NSString *path in paths) {
+    if ([GWOperationQueue pathIsBusy:path]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
 - (NSString *)destinationAtPoint:(NSPoint)point
 {
   GWItem *item = [_layout itemAtPoint:point];
@@ -1090,7 +1102,7 @@ static NSString *DraggedLink(NSPasteboard *board)
 - (void)beginDragFromView:(NSView *)view event:(NSEvent *)event imageAt:(NSPoint)point
 {
   NSArray *selected = [self selectedItems];
-  if ([selected count] == 0) {
+  if ([selected count] == 0 || AnyPathIsBusy([selected valueForKey:@"path"])) {
     return;
   }
   NSPasteboard *board = [NSPasteboard pasteboardWithName:NSDragPboard];

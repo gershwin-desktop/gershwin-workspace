@@ -679,10 +679,18 @@ static const CGFloat DragThreshold = 3;
           };
         }
       }
+      if (item.dimmed) {
+        /* Also without icons a cut or busy item looks dimmed (S-OPS-007a). */
+        NSMutableDictionary *faded = [attributes mutableCopy];
+        NSColor *text =
+            [attributes objectForKey:NSForegroundColorAttributeName] ?: [NSColor textColor];
+        [faded setObject:GWDimmedTextColor(text) forKey:NSForegroundColorAttributeName];
+        attributes = faded;
+      }
       if (_showsIcons) {
         NSRect icon = NSMakeRect(NSMinX(r) + 3, NSMinY(r) + 1, iconSpace, iconSpace);
         GWDrawImageUpright(GWIconForItemInLayout(self, item, iconSpace, _showsIconPreview), icon,
-                           item.cut ? 0.4 : 1.0);
+                           item.dimmed ? GWDimmedFraction : 1.0);
         [[GWExtensionsManager sharedManager] drawBadgesForPath:item.path
                                                     inIconRect:icon
                                                        flipped:[self isFlipped]];

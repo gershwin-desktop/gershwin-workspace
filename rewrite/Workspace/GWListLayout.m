@@ -992,8 +992,8 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
       NSRectFill(whole);
       text = GWSelectionTextColor(active);
     }
-    if (item.cut) {
-      text = [text colorWithAlphaComponent:0.4];
+    if (item.dimmed) {
+      text = GWDimmedTextColor(text);
     }
     NSDictionary *attributes =
         @{ NSFontAttributeName : font, NSForegroundColorAttributeName : text };
@@ -1005,7 +1005,7 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
                     selected:selected && active];
     }
     GWDrawImageUpright(GWIconForItemInLayout(self, item, _iconSize, YES), icon,
-                       item.cut ? 0.4 : 1.0);
+                       item.dimmed ? GWDimmedFraction : 1.0);
     [[GWExtensionsManager sharedManager] drawBadgesForPath:item.path
                                                 inIconRect:icon
                                                    flipped:[self isFlipped]];

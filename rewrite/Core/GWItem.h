@@ -77,6 +77,10 @@ typedef NS_ENUM(NSInteger, GWLabel) {
 @property (nonatomic) BOOL extensionHidden;
 @property (nonatomic) BOOL invisible;
 @property (nonatomic) BOOL cut;
+/* Taking part in a running operation (S-OPS-007a). */
+@property (nonatomic) BOOL busy;
+/* Drawn dimmed: cut or busy (S-CORE-031, S-OPS-007a). */
+@property (nonatomic, readonly) BOOL dimmed;
 @property (nonatomic, copy) NSString *badge;
 
 /* Whether the Finder information above was read.  Reading it is a file

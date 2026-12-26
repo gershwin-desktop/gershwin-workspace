@@ -14,7 +14,23 @@
 
 @class GWTrash, GWUndoStack;
 
+/* How long an operation runs before its progress row shows and its items
+ * are drawn dimmed: what ends sooner never flickers on screen (S-OPS-201,
+ * S-OPS-007a). */
+extern const NSTimeInterval GWOperationNoticeDelay;
+
+/* Posted on the main thread when the items of an operation of any queue
+ * become busy or stop being busy (S-OPS-007a). */
+extern NSString *const GWOperationBusyItemsDidChangeNotification;
+
 @interface GWOperationQueue : NSObject
+
+/* Whether path takes part in an operation that has run for
+ * GWOperationNoticeDelay and not ended, in any queue: it is, or is inside,
+ * one of the items the operation reads, takes away or creates, or is the
+ * folder it puts them in (S-OPS-007a).  Views draw such an item dimmed
+ * and refuse to drag it or to drop on it. */
++ (BOOL)pathIsBusy:(NSString *)path;
 
 /* The application's queue over the user's Trash and standard defaults. */
 + (instancetype)sharedQueue;

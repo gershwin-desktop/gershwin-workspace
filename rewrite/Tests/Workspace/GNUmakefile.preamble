@@ -375,6 +375,11 @@ t_PrefsLive_OBJC_FILES += GWPreferencesWindow.m
 t_InactiveSelection_OBJC_FILES += GWListLayout.m GWColumnLayout.m \
   GWIconLayout.m Support/IconLayoutStubs.m
 
+# (S-OPS-007a) The same views draw the items of a running operation
+# dimmed, with the same stand-ins.
+t_BusyItemsDimmed_OBJC_FILES += GWListLayout.m GWColumnLayout.m \
+  GWIconLayout.m Support/IconLayoutStubs.m
+
 # (S-SRCH-005) The sidebar's highlight rules are built in as they are, with
 # ARC like the application, with the stand-ins of t_SidebarHighlight.m.
 t_SidebarHighlight_OBJC_FILES += GWSidebar.m

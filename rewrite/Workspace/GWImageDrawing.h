@@ -32,6 +32,18 @@ static inline void GWDrawImageUpright(NSImage *image, NSRect rect, CGFloat fract
   GWDrawImage(image, rect, NSZeroRect, NSCompositeSourceOver, fraction);
 }
 
+/* How much of a cut item, and of one in a running operation, shows
+ * (S-CORE-031, S-OPS-007a). */
+static const CGFloat GWDimmedFraction = 0.4;
+
+/* Text color at GWDimmedFraction.  A named system color, as textColor is,
+ * keeps no alpha of its own, so it is made an RGB color first. */
+static inline NSColor *GWDimmedTextColor(NSColor *color)
+{
+  return [[color colorUsingColorSpaceName:NSCalibratedRGBColorSpace]
+      colorWithAlphaComponent:GWDimmedFraction];
+}
+
 /* A disclosure triangle centred in rect, pointing right when closed and down when open: the
  * one look of the list's and the column view's "there is more inside". */
 static inline void GWDrawDisclosureTriangle(BOOL open, NSRect rect, NSColor *color)

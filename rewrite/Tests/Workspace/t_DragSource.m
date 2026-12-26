@@ -9,7 +9,8 @@
  * of Support/ItemCollectionStubs.m; the view is one that records what it
  * is asked to drag.  Every other drag source, a Dock stack among them,
  * goes through the same Escape watch (S-CORE-096).  The drag pasteboard is
- * held for the life of the application (S-CORE-117). */
+ * held for the life of the application (S-CORE-117).  The items of a
+ * running operation are neither dragged nor dropped on (S-OPS-007a). */
 
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWDragEscape.h"
@@ -159,6 +160,23 @@ static NSEvent *Key(NSEventType type, NSString *characters)
 - (BOOL)collectionRefusesDrops
 {
   return YES;
+}
+@end
+
+/* Keeps a delete waiting for its confirmation, so its item stays busy. */
+@interface HoldingDelegate : NSObject <GWOperationDelegate>
+@property (nonatomic, copy) void (^reply)(BOOL);
+@end
+
+@implementation HoldingDelegate
+- (void)dealloc
+{
+  [_reply release];
+  [super dealloc];
+}
+- (void)operation:(GWOperation *)operation confirmWithReply:(void (^)(BOOL))reply
+{
+  self.reply = reply;
 }
 @end
 
@@ -367,6 +385,79 @@ int main(void)
   }
   [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
   END_SET("S-CORE-089 Q-A-0145 every view behind a drag is told, whatever it answers")
+
+  START_SET("S-OPS-007a items of a running operation are neither dragged nor dropped on")
+  if (!haveApplication) {
+    SKIP("no Xvfb could start")
+  }
+  NSString *root = [[NSTemporaryDirectory()
+      stringByAppendingPathComponent:[@"gwbusy-"
+                                         stringByAppendingString:[[NSProcessInfo processInfo]
+                                                                     globallyUniqueString]]]
+      stringByResolvingSymlinksInPath];
+  NSString *dest = [root stringByAppendingPathComponent:@"dest"];
+  NSString *gone = [root stringByAppendingPathComponent:@"gone"];
+  for (NSString *d in @[ dest, gone ]) {
+    [[NSFileManager defaultManager] createDirectoryAtPath:d
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+  }
+  NSString *busy = [root stringByAppendingPathComponent:@"busy.txt"];
+  NSString *free = [root stringByAppendingPathComponent:@"free.txt"];
+  for (NSString *f in @[ busy, free ]) {
+    [@"x" writeToFile:f atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+  }
+  GWTrash *trash =
+      [[[GWTrash alloc] initWithPath:[root stringByAppendingPathComponent:@"Trash"]] autorelease];
+  GWOperationQueue *queue = [[[GWOperationQueue alloc] initWithTrash:trash] autorelease];
+  queue.protectedPaths = @[];
+  queue.postsDistributedNotifications = NO;
+  queue.defaults = [[[NSUserDefaults alloc] init] autorelease];
+  HoldingDelegate *holder = [[[HoldingDelegate alloc] init] autorelease];
+  GWOperation *deletion =
+      [queue addRequest:[GWOperationRequest requestWithKind:GWOperationKindDelete
+                                                     source:root
+                                                destination:nil
+                                                      names:@[ @"busy.txt", @"gone" ]]
+               delegate:holder
+                  error:NULL];
+  [[NSRunLoop currentRunLoop]
+      runUntilDate:[NSDate dateWithTimeIntervalSinceNow:GWOperationNoticeDelay + 0.2]];
+  PASS(deletion != nil && [GWOperationQueue pathIsBusy:busy], "the delete holds its items");
+  NSArray *both = @[ [GWItem itemAtPath:busy], [GWItem itemAtPath:free] ];
+  GWItemCollectionController *busyWindow = [[[GWItemCollectionController alloc] init] autorelease];
+  GWFakeLayout *busyLayout = [[[GWFakeLayout alloc] init] autorelease];
+  busyLayout.items = both;
+  busyWindow.layout = busyLayout;
+  busyWindow.owner = owner;
+  busyWindow.items = both;
+  NSUInteger before = view.drags;
+  [busyWindow selectItems:both];
+  [busyWindow beginDragFromView:view event:nil imageAt:NSZeroPoint];
+  PASS(view.drags == before, "a selection holding a busy item starts no drag");
+  [busyWindow selectItems:@[ [both objectAtIndex:1] ]];
+  [busyWindow beginDragFromView:view event:nil imageAt:NSZeroPoint];
+  PASS(view.drags == before + 1, "a selection without one does");
+  PASS([busyWindow operationForPaths:@[ busy ] ontoDestination:dest modifiers:0
+                              mounts:@[]] == NSDragOperationNone,
+       "a busy item dragged from elsewhere is refused");
+  PASS([busyWindow operationForPaths:@[ free ] ontoDestination:gone modifiers:0
+                              mounts:@[]] == NSDragOperationNone,
+       "a busy folder takes no drop");
+  PASS([busyWindow operationForPaths:@[ free ] ontoDestination:dest modifiers:0
+                              mounts:@[]] == NSDragOperationMove,
+       "other items still move into other folders");
+  holder.reply(NO);
+  NSDate *until = [NSDate dateWithTimeIntervalSinceNow:5];
+  while ([queue.operations count] > 0 && [until timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+  }
+  PASS([busyWindow operationForPaths:@[ busy ] ontoDestination:gone modifiers:0
+                              mounts:@[]] == NSDragOperationMove,
+       "once the operation has ended its items are dragged and dropped on again");
+  [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
+  END_SET("S-OPS-007a items of a running operation are neither dragged nor dropped on")
 
   START_SET("S-CORE-117 the drag pasteboard outlives the toolkit's hold on it")
   if (!haveApplication) {

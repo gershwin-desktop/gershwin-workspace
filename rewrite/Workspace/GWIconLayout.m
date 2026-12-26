@@ -1133,8 +1133,8 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
     }
     /* The folder a drag would drop into looks selected (S-CORE-116). */
     BOOL selected = [_collection isSelected:item] || item == _dropTarget;
-    /* A cut item is drawn dimmed (S-CORE-031). */
-    CGFloat fraction = item.cut ? 0.4 : 1.0;
+    /* A cut item, and one in a running operation, is drawn dimmed (S-CORE-031, S-OPS-007a). */
+    CGFloat fraction = item.dimmed ? GWDimmedFraction : 1.0;
     NSRect icon = _geometry[indexes[n]].icon;
     if (selected) {
       [[NSColor colorWithCalibratedWhite:0 alpha:0.15] set];
@@ -1165,8 +1165,8 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
   if (selected) {
     text = GWSelectionTextColor(active);
   }
-  if (item.cut) {
-    text = [text colorWithAlphaComponent:0.4];
+  if (item.dimmed) {
+    text = GWDimmedTextColor(text);
   }
   NSDictionary *attributes = @{
     NSFontAttributeName : [[self textAttributes] objectForKey:NSFontAttributeName],
@@ -1186,7 +1186,7 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
   NSMutableDictionary *shadow = nil;
   if (_lightNames && !selected) {
     shadow = [attributes mutableCopy];
-    [shadow setObject:[NSColor colorWithCalibratedWhite:0 alpha:item.cut ? 0.2 : 0.5]
+    [shadow setObject:[NSColor colorWithCalibratedWhite:0 alpha:item.dimmed ? 0.2 : 0.5]
                forKey:NSForegroundColorAttributeName];
   }
   for (NSUInteger i = 0; i < [lines count]; i++) {

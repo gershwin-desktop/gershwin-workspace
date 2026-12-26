@@ -11,6 +11,7 @@
 #import "GWHiddenPolicy.h"
 #import "GWItem.h"
 #import "GWItemPrivate.h"
+#import "GWOperationQueue.h"
 #import "GWPollingChangeSource.h"
 #import "GWSettings.h"
 #import "GWStallGuard.h"
@@ -253,6 +254,10 @@ static BOOL AgeingScheduled;
              selector:@selector(cutSetChanged:)
                  name:GWCutSetDidChangeNotification
                object:nil];
+  [center addObserver:self
+             selector:@selector(busyItemsChanged:)
+                 name:GWOperationBusyItemsDidChangeNotification
+               object:nil];
 }
 
 + (instancetype)modelForPath:(NSString *)path
@@ -311,6 +316,13 @@ static BOOL AgeingScheduled;
   NSSet *paths = [note.userInfo objectForKey:GWCutSetPathsKey];
   for (GWFolderModel *model in AllLiveModels()) {
     [model cutStateChangedForPaths:paths];
+  }
+}
+
++ (void)busyItemsChanged:(NSNotification *)note
+{
+  for (GWFolderModel *model in AllLiveModels()) {
+    [model busyStateChanged];
   }
 }
 
@@ -621,6 +633,7 @@ static BOOL AgeingScheduled;
   for (GWItem *item in _entries) {
     if ([_policy showsItem:item folderHiddenNames:_folderHiddenNames]) {
       item.cut = [cut containsObject:item.path];
+      item.busy = [GWOperationQueue pathIsBusy:item.path];
       [shown addObject:item];
     }
   }
@@ -1030,6 +1043,27 @@ static BOOL AgeingScheduled;
     GWItem *item = [_itemsByName objectForKey:[path lastPathComponent]];
     if (item != nil) {
       item.cut = [cut containsObject:path];
+      [changed addObject:item];
+    }
+  }
+  if ([changed count] > 0) {
+    [self publish:[[GWFolderChange alloc] initWithInserted:nil
+                                                   removed:nil
+                                                   changed:changed
+                                                   renamed:nil
+                                              orderChanged:NO]];
+  }
+}
+
+/* Any item may have become busy or free: an operation's items include
+ * everything inside the folders it works on (S-OPS-007a). */
+- (void)busyStateChanged
+{
+  NSMutableArray *changed = [NSMutableArray array];
+  for (GWItem *item in _items) {
+    BOOL busy = [GWOperationQueue pathIsBusy:item.path];
+    if (busy != item.busy) {
+      item.busy = busy;
       [changed addObject:item];
     }
   }

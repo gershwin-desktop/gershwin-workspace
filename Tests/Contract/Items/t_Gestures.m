@@ -79,29 +79,6 @@ static NSArray *GTitles(NSArray *menu)
 }
 
 /* The window number of the modal panel, once there is one. */
-static NSNumber *GModalPanel(WTPClient *c, NSTimeInterval secs)
-{
-  NSDate *until = [NSDate dateWithTimeIntervalSinceNow: secs];
-
-  while ([until timeIntervalSinceNow] > 0)
-    {
-      NSArray *ws = [NSArray arrayWithArray: [c.app windows]];
-      NSUInteger i;
-
-      for (i = 0; i < [ws count]; i++)
-        {
-          NSDictionary *d = [NSDictionary dictionaryWithDictionary: [ws objectAtIndex: i]];
-
-          if ([[d objectForKey: WTPWindowModal] boolValue])
-            {
-              return [NSNumber numberWithInteger: [[d objectForKey: WTPWindowNumber] integerValue]];
-            }
-        }
-      usleep(100000);
-    }
-  return nil;
-}
-
 static NSString *GRead(NSString *path)
 {
   return [NSString stringWithContentsOfFile: path encoding: NSUTF8StringEncoding error: NULL];
@@ -362,7 +339,7 @@ int main(void)
                          modifiers: @"alt"];
     PASS([WTPClient succeeded: answer], "the folder is dragged onto the folder of the same name (%s)",
          WTPStr([answer objectForKey: WTPKeyError]))
-    panel = GModalPanel(client, 10.0);
+    panel = ItemsModalPanel(client, 10.0);
     PASS(panel != nil, "Q-A-0108 a modal question is shown")
     if (panel != nil)
       {
@@ -370,7 +347,7 @@ int main(void)
              "the question offers Merge, and it is answered")
         panel = nil;
         usleep(500000);
-        panel = GModalPanel(client, 10.0);
+        panel = ItemsModalPanel(client, 10.0);
         /* The next question must be about the clashing file (Skip, no Merge).
          * The old application asks again about the subfolder, which both
          * sides have; that is answered with Merge so the clash question
@@ -382,7 +359,7 @@ int main(void)
           {
             askedAboutSub = YES;
             usleep(500000);
-            panel = GModalPanel(client, 10.0);
+            panel = ItemsModalPanel(client, 10.0);
           }
         WTP_PASS_FIXED(!askedAboutSub, "Q-A-0108",
                        "folders present in both merge without a second question");

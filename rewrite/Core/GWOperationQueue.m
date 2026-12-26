@@ -53,17 +53,26 @@ static BOOL Refuse(NSError **error, GWOperationErrorCode code, NSString *path, N
   return NO;
 }
 
+static BOOL IsOrIsInside(NSString *path, NSString *item)
+{
+  return [path isEqual:item] ||
+         [path hasPrefix:[item hasSuffix:@"/"] ? item : [item stringByAppendingString:@"/"]];
+}
+
 /* Equal, inside, or holding: either path is affected by a change of the
  * other (S-OPS-007). */
 static BOOL Overlaps(NSString *a, NSString *b)
 {
-  if ([a isEqual:b]) {
-    return YES;
-  }
-  NSString *slashA = [a hasSuffix:@"/"] ? a : [a stringByAppendingString:@"/"];
-  NSString *slashB = [b hasSuffix:@"/"] ? b : [b stringByAppendingString:@"/"];
-  return [a hasPrefix:slashB] || [b hasPrefix:slashA];
+  return IsOrIsInside(a, b) || IsOrIsInside(b, a);
 }
+
+const NSTimeInterval GWOperationNoticeDelay = 0.5;
+NSString *const GWOperationBusyItemsDidChangeNotification =
+    @"GWOperationBusyItemsDidChangeNotification";
+
+/* The operations of every queue whose items are busy, on the main thread:
+ * a view asks about an item, not about a queue (S-OPS-007a). */
+static NSMutableArray *BusyOperations;
 
 static BOOL AnyOverlap(NSArray *these, NSArray *those)
 {
@@ -106,6 +115,22 @@ static NSString *ConfirmKey(GWOperationKind kind)
   NSUInteger _nextIdentifier;
   NSUInteger _nextGroup;
   NSUInteger _currentGroup; /* set while an undo or redo submits */
+}
+
++ (BOOL)pathIsBusy:(NSString *)path
+{
+  path = [path stringByStandardizingPath];
+  for (GWOperation *op in BusyOperations) {
+    if ([path isEqual:op.busyFolder]) {
+      return YES;
+    }
+    for (NSString *item in op.busyItems) {
+      if (IsOrIsInside(path, item)) {
+        return YES;
+      }
+    }
+  }
+  return NO;
 }
 
 + (instancetype)sharedQueue
@@ -463,9 +488,67 @@ static BOOL IsFolder(NSString *path)
   }
   op.exclusivePaths = exclusive;
   op.sharedPaths = shared;
+  [self assignBusyItems:op items:items facts:facts];
 
   op.volumeKey = facts.volumeKey;
   op.needsAdministrator = facts.needsAdministrator;
+}
+
+/* The items the user sees taking part (S-OPS-007a): those the operation
+ * reads or takes away, the new ones whose names are known before it runs,
+ * and the folder they go into.  A duplicate, an archive and an alias
+ * beside its original find their new names only while they run. */
+- (void)assignBusyItems:(GWOperation *)op items:(NSArray *)items facts:(GWRequestFacts *)facts
+{
+  GWOperationRequest *request = op.request;
+  NSString *source = [request.source stringByStandardizingPath];
+  NSString *destination = [request.destination stringByStandardizingPath];
+  NSMutableArray *busy = [items mutableCopy];
+  NSString *folder = nil;
+  switch (request.kind) {
+    case GWOperationKindCopy:
+    case GWOperationKindMove:
+    case GWOperationKindLink:
+    case GWOperationKindAlias:
+      if (destination != nil && ![destination isEqual:source]) {
+        folder = destination;
+        for (NSString *name in request.targetNames ?: request.names) {
+          [busy addObject:[destination stringByAppendingPathComponent:name]];
+        }
+      }
+      break;
+    case GWOperationKindTrash:
+      folder = [_trash.path stringByStandardizingPath];
+      break;
+    case GWOperationKindPutBack:
+      [busy addObjectsFromArray:facts.originals];
+      break;
+    case GWOperationKindEmptyTrash:
+      [busy addObject:[_trash.path stringByStandardizingPath]];
+      break;
+    case GWOperationKindRename:
+      [busy
+          addObject:[destination stringByAppendingPathComponent:[request.targetNames firstObject]]];
+      break;
+    default:
+      break;
+  }
+  op.busyItems = busy;
+  op.busyFolder = folder;
+}
+
+- (void)announceBusyItems:(GWOperation *)op
+{
+  if (![_operations containsObject:op]) {
+    return;
+  }
+  if (BusyOperations == nil) {
+    BusyOperations = [NSMutableArray array];
+  }
+  [BusyOperations addObject:op];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:GWOperationBusyItemsDidChangeNotification
+                    object:self];
 }
 
 - (BOOL)operationIsBlocked:(GWOperation *)op
@@ -519,6 +602,10 @@ static BOOL IsFolder(NSString *path)
     return nil;
   }
   [_operations addObject:op];
+  [self performSelector:@selector(announceBusyItems:)
+             withObject:op
+             afterDelay:GWOperationNoticeDelay
+                inModes:GWMainModes()];
   if (op.needsConfirmation) {
     op.confirmationPending = YES;
     __weak GWOperationQueue *weakSelf = self;
@@ -683,6 +770,15 @@ static BOOL IsFolder(NSString *path)
 - (void)operationDidEnd:(GWOperation *)operation
 {
   [_operations removeObject:operation];
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(announceBusyItems:)
+                                             object:operation];
+  if ([BusyOperations containsObject:operation]) {
+    [BusyOperations removeObjectIdenticalTo:operation];
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:GWOperationBusyItemsDidChangeNotification
+                      object:self];
+  }
   GWUndoRole role = operation.request.undoRole;
   if (role != GWUndoRoleUndo) {
     GWUndoRecord *record = [GWUndoRecord recordForOperation:operation];

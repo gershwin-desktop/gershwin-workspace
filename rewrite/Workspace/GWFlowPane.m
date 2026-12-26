@@ -241,6 +241,10 @@ static const NSUInteger PictureReach = 15;
   /* Icon -> the picture made of it: icons are shared by kind, so are the
    * pictures, and the framework skips a picture it already holds. */
   NSMapTable *_pictures;
+  /* The same, dimmed, for cut items and those of a running operation
+   * (S-OPS-007a), and which of the items are drawn so. */
+  NSMapTable *_dimmedPictures;
+  NSIndexSet *_dimmed;
   /* Set while the pane follows the selection, so that the turn it makes
    * is not reported as the user's. */
   BOOL _following;
@@ -261,6 +265,10 @@ static const NSUInteger PictureReach = 15;
   _pictures = [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsStrongMemory |
                                                  NSPointerFunctionsObjectPointerPersonality
                                     valueOptions:NSPointerFunctionsStrongMemory];
+  _dimmedPictures = [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsStrongMemory |
+                                                       NSPointerFunctionsObjectPointerPersonality
+                                          valueOptions:NSPointerFunctionsStrongMemory];
+  _dimmed = [NSIndexSet indexSet];
   _flow = [[GWItemFlowView alloc] initWithFrame:NSMakeRect(0, StripHeight, 100, 100)];
   _flow.pane = self;
   [_flow setDataSource:self];
@@ -422,12 +430,26 @@ static const NSUInteger PictureReach = 15;
   if (front != nil) {
     _wanted = front;
   }
+  NSIndexSet *dimmed =
+      [items indexesOfObjectsPassingTest:^BOOL(GWItem *item, NSUInteger i, BOOL *stop) {
+        return item.dimmed;
+      }];
   if (![items isEqualToArray:_items]) {
     _items = [items copy];
+    _dimmed = dimmed;
     _loaded = NO;
     if (_drawn) {
       [self reload];
       return;
+    }
+  }
+  else if (![dimmed isEqualToIndexSet:_dimmed]) {
+    /* Only the pictures that dimmed or came back are made again. */
+    NSMutableIndexSet *turned = [dimmed mutableCopy];
+    [turned addIndexes:_dimmed];
+    _dimmed = dimmed;
+    if (_loaded) {
+      [_flow updateTexturesForIndices:turned];
     }
   }
   [self turnToWanted];
@@ -452,9 +474,10 @@ static const NSUInteger PictureReach = 15;
                                                                              last - first + 1)]];
 }
 
-- (NSImage *)pictureOfIcon:(NSImage *)icon
+- (NSImage *)pictureOfIcon:(NSImage *)icon dimmed:(BOOL)dimmed
 {
-  NSImage *picture = [_pictures objectForKey:icon];
+  NSMapTable *pictures = dimmed ? _dimmedPictures : _pictures;
+  NSImage *picture = [pictures objectForKey:icon];
   if (picture != nil) {
     return picture;
   }
@@ -465,12 +488,12 @@ static const NSUInteger PictureReach = 15;
   [canvas lockFocus];
   [[NSColor clearColor] set];
   NSRectFillUsingOperation(rect, NSCompositeCopy);
-  GWDrawImageUpright(icon, rect, 1.0);
+  GWDrawImageUpright(icon, rect, dimmed ? 0.4 : 1.0);
   NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithFocusedViewRect:rect];
   [canvas unlockFocus];
   picture = [[NSImage alloc] initWithSize:rect.size];
   [picture addRepresentation:rep];
-  [_pictures setObject:picture forKey:icon];
+  [pictures setObject:picture forKey:icon];
   return picture;
 }
 
@@ -486,7 +509,8 @@ static const NSUInteger PictureReach = 15;
   if (index >= [_items count]) {
     return nil;
   }
-  return [self pictureOfIcon:GWIconForItem([_items objectAtIndex:index], PictureSize)];
+  GWItem *item = [_items objectAtIndex:index];
+  return [self pictureOfIcon:GWIconForItem(item, PictureSize) dimmed:item.dimmed];
 }
 
 - (void)itemFlowView:(ItemFlowView *)view didSelectItemAtIndex:(NSUInteger)index
