@@ -588,7 +588,8 @@ static NSDictionary *MenuItemDescription(NSMenuItem *item, NSString *path, BOOL 
   }
   BOOL enabled = [self validateItem:item];
   if (enabled) {
-    id target = [self targetForAction:[item action]];
+    /* As a click does: an item with a target of its own sends to it. */
+    id target = [item target] ?: [self targetForAction:[item action]];
     [NSApp sendAction:[item action] to:target from:item];
   }
   return @{ WTPKeyOK : @YES, WTPKeyEnabled : @(enabled) };
