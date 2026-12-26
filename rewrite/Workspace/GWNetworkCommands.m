@@ -255,7 +255,7 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
                         stringWithFormat:GWLocalized(@"Enter your name and password for the server "
                                                      @"\"%@\".",
                                                      @"password dialog"),
-                                         [address displayName]],
+                                         [address serverName]],
                     NSLeftTextAlignment)];
   y += MessageHeight;
   height = MAX(y + GWMetricsContentTopMargin, GWMetricsIconTop + GWMetricsIconSide +
@@ -325,7 +325,7 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
   y += GWMetricsRadioButtonSize + GWMetricsControlGap;
   /* Up to four lines: the algorithms are named. */
   [controls addObject:Caption(NSMakeRect(GWMetricsTextLeft, y, textWidth, 2 * MessageHeight),
-                              [GWNetworkMounter questionForServer:[address displayName]
+                              [GWNetworkMounter questionForServer:[address serverName]
                                                        algorithms:algorithms],
                               NSLeftTextAlignment)];
   y += 2 * MessageHeight;
@@ -546,7 +546,7 @@ static BOOL RunDialog(NSString *title, NSArray *controls, NSString *action, CGFl
           GWLocalized(@"Connect to Server", @"window title"),
           [NSString
               stringWithFormat:GWLocalized(@"The server \"%@\" cannot be connected: %@", @"alert"),
-                               [address displayName], [answer objectForKey:@"message"] ?: @""]);
+                               [address serverName], [answer objectForKey:@"message"] ?: @""]);
       break;
   }
 }

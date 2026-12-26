@@ -388,7 +388,13 @@ for discovery: the window opens at once and fills as servers are found.
 - **S-NET-501** One alert per failed connection, after every route tried,
   naming the server and the reason as the tool gave it (its first error
   line), or "The server did not answer" after the deadline, or which program
-  is missing.  Cards: Q-B-0064, Q-B-0226.  Test: unit `rewrite/Tests/Platform/t_Network.m` (the reason shown; the alert itself needs a display).
+  is missing.  The server is named by its host (or the name discovery gave
+  it), with the port when it is not the protocol's own (445, 22, 80, 443),
+  never by the folder of the address: "sftp://host/some/folder" fails as
+  "host", "dav://127.0.0.1:8099/dav" as "127.0.0.1:8099".  The credentials
+  panel and the question of S-NET-404 name it the same way.  Cards:
+  Q-B-0064, Q-B-0226.  Test: unit `rewrite/Tests/Platform/t_Network.m`,
+  `rewrite/Tests/Workspace/t_NetworkConnect.m`.
 - **S-NET-502** A failed mount leaves nothing behind: the folder made for it
   is removed with rmdir.  Cards: Q-C-0226.  Test: unit `rewrite/Tests/Platform/t_Network.m`.
 - **S-NET-503** A failed SFTP connection shows the reason ssh gave, not

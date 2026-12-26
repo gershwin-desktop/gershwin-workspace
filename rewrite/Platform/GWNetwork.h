@@ -158,6 +158,9 @@ typedef NS_ENUM(NSInteger, GWLinkRoute) {
 - (NSString *)URLString;
 /* What the user calls it: the share or folder, else the host. */
 - (NSString *)displayName;
+/* The server it names, whatever the path: its host (or the name discovery
+ * gave it), with the port when that is not the protocol's own. */
+- (NSString *)serverName;
 @end
 
 /* The route of link; for the dialog, text is what its address field shows,

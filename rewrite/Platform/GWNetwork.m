@@ -613,6 +613,20 @@ static void Fail(NSString **error, NSString *message)
   return _displayName ?: _host;
 }
 
+- (NSString *)serverName
+{
+  /* The port each protocol listens on unless told otherwise. */
+  static const NSInteger defaults[] = { 445, 22, 443, 80 };
+  NSString *name = _displayName ?: _host;
+
+  if (_port <= 0 || (_protocol <= GWNetworkProtocolWebDAV && _port == defaults[_protocol])) {
+    return name;
+  }
+  return [NSString
+      stringWithFormat:[name rangeOfString:@":"].location != NSNotFound ? @"[%@]:%ld" : @"%@:%ld",
+                       name, (long)_port];
+}
+
 @end
 
 #pragma mark Links (S-NET-206)

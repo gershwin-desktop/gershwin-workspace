@@ -53,8 +53,18 @@ static void Collect(NSView *view, NSMutableArray *found)
       [buttons addObject:view];
     }
   }
+  NSMutableArray *texts = [NSMutableArray array];
+  for (NSView *view in views) {
+    if ([view isKindOfClass:[NSTextField class]]) {
+      [texts addObject:[(NSTextField *)view stringValue]];
+    }
+    else if ([view isKindOfClass:[NSTextView class]]) {
+      [texts addObject:[(NSTextView *)view string]];
+    }
+  }
   NSMutableDictionary *seen = [NSMutableDictionary dictionary];
   [seen setObject:[panel title] forKey:@"title"];
+  [seen setObject:[texts componentsJoinedByString:@" "] forKey:@"text"];
   [seen setObject:[buttons valueForKey:@"title"] forKey:@"buttons"];
   [seen setObject:[buttons valueForKey:@"keyEquivalent"] forKey:@"keys"];
   [Seen addObject:seen];
@@ -275,6 +285,51 @@ int main(void)
   PASS(Attempts == 0, "after Cancel no new attempt starts");
   ShimRestore(NSSelectorFromString(@"startAttempt:"));
   END_SET("S-NET-403 Cancel in the credentials panel ends the attempt quietly")
+
+  START_SET("S-NET-501 the failure alert and the login name the server, not a folder")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  Attempts = 0;
+  ShimReplace(NSSelectorFromString(@"startAttempt:"), (IMP)CountAttempt);
+  NSArray *cases = @[
+    @[ @"dav://127.0.0.1:8099/dav", @"\"127.0.0.1:8099\"", @"\"dav\"" ],
+    @[ @"sftp://host.example/some/folder", @"\"host.example\"", @"\"folder\"" ],
+    @[ @"smb://nas.example:139/Music", @"\"nas.example:139\"", @"\"Music\"" ]
+  ];
+  for (NSArray *one in cases) {
+    GWServerAddress *failing = [GWServerAddress addressWithString:[one objectAtIndex:0] error:NULL];
+    [Seen removeAllObjects];
+    WithDriver(NO, ^{
+      [commands performSelector:NSSelectorFromString(@"attemptEnded:")
+                     withObject:@{
+                       @"address" : failing,
+                       @"result" : @(GWMountFailed),
+                       @"message" : @"stand-in"
+                     }];
+    });
+    NSString *text = [[Seen firstObject] objectForKey:@"text"];
+    PASS([Seen count] == 1 && [text rangeOfString:[one objectAtIndex:1]].location != NSNotFound &&
+             [text rangeOfString:[one objectAtIndex:2]].location == NSNotFound,
+         "the failure alert for %s names the server %s (%s)", [[one objectAtIndex:0] UTF8String],
+         [[one objectAtIndex:1] UTF8String], [text UTF8String]);
+  }
+  [Seen removeAllObjects];
+  WithDriver(YES, ^{
+    [commands performSelector:NSSelectorFromString(@"attemptEnded:")
+                   withObject:@{
+                     @"address" : [GWServerAddress addressWithString:@"dav://127.0.0.1:8099/dav"
+                                                               error:NULL],
+                     @"result" : @(GWMountNeedsPassword)
+                   }];
+  });
+  PASS([[[Seen firstObject] objectForKey:@"text"] rangeOfString:@"\"127.0.0.1:8099\""].location !=
+           NSNotFound,
+       "the login a WebDAV server wants names the server (%s)",
+       [[[Seen firstObject] objectForKey:@"text"] UTF8String]);
+  PASS(Attempts == 0, "no attempt starts after an alert or a cancelled login");
+  ShimRestore(NSSelectorFromString(@"startAttempt:"));
+  END_SET("S-NET-501 the failure alert and the login name the server, not a folder")
 
   START_SET("S-NET-404 the question about older algorithms")
   if (!StartApplicationServer()) {

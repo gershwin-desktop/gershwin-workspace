@@ -1206,6 +1206,26 @@ int main(void)
          "WebDAV servers are not mounted");
     END_SET("S-NET-308, S-NET-402 SMB through smbnetfs")
 
+    START_SET("S-NET-501 the alert names the server, not a folder")
+    NSArray *servers = @[
+      @[ @"dav://127.0.0.1:8099/dav", @"127.0.0.1:8099" ], @[ @"dav://h:80/a/b", @"h" ],
+      @[ @"davs://h:443/a", @"h" ], @[ @"davs://h:8443/a", @"h:8443" ],
+      @[ @"sftp://host/some/folder", @"host" ], @[ @"sftp://u@host:22/x", @"host" ],
+      @[ @"sftp://host:2222/x", @"host:2222" ], @[ @"smb://nas/Music", @"nas" ],
+      @[ @"smb://nas:139/Music", @"nas:139" ], @[ @"sftp://[fe80::1]:2200/x", @"[fe80::1]:2200" ]
+    ];
+    for (NSArray *server in servers) {
+      PASS_EQUAL([[GWServerAddress addressWithString:[server objectAtIndex:0]
+                                               error:NULL] serverName],
+                 [server objectAtIndex:1], "%s names the server %s",
+                 [[server objectAtIndex:0] UTF8String], [[server objectAtIndex:1] UTF8String]);
+    }
+    GWServerAddress *named = [[GWServerAddress
+        addressWithService:Service(@"NAS", @"nas.local", @"10.0.0.9", GWNetworkProtocolSMB,
+                                   GWNetworkSourceMDNS)] addressWithShare:@"Music"];
+    PASS_EQUAL([named serverName], @"NAS", "a found server by the name discovery gave it");
+    END_SET("S-NET-501 the alert names the server, not a folder")
+
     START_SET("S-NET-003 the reused probes")
     PASS([[NBNSProbe firstLevelEncodedName:@"*"
                                     suffix:0] isEqual:@"CKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"],
