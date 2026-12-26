@@ -10,6 +10,7 @@
 #import "GWDesktopWindowController.h"
 #import "GWInspectorSummary.h"
 #import "GWInteractionRules.h"
+#import "GWItemCollectionController.h"
 #import "GWLocalization.h"
 #import "GWViewerWindowController.h"
 #import "GWWindowPlace.h"
@@ -29,6 +30,18 @@ static const CGFloat CascadeStep = 22;
   NSPoint _lastTopLeft;
   BOOL _hasPlaced;
   NSMutableDictionary *_lockRequests;
+  /* The live Inspector (S-INSP-501): one window at a time, an Info window
+   * for one item or a summary for several, in one place. */
+  NSMenu *_fileMenu;
+  NSMenuItem *_liveItem;
+  GWInspectorWindowController *_live;
+  GWInspectorSummary *_liveSummary;
+  NSWindow *_liveShown;
+  /* The window that keeps the keys while the window manager focuses the
+   * presentation just shown. */
+  NSWindow *_keyAfterSwap;
+  BOOL _liveOpen;
+  BOOL _followPending;
 }
 
 + (instancetype)sharedInspector
@@ -52,8 +65,28 @@ static const CGFloat CascadeStep = 22;
                                              selector:@selector(fileSystemDidChange:)
                                                  name:GWFileSystemDidChangeNotification
                                                object:nil];
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center addObserver:self
+               selector:@selector(settingsDidChange:)
+                   name:GWSettingsDidChangeNotification
+                 object:nil];
+    /* The selection changes in a window, or another window becomes the
+     * one the commands act on. */
+    [center addObserver:self
+               selector:@selector(selectionMayHaveChanged:)
+                   name:GWItemCollectionSelectionDidChangeNotification
+                 object:nil];
+    [center addObserver:self
+               selector:@selector(windowDidBecomeKey:)
+                   name:NSWindowDidBecomeKeyNotification
+                 object:nil];
   }
   return self;
+}
+
+- (void)dealloc
+{
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 - (NSArray *)infoWindows
@@ -123,6 +156,11 @@ static const CGFloat CascadeStep = 22;
   GWInspectorWindowController *keep = controller;
   [_windows removeObjectIdenticalTo:controller];
   [keep performSelector:@selector(self) withObject:nil afterDelay:0];
+  if (controller == _live) {
+    _live = nil;
+    [self liveWindowClosed:[controller window]
+                  itemGone:[GWItemInfo infoForPath:controller.path] == nil];
+  }
 }
 
 /* Linux lets only a privileged process set the immutable flag: the
@@ -197,6 +235,193 @@ static const CGFloat CascadeStep = 22;
   [controller refresh];
 }
 
+#pragma mark - The live Inspector (S-INSP-501, S-INSP-502)
+
+- (BOOL)liveInspectorEnabled
+{
+  return [[NSUserDefaults standardUserDefaults] boolForKey:GWLiveInspectorKey];
+}
+
+- (void)attachToFileMenu:(NSMenu *)menu
+{
+  _fileMenu = menu;
+  [self applyLiveSetting];
+}
+
+- (void)settingsDidChange:(NSNotification *)note
+{
+  NSString *key = [[note userInfo] objectForKey:GWSettingsKeyKey];
+  if (key == nil || [key isEqualToString:GWLiveInspectorKey]) {
+    [self applyLiveSetting];
+  }
+}
+
+/* The setting applies at once: off takes the command away and closes the
+ * live Inspector, so Option-Command-I does nothing, as in the old
+ * application. */
+- (void)applyLiveSetting
+{
+  if (![self liveInspectorEnabled]) {
+    [self closeLiveInspector];
+    [[_liveItem menu] removeItem:_liveItem];
+    _liveItem = nil;
+    return;
+  }
+  if (_liveItem != nil || _fileMenu == nil) {
+    return;
+  }
+  _liveItem = [[NSMenuItem alloc] initWithTitle:GWLocalized(@"Show Inspector", @"menu item")
+                                         action:@selector(showInspector:)
+                                  keyEquivalent:@"i"];
+  [_liveItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSAlternateKeyMask];
+  [_liveItem setTarget:self];
+  /* After Get Summary Info, found by its command: the toolkit's lookup by
+   * target and action does not match an item without a target. */
+  NSInteger index = [_fileMenu numberOfItems];
+  for (NSInteger i = 0; i < [_fileMenu numberOfItems]; i++) {
+    if (sel_isEqual([[_fileMenu itemAtIndex:i] action], NSSelectorFromString(@"getSummaryInfo:"))) {
+      index = i + 1;
+    }
+  }
+  [_fileMenu insertItem:_liveItem atIndex:index];
+}
+
+- (void)showInspector:(id)sender
+{
+  if (![self liveInspectorEnabled]) {
+    return;
+  }
+  if (_liveOpen) {
+    [self closeLiveInspector];
+    return;
+  }
+  _liveOpen = YES;
+  [self followSelection];
+}
+
+- (NSWindow *)liveInspectorWindow
+{
+  return _liveOpen ? _liveShown : nil;
+}
+
+- (void)closeLiveInspector
+{
+  _liveOpen = NO;
+  _liveShown = nil;
+  [_live close];
+  [[_liveSummary window] close];
+}
+
+/* Coalesced: a click that changes the selection and the key window at once
+ * shows the outcome once. */
+- (void)selectionMayHaveChanged:(NSNotification *)note
+{
+  if (!_liveOpen || _followPending) {
+    return;
+  }
+  _followPending = YES;
+  [self performSelector:@selector(followSelection) withObject:nil afterDelay:0];
+}
+
+- (void)followSelection
+{
+  _followPending = NO;
+  NSArray *paths = GWUniqueStandardPaths(_selectionSource != nil ? _selectionSource() : @[]);
+  /* With nothing to show the window keeps what it shows. */
+  if (!_liveOpen || [paths count] == 0) {
+    return;
+  }
+  NSWindow *next = nil;
+  if ([paths count] == 1) {
+    if (_live == nil) {
+      _live = [[GWInspectorWindowController alloc] initWithPath:[paths firstObject] owner:self];
+    }
+    else {
+      [_live showItemAtPath:[paths firstObject]];
+    }
+    next = [_live window];
+  }
+  else {
+    if (_liveSummary == nil) {
+      _liveSummary = [[GWInspectorSummary alloc] init];
+      [[NSNotificationCenter defaultCenter] addObserver:self
+                                               selector:@selector(liveSummaryWillClose:)
+                                                   name:NSWindowWillCloseNotification
+                                                 object:[_liveSummary window]];
+    }
+    /* A closed summary stopped its counting; it starts again. */
+    if (![[_liveSummary window] isVisible] || ![paths isEqualToArray:_liveSummary.paths]) {
+      [_liveSummary presentPaths:paths];
+    }
+    next = [_liveSummary window];
+  }
+  if (next == nil || next == _liveShown) {
+    return;
+  }
+  /* The other presentation takes the place of the one shown, which closes:
+   * to the user it is one window. */
+  NSWindow *shown = _liveShown;
+  _liveShown = next;
+  if (shown != nil) {
+    [next setFrameTopLeftPoint:NSMakePoint(NSMinX([shown frame]), NSMaxY([shown frame]))];
+    [shown close];
+  }
+  else {
+    [next setFrameTopLeftPoint:GWCascadeTopLeft(NSZeroPoint, NO, [next frame].size,
+                                                [[NSScreen mainScreen] visibleFrame], CascadeStep)];
+  }
+  /* In front, but the keys stay with the window whose selection it shows.
+   * The window manager focuses a window it maps a moment later, more than
+   * once; for a second that focus is handed back (windowDidBecomeKey:). */
+  NSWindow *key = [NSApp keyWindow];
+  [next orderFront:nil];
+  if (key != nil && key != next && key != shown) {
+    [key makeKeyWindow];
+    _keyAfterSwap = key;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                             selector:@selector(forgetKeyAfterSwap)
+                                               object:nil];
+    [self performSelector:@selector(forgetKeyAfterSwap) withObject:nil afterDelay:1.0];
+  }
+}
+
+- (void)forgetKeyAfterSwap
+{
+  _keyAfterSwap = nil;
+}
+
+- (void)windowDidBecomeKey:(NSNotification *)note
+{
+  if (_keyAfterSwap != nil && [note object] == _liveShown) {
+    /* After the toolkit has finished making the presentation key. */
+    [_keyAfterSwap performSelector:@selector(makeKeyWindow) withObject:nil afterDelay:0];
+    return;
+  }
+  [self selectionMayHaveChanged:note];
+}
+
+/* The user closed the live Inspector: it stays closed until Show Inspector.
+ * An item that went away closes its window too; then the Inspector shows
+ * the selection again. */
+- (void)liveWindowClosed:(NSWindow *)window itemGone:(BOOL)gone
+{
+  if (!_liveOpen || window != _liveShown) {
+    return;
+  }
+  _liveShown = nil;
+  if (gone) {
+    [self selectionMayHaveChanged:nil];
+  }
+  else {
+    _liveOpen = NO;
+  }
+}
+
+- (void)liveSummaryWillClose:(NSNotification *)note
+{
+  [self liveWindowClosed:[note object] itemGone:NO];
+}
+
 #pragma mark - Live updates (S-INSP-302)
 
 - (void)fileSystemDidChange:(NSNotification *)note
@@ -211,7 +436,9 @@ static const CGFloat CascadeStep = 22;
     destination = source;
   }
   BOOL moves = [operation isEqualToString:@"rename"] || [operation isEqualToString:@"move"];
-  for (GWInspectorWindowController *controller in [_windows copy]) {
+  /* The live Inspector's window follows its item like any other. */
+  NSArray *controllers = _live != nil ? [_windows arrayByAddingObject:_live] : [_windows copy];
+  for (GWInspectorWindowController *controller in controllers) {
     NSString *path = controller.path;
     NSString *moved = nil;
     if (moves && [files count] == [origfiles count]) {

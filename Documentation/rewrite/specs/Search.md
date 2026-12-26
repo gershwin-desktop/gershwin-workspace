@@ -1153,12 +1153,14 @@ and types are those in Core 3.3 unless stated.
   over this one (S-CORE-013 ff.).  Decided (generator): the Set button is
   dropped and the choice applies at once, like every other setting.  Cards:
   none.  Test: unit `rewrite/Tests/Core/t_SearchSpecPins.m`.
-- **S-PREF-104** Icons.  "use thumbnails" (`use_thumbnails`, default on), and
+- **S-PREF-104** Icons.  "use thumbnails" (`use_thumbnails`, default on),
   "Show long names on two lines" (`FSNWrapsIconLabels`, default on; the
   second line applies only when the label is below the icon; off, a long
   name keeps to one line and loses its middle to an ellipsis, and the rows
   of icons are a line lower, as in the old application; every shown view,
-  the desktop's included, follows at once), and a slider
+  the desktop's included, follows at once), "Inspector follows the
+  selection" (`LiveInspector`, default off; it offers the live Inspector of
+  S-INSP-501), and a slider
   "Icon size:" from "Small" to "Large" (`iconsize`, default 48) that offers
   exactly the standard icon sizes 16, 22, 32, 48, 64, 96 and 128, one evenly
   spaced tick mark each that it snaps to, so every size is one icon themes

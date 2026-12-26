@@ -33,6 +33,9 @@ extern NSString *const GWInfoWindowOpenSectionsKey;
 - (void)refresh;
 /* The item moved: the window follows it and keeps its place (S-INSP-302). */
 - (void)followToPath:(NSString *)path;
+/* Shows another item in the same window, as the live Inspector does when
+ * the selection changes (S-INSP-502); a pending comment is written first. */
+- (void)showItemAtPath:(NSString *)path;
 /* Shows an alert titled with the window's title (S-INSP-201). */
 - (void)reportFailure:(NSString *)reason;
 

@@ -12,6 +12,20 @@
 
 @interface GWInspector : NSObject <GWInspectorOwner>
 + (instancetype)sharedInspector;
+/* What the live Inspector shows: the selection of the window the commands
+ * act on, or that window's folder when nothing is selected (S-INSP-502). */
+@property (nonatomic, copy) NSArray * (^selectionSource)(void);
+/* Puts File > Show Inspector into menu after Get Summary Info while the
+ * setting is on, and takes it out again when it is turned off. */
+- (void)attachToFileMenu:(NSMenu *)menu;
+/* File > Show Inspector: opens the live Inspector, or closes it when it is
+ * open (S-INSP-501). */
+- (void)showInspector:(id)sender;
+/* The window the live Inspector shows now, or nil when it is closed. */
+- (NSWindow *)liveInspectorWindow;
+/* Shows what the selection source answers now; selection changes call it
+ * on the next turn of the run loop. */
+- (void)followSelection;
 /* One window per item up to ten, else the summary window.  Also the entry
  * of other processes' requests (S-INSP-304). */
 - (void)showInfoForPaths:(NSArray *)paths;

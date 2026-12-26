@@ -14,6 +14,10 @@ NSImage *GWSummaryPicture(NSArray *paths);
 
 @interface GWInspectorSummary : NSWindowController <NSWindowDelegate>
 + (instancetype)sharedSummary;
-/* Shows the totals of paths, reusing the window. */
+/* Shows the totals of paths, reusing the window, centred and key. */
 - (void)showPaths:(NSArray *)paths;
+/* Shows the totals of paths where the window is, without making it key:
+ * the live Inspector's presentation of several items (S-INSP-502). */
+- (void)presentPaths:(NSArray *)paths;
+@property (nonatomic, readonly, copy) NSArray *paths;
 @end

@@ -589,6 +589,9 @@ add comments above this one
 /* File: GWPreferencesDescriptions.m:160 */
 /* Comment: setting */
 "Show long names on two lines" = "Lange Namen in zwei Zeilen anzeigen";
+/* File: GWPreferencesDescriptions.m */
+/* Comment: setting */
+"Inspector follows the selection" = "Inspektor folgt der Auswahl";
 /* File: GWPreferencesDescriptions.m:168 */
 /* Comment: choice of a setting */
 /* File: GWPreferencesDescriptions.m:234 */

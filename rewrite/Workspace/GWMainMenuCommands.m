@@ -7,6 +7,7 @@
 #import "GWCommandTable.h"
 #import "GWExternalTool.h"
 #import "GWHistoryWindow.h"
+#import "GWInspector.h"
 #import "GWInspectorSummary.h"
 #import "GWPlaceCounterpart.h"
 
@@ -24,6 +25,12 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 {
   [NSApp setServicesMenu:[[GWCommandTable menuItemAtPath:@"Workspace > Services"] submenu]];
   [NSApp setWindowsMenu:[[GWCommandTable menuItemAtPath:@"Window"] submenu]];
+  __weak GWAppDelegate *weakSelf = self;
+  GWInspector *inspector = [GWInspector sharedInspector];
+  inspector.selectionSource = ^NSArray * {
+    return [weakSelf infoPaths];
+  };
+  [inspector attachToFileMenu:[[GWCommandTable menuItemAtPath:@"File"] submenu]];
 }
 
 #pragma mark - Go: the standard places
@@ -83,9 +90,9 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 
 #pragma mark - File
 
-/* With nothing selected the summary describes the window's folder, as Get
- * Info does. */
-- (void)getSummaryInfo:(id)sender
+/* What Get Summary Info and the live Inspector describe: the selection, or
+ * with nothing selected the window's folder, as Get Info does. */
+- (NSArray *)infoPaths
 {
   id target = [self commandTarget];
   NSArray *paths =
@@ -94,7 +101,12 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
     NSString *folder = [target respondsToSelector:@selector(path)] ? [target path] : nil;
     paths = @[ folder ?: [NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"] ];
   }
-  [[GWInspectorSummary sharedSummary] showPaths:paths];
+  return paths;
+}
+
+- (void)getSummaryInfo:(id)sender
+{
+  [[GWInspectorSummary sharedSummary] showPaths:[self infoPaths]];
 }
 
 - (NSArray *)selectedPlainFiles

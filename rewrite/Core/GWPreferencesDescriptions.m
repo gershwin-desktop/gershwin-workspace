@@ -44,6 +44,8 @@
 
 @end
 
+NSString *const GWLiveInspectorKey = @"LiveInspector";
+
 static GWSettingDescription *Describe(NSString *pane, NSString *key, GWSettingType type,
                                       id defaultValue, NSString *label)
 {
@@ -158,6 +160,10 @@ static NSString *const GroupCaptions[]
                         GWLocalizedNoop(@"Use thumbnails", @"setting"))];
   [t addObject:Describe(@"Icons", @"FSNWrapsIconLabels", GWSettingBool, @YES,
                         GWLocalizedNoop(@"Show long names on two lines", @"setting"))];
+  /* S-INSP-501: off by default, as the old application has no live
+   * Inspector; on offers File > Show Inspector. */
+  [t addObject:Describe(@"Icons", GWLiveInspectorKey, GWSettingBool, @NO,
+                        GWLocalizedNoop(@"Inspector follows the selection", @"setting"))];
   /* The edge of the icons of a folder that has no size of its own
    * (S-VIEW-349) and of the desktop (S-DESK-024): the standard icon sizes,
    * which icon themes draw, so every one is sharp. */

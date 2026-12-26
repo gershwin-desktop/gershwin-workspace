@@ -118,3 +118,6 @@ t_LaunchEnvironment_TOOL_LIBS += -lz -lgnustep-gui
 # (S-SHELL-160) Open in Workspace is asked for through the Services.
 t_OpenInService_OBJC_FILES += ../WTPClient.m
 t_OpenInService_TOOL_LIBS += -lgnustep-gui
+
+# (S-INSP-501, S-INSP-502) The live Inspector, switched on in the Preferences.
+t_LiveInspector_OBJC_FILES += ../WTPClient.m

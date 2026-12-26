@@ -6,7 +6,8 @@
 /* How Info windows open: one per item up to ten and a summary beyond that,
  * an item with a window gets that window and no second one (S-INSP-001),
  * the window's title and make (S-INSP-002) and that it comes up with
- * nothing chosen (S-INSP-004). */
+ * nothing chosen (S-INSP-004); the live Inspector that follows the
+ * selection when its setting is on (S-INSP-501, S-INSP-502). */
 
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWInspector.h"
@@ -46,6 +47,17 @@ static NSDictionary *LockTold(ScriptedLock *inspector)
                              beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
   }
   return [GWStubAsked() lastObject];
+}
+
+/* The index of the item of menu that sends showInspector:, or -1. */
+static NSInteger ShowInspectorIndex(NSMenu *menu)
+{
+  for (NSInteger i = 0; i < [menu numberOfItems]; i++) {
+    if (sel_isEqual([[menu itemAtIndex:i] action], @selector(showInspector:))) {
+      return i;
+    }
+  }
+  return -1;
 }
 
 int main(void)
@@ -201,6 +213,97 @@ int main(void)
   PASS_EQUAL([LockTold(locker) objectForKey:@"text"], @"The change could not be made.",
              "a helper that ran and failed is told that the change could not be made");
   END_SET("S-INSP-205 the lock helper runs as the administrator, and its end is told")
+
+  START_SET("S-INSP-501 S-INSP-502 the live Inspector")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  NSUserDefaults *settings = [NSUserDefaults standardUserDefaults];
+  [settings removeVolatileDomainForName:NSArgumentDomain];
+  NSMenu *file = [[[NSMenu alloc] initWithTitle:@"File"] autorelease];
+  [file addItemWithTitle:@"Get Info" action:@selector(getInfo:) keyEquivalent:@"i"];
+  [file addItemWithTitle:@"Get Summary Info"
+                  action:NSSelectorFromString(@"getSummaryInfo:")
+           keyEquivalent:@"i"];
+  [file addItemWithTitle:@"Compress" action:NULL keyEquivalent:@""];
+  GWInspector *live = [[[GWInspector alloc] init] autorelease];
+  /* The arrays are kept: a __block variable does not retain what it holds. */
+  __block NSArray *selection = [@[ [paths objectAtIndex:0] ] retain];
+  live.selectionSource = ^NSArray * {
+    return selection;
+  };
+  [live attachToFileMenu:file];
+  PASS(ShowInspectorIndex(file) < 0,
+       "off by default: there is no Show Inspector command, as in the old application");
+  [live showInspector:nil];
+  PASS([live liveInspectorWindow] == nil, "and nothing follows the selection");
+
+  [settings setVolatileDomain:@{GWLiveInspectorKey : @YES} forName:NSArgumentDomain];
+  [[NSNotificationCenter defaultCenter] postNotificationName:GWSettingsDidChangeNotification
+                                                      object:nil
+                                                    userInfo:@{
+                                                      GWSettingsGroupKey : @"Icons",
+                                                      GWSettingsKeyKey : GWLiveInspectorKey
+                                                    }];
+  NSInteger index = ShowInspectorIndex(file);
+  NSMenuItem *show = index >= 0 ? (NSMenuItem *)[file itemAtIndex:index] : nil;
+  PASS(index == 2, "turned on, File > Show Inspector follows Get Summary Info at once");
+  PASS_EQUAL([show keyEquivalent], @"i", "its key is I");
+  PASS(([show keyEquivalentModifierMask] &
+        (NSCommandKeyMask | NSAlternateKeyMask | NSControlKeyMask | NSShiftKeyMask)) ==
+           (NSCommandKeyMask | NSAlternateKeyMask),
+       "with Option and Command");
+
+  [live showInspector:nil];
+  NSWindow *first = [live liveInspectorWindow];
+  PASS_EQUAL([first title], @"f00.txt Info", "Show Inspector shows the selected item's Info");
+  PASS([first isVisible] && ![first isKeyWindow],
+       "in front, while the keys stay with the window of the selection");
+  PASS([[live infoWindows] count] == 0, "it is not one of the Get Info windows");
+  selection = [@[ [paths objectAtIndex:1] ] retain];
+  [live followSelection];
+  PASS([live liveInspectorWindow] == first && [[first title] isEqualToString:@"f01.txt Info"],
+       "another selected item is shown in the same window");
+  NSPoint topLeft = NSMakePoint(NSMinX([first frame]), NSMaxY([first frame]));
+  selection = [@[ [paths objectAtIndex:0], [paths objectAtIndex:1] ] retain];
+  [live followSelection];
+  NSWindow *several = [live liveInspectorWindow];
+  PASS_EQUAL([several title], @"Summary Info", "several items are summed up");
+  PASS([several isVisible] && ![first isVisible], "in place of the item's window, not beside it");
+  PASS(NSMinX([several frame]) == topLeft.x && NSMaxY([several frame]) == topLeft.y,
+       "with the same top left corner");
+  selection = [@[ [paths objectAtIndex:2] ] retain];
+  [live followSelection];
+  NSWindow *again = [live liveInspectorWindow];
+  PASS([[again title] isEqualToString:@"f02.txt Info"] && [again isVisible] && ![several isVisible],
+       "one item again shows its Info");
+  PASS(NSMinX([again frame]) == topLeft.x && NSMaxY([again frame]) == topLeft.y,
+       "in the same place");
+
+  [live showInspector:nil];
+  PASS([live liveInspectorWindow] == nil && ![again isVisible],
+       "Show Inspector while it is open closes it");
+  [live showInspector:nil];
+  [[live liveInspectorWindow] performClose:nil];
+  selection = [@[ [paths objectAtIndex:3] ] retain];
+  [live followSelection];
+  PASS([live liveInspectorWindow] == nil, "closed by the user, it stays closed");
+
+  [live showInspector:nil];
+  NSWindow *open = [live liveInspectorWindow];
+  [settings removeVolatileDomainForName:NSArgumentDomain];
+  [settings setVolatileDomain:@{GWLiveInspectorKey : @NO} forName:NSArgumentDomain];
+  [[NSNotificationCenter defaultCenter] postNotificationName:GWSettingsDidChangeNotification
+                                                      object:nil
+                                                    userInfo:@{
+                                                      GWSettingsGroupKey : @"Icons",
+                                                      GWSettingsKeyKey : GWLiveInspectorKey
+                                                    }];
+  PASS(open != nil && ![open isVisible] && [live liveInspectorWindow] == nil,
+       "turned off, the open Inspector closes at once");
+  PASS(ShowInspectorIndex(file) < 0, "and the command is gone");
+  [settings removeVolatileDomainForName:NSArgumentDomain];
+  END_SET("S-INSP-501 S-INSP-502 the live Inspector")
 
   [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
   [pool drain];

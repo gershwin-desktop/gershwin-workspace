@@ -25,7 +25,6 @@ NSImage *GWSummaryPicture(NSArray *paths)
 }
 
 @implementation GWInspectorSummary {
-  NSArray *_paths;
   NSArray *_infos; /* nil until the items have been read */
   GWSizeCounter *_counter;
   NSUInteger _generation; /* of the selection shown; a stale reader is ignored */
@@ -62,6 +61,14 @@ NSImage *GWSummaryPicture(NSArray *paths)
 
 - (void)showPaths:(NSArray *)paths
 {
+  [self presentPaths:paths];
+  NSWindow *window = [self window];
+  [window center];
+  [window makeKeyAndOrderFront:nil];
+}
+
+- (void)presentPaths:(NSArray *)paths
+{
   [_counter cancel];
   _paths = [paths copy];
   /* Reading every item (a stat, attributes and ownership each) on the main
@@ -80,11 +87,9 @@ NSImage *GWSummaryPicture(NSArray *paths)
     [weakSelf render];
   }];
   [self render];
-  NSWindow *window = [self window];
-  [window center];
   /* Nothing focused when it comes up (S-INSP-401). */
+  NSWindow *window = [self window];
   [window setInitialFirstResponder:[window contentView]];
-  [window makeKeyAndOrderFront:nil];
   [window makeFirstResponder:[window contentView]];
 }
 

@@ -194,8 +194,12 @@ int main(void)
     PASS([Setting(@"use_thumbnails").defaultValue isEqual:@YES] &&
              [Setting(@"FSNWrapsIconLabels").defaultValue isEqual:@YES],
          "both default on")
-    PASS([[GWPreferencesDescriptions descriptionsForPane:@"Icons"] count] == 3,
-         "three settings: thumbnails, long names and the icon size")
+    PASS([[GWPreferencesDescriptions descriptionsForPane:@"Icons"] count] == 4,
+         "four settings: thumbnails, long names, the live Inspector and the icon size")
+    GWSettingDescription *live = Setting(GWLiveInspectorKey);
+    PASS(live.type == GWSettingBool && [live.defaultValue isEqual:@NO] &&
+             [live.key isEqual:@"LiveInspector"],
+         "S-INSP-501 the live Inspector is a switch stored as LiveInspector, off by default")
     GWSettingDescription *size = Setting(@"iconsize");
     NSArray *standard = @[ @16, @22, @32, @48, @64, @96, @128 ];
     PASS(size.type == GWSettingInteger && [size.defaultValue isEqual:@48] && size.minimum == 16 &&

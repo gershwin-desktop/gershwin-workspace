@@ -796,6 +796,20 @@ static NSString *SectionTitle(NSUInteger index)
   [self render];
 }
 
+- (void)showItemAtPath:(NSString *)path
+{
+  if ([path isEqualToString:_path]) {
+    return;
+  }
+  /* An edit in progress ends, and a comment is written to the item it was
+   * typed for, before the fields show the next item. */
+  [[self window] makeFirstResponder:[[self window] contentView]];
+  [self commitComment];
+  [self followToPath:path];
+  [self startCounting];
+  [self render];
+}
+
 - (void)windowDidBecomeKey:(NSNotification *)note
 {
   [self refresh];

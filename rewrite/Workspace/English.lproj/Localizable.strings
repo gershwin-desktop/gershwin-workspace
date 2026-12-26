@@ -865,6 +865,9 @@ add comments above this one
 /* File: GWCommandTable.m:157 */
 /* Comment: menu item */
 "Show Original" = "Show Original";
+/* File: GWInspector.m */
+/* Comment: menu item */
+"Show Inspector" = "Show Inspector";
 /* File: GWCommandTable.m:242 */
 /* Comment: menu item */
 "Show Path Bar" = "Show Path Bar";

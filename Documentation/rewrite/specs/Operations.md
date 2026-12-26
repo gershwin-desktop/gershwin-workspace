@@ -1250,11 +1250,40 @@ the user browses on.
   label could not be set on N items."  The pop-up shows the label the items
   have in common, or the mixed state.  Cards: Q-A-0082.  Test: unit `rewrite/Tests/Workspace/t_InfoSummary.m`.
 
-## 2.6 Inspector design notes
+## 2.6 Live Inspector (5xx)
+
+- **S-INSP-501** The live Inspector is a setting, "Inspector follows the
+  selection" in the Icons pane (`LiveInspector`, default off).  Off, as the
+  old application has it (it has no live Inspector), File has no Show
+  Inspector and Option-Command-I does nothing.  On, File > Show Inspector
+  (Option-Command-I) follows Get Summary Info and opens the live Inspector,
+  or closes it when it is open.  The setting applies at once: turning it off
+  takes the command away and closes an open live Inspector.  Cards: none.
+  Test: unit `rewrite/Tests/Workspace/t_InfoWindowOpen.m`,
+  `rewrite/Tests/Core/t_SearchSpecPins.m`; contract
+  `Shell/t_LiveInspector.m`.
+- **S-INSP-502** The live Inspector is one window that shows what the
+  commands act on: the selection of the front folder window or the desktop,
+  or that window's folder when nothing is selected (as Get Info does).  One
+  item is shown as its Info window (the same sections, editing and live
+  updates as S-INSP-1xx to 3xx), several as the summary of S-INSP-401; when
+  the selection changes between one and several the other presentation
+  takes the place of the shown one, top left corner kept.  It is not one of
+  the Get Info windows (Get Info still opens its own).  It comes up 150
+  right of the middle of the screen and 24 below the menu bar, in front,
+  but the keys stay with the window whose selection it shows.  A comment
+  being typed is written to its item before another item is shown.  Closed
+  by the user it stays closed until Show Inspector; an item that goes away
+  only makes it show the selection again.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_InfoWindowOpen.m`; contract
+  `Shell/t_LiveInspector.m`.
+
+## 2.7 Inspector design notes
 
 1. The old application has only Info windows; there is no live inspector that
-   follows the selection.  If one is wanted it is a second presentation of
-   the same model (open question 4), not a second implementation.
+   follows the selection.  The live Inspector (S-INSP-501) is a second
+   presentation of the same Info window and summary code, offered behind a
+   setting, not a second implementation.
 2. One model per item reads everything once (attributes, Finder information,
    Unix facts) and offers typed values to the window; the window never calls
    the file system.  This is why S-INSP-102 to S-INSP-110 can each be tested
@@ -2220,8 +2249,8 @@ Open (genuine product decisions):
    user sees.
 3. Put Back when the original folder is gone: disable the command, or
    alert, or recreate the folder.
-4. Live Inspector, Option-Get Info summary, applying permissions to
-   enclosed items, and editing several items at once.
+4. Option-Get Info summary, applying permissions to enclosed items, and
+   editing several items at once (the live Inspector is S-INSP-501).
 5. The Disk Arbitration back end on Linux and Windows volumes.
 
 ## 4.3 Test needs

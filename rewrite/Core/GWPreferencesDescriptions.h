@@ -31,6 +31,9 @@ typedef NS_ENUM(NSInteger, GWSettingStorage) {
   GWSettingStoredInverted /* a switch kept as its opposite */
 };
 
+/* The switch of the live Inspector (S-INSP-501), off by default. */
+extern NSString *const GWLiveInspectorKey;
+
 @interface GWSettingDescription : NSObject
 @property (nonatomic, readonly, copy) NSString *key;
 @property (nonatomic, readonly) GWSettingType type;
