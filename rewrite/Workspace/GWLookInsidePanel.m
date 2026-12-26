@@ -628,8 +628,9 @@ static GWLookInsidePanel *SharedPanel;
   }
   [_position setHidden:!several];
   [_position
-      setStringValue:[NSString stringWithFormat:@"%ld of %ld", (long)_currentPreviewItemIndex + 1,
-                                                (long)count]];
+      setStringValue:[NSString stringWithFormat:GWLocalized(@"%ld of %ld",
+                                                            @"Look Inside: the item shown of all"),
+                                                (long)_currentPreviewItemIndex + 1, (long)count]];
   [_position setFrameOrigin:NSMakePoint(x, y + 3)];
   x += NSWidth([_position frame]) + 4;
   [_all setHidden:!several];

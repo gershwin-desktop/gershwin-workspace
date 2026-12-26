@@ -1397,6 +1397,9 @@ add comments above this one
 
 
 /*** Strings from GWLookInsidePanel.m ***/
+/* File: GWLookInsidePanel.m:630 */
+/* Comment: Look Inside: the item shown of all */
+"%ld of %ld" = "%ld of %ld";
 /* File: GWLookInsidePanel.m:246 */
 /* Comment: Look Inside button */
 "All Items" = "All Items";

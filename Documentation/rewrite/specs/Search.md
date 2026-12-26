@@ -561,7 +561,7 @@ thumbnails and their store.
   instead.  Cards: Q-C-0207.  Test: Items/t_LookInside.m (folder window and
   Desktop).
 - **S-LOOK-007** With several items the control strip shows Previous and Next,
-  "n of m", and "All Items".  Stepping wraps around at both ends.  Up and Left
+  "n of m" (in the user's language, "3 von 7" in German), and "All Items".  Stepping wraps around at both ends.  Up and Left
   go back, Down and Right forward.  Command-Return, and Return while the
   overview is up, toggles the overview of all items: a grid in reading order,
   square cells no larger than 256, centered, where a click on a cell picks
@@ -726,10 +726,13 @@ off at the end; everything else generic.
   unit `rewrite/Tests/Workspace/t_LookInsideFacts.m`.
 - **S-LOOK-107** Everything else, empty files included: a large icon (at most
   256 points and never larger than its own largest picture, because drawn
-  larger it only blurs) with name, kind, size and modified date.  The panel
+  larger it only blurs) with name, kind, size and modified date.  The name is
+  the whole file name, its extension included, whether or not the windows
+  hide extensions (the title bar shows it so too).  The panel
   names the facts in a column of grey titles beside the values (Kind, Contents
   for a folder, Size, Modified); the narrow preview pane shows the values
-  only.  A missing item has no preview.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.
+  only.  A missing item has no preview.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`,
+  `rewrite/Tests/Workspace/t_LookInsideFacts.m` (the whole name).
 - **S-LOOK-108** The facts are: name, kind (the application's own kind
   string), size as shown everywhere in the application (the size text rules of the Views spec),
   and modified date.  They are localized and formatted; the size of a folder

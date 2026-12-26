@@ -24,10 +24,30 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
 - (NSRect)pageRect;
 @end
 
+/* The lines of a file's facts. */
+@interface NSView (FactLines)
+- (NSArray *)lines;
+@end
+
 static id FieldOf(id object, const char *name)
 {
   Ivar ivar = class_getInstanceVariable([object class], name);
   return ivar != NULL ? object_getIvar(object, ivar) : nil;
+}
+
+/* The facts view in a preview, itself or one inside it. */
+static NSView *FactsIn(NSView *view)
+{
+  if ([view respondsToSelector:@selector(lines)]) {
+    return view;
+  }
+  for (NSView *sub in [view subviews]) {
+    NSView *found = FactsIn(sub);
+    if (found != nil) {
+      return found;
+    }
+  }
+  return nil;
 }
 
 static NSString *MakeFolderWith(NSArray *names)
@@ -62,6 +82,22 @@ int main(void)
   NSView *view = [GWLookInsidePreview viewForPath:root frame:frame style:GWPreviewStyleCompact];
   PASS_EQUAL(FieldOf(view, "_count"), @"2 items", "only the two visible names are counted");
   END_SET("Q-C-0214 the folder preview lists no dot files")
+
+  START_SET("S-LOOK-107 the facts name the item in full")
+  [[NSUserDefaults standardUserDefaults] setInteger:2 forKey:@"GSFilenameExtensionDisplayMode"];
+  NSString *other = [root stringByAppendingPathComponent:@"data.qqq"];
+  [[NSData dataWithBytes:"\0\1\2\3" length:4] writeToFile:other atomically:NO];
+  NSView *facts = FactsIn([GWLookInsidePreview viewForPath:other
+                                                     frame:frame
+                                                     style:GWPreviewStyleFull]);
+  PASS(
+      [facts respondsToSelector:@selector(lines)] &&
+          [[[facts lines] firstObject] isEqual:@"data.qqq"],
+      "the name keeps its extension while the windows hide every extension (%s)",
+      [[[facts respondsToSelector:@selector(lines)] ? [facts lines] : nil description] UTF8String]);
+  [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"GSFilenameExtensionDisplayMode"];
+  [[NSFileManager defaultManager] removeItemAtPath:other error:NULL];
+  END_SET("S-LOOK-107 the facts name the item in full")
 
   START_SET("Q-C-0208 a folder size that arrives late is dropped")
   NSView *gone = [GWLookInsidePreview viewForPath:root frame:frame style:GWPreviewStyleCompact];

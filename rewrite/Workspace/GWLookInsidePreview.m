@@ -58,6 +58,8 @@ CGFloat GWIconDrawSide(NSImage *icon, CGFloat limit)
 @property (nonatomic) CGFloat bottomRoom;
 /* A sound being played stops when the view goes (S-LOOK-010). */
 @property (nonatomic, strong) NSSound *sound;
+/* The lines it shows, top down: the name, then the values of the facts. */
+- (NSArray *)lines;
 @end
 
 @implementation GWFactsView {
@@ -148,6 +150,19 @@ CGFloat GWIconDrawSide(NSImage *icon, CGFloat limit)
   [self setNeedsDisplay:YES];
 }
 
+- (NSArray *)lines
+{
+  /* The facts name the item in full, its extension too, whatever the windows hide. */
+  NSMutableArray *lines = [NSMutableArray arrayWithObject:_item.name ?: @""];
+  [lines addObject:_item.kindDescription ?: @""];
+  if (_count != nil) {
+    [lines addObject:_count];
+  }
+  [lines addObject:_size ?: @""];
+  [lines addObject:GWDateText(_item.modificationDate, NO)];
+  return lines;
+}
+
 - (void)drawRect:(NSRect)dirty
 {
   NSRect bounds = [self bounds];
@@ -156,15 +171,8 @@ CGFloat GWIconDrawSide(NSImage *icon, CGFloat limit)
   /* The panel names each fact beside its value, in two columns; the narrow preview pane has the
    * values only, centred. */
   BOOL named = _style == GWPreviewStyleFull;
-  NSMutableArray *values = [NSMutableArray arrayWithObject:_item.kindDescription ?: @""];
-  if (_count != nil) {
-    [values addObject:_count];
-  }
-  [values addObject:_size ?: @""];
-  [values addObject:GWDateText(_item.modificationDate, NO)];
   NSArray *titles = GWFactTitles(_count != nil);
-  NSMutableArray *lines = [NSMutableArray arrayWithObject:_item.displayName ?: @""];
-  [lines addObjectsFromArray:values];
+  NSArray *lines = [self lines];
   CGFloat text = lineHeight * [lines count] + 12 + _bottomRoom;
   NSImage *icon = _picture == nil ? GWIconForItem(_item, LargestIcon) : nil;
   CGFloat limit = _picture == nil ? GWIconDrawSide(icon, LargestIcon) : LargestIcon;
