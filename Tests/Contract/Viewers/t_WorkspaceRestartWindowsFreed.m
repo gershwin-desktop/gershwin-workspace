@@ -24,11 +24,13 @@
 #import <X11/Xutil.h>
 #import "WTPRestart.h"
 
-/* Rounds of opening and closing, and the X windows they may leave in all:
- * a picture cached once for good (a type icon at a new size) is not a
- * leak, but one per round is. */
-static const int Rounds = 12;
-static const int Allowed = 6;
+/* Rounds of opening and closing in each of two blocks, and the X windows
+ * a block may leave: a picture cached once for good (a type icon at a new
+ * size) is not a leak, but one per round is.  A leak grows in both blocks;
+ * something made once (a window kept until the next one closes, late
+ * pictures of a copy just started) shows in one at most. */
+static const int Rounds = 8;
+static const int Allowed = 4;
 
 /* The top-level X windows of the application, as "id WxH", nil when the
  * X server cannot be reached.  Only its own count: the window manager and
@@ -114,33 +116,67 @@ static NSString *Added(NSArray *before, NSArray *after)
   return [words componentsJoinedByString: @", "];
 }
 
-/* Opens d in a new window and closes it again. */
+/* Opens d in a new window and closes every window of it again. */
 static void Round(WTPClient *c, NSString *d)
 {
-  NSNumber *w = VOpen(c, d, YES);
-
-  VClose(c, w);
+  VOpen(c, d, YES);
+  VCloseAllUnder(c, d);
 }
 
-/* The top-level X windows that Rounds rounds in d leave behind, after the
- * first rounds have drawn what stays cached for good; *added names the
- * sizes of the new ones. */
-static int Left(WTPClient *c, NSString *d, NSString **added)
+/* The folders the viewer windows show, for the message of a failure: a
+ * window still open keeps its pictures, which is no leak. */
+static NSString *Shown(WTPClient *c)
 {
-  NSArray *before, *after;
+  NSArray *all = [c.app windows];
+  NSMutableArray *paths = [NSMutableArray array];
+  NSUInteger i;
+
+  for (i = 0; i < [all count]; i++)
+    {
+      NSDictionary *w = [all objectAtIndex: i];
+
+      if ([[w objectForKey: WTPWindowKind] isEqual: WTPKindViewer])
+        {
+          [paths addObject: [[w objectForKey: WTPWindowPath] description]];
+        }
+    }
+  return [paths componentsJoinedByString: @", "];
+}
+
+/* Rounds rounds in d, the number of top-level X windows they leave behind
+ * (once the number settles), and in *added the sizes of the new ones and
+ * the viewer windows open before and after. */
+static int Block(WTPClient *c, NSString *d, NSString **added)
+{
+  NSArray *before = Settled(), *after;
+  NSString *open = Shown(c);
   int i;
 
-  Round(c, d);
-  Round(c, d);
-  before = Settled();
   for (i = 0; i < Rounds; i++)
     {
       Round(c, d);
     }
   [c waitUntilIdle: 20.0];
   after = Settled();
-  *added = Added(before, after);
+  *added = [NSString stringWithFormat: @"%@; viewers before: %@; after: %@",
+                     Added(before, after), open, Shown(c)];
   return (int)[after count] - (int)[before count];
+}
+
+/* The X windows that each of two blocks of rounds in d leaves at least,
+ * after first rounds have drawn what stays cached for good; *found
+ * describes both blocks. */
+static int Left(WTPClient *c, NSString *d, NSString **found)
+{
+  NSString *first, *second;
+  int one, two;
+
+  Round(c, d);
+  Round(c, d);
+  one = Block(c, d, &first);
+  two = Block(c, d, &second);
+  *found = [NSString stringWithFormat: @"%d (%@), then %d (%@)", one, first, two, second];
+  return MIN(one, two);
 }
 
 int main(void)
@@ -149,7 +185,7 @@ int main(void)
   WTPClient *client;
 
   START_SET("S-PLAT-652 closed folder windows leave no X windows behind")
-    NSString *root, *d, *added;
+    NSString *root, *d, *found;
     int left;
 
     client = [WTPClient connectWithTimeout: 3.0];
@@ -167,18 +203,18 @@ int main(void)
     d = VMkdir(root, @"d");
     VTouch(d, @"notes.txt");
     VMkdir(d, @"sub");
-    left = Left(client, d, &added);
+    left = Left(client, d, &found);
     PASS(left <= Allowed, "S-PLAT-652 %d rounds of opening and closing a folder window leave"
-         " at most %d more X windows (%d: %s)", Rounds, Allowed, left, [added UTF8String])
+         " at most %d more X windows (%s)", Rounds, Allowed, [found UTF8String])
 
     client = WTPRestartApp();
     if (client == nil)
       {
         SKIP("the application cannot be started again (run it through run-contract.sh)")
       }
-    left = Left(client, d, &added);
-    PASS(left <= Allowed, "S-PLAT-652 and so they do in the application started again (%d: %s)",
-         left, [added UTF8String])
+    left = Left(client, d, &found);
+    PASS(left <= Allowed, "S-PLAT-652 and so they do in the application started again (%s)",
+         [found UTF8String])
     VRemove(root);
   END_SET("S-PLAT-652 closed folder windows leave no X windows behind")
 
