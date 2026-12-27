@@ -32,6 +32,13 @@
 static const int Rounds = 8;
 static const int Allowed = 4;
 
+/* A window that goes between the listing and the question about it is an
+ * error Xlib would end the test for; it is only left out. */
+static int IgnoreXError(Display *x, XErrorEvent *e)
+{
+  return 0;
+}
+
 /* The top-level X windows of the application, as "id WxH", nil when the
  * X server cannot be reached.  Only its own count: the window manager and
  * other programs of the display come and go on their own. */
@@ -47,6 +54,7 @@ static NSArray *AppWindows(void)
     {
       return nil;
     }
+  XSetErrorHandler(IgnoreXError);
   XQueryTree(x, DefaultRootWindow(x), &root, &parent, &kids, &n);
   for (i = 0; i < n; i++)
     {
@@ -135,9 +143,11 @@ static NSString *Shown(WTPClient *c)
     {
       NSDictionary *w = [all objectAtIndex: i];
 
+      /* The old application names no folder for some windows. */
       if ([[w objectForKey: WTPWindowKind] isEqual: WTPKindViewer])
         {
-          [paths addObject: [[w objectForKey: WTPWindowPath] description]];
+          [paths addObject: [w objectForKey: WTPWindowPath] != nil
+                   ? WTPPlain([w objectForKey: WTPWindowPath]) : @"?"];
         }
     }
   return [paths componentsJoinedByString: @", "];
