@@ -7,6 +7,7 @@
 #import <GWCore/GWAppImage.h>
 #import <GWCore/GWArchiving.h>
 #import <GWCore/GWAskWithin.h>
+#import <GWCore/GWBoundedCache.h>
 #import <GWCore/GWClassicFile.h>
 #import <GWCore/GWCollectionRules.h>
 #import <GWCore/GWCustomIcon.h>

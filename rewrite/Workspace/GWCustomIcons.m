@@ -11,18 +11,18 @@
 NSString *const GWIconFamilyPboardType = @"com.apple.icns";
 
 /* Pictures at the sizes drawn, by path and size; dropped on any change. */
-static NSCache *Sized(void)
+static GWBoundedCache *Sized(void)
 {
-  static NSCache *sized;
+  static GWBoundedCache *sized;
   if (sized == nil) {
     sized = GWThemedIconCache(1024);
   }
   return sized;
 }
 
-static NSCache *Cache(void)
+static GWBoundedCache *Cache(void)
 {
-  static NSCache *cache;
+  static GWBoundedCache *cache;
   if (cache == nil) {
     cache = GWThemedIconCache(1024);
     /* A change anywhere is drawn anew everywhere (S-INSP-303). */
@@ -41,7 +41,7 @@ static NSCache *Cache(void)
 /* The family's picture, or NSNull when it has none that can be read. */
 static id PictureAtPath(NSString *path)
 {
-  NSCache *cache = Cache();
+  GWBoundedCache *cache = Cache();
   id picture = [cache objectForKey:path];
   if (picture == nil) {
     NSData *png = GWLargestPNGInIconFamily([GWCustomIcon iconFamilyAtPath:path]);

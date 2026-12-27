@@ -96,7 +96,8 @@ them.
   special folder; none lends its picture to a plain folder.  Test: unit
   `rewrite/Tests/Workspace/t_IconCacheToken.m`.
   Detail (Q-A-0285, Q-A-0287): the icon caches (types, composed label
-  dots, custom icons) hold at most 1024 entries each, and are emptied and
+  dots, custom icons) hold at most 1024 entries each, dropping the ones
+  used longest ago first (S-PLAT-653), and are emptied and
   the windows drawn again when a theme is activated.  The pictures held
   elsewhere are fetched again from the new theme at the same time, with no
   polling: the sidebar's rows, the path bar's places, and the Dock's Trash

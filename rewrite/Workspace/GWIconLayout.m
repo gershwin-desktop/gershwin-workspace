@@ -69,7 +69,7 @@ static NSImage *TypeIconWithoutFile(GWItem *item)
 /* The picture that needs no decoration: what the system gives the type. */
 static NSImage *TypeIconForItem(GWItem *item, CGFloat size)
 {
-  static NSCache *cache;
+  static GWBoundedCache *cache;
   if (cache == nil) {
     cache = GWThemedIconCache(1024);
   }
@@ -104,7 +104,7 @@ static NSImage *TypeIconForItem(GWItem *item, CGFloat size)
  * icon stays sharp at the sizes the views draw. */
 static NSImage *ClassicIcon(GWItem *item, CGFloat size)
 {
-  static NSCache *cache;
+  static GWBoundedCache *cache;
   if (cache == nil) {
     cache = GWThemedIconCache(256);
   }
@@ -207,7 +207,7 @@ NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
   /* The picture with its label dot, made once.  The key holds the label, and the entry the bare
    * picture it was made from, so a picture that changed (a thumbnail arriving) is composed
    * again. */
-  static NSCache *marked;
+  static GWBoundedCache *marked;
   if (marked == nil) {
     marked = GWThemedIconCache(1024);
   }

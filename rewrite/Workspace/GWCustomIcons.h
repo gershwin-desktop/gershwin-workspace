@@ -20,14 +20,13 @@ static inline void GWRedrawAllWindows(void)
   }
 }
 
-/* A cache of pictures held for at most limit entries (the pictures are large, and a long session
- * visits many folders, so an unbounded cache only grows), emptied when a theme is activated
- * because its pictures come from the old theme.  The windows are drawn again to show the new
- * ones (Q-A-0285, Q-A-0287). */
-static inline NSCache *GWThemedIconCache(NSUInteger limit)
+/* A cache of pictures held for at most limit entries, the ones used longest ago dropped first (the
+ * pictures are large, and a long session visits many folders, so an unbounded cache only grows),
+ * emptied when a theme is activated because its pictures come from the old theme.  The windows are
+ * drawn again to show the new ones (Q-A-0285, Q-A-0287, S-PLAT-653). */
+static inline GWBoundedCache *GWThemedIconCache(NSUInteger limit)
 {
-  NSCache *cache = [[NSCache alloc] init];
-  [cache setCountLimit:limit];
+  GWBoundedCache *cache = [[GWBoundedCache alloc] initWithCountLimit:limit totalCostLimit:0];
   [[NSNotificationCenter defaultCenter] addObserverForName:GSThemeDidActivateNotification
                                                     object:nil
                                                      queue:nil
