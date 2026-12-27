@@ -6,6 +6,7 @@
 
 #import <AppKit/AppKit.h>
 #import "FSNIconPreview.h"
+#import "FSNBitmap.h"
 #import "FSNode.h"
 #import "FSNodeRep.h"
 #import "GWThumbnailStore.h"
@@ -73,7 +74,7 @@ static const unsigned long long FSNIconPreviewMaxFileSize = 4ULL * 1000 * 1000;
 
 + (NSImage *)previewImageForNode:(FSNode *)node size:(int)size
 {
-  static NSCache *cache = nil;
+  static FSNBoundedCache *cache = nil;
   FSNodeRep *fsnodeRep = [FSNodeRep sharedInstance];
   NSString *path = [node path];
   NSString *key = [NSString stringWithFormat: @"%@|%d|%.0f", path, size,
@@ -81,10 +82,12 @@ static const unsigned long long FSNIconPreviewMaxFileSize = 4ULL * 1000 * 1000;
   NSImage *image;
   NSSize sz;
 
+  /* NSCache never drops a picture: GNUstep's evicts only discardable
+   * content.  Kept for good, every folder of pictures browsed added its
+   * previews to memory. */
   if (cache == nil)
     {
-      cache = [NSCache new];
-      [cache setCountLimit: 512];
+      cache = [[FSNBoundedCache alloc] initWithCapacity: FSNPreviewCacheCapacity];
     }
 
   image = [cache objectForKey: key];
@@ -98,6 +101,8 @@ static const unsigned long long FSNIconPreviewMaxFileSize = 4ULL * 1000 * 1000;
         image = [[[NSImage alloc] initWithContentsOfFile: path] autorelease];
       if (image == nil || [image isValid] == NO)
         return nil;
+      /* Shown as it is when it is no larger than the icon. */
+      [image setCacheMode: NSImageCacheNever];
       [self storePreview: image ofNode: node];
 
       /* Blowing a picture smaller than the icon up to the icon size would

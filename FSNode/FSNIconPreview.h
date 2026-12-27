@@ -23,9 +23,9 @@
 + (BOOL)isPlainImageNode:(FSNode *)node;
 
 /* The picture of an image file at size points at most (smaller pictures stay
- * as small as they are), or nil when it cannot be read.  Pictures are kept
- * for as long as memory allows, keyed so a file changed on disk or shown at
- * another size is decoded again. */
+ * as small as they are), or nil when it cannot be read.  The pictures shown
+ * last are kept, keyed so a file changed on disk or shown at another size is
+ * decoded again. */
 + (NSImage *)previewImageForNode:(FSNode *)node size:(int)size;
 
 /* The icon of the file's type, never a thumbnail of the file itself. */

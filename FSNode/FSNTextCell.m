@@ -26,6 +26,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FSNTextCell.h"
+#import "FSNBitmap.h"
 #import "FSNCutMarker.h"
 #import "FSNFunctions.h"
 #import "FSNMetadataProvider.h"
@@ -73,14 +74,14 @@
     }
 
   NSSize sz = [icon size];
-  displayIcon = [[NSImage alloc] initWithSize: sz];
-  [displayIcon lockFocus];
+  NSImage *canvas = FSNBeginWindowlessImage(sz);
+
   [icon compositeToPoint: NSZeroPoint operation: NSCompositeSourceOver];
 
   /* An image is drawn into unflipped, whatever view shows it later. */
   FSNDrawLabelDot(FSNLabelDotRect(NSMakeRect(0, 0, sz.width, sz.height), NO), tagColor);
 
-  [displayIcon unlockFocus];
+  displayIcon = RETAIN (FSNEndWindowlessImage(canvas));
 }
 
 - (id)init

@@ -357,7 +357,9 @@ typedef enum FSNSelectionMask {
 enum
 {
   FSNIconCacheCapacity = 128,
-  FSNThumbnailCacheCapacity = 64
+  FSNThumbnailCacheCapacity = 64,
+  /* Pictures shown for image files, per file and size. */
+  FSNPreviewCacheCapacity = 512
 };
 
 @interface FSNodeRep : NSObject 
