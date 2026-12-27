@@ -4,6 +4,7 @@
  */
 
 #import "GWAliasCommands.h"
+#import "GWCustomIcons.h"
 #import "GWImageDrawing.h"
 #import "GWLinkArrow.h"
 #import "GWLocalization.h"
@@ -100,9 +101,9 @@ NSArray *GWItemsOpeningAliases(NSArray *items)
 
 NSImage *GWAliasIconForItem(GWItem *item, CGFloat size)
 {
-  static NSMutableDictionary *cache;
+  static GWBoundedCache *cache;
   if (cache == nil) {
-    cache = [NSMutableDictionary dictionary];
+    cache = GWThemedIconCache(1024);
   }
   /* A link shows what it leads to, so it is its own key; an alias file's
    * picture follows its name alone. */
@@ -118,11 +119,11 @@ NSImage *GWAliasIconForItem(GWItem *item, CGFloat size)
     return nil;
   }
   [plain setSize:NSMakeSize(size, size)];
-  image = [[NSImage alloc] initWithSize:NSMakeSize(size, size)];
-  [image lockFocus];
-  GWDrawImageUpright(plain, NSMakeRect(0, 0, size, size), 1.0);
-  GWDrawLinkArrow(NSMakeRect(0, 0, size, size));
-  [image unlockFocus];
+  /* Kept for each link, so it holds pixels, not an X window (S-PLAT-653). */
+  image = GWImageByDrawing(NSMakeSize(size, size), ^{
+    GWDrawImageUpright(plain, NSMakeRect(0, 0, size, size), 1.0);
+    GWDrawLinkArrow(NSMakeRect(0, 0, size, size));
+  });
   [cache setObject:image forKey:key];
   return image;
 }

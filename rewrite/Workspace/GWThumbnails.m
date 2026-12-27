@@ -17,6 +17,11 @@ static const NSUInteger MaxSide = 20000;
 static const unsigned long long MaxUnknownBytes = 32ULL * 1024 * 1024;
 /* Finished pictures are shown together after this pause (S-LOOK-406). */
 static const NSTimeInterval RefreshDelay = 0.1;
+/* The pictures and squares kept, the ones used longest ago dropped first: a long session shows
+ * pictures without end (S-PLAT-653).  A dropped picture is read again from the store when it is
+ * needed. */
+static const NSUInteger KeptPictures = 1024, KeptSquares = 1024;
+static const NSUInteger KeptBytes = 64 * 1024 * 1024;
 
 @interface GWThumbnails ()
 + (instancetype)shared;
@@ -24,6 +29,13 @@ static const NSTimeInterval RefreshDelay = 0.1;
 + (NSBitmapImageRep *)reducedPlugInImageOfPath:(NSString *)path pixels:(NSUInteger)box;
 - (NSImage *)imageForItem:(GWItem *)item size:(CGFloat)size;
 @end
+
+/* The memory an image's pixels take, the cost of keeping it. */
+static NSUInteger BytesOfImage(NSImage *image)
+{
+  NSImageRep *rep = [[image representations] firstObject];
+  return (NSUInteger)MAX([rep pixelsWide], 0) * (NSUInteger)MAX([rep pixelsHigh], 0) * 4;
+}
 
 NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
 {
@@ -36,9 +48,9 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
 @implementation GWThumbnails {
   NSSet *_extensions;
   /* Main thread only. */
-  NSMutableDictionary *_pictures; /* stamp key -> NSImage, or NSNull for none */
-  NSMutableDictionary *_squares;  /* stamp key + size -> NSImage */
-  NSMutableSet *_requested;
+  GWBoundedCache *_pictures; /* stamp key -> NSImage, or NSNull for none */
+  GWBoundedCache *_squares;  /* stamp key + size -> NSImage */
+  NSMutableSet *_requested;  /* stamp keys being made */
   NSTimer *_refresh;
   /* Shared with the workers, under @synchronized(self). */
   NSMutableDictionary *_queues; /* folder -> NSMutableArray of @[key, path] */
@@ -136,8 +148,8 @@ static volatile int EnabledSetting = -1;
     }
   }
   _extensions = extensions;
-  _pictures = [NSMutableDictionary dictionary];
-  _squares = [NSMutableDictionary dictionary];
+  _pictures = [[GWBoundedCache alloc] initWithCountLimit:KeptPictures totalCostLimit:KeptBytes];
+  _squares = [[GWBoundedCache alloc] initWithCountLimit:KeptSquares totalCostLimit:KeptBytes];
   _requested = [NSMutableSet set];
   _queues = [NSMutableDictionary dictionary];
   _busyFolders = [NSMutableSet set];
@@ -178,10 +190,7 @@ static volatile int EnabledSetting = -1;
       [GWPreviewPlugIns plugInForExtension:extension] == nil) {
     return nil;
   }
-  /* The item's own stamp: a changed file is a new key (S-LOOK-403). */
-  NSString *key =
-      [NSString stringWithFormat:@"%@|%.0f|%llu", item.path,
-                                 [item.modificationDate timeIntervalSince1970], item.size];
+  NSString *key = [self keyOfItem:item];
   id picture = [_pictures objectForKey:key];
   if (picture == nil) {
     if (![_requested containsObject:key]) {
@@ -197,9 +206,16 @@ static volatile int EnabledSetting = -1;
   NSImage *square = [_squares objectForKey:squareKey];
   if (square == nil) {
     square = [self squareOf:picture size:size];
-    [_squares setObject:square forKey:squareKey];
+    [_squares setObject:square forKey:squareKey cost:BytesOfImage(square)];
   }
   return square;
+}
+
+/* The item's own stamp: a changed file is a new key (S-LOOK-403). */
+- (NSString *)keyOfItem:(GWItem *)item
+{
+  return [NSString stringWithFormat:@"%@|%.0f|%llu", item.path,
+                                    [item.modificationDate timeIntervalSince1970], item.size];
 }
 
 /* The picture fitted into a square with its aspect kept, so every caller
@@ -209,14 +225,12 @@ static volatile int EnabledSetting = -1;
   NSSize own = [picture size];
   CGFloat scale = MIN(size / MAX(own.width, 1), size / MAX(own.height, 1));
   NSSize fitted = NSMakeSize(own.width * scale, own.height * scale);
-  NSImage *square = [[NSImage alloc] initWithSize:NSMakeSize(size, size)];
-  [square lockFocus];
-  GWDrawImageUpright(picture,
-                     NSMakeRect((size - fitted.width) / 2, (size - fitted.height) / 2, fitted.width,
-                                fitted.height),
-                     1.0);
-  [square unlockFocus];
-  return square;
+  return GWImageByDrawing(NSMakeSize(size, size), ^{
+    GWDrawImageUpright(picture,
+                       NSMakeRect((size - fitted.width) / 2, (size - fitted.height) / 2,
+                                  fitted.width, fitted.height),
+                       1.0);
+  });
 }
 
 - (void)enqueue:(NSString *)path key:(NSString *)key
@@ -245,7 +259,12 @@ static volatile int EnabledSetting = -1;
 - (void)deliver:(NSArray *)results
 {
   for (NSArray *result in results) {
-    [_pictures setObject:[result objectAtIndex:1] forKey:[result objectAtIndex:0]];
+    id picture = [result objectAtIndex:1];
+    [_pictures setObject:picture
+                  forKey:[result objectAtIndex:0]
+                    cost:picture == [NSNull null] ? 0 : BytesOfImage(picture)];
+    /* Asked for again once it is dropped. */
+    [_requested removeObject:[result objectAtIndex:0]];
   }
   if (_refresh == nil) {
     _refresh = [NSTimer scheduledTimerWithTimeInterval:RefreshDelay
@@ -353,6 +372,8 @@ static volatile int EnabledSetting = -1;
 {
   NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize([rep pixelsWide], [rep pixelsHigh])];
   [image addRepresentation:rep];
+  /* Drawn from its pixels, without an X window of its own (S-PLAT-653). */
+  [image setCacheMode:NSImageCacheNever];
   return image;
 }
 

@@ -49,6 +49,10 @@ static id PictureAtPath(NSString *path)
     if (picture == nil) {
       picture = [NSNull null];
     }
+    else {
+      /* Only drawn into the pictures at the sizes shown, from its pixels. */
+      [picture setCacheMode:NSImageCacheNever];
+    }
     [cache setObject:picture forKey:path];
   }
   return picture;
@@ -66,8 +70,10 @@ NSImage *GWCustomIconForItem(GWItem *item, CGFloat size)
   NSString *key = [NSString stringWithFormat:@"%@\n%d", item.path, (int)size];
   NSImage *image = [Sized() objectForKey:key];
   if (image == nil) {
-    image = [picture copy];
-    [image setSize:NSMakeSize(size, size)];
+    /* Kept for each item, so it holds pixels, not an X window (S-PLAT-653). */
+    image = GWImageByDrawing(NSMakeSize(size, size), ^{
+      GWDrawImageUpright(picture, NSMakeRect(0, 0, size, size), 1.0);
+    });
     [Sized() setObject:image forKey:key];
   }
   return image;

@@ -40,3 +40,5 @@ t_WorkspaceQuitPreferences_OBJC_FILES += ../WTPClient.m
 t_WorkspaceQuitPreferences_TOOL_LIBS += -lDSStore -lgnustep-gui
 t_FolderInfoState_OBJC_FILES += ../WTPClient.m
 t_FolderInfoState_TOOL_LIBS += -lDSStore -lgnustep-gui
+t_ThumbnailWindowsBounded_OBJC_FILES += ../WTPClient.m
+t_ThumbnailWindowsBounded_TOOL_LIBS += -lDSStore -lgnustep-gui -lX11

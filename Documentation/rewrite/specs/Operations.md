@@ -2060,6 +2060,24 @@ shape.
   none.  Test: contract
   `Tests/Contract/Viewers/t_WorkspaceRestartWindowsFreed.m`.
 
+- **S-PLAT-653** Browsing picture after picture leaves the application
+  with a bounded number of top-level X windows and a bounded amount of
+  memory.  A picture kept for an item (a thumbnail, a label dot, a custom,
+  classic or link icon) holds its pixels, made once by drawing, and is
+  drawn from them, never from an X window of its own; a picture that is
+  drawn into such a one is drawn from its pixels too.  The caches of these
+  pictures hold at most 1024 entries each, the thumbnails also at most
+  64 MB of pixels each, and drop the ones used longest ago first: GNUstep's
+  own cache drops only objects that can discard their content, so a plain
+  picture put into it stays whatever its limit.  A dropped thumbnail is
+  read again from the store when it is shown.  Before, scrolling through a
+  folder of 500 pictures left some 1,000 more X windows, which stayed
+  after the window closed.  Cards: Q-A-0287.  Test: unit
+  `rewrite/Tests/Workspace/t_ThumbnailCache.m` (bounds, no X window, the
+  same pixels as drawn in a window), `t_IconCacheTheme.m` (the oldest entry
+  goes); contract `Tests/Contract/Misc/t_ThumbnailWindowsBounded.m` (the
+  old application keeps them: dashed).
+
 ## 3.8 Services (7xx)
 
 - **S-PLAT-701** Bus service `org.freedesktop.FileManager1`, object path

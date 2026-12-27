@@ -484,15 +484,9 @@ static const NSUInteger PictureReach = 15;
   /* A bitmap with a transparent background, the form the framework turns
    * into a texture. */
   NSRect rect = NSMakeRect(0, 0, PictureSize, PictureSize);
-  NSImage *canvas = [[NSImage alloc] initWithSize:rect.size];
-  [canvas lockFocus];
-  [[NSColor clearColor] set];
-  NSRectFillUsingOperation(rect, NSCompositeCopy);
-  GWDrawImageUpright(icon, rect, dimmed ? 0.4 : 1.0);
-  NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithFocusedViewRect:rect];
-  [canvas unlockFocus];
-  picture = [[NSImage alloc] initWithSize:rect.size];
-  [picture addRepresentation:rep];
+  picture = GWImageByDrawing(rect.size, ^{
+    GWDrawImageUpright(icon, rect, dimmed ? 0.4 : 1.0);
+  });
   [pictures setObject:picture forKey:icon];
   return picture;
 }

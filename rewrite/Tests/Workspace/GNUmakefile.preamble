@@ -610,8 +610,10 @@ t_KeyHandover_OBJC_FILES += GWKeyHandover.m
 # the thumbnails, built in as it is, with ARC like the application, in every
 # tool that builds either.
 t_ThumbnailPlugIn_OBJC_FILES += GWThumbnails.m
+# (S-PLAT-653) The thumbnails kept, built in as they are.
+t_ThumbnailCache_OBJC_FILES += GWThumbnails.m
 $(foreach tool,t_ThumbnailOpenQuirks t_ThumbnailSetting t_ThumbnailAudio t_ThumbnailQuirksA4 \
-  t_ThumbnailPieces t_ThumbnailPlugIn t_LookInsideFacts t_LookInsidePreviews t_LookInsidePanel \
+  t_ThumbnailPieces t_ThumbnailPlugIn t_ThumbnailCache t_LookInsideFacts t_LookInsidePreviews t_LookInsidePanel \
   t_LookInsidePlugIn t_LookInsideSelection t_LookInsideZoom,$(eval $(tool)_OBJC_FILES += GWPreviewPlugIns.m))
 ../../Workspace/GWPreviewPlugIns.m_FILE_FLAGS += -fobjc-arc
 

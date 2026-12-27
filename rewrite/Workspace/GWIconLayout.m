@@ -133,10 +133,13 @@ static NSImage *ClassicIcon(GWItem *item, CGFloat size)
           to[y * Large + x] = from[(y / Scale) * Side + x / Scale];
         }
       }
-      image = [[NSImage alloc] initWithSize:NSMakeSize(Large, Large)];
-      [image addRepresentation:rep];
-      [image setScalesWhenResized:YES];
-      [image setSize:NSMakeSize(size, size)];
+      NSImage *large = [[NSImage alloc] initWithSize:NSMakeSize(Large, Large)];
+      [large addRepresentation:rep];
+      [large setCacheMode:NSImageCacheNever];
+      /* Kept for each item, so it holds pixels, not an X window (S-PLAT-653). */
+      image = GWImageByDrawing(NSMakeSize(size, size), ^{
+        GWDrawImageUpright(large, NSMakeRect(0, 0, size, size), 1.0);
+      });
     }
     else {
       image = [NSNull null];

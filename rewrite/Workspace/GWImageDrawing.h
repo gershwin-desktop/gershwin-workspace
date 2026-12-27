@@ -94,3 +94,15 @@ static inline NSBitmapImageRep *GWBitmapByDrawing(NSSize size, void (^draw)(void
   [canvas unlockFocus];
   return rep;
 }
+
+/* An image of size holding the pixels draw puts into it.  GNUstep keeps every image it draws, and
+ * every image drawn into, in an unmapped X window for as long as the image lives; this one keeps
+ * its pixels and is drawn from them, so a cache that holds one for each item holds no X windows
+ * (S-PLAT-653).  The pixels are those the window would have held, so it draws the same. */
+static inline NSImage *GWImageByDrawing(NSSize size, void (^draw)(void))
+{
+  NSImage *image = [[NSImage alloc] initWithSize:size];
+  [image addRepresentation:GWBitmapByDrawing(size, draw)];
+  [image setCacheMode:NSImageCacheNever];
+  return image;
+}
