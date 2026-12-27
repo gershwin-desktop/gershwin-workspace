@@ -1064,8 +1064,8 @@ Options panel, 4xx history and default applications.
   with their labels, one per pane, in this order: Editor, Terminal, Sorting
   Order, Icons, Spring-loading, Hidden Files, Desktop, File Operations,
   History.  The item of the pane shown is drawn selected, and the toolbar
-  cannot be customized.  The window is as wide as every item needs, so none
-  is moved to the toolbar's overflow menu, as far as the screen allows: on
+  cannot be customized.  The window is as wide as every item needs, as the
+  theme lays the items out, so none is moved to the toolbar's overflow menu, as far as the screen allows: on
   a screen narrower than that (800 pixels at a scale of 1.5) the window is
   as wide as the screen and the last items are in the overflow menu.  The selection and the shown pane
   stay in step whether the user clicks an item or another part of the

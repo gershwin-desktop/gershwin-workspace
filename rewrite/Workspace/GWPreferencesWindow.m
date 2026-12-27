@@ -28,24 +28,23 @@ static NSString *const FoldersTab = GWLocalizedNoop(@"Folders", @"tab of the Hid
 static const CGFloat PreviewHeight = 90;
 static const CGFloat HiddenListHeight = 110;
 
-/* The toolkit lays out a pictured toolbar item this wide at least, and
- * wider by its label's width and this inset on each side. */
-static const CGFloat ToolbarItemWidth = 60;
-static const CGFloat ToolbarLabelInset = 3;
+/* The toolkit lays out each toolbar item in a view of its own, as wide as
+ * the theme makes room for the item's picture and label; the toolkit
+ * declares its accessor in its implementation only. */
+@interface NSToolbarItem (GWToolbarItemView)
+- (NSView *)_backView;
+@end
 
 /* The width that shows every item of the toolbar, so none is moved to its
- * overflow menu (S-PREF-002).  One point more per item covers the item's
- * own border. */
+ * overflow menu (S-PREF-002).  Measured on the laid out items, as each
+ * theme leaves its own room around a label. */
 static CGFloat ToolbarWidth(NSToolbar *toolbar)
 {
-  NSDictionary *attributes =
-      @{ NSFontAttributeName : [NSFont systemFontOfSize:[NSFont systemFontSize]] };
   CGFloat width = 0;
   for (NSToolbarItem *item in [toolbar items]) {
-    CGFloat label = ceil([[item label] sizeWithAttributes:attributes].width);
-    width += MAX(ToolbarItemWidth, label + 2 * ToolbarLabelInset) + 1;
+    width += NSWidth([[item _backView] frame]);
   }
-  return width;
+  return ceil(width);
 }
 
 static NSFont *PaneFont(void)
