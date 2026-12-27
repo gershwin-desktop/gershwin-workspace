@@ -995,7 +995,9 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   armed after an action, so when the quit is refused (a dialog, a running
   operation) the next signal still ends the application.  At the end of
   termination both signals get their default back, so a second signal while
-  the application is stuck ending takes it down.  The listener is installed
+  the application is stuck ending takes it down.  The quit writes "Quitting
+  on signal N" to the log first, so an end a signal asked for is told from a
+  crash, which leaves no line of its own.  The listener is installed
   once the toolkit has started, so that it replaces the toolkit's own
   handler.  Cards: Q-B-0058 (isolate-external: the toolkit's backend quits
   from its handler).  Test: unit `rewrite/Tests/Workspace/t_TerminationSignal.m`

@@ -194,6 +194,9 @@ static void CreateStandardFolders(void)
    * (S-SHELL-330). */
   _termination = [[GWTerminationSignal alloc] init];
   [_termination startWithAction:^(int signalNumber) {
+    /* Said in the log, so an end that a signal asked for is told from a
+     * crash, which leaves no word of its own. */
+    NSLog(@"Quitting on signal %d", signalNumber);
     [NSApp terminate:nil];
   }];
   /* A main thread that stops turning for a second is written to the log
