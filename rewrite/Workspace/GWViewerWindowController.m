@@ -6,6 +6,7 @@
 #import "GWViewerWindowController.h"
 #import "GWAliasCommands.h"
 #import "GWArrangeLogically.h" /* (T-037) */
+#import "GWClassicOpen.h"
 #import "GWColumnLayout.h"
 #import "GWCommandTable.h"
 #import "GWDesktopWindowController.h"
@@ -1537,6 +1538,10 @@ static BOOL ItemFlowBuiltIn(void)
     }
     /* (T-035) A disk image is attached and opened (S-PLAT-609). */
     if (GWOpenDiskImageItem(item)) {
+      continue;
+    }
+    /* Classic archives, fork files and applications. */
+    if (item.kind == GWItemKindFile && GWOpenClassicPath(item.path)) {
       continue;
     }
     /* An archive is extracted beside itself (S-OPS-702). */

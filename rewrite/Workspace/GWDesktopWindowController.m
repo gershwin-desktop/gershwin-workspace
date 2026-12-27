@@ -6,6 +6,7 @@
 #import "GWDesktopWindowController.h"
 #import "GWAlert.h"
 #import "GWAliasCommands.h"
+#import "GWClassicOpen.h"
 #import "GWCommandTable.h"
 #import "GWDesktopArea.h"
 #import "GWDesktopVolumeItem.h"
@@ -626,6 +627,10 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
     }
     /* (T-035) A disk image is attached and opened (S-PLAT-609). */
     if (GWOpenDiskImageItem(item)) {
+      continue;
+    }
+    /* Classic archives, fork files and applications. */
+    if (item.kind == GWItemKindFile && GWOpenClassicPath(item.path)) {
       continue;
     }
     /* An archive is extracted beside itself (S-OPS-702). */

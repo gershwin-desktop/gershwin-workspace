@@ -780,6 +780,10 @@ static NSSet *LaunchedBundlePaths(void)
     if (url != nil) {
       return [self openURL:url];
     }
+    /* Classic archives, fork files and applications. */
+    if (GWOpenClassicPath(path)) {
+      return YES;
+    }
     if ([self isProgramFile:path]) {
       return [self runProgramFile:path] > 0;
     }

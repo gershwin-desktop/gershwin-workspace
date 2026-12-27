@@ -9,6 +9,7 @@
 #import "CoreTestSupport.h"
 #import "GSFileMetadata.h"
 #import "GWAlias.h"
+#import "GWArchiving.h"
 #import "GWClassicFile.h"
 #import "GWHiddenPolicy.h"
 #import "Testing.h"
@@ -115,6 +116,105 @@ int main(void)
         @(84 + 1024) : Bytes("BD", 2)};
   PASS(GWIsClassicDiskImage(Image(dir, @"c.img", 4096, diskCopy)), "a DiskCopy 4.2 image");
   END_SET("disk images")
+
+  START_SET("archives")
+  PASS(GWIsClassicArchive(File(dir, @"a.sit", @"x")) &&
+           GWIsClassicArchive(File(dir, @"a.hqx", @"x")) &&
+           GWIsClassicArchive(File(dir, @"a.cpt", @"x")),
+       "StuffIt, BinHex and Compact Pro by name");
+  NSMutableData *mac = [NSMutableData dataWithLength:128];
+  [mac replaceBytesInRange:NSMakeRange(1, 1) withBytes:"\1"];
+  [mac replaceBytesInRange:NSMakeRange(2, 1) withBytes:"a"];
+  [mac replaceBytesInRange:NSMakeRange(86, 1) withBytes:"\1"];
+  NSString *binary = [dir stringByAppendingPathComponent:@"m.bin"];
+  [mac writeToFile:binary atomically:NO];
+  PASS(GWIsClassicArchive(binary), "a MacBinary .bin");
+  PASS(!GWIsClassicArchive(File(dir, @"firmware.bin", @"some bytes")), "any other .bin is left");
+  PASS(GWIsClassicArchive(File(dir, @"s.sea", @"SIT!rest")), "a .sea with its archive inside");
+  PASS(!GWIsClassicArchive(File(dir, @"t.sea", @"nothing")), "a .sea that is only a program");
+  NSString *typed = File(dir, @"Untitled", @"x");
+  Helper(typed, @".finf", Info("SITD", 0));
+  PASS(GWIsClassicArchive(typed), "a StuffIt file told by its type");
+  PASS(GWArchiveKindOfPath(typed) == GWArchiveKindClassic, "Extract is offered for it");
+  PASS_EQUAL(GWArchiveFolderName(@"/x/Game.sit.hqx"), @"Game", "both suffixes go");
+
+  const char json[] = "{\"lsarContents\":[{\"XADFileName\":\"D\",\"XADIsDirectory\":1},"
+                      "{\"XADFileName\":\"D/a\",\"XADFileType\":1413830740,"
+                      "\"XADFileCreator\":1953790068},{\"XADFileName\":\"D/b\"}]}";
+  BOOL encrypted = NO;
+  NSString *unsafe = nil;
+  NSDictionary *members =
+      GWClassicArchiveMembers(Bytes(json, sizeof(json) - 1), &encrypted, &unsafe);
+  PASS([members count] == 2 && memcmp([[members objectForKey:@"D/a"] bytes], "TEXTttxt", 8) == 0 &&
+           [[members objectForKey:@"D/b"] length] == 0,
+       "the listing gives each file its type");
+  const char out[] = "{\"lsarContents\":[{\"XADFileName\":\"../a\"}]}";
+  PASS(GWClassicArchiveMembers(Bytes(out, sizeof(out) - 1), &encrypted, &unsafe) == nil &&
+           [unsafe isEqualToString:@"../a"],
+       "a member that leaves the folder is refused");
+  const char locked[] = "{\"lsarContents\":[{\"XADFileName\":\"a\",\"XADIsEncrypted\":1}]}";
+  PASS(GWClassicArchiveMembers(Bytes(locked, sizeof(locked) - 1), &encrypted, &unsafe) == nil &&
+           encrypted,
+       "a password is told");
+  END_SET("archives")
+
+  START_SET("resource fork files")
+  NSData * (^fork)(NSArray *) = ^(NSArray *resources) {
+    return [GSFileMetadata resourceForkWithResources:resources];
+  };
+  NSData * (^code)(int, NSUInteger) = ^(int ident, NSUInteger size) {
+    return (NSData *)[GSFileMetadata resourceEntryWithType:'CODE'
+                                                resourceID:ident
+                                                      data:[NSMutableData dataWithLength:size]];
+  };
+  NSData *classic68 = fork(@[ code(0, 16), code(1, 8000) ]);
+  unsigned char list[76] = { 0 };
+  list[31] = 1;
+  memcpy(list + 32, "pwpc", 4);
+  list[73] = 44;
+  id fragments = [GSFileMetadata resourceEntryWithType:'cfrg'
+                                            resourceID:0
+                                                  data:[NSData dataWithBytes:list length:76]];
+  NSData *powerpc = fork(@[ code(0, 16), code(1, 200), fragments ]);
+  NSData *fat = fork(@[ code(0, 16), code(1, 9000), fragments ]);
+  NSData *pictures = fork(@[ [GSFileMetadata resourceEntryWithType:'PICT'
+                                                        resourceID:128
+                                                              data:Bytes("p", 1)] ]);
+  NSData *got = nil;
+  NSData *info = nil;
+  PASS(GWClassicForkFile(classic68, &got, &info) && info == nil, "a plain fork dump");
+  NSData *pair = [GWAlias appleDoubleWithFinderInfo:Info("APPL", 0) resourceFork:classic68];
+  PASS(GWClassicForkFile(pair, &got, &info) && [got isEqual:classic68] && [info length] == 32,
+       "an AppleDouble file");
+  PASS(!GWClassicForkFile(Bytes("not a fork at all, just some words in a file here", 48), &got,
+                          &info),
+       "a text file is no fork");
+  PASS(GWClassicForkIsApplication(classic68, nil) && !GWClassicForkIsApplication(pictures, nil),
+       "code makes an application");
+  PASS_EQUAL(GWClassicResourceTypes(pictures), (@{@"PICT" : @1}), "its contents are counted");
+  NSString *owner = File(dir, @"Owner", @"data");
+  PASS_EQUAL(GWClassicForkOwner(File(dir, @"Owner.rsrc", @"")), owner, "the file beside it");
+  PASS(GWClassicForkOwner(File(dir, @"Alone.rsrc", @"")) == nil, "no file beside it");
+
+  BOOL (^needs)(NSString *, NSData *) = ^(NSString *name, NSData *resources) {
+    NSString *program = File(dir, name, @"code");
+    Helper(program, @".rsrc", resources);
+    return GWClassicNeedsPowerPC(program);
+  };
+  PASS(needs(@"ppc", powerpc), "a PowerPC program with a 68k stub");
+  PASS(!needs(@"m68k", classic68), "a 68k program");
+  PASS(!needs(@"fat", fat), "a fat program");
+  END_SET("resource fork files")
+
+  START_SET("environment")
+  NSArray *all = @[ @"BasiliskII", @"MiniVMac", @"Previous", @"SheepRazor" ];
+  PASS_EQUAL(GWClassicBackendOverride(YES, @"BasiliskII", all), @"SheepRazor",
+             "a PowerPC program leaves a 68k system");
+  PASS(GWClassicBackendOverride(NO, @"BasiliskII", all) == nil, "a 68k program stays");
+  PASS(GWClassicBackendOverride(YES, @"SheepRazor", all) == nil, "PowerPC runs it");
+  PASS(GWClassicBackendOverride(YES, nil, all) == nil, "Blue's default is PowerPC");
+  PASS_EQUAL(GWClassicBackendOverride(NO, @"Previous", all), @"SheepRazor", "a NeXT runs neither");
+  END_SET("environment")
 
   START_SET("icon")
   /* A bundle that gives APPL the icon 200: a black square. */

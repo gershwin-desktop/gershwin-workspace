@@ -2308,3 +2308,18 @@ add comments above this one
 /* File: GWLibraryOffer.m */
 /* Comment: alert */
 "Its installer, OnDemand, is not installed on this computer." = "Ihr Installationsprogramm OnDemand ist auf diesem Computer nicht installiert.";
+/* File: GWClassicOpen.m */
+/* Comment: alert */
+"\u201c%@\u201d is the resource fork of a classic file." = "„%@“ ist der Ressourcenzweig einer Classic-Datei.";
+/* File: GWClassicOpen.m */
+/* Comment: alert */
+"It is an application, and Blue is needed to run it." = "Es ist ein Programm; zum Ausführen wird Blue benötigt.";
+/* File: GWClassicOpen.m */
+/* Comment: alert */
+"It is an application whose program is in its other file, which is missing." = "Es ist ein Programm, dessen Code in der zugehörigen Datei steht, die fehlt.";
+/* File: GWClassicOpen.m */
+/* Comment: alert */
+"It holds these kinds of resources: %@. There is no file next to it that they belong to." = "Sie enthält diese Arten von Ressourcen: %@. Daneben liegt keine Datei, zu der sie gehören.";
+/* File: GWClassicOpen.m */
+/* Comment: button */
+"Open in Blue" = "In Blue öffnen";

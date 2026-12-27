@@ -19,11 +19,13 @@
 
 typedef NS_ENUM(NSInteger, GWArchiveKind) {
   GWArchiveKindNone = 0,
-  GWArchiveKindArchive,       /* holds items: zip, tar and its compressed forms, 7z, rar, ... */
-  GWArchiveKindCompressedFile /* one compressed file: "a.txt.gz" holds "a.txt" */
+  GWArchiveKindArchive,        /* holds items: zip, tar and its compressed forms, 7z, rar, ... */
+  GWArchiveKindCompressedFile, /* one compressed file: "a.txt.gz" holds "a.txt" */
+  GWArchiveKindClassic         /* StuffIt, Compact Pro, BinHex, MacBinary: unar expands them */
 };
 
-/* By the name alone, in either case. */
+/* By the name alone, in either case; ".bin", ".sea" and unnamed classic
+ * archives by what the file holds (GWClassicFile.h). */
 GWArchiveKind GWArchiveKindOfPath(NSString *path);
 /* Whether Extract is offered for path. */
 BOOL GWIsArchivePath(NSString *path);
@@ -50,6 +52,13 @@ BOOL GWArchiveMemberIsSafe(NSString *member);
  * PATH of the process, then /usr/local/bin, /usr/bin and /bin); nil when
  * it is not installed. */
 NSString *GWArchiveToolPath(NSString *name, NSArray *folders);
+
+/* The command that runs tool, which may be the distribution's own build
+ * of a program for another object runtime than the desktop's (unar): in
+ * that case with the distribution's libraries before the desktop's, which
+ * have the same names.  folders: where those libraries are looked for, nil
+ * for the folders of /usr/lib. */
+NSArray *GWArchiveDistributionCommand(NSString *tool, NSArray *arguments, NSArray *folders);
 
 /* The tool of a single compressed file: "gzip", "bzip2", "xz" or "zstd";
  * nil for any other path. */

@@ -7,6 +7,7 @@
 #import "GSFileMetadata.h"
 #import "GWAlias.h"
 #import "GWFileCopier.h"
+#import "GWStallGuard.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -170,6 +171,322 @@ GWClassicRole GWClassicRoleOfFile(NSString *path)
     return GWClassicRoleNone;
   }
   return type == 0x4150504cu ? GWClassicRoleApplication : GWClassicRoleDocument;
+}
+
+#pragma mark - Archives
+
+/* A MacBinary header, so that other ".bin" files are left alone. */
+static BOOL IsMacBinary(const uint8_t *p, size_t length)
+{
+  return length >= 128 && p[0] == 0 && p[74] == 0 && p[82] == 0 && p[1] >= 1 && p[1] <= 63 &&
+         Big32(p + 83) < 0x800000 && Big32(p + 87) < 0x800000 &&
+         (Big32(p + 83) | Big32(p + 87)) != 0;
+}
+
+static size_t HeadOf(NSString *path, uint8_t *head, size_t length)
+{
+  int fd = open([path fileSystemRepresentation], O_RDONLY | O_NONBLOCK);
+  if (fd < 0) {
+    return 0;
+  }
+  ssize_t got = read(fd, head, length);
+  close(fd);
+  return got > 0 ? (size_t)got : 0;
+}
+
+BOOL GWIsClassicEncoding(NSString *path)
+{
+  NSString *extension = [[path pathExtension] lowercaseString];
+  return [extension isEqualToString:@"hqx"] || [extension isEqualToString:@"bin"];
+}
+
+BOOL GWIsClassicArchive(NSString *path)
+{
+  NSString *extension = [[path pathExtension] lowercaseString];
+  if ([[[path lastPathComponent] stringByDeletingPathExtension] length] == 0) {
+    extension = @"";
+  }
+  if ([@[ @"sit", @"sitx", @"cpt", @"hqx" ] containsObject:extension]) {
+    return YES;
+  }
+  struct stat st;
+  /* Menus ask about the selection: nothing is read where that may hang. */
+  if ([GWStallGuard mayStallAtPath:path] || stat([path fileSystemRepresentation], &st) != 0 ||
+      !S_ISREG(st.st_mode)) {
+    return NO;
+  }
+  uint8_t head[128] = { 0 };
+  if ([extension isEqualToString:@"bin"]) {
+    return IsMacBinary(head, HeadOf(path, head, sizeof(head)));
+  }
+  if ([extension isEqualToString:@"sea"]) {
+    size_t got = HeadOf(path, head, sizeof(head));
+    return (got >= 4 && memcmp(head, "SIT!", 4) == 0) ||
+           (got >= 7 && memcmp(head, "StuffIt", 7) == 0);
+  }
+  if ([extension length] > 0) {
+    return NO;
+  }
+  NSData *info = GWClassicFinderInfo(path);
+  if (info == nil) {
+    return NO;
+  }
+  uint32_t type = Big32([info bytes]);
+  return type == 0x53495421u /* SIT! */ || type == 0x53495444u /* SITD */ ||
+         type == 0x53495435u /* SIT5 */ || type == 0x50414354u /* PACT */;
+}
+
+static BOOL SafeMember(NSString *name)
+{
+  if ([name length] == 0 || [name hasPrefix:@"/"]) {
+    return NO;
+  }
+  return ![[name componentsSeparatedByString:@"/"] containsObject:@".."];
+}
+
+static void Put32(uint8_t *p, uint32_t value)
+{
+  p[0] = (uint8_t)(value >> 24);
+  p[1] = (uint8_t)(value >> 16);
+  p[2] = (uint8_t)(value >> 8);
+  p[3] = (uint8_t)value;
+}
+
+NSDictionary *GWClassicArchiveMembers(NSData *listing, BOOL *encrypted, NSString **unsafe)
+{
+  *encrypted = NO;
+  *unsafe = nil;
+  id parsed = [listing length] > 0
+                  ? [NSJSONSerialization JSONObjectWithData:listing options:0 error:NULL]
+                  : nil;
+  if (![parsed isKindOfClass:[NSDictionary class]] || [parsed objectForKey:@"lsarError"] != nil ||
+      ![[parsed objectForKey:@"lsarContents"] isKindOfClass:[NSArray class]]) {
+    return nil;
+  }
+  NSMutableDictionary *members = [NSMutableDictionary dictionary];
+  for (NSDictionary *entry in [parsed objectForKey:@"lsarContents"]) {
+    NSString *name = [entry objectForKey:@"XADFileName"];
+    if (![name isKindOfClass:[NSString class]] || !SafeMember(name) ||
+        [[entry objectForKey:@"XADIsLink"] boolValue]) {
+      *unsafe = [name isKindOfClass:[NSString class]] ? name : @"";
+      return nil;
+    }
+    if ([[entry objectForKey:@"XADIsEncrypted"] boolValue]) {
+      *encrypted = YES;
+      return nil;
+    }
+    if ([[entry objectForKey:@"XADIsDirectory"] boolValue]) {
+      continue;
+    }
+    NSNumber *type = [entry objectForKey:@"XADFileType"];
+    NSData *info = [NSData data];
+    if ([type unsignedIntValue] != 0) {
+      uint8_t bytes[FinderInfoSize] = { 0 };
+      Put32(bytes, [type unsignedIntValue]);
+      Put32(bytes + 4, [[entry objectForKey:@"XADFileCreator"] unsignedIntValue]);
+      unsigned flags = [[entry objectForKey:@"XADFinderFlags"] unsignedIntValue];
+      bytes[8] = (uint8_t)(flags >> 8);
+      bytes[9] = (uint8_t)flags;
+      info = [NSData dataWithBytes:bytes length:sizeof(bytes)];
+    }
+    /* A fork is its own entry of the same name. */
+    if ([info length] > 0 || [members objectForKey:name] == nil) {
+      [members setObject:info forKey:name];
+    }
+  }
+  return members;
+}
+
+#pragma mark - Resource forks
+
+/* Calls block for every resource; NO when the fork is damaged. */
+static BOOL EachResource(NSData *fork, void (^block)(uint32_t type, int ident, size_t size))
+{
+  const uint8_t *p = [fork bytes];
+  size_t length = [fork length];
+  if (length < 16 + 28 + 2) {
+    return NO;
+  }
+  uint32_t dataOffset = Big32(p);
+  uint32_t mapOffset = Big32(p + 4);
+  uint32_t dataLength = Big32(p + 8);
+  uint32_t mapLength = Big32(p + 12);
+  if (dataOffset < 16 || mapOffset < 16 || mapLength < 30 || dataOffset > length ||
+      dataLength > length - dataOffset || mapOffset > length || mapLength > length - mapOffset) {
+    return NO;
+  }
+  const uint8_t *map = p + mapOffset;
+  size_t types = Big16(map + 24);
+  if (types + 2 > mapLength) {
+    return NO;
+  }
+  size_t count = (Big16(map + types) + 1) & 0xffff;
+  if (types + 2 + 8 * count > mapLength) {
+    return NO;
+  }
+  for (size_t i = 0; i < count; i++) {
+    const uint8_t *t = map + types + 2 + 8 * i;
+    size_t n = (size_t)Big16(t + 4) + 1;
+    size_t refs = types + Big16(t + 6);
+    if (refs + 12 * n > mapLength) {
+      return NO;
+    }
+    for (size_t j = 0; j < n; j++) {
+      const uint8_t *r = map + refs + 12 * j;
+      uint32_t at = ((uint32_t)r[5] << 16) | (r[6] << 8) | r[7];
+      if (at + 4 > dataLength) {
+        return NO;
+      }
+      uint32_t size = Big32(p + dataOffset + at);
+      if (size > dataLength - at - 4) {
+        return NO;
+      }
+      block(Big32(t), (int16_t)Big16(r), size);
+    }
+  }
+  return YES;
+}
+
+static NSString *TypeName(uint32_t type)
+{
+  uint8_t bytes[4];
+  Put32(bytes, type);
+  return [[NSString alloc] initWithBytes:bytes length:4 encoding:NSMacOSRomanStringEncoding];
+}
+
+NSDictionary *GWClassicResourceTypes(NSData *fork)
+{
+  NSMutableDictionary *types = [NSMutableDictionary dictionary];
+  BOOL sound = EachResource(fork, ^(uint32_t type, int ident, size_t size) {
+    (void)ident;
+    (void)size;
+    NSString *name = TypeName(type);
+    [types setObject:@([[types objectForKey:name] intValue] + 1) forKey:name];
+  });
+  return sound ? types : nil;
+}
+
+BOOL GWClassicForkFile(NSData *data, NSData **fork, NSData **info)
+{
+  *fork = nil;
+  *info = nil;
+  if ([data length] >= 26 && Big32([data bytes]) == 0x00051607u) {
+    *fork = [GWAlias entry:2 inAppleDouble:data];
+    *info = [GWAlias entry:9 inAppleDouble:data];
+    if ([*info length] < 16) {
+      *info = nil;
+    }
+  }
+  else {
+    *fork = data;
+  }
+  if (GWClassicResourceTypes(*fork) == nil) {
+    *fork = nil;
+    return NO;
+  }
+  return YES;
+}
+
+NSString *GWClassicForkOwner(NSString *path)
+{
+  if (![[[path pathExtension] lowercaseString] isEqualToString:@"rsrc"]) {
+    return nil;
+  }
+  NSString *owner = [path stringByDeletingPathExtension];
+  struct stat st;
+  if ([[owner lastPathComponent] length] == 0 || stat([owner fileSystemRepresentation], &st) != 0 ||
+      !S_ISREG(st.st_mode)) {
+    return nil;
+  }
+  return owner;
+}
+
+/* The fragments of a 'cfrg' resource name the processor each is for. */
+static BOOL HasPowerPCFragment(NSData *fork)
+{
+  NSData *list = [GSFileMetadata firstDataForResourceType:0x63667267u /* cfrg */ inFork:fork];
+  const uint8_t *p = [list bytes];
+  size_t length = [list length];
+  if (length < 32) {
+    return NO;
+  }
+  uint32_t count = Big32(p + 28);
+  size_t at = 32;
+  for (uint32_t i = 0; i < count && i < 256 && at + 42 <= length; i++) {
+    if (Big32(p + at) == 0x70777063u /* pwpc */) {
+      return YES;
+    }
+    size_t size = Big16(p + at + 40);
+    if (size < 42) {
+      break;
+    }
+    at += size;
+  }
+  return NO;
+}
+
+/* Code of a 68k program; a PowerPC only program often keeps a stub of a few
+ * hundred bytes that says what it needs. */
+static size_t CodeBytes(NSData *fork, BOOL *jumpTable)
+{
+  __block size_t bytes = 0;
+  __block BOOL table = NO;
+  EachResource(fork, ^(uint32_t type, int ident, size_t size) {
+    if (type == 0x434f4445u /* CODE */) {
+      if (ident == 0) {
+        table = YES;
+      }
+      else {
+        bytes += size;
+      }
+    }
+  });
+  *jumpTable = table;
+  return bytes;
+}
+
+BOOL GWClassicForkIsApplication(NSData *fork, NSData *info)
+{
+  if ([info length] >= 4) {
+    return Big32([info bytes]) == 0x4150504cu /* APPL */;
+  }
+  BOOL table = NO;
+  (void)CodeBytes(fork, &table);
+  return table || HasPowerPCFragment(fork);
+}
+
+BOOL GWClassicNeedsPowerPC(NSString *path)
+{
+  path = [path stringByResolvingSymlinksInPath];
+  uint8_t head[12] = { 0 };
+  if (HeadOf(path, head, sizeof(head)) == sizeof(head) && memcmp(head, "Joy!peff", 8) == 0 &&
+      memcmp(head + 8, "pwpc", 4) == 0) {
+    BOOL table = NO;
+    NSData *fork = GWClassicResourceFork(path);
+    return fork == nil || CodeBytes(fork, &table) < 4096;
+  }
+  NSData *fork = GWClassicResourceFork(path);
+  if (fork == nil || !HasPowerPCFragment(fork)) {
+    return NO;
+  }
+  BOOL table = NO;
+  return CodeBytes(fork, &table) < 4096;
+}
+
+NSString *GWClassicBackendOverride(BOOL needsPowerPC, NSString *chosen, NSArray *available)
+{
+  /* Previous runs a NeXT, the others without PowerPC a 68k Mac. */
+  NSArray *wrong = needsPowerPC ? @[ @"MiniVMac", @"BasiliskII", @"Executor2000", @"Previous" ]
+                                : @[ @"Previous" ];
+  if (![available containsObject:chosen] || ![wrong containsObject:chosen]) {
+    return nil;
+  }
+  for (NSString *name in @[ @"SheepRazor", @"DingusPPC" ]) {
+    if ([available containsObject:name]) {
+      return name;
+    }
+  }
+  return nil;
 }
 
 #pragma mark - Disk images

@@ -17,7 +17,9 @@
 
 #import "GSAppleDouble.h"
 #import "GSFileMetadata.h"
+#import "GWAlias.h"
 #import "GWArchiving.h"
+#import "GWClassicFile.h"
 #import "GWFileCopier.h"
 #import "GWLocalization.h"
 #import "GWOperationPrivate.h"
@@ -313,6 +315,71 @@ static void ApplyCompanions(NSString *scratch)
   }
   if ([GSFileMetadata storesMetadataInAppleDoubleAtPath:scratch] != 1) {
     ApplySidecarsBelow(scratch);
+  }
+}
+
+/* Shows what was extracted into root under a free name in folder, nil when
+ * it could not be.  A lone top folder is the result itself, under its own
+ * name; a lone file or several items get a folder named after the archive
+ * (S-OPS-703), but with loneFile a lone file is put beside the archive.  A
+ * sidecar the lone item kept goes along with it. */
+static NSString *PlaceExtracted(NSString *root, NSString *folder, NSString *name, BOOL loneFile)
+{
+  NSMutableArray *top =
+      [[[NSFileManager defaultManager] contentsOfDirectoryAtPath:root error:NULL] mutableCopy];
+  NSString *sidecar = nil;
+  for (NSString *each in top) {
+    if ([top count] == 2 && [top containsObject:[@"._" stringByAppendingString:each]]) {
+      sidecar = [@"._" stringByAppendingString:each];
+    }
+  }
+  if (sidecar != nil) {
+    [top removeObject:sidecar];
+  }
+  NSString *only = [top count] == 1 ? [root stringByAppendingPathComponent:[top firstObject]] : nil;
+  struct stat st;
+  BOOL known = only != nil && lstat([only fileSystemRepresentation], &st) == 0;
+  BOOL loneFolder = known && S_ISDIR(st.st_mode);
+  BOOL lone = loneFolder || (known && loneFile && S_ISREG(st.st_mode));
+  if (!lone) {
+    chmod([root fileSystemRepresentation], 0755);
+  }
+  NSString *result = lone && !loneFolder ? PlaceFile(only, folder, [only lastPathComponent])
+                                         : PlaceFolder(lone ? only : root, folder,
+                                                       lone ? [only lastPathComponent] : name);
+  /* A link cannot replace a sidecar that is there already. */
+  if (result != nil && lone && sidecar != nil) {
+    link([[root stringByAppendingPathComponent:sidecar] fileSystemRepresentation],
+         [GWSidecarPath(result) fileSystemRepresentation]);
+  }
+  return result;
+}
+
+/* unar writes no file for an item with an empty data fork, only its
+ * AppleDouble file, and keeps type and creator only there.  Both are made
+ * good from the listing: an application that is all resources must be there,
+ * and nothing forgets what it is. */
+static void CompleteItems(NSString *root, NSDictionary *members)
+{
+  for (NSString *name in members) {
+    NSData *info = [members objectForKey:name];
+    NSString *path = [root stringByAppendingPathComponent:name];
+    NSString *sidecar = GWSidecarPath(path);
+    struct stat st;
+    struct stat side;
+    if (!Exists(path) && lstat([sidecar fileSystemRepresentation], &side) == 0) {
+      int fd = open([path fileSystemRepresentation], O_WRONLY | O_CREAT | O_EXCL, 0644);
+      if (fd >= 0) {
+        struct timespec times[2] = { side.st_atim, side.st_mtim };
+        futimens(fd, times);
+        close(fd);
+      }
+    }
+    if ([info length] == 0 || lstat([path fileSystemRepresentation], &st) != 0 ||
+        !S_ISREG(st.st_mode) || [GWAlias finderInfoAtPath:path] != nil) {
+      continue;
+    }
+    [GWAlias storeFinderInfo:info resourceFork:nil atPath:path useSidecar:NO error:NULL];
   }
 }
 
@@ -632,6 +699,98 @@ static void ApplyCompanions(NSString *scratch)
   return YES;
 }
 
+/* Expands a classic archive with unar, which keeps the resource forks as
+ * AppleDouble files (made attributes below where the volume takes them). */
+- (void)runExtractClassic:(NSString *)archive into:(NSString *)folder title:(NSString *)title
+{
+  NSString *lister = [self toolNamed:@"lsar" forTitle:title path:archive];
+  NSString *tool = lister != nil ? [self toolNamed:@"unar" forTitle:title path:archive] : nil;
+  if (tool == nil) {
+    return;
+  }
+  NSMutableData *listing = [NSMutableData data];
+  NSArray *list = GWArchiveDistributionCommand(lister, @[ @"-j", archive ], nil);
+  GWToolRun run = [self runTool:[list firstObject]
+                      arguments:[list subarrayWithRange:NSMakeRange(1, [list count] - 1)]
+                      directory:nil
+                          input:nil
+                       outputFD:-1
+                         output:listing
+                     errorChunk:nil];
+  if (run.stopped) {
+    return;
+  }
+  BOOL encrypted = NO;
+  NSString *unsafe = nil;
+  NSDictionary *members = GWClassicArchiveMembers(listing, &encrypted, &unsafe);
+  if (members == nil) {
+    NSString *text = nil;
+    if (encrypted) {
+      text =
+          GWLocalized(@"The archive is protected by a password, which is not supported.", @"alert");
+    }
+    else if (unsafe != nil) {
+      text = [NSString
+          stringWithFormat:GWLocalized(@"It holds the item %@, which would be placed outside the "
+                                       @"folder it is extracted to.",
+                                       @"alert"),
+                           Quoted(unsafe)];
+    }
+    [self failArchive:unsafe != nil ? GWOperationErrorArchiveUnsafeMember
+                                    : GWOperationErrorArchiveFailed
+                 path:archive
+                title:title
+                 text:text ?: GWArchiveFailureReason(@"")];
+    return;
+  }
+  [self setTotalObjects:[members count] bytes:0];
+  char *buffer = strdup([[ScratchFolder(folder)
+      stringByAppendingPathComponent:@".gw-extract-XXXXXX"] fileSystemRepresentation]);
+  NSString *scratch = mkdtemp(buffer) != NULL ? PathFrom(buffer) : nil;
+  free(buffer);
+  if (scratch == nil) {
+    [self failArchive:GWOperationErrorArchiveFailed
+                 path:folder
+                title:title
+                 text:GWErrorSentence([NSString stringWithUTF8String:strerror(errno)])];
+    return;
+  }
+  /* unar puts everything into one folder of its choosing below out. */
+  NSString *out = [scratch stringByAppendingPathComponent:@"out"];
+  NSArray *expand = GWArchiveDistributionCommand(
+      tool, @[ @"-q", @"-k", @"hidden", @"-d", @"-o", out, archive ], nil);
+  run = [self runTool:[expand firstObject]
+            arguments:[expand subarrayWithRange:NSMakeRange(1, [expand count] - 1)]
+            directory:nil
+                input:nil
+             outputFD:-1
+               output:nil
+           errorChunk:nil];
+  NSString *result = nil;
+  if (run.launched && !run.stopped && run.status == 0) {
+    NSArray *made = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:out error:NULL];
+    if ([made count] == 1) {
+      NSString *root = [out stringByAppendingPathComponent:[made firstObject]];
+      CompleteItems(root, members);
+      ApplyCompanions(root);
+      [self addObjects:[members count] visible:[members count]];
+      result =
+          PlaceExtracted(root, folder, GWArchiveFolderName(archive), GWIsClassicEncoding(archive));
+    }
+  }
+  [[NSFileManager defaultManager] removeItemAtPath:scratch error:NULL];
+  if (result == nil) {
+    if (!run.stopped) {
+      [self failArchive:GWOperationErrorArchiveFailed
+                   path:archive
+                  title:title
+                   text:GWArchiveFailureReason(@"")];
+    }
+    return;
+  }
+  [self recordFrom:nil to:result];
+}
+
 - (void)runExtract
 {
   GWOperationRequest *request = self.request;
@@ -640,6 +799,10 @@ static void ApplyCompanions(NSString *scratch)
   NSString *title = [NSString stringWithFormat:GWLocalized(@"%@ could not be extracted.", @"alert"),
                                                Quoted([archive lastPathComponent])];
   [self setCurrentPath:archive];
+  if (GWArchiveKindOfPath(archive) == GWArchiveKindClassic) {
+    [self runExtractClassic:archive into:folder title:title];
+    return;
+  }
   BOOL single = GWArchiveKindOfPath(archive) == GWArchiveKindCompressedFile;
   NSString *tool = [self toolNamed:single ? GWArchiveDecompressorName(archive) : @"bsdtar"
                           forTitle:title
@@ -709,36 +872,7 @@ static void ApplyCompanions(NSString *scratch)
     [errors appendString:pending];
     if (run.launched && !run.stopped && run.status == 0) {
       ApplyCompanions(scratch);
-      /* A lone top folder is the result itself, under its own name; a lone
-       * file or several items get a folder named after the archive
-       * (S-OPS-703).  A sidecar the lone folder kept goes along with it. */
-      NSMutableArray *top =
-          [[[NSFileManager defaultManager] contentsOfDirectoryAtPath:scratch
-                                                               error:NULL] mutableCopy];
-      NSString *sidecar = nil;
-      for (NSString *each in top) {
-        if ([top count] == 2 && [top containsObject:[@"._" stringByAppendingString:each]]) {
-          sidecar = [@"._" stringByAppendingString:each];
-        }
-      }
-      if (sidecar != nil) {
-        [top removeObject:sidecar];
-      }
-      NSString *only =
-          [top count] == 1 ? [scratch stringByAppendingPathComponent:[top firstObject]] : nil;
-      struct stat st;
-      BOOL loneFolder =
-          only != nil && lstat([only fileSystemRepresentation], &st) == 0 && S_ISDIR(st.st_mode);
-      if (!loneFolder) {
-        chmod([scratch fileSystemRepresentation], 0755);
-      }
-      result = PlaceFolder(loneFolder ? only : scratch, folder,
-                           loneFolder ? [only lastPathComponent] : GWArchiveFolderName(archive));
-      /* A link cannot replace a sidecar that is there already. */
-      if (result != nil && loneFolder && sidecar != nil) {
-        link([[scratch stringByAppendingPathComponent:sidecar] fileSystemRepresentation],
-             [GWSidecarPath(result) fileSystemRepresentation]);
-      }
+      result = PlaceExtracted(scratch, folder, GWArchiveFolderName(archive), NO);
     }
   }
   /* What is left of the scratch folder: empty after a lone folder moved

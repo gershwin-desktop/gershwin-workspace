@@ -960,3 +960,18 @@ add comments above this one
 /* Comment: kind of a file */
 "Package" = "Package";
 
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"StuffIt Archive" = "StuffIt Archive";
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Compact Pro Archive" = "Compact Pro Archive";
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"BinHex File" = "BinHex File";
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Self-Extracting Archive" = "Self-Extracting Archive";
+/* File: GWItem.m */
+/* Comment: kind of a file */
+"Resource Fork" = "Resource Fork";

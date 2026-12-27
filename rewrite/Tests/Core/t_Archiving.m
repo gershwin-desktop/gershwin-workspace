@@ -148,6 +148,27 @@ int main(void)
   PASS([GWArchiveFailureReason(@"") length] > 0, "a silent failure still has a reason");
   END_SET("S-OPS-706 reading the tools")
 
+  START_SET("distribution tools")
+  NSString *libraries = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[[NSProcessInfo processInfo] globallyUniqueString]];
+  [[NSFileManager defaultManager] createDirectoryAtPath:libraries
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  PASS_EQUAL(GWArchiveDistributionCommand(@"/usr/bin/unar", @[ @"a" ], @[ libraries ]),
+             (@[ @"/usr/bin/unar", @"a" ]), "as it is where nothing would be confused");
+  [[NSData data] writeToFile:[libraries stringByAppendingPathComponent:@"libgnustep-base.so.1.31"]
+                  atomically:NO];
+  PASS_EQUAL(GWArchiveDistributionCommand(@"/usr/bin/unar", @[ @"a" ], @[ libraries ]), (@[
+               @"/usr/bin/env", [@"LD_LIBRARY_PATH=" stringByAppendingString:libraries],
+               @"LD_PRELOAD=", @"/usr/bin/unar", @"a"
+             ]),
+             "the distribution's unar gets the distribution's libraries");
+  PASS_EQUAL(GWArchiveDistributionCommand(@"/System/Library/Tools/unar", @[], @[ libraries ]),
+             (@[ @"/System/Library/Tools/unar" ]), "the desktop's own build does not");
+  [[NSFileManager defaultManager] removeItemAtPath:libraries error:NULL];
+  END_SET("distribution tools")
+
   [pool release];
   return 0;
 }

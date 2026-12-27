@@ -48,6 +48,47 @@ GWClassicRole GWClassicRoleOfFile(NSString *path);
  * counts only as .dsk or .toast. */
 BOOL GWIsClassicDiskImage(NSString *path);
 
+/* Whether path is an encoded file or archive of the classic systems that
+ * unar expands: StuffIt, Compact Pro, BinHex, MacBinary, or a
+ * self-extracting archive that keeps its archive in the data fork.  Told by
+ * name, then by content for ".bin" and ".sea", then by type. */
+BOOL GWIsClassicArchive(NSString *path);
+
+/* Whether it encodes just one item (BinHex, MacBinary), so that the item is
+ * put beside it rather than in a folder. */
+BOOL GWIsClassicEncoding(NSString *path);
+
+/* What the listing "lsar -j" prints tells about each member: its path in the
+ * archive to its 32 bytes of Finder information (empty when it has no
+ * type).  nil when it cannot be read; *encrypted and *unsafe say why the
+ * archive must not be expanded. */
+NSDictionary *GWClassicArchiveMembers(NSData *listing, BOOL *encrypted, NSString **unsafe);
+
+/* A resource fork on its own: the AppleDouble file or the plain fork dump
+ * that a ".rsrc" file is.  NO when data is neither.  *fork is the fork,
+ * *info the Finder information an AppleDouble file holds, else nil. */
+BOOL GWClassicForkFile(NSData *data, NSData **fork, NSData **info);
+
+/* Each resource type of a fork (a four letter string) and how many
+ * resources it has; nil when the fork is damaged. */
+NSDictionary *GWClassicResourceTypes(NSData *fork);
+
+/* The data file that "name.rsrc" holds the resource fork of: "name" beside
+ * it; nil when there is none. */
+NSString *GWClassicForkOwner(NSString *path);
+
+/* Whether the fork holds an application: code for a 68k processor, or a
+ * fragment list naming the PowerPC. */
+BOOL GWClassicForkIsApplication(NSData *fork, NSData *info);
+
+/* Whether the application at path cannot run on a 68k processor. */
+BOOL GWClassicNeedsPowerPC(NSString *path);
+
+/* The backend Blue must be started with to run a program, nil when the one
+ * that is chosen (nil for Blue's default) will do.  available are the names
+ * of the backends it has. */
+NSString *GWClassicBackendOverride(BOOL needsPowerPC, NSString *chosen, NSArray *available);
+
 /* The 32x32 RGBA picture a classic file carries for itself: its custom icon,
  * or for an application the icon its bundle gives the application itself.
  * nil when it has none. */

@@ -5,6 +5,7 @@
 
 #import "GWAppDelegate.h"
 #import "GWAlert.h"
+#import "GWClassicOpen.h"
 #import "GWCommandTable.h"
 #import "GWDesktopArea.h"
 #import "GWDesktopWindowController.h"
@@ -46,7 +47,7 @@
 /* The kind a folder without a stored flag opens in (S-VIEW-302). */
 static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 
-@interface GWAppDelegate () <GWDesktopOwner, GWDockOwner>
+@interface GWAppDelegate () <GWDesktopOwner, GWDockOwner, GWClassicArchiveExpander>
 @end
 
 @implementation GWAppDelegate {
@@ -364,6 +365,12 @@ static void CreateStandardFolders(void)
   _desktopActive = NO;
   [self noteFocus:viewer];
   return viewer;
+}
+
+/* What opening a classic archive does: as Extract (GWClassicOpen.h). */
+- (void)expandClassicArchiveAtPath:(NSString *)path
+{
+  [GWOperations extractPaths:@[ path ]];
 }
 
 - (GWViewerWindowController *)openFolderAtPath:(NSString *)path newBrowser:(BOOL)newBrowser

@@ -4,6 +4,7 @@
  */
 
 #import "GWArchiving.h"
+#import "GWClassicFile.h"
 #import "GWLocalization.h"
 
 /* Extensions of archives that hold items.  The compressed forms of tar
@@ -52,6 +53,9 @@ GWArchiveKind GWArchiveKindOfPath(NSString *path)
     NSString *inner = Extension([name stringByDeletingPathExtension]);
     return [inner isEqualToString:@"tar"] ? GWArchiveKindArchive : GWArchiveKindCompressedFile;
   }
+  if (GWIsClassicArchive(path)) {
+    return GWArchiveKindClassic;
+  }
   return GWArchiveKindNone;
 }
 
@@ -63,7 +67,9 @@ BOOL GWIsArchivePath(NSString *path)
 NSString *GWArchiveFolderName(NSString *path)
 {
   NSString *name = [[path lastPathComponent] stringByDeletingPathExtension];
-  if ([Extension(name) isEqualToString:@"tar"]) {
+  /* "Game.sit.hqx" is Game. */
+  if ([Extension(name) isEqualToString:@"tar"] ||
+      (GWIsClassicEncoding(path) && [@[ @"sit", @"cpt", @"sea" ] containsObject:Extension(name)])) {
     name = [name stringByDeletingPathExtension];
   }
   return name;
@@ -125,6 +131,37 @@ NSString *GWArchiveToolPath(NSString *name, NSArray *folders)
     }
   }
   return nil;
+}
+
+NSArray *GWArchiveDistributionCommand(NSString *tool, NSArray *arguments, NSArray *folders)
+{
+  NSFileManager *files = [NSFileManager defaultManager];
+  if (folders == nil) {
+    NSMutableArray *found = [NSMutableArray arrayWithObject:@"/usr/lib"];
+    for (NSString *name in [files contentsOfDirectoryAtPath:@"/usr/lib" error:NULL]) {
+      if ([name rangeOfString:@"-linux-"].location != NSNotFound) {
+        [found addObject:[@"/usr/lib" stringByAppendingPathComponent:name]];
+      }
+    }
+    folders = found;
+  }
+  NSMutableArray *command = [NSMutableArray arrayWithObject:tool];
+  if ([tool hasPrefix:@"/usr/bin/"]) {
+    for (NSString *folder in folders) {
+      NSArray *libraries = [files contentsOfDirectoryAtPath:folder error:NULL];
+      if ([[libraries
+              filteredArrayUsingPredicate:
+                  [NSPredicate predicateWithFormat:@"SELF BEGINSWITH 'libgnustep-base.so.'"]]
+              count] > 0) {
+        command = [NSMutableArray
+            arrayWithObjects:@"/usr/bin/env", [@"LD_LIBRARY_PATH=" stringByAppendingString:folder],
+                             @"LD_PRELOAD=", tool, nil];
+        break;
+      }
+    }
+  }
+  [command addObjectsFromArray:arguments];
+  return command;
 }
 
 NSString *GWArchiveDecompressorName(NSString *path)
