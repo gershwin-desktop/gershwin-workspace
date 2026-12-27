@@ -129,6 +129,14 @@ static inline WTPClient *WTPRestartApp(void)
     }
   [log seekToEndOfFile];
   task = [[[NSTask alloc] init] autorelease];
+  /* Under gdb, as the script started the first copy, so a crash of this
+   * one leaves its stacks in the log as well. */
+  if ([[env objectForKey: @"WTP_APP_LAUNCHER"] length] > 0)
+    {
+      [words insertObject: path atIndex: 0];
+      [words insertObject: [env objectForKey: @"WTP_APP_LAUNCHER"] atIndex: 0];
+      path = @"/bin/sh";
+    }
   [task setLaunchPath: path];
   [task setArguments: words];
   [task setEnvironment: WTPAppEnvironment()];

@@ -42,7 +42,9 @@
 # given the executable and its arguments in WTP_APP_PATH and WTP_APP_ARGS,
 # and writes the process id of the copy it started to the file named by
 # WTP_APP_PIDFILE, which the script then checks and stops as its own; the
-# new copy writes on in the log named by WTP_APP_LOG.
+# new copy writes on in the log named by WTP_APP_LOG, and is started through
+# the script named by WTP_APP_LAUNCHER when that is set (under gdb, with
+# CONTRACT_GDB).
 #
 # A suite whose directory holds a script BeforeApp has it run with sh in
 # that directory, after the home is emptied and before the application
@@ -363,6 +365,27 @@ stalls() {
   awk '/Stall watch:/ { n = 70; print; next } n > 0 && /^ *[0-9]+ / { n--; print; next } { n = 0 }' "$1"
 }
 
+# running PID: the process runs.  A copy a test restarted is no child of
+# this script once that test ended, so when it ends it is left a zombie that
+# nobody reaps where init reaps nothing (a CI container), and kill -0 still
+# finds it.
+running() {
+  case "$(ps -o stat= -p "$1" 2>/dev/null)" in
+    "" | Z*) return 1 ;;
+  esac
+  return 0
+}
+
+# Under gdb a copy that a test restarts runs under gdb as well, so its
+# crash leaves the stacks in the log too.
+cat >"$work/app-under-gdb.sh" <<'GDB'
+exec gdb -q -batch -ex 'set debuginfod enabled off' -ex 'handle all nostop noprint pass' \
+  -ex 'handle SIGSEGV SIGBUS SIGABRT SIGILL SIGFPE stop print' -ex run -ex 'thread apply all bt 25' \
+  --args "$@" </dev/null
+GDB
+launcher=""
+[ -n "${CONTRACT_GDB:-}" ] && launcher="$work/app-under-gdb.sh"
+
 failed=""
 for suite in $suites; do
   name=$(echo "$suite" | tr / -)
@@ -381,12 +404,10 @@ for suite in $suites; do
       >"$logs/$name-before.log" 2>&1 ||
       echo "WARNING: $suite: BeforeApp failed, see $logs/$name-before.log"
   fi
-  if [ -n "${CONTRACT_GDB:-}" ]; then
+  if [ -n "$launcher" ]; then
     # A crash in CI leaves no core to look at afterwards, so the stacks are
     # taken while the process is still there.
-    gdb -q -batch -ex 'set debuginfod enabled off' -ex 'handle all nostop noprint pass' \
-      -ex 'handle SIGSEGV SIGBUS SIGABRT SIGILL SIGFPE stop print' -ex run -ex 'thread apply all bt 25' \
-      --args "$ws" -d $watch $appargs >"$logs/$name-app.log" 2>&1 </dev/null &
+    sh "$launcher" "$ws" -d $watch $appargs >"$logs/$name-app.log" 2>&1 &
   else
     "$ws" -d $watch $appargs >"$logs/$name-app.log" 2>&1 &
   fi
@@ -402,6 +423,7 @@ for suite in $suites; do
   (cd "$work/Tests" &&
     WTP_APP=$app WTP_APP_NAME=$(basename "$ws") WTP_DISPLAY=$DISPLAY WTP_USER=$user WTP_HOME=$home \
       WTP_APP_PATH=$ws WTP_APP_ARGS="-d $watch $appargs" WTP_APP_PIDFILE=$pidfile \
+      WTP_APP_LAUNCHER=$launcher \
       WTP_APP_LOG="$logs/$name-app.log" \
       gnustep-tests --sequential "$suite") >"$logs/$name.out" 2>&1 || status=$?
   # A test restarted the application: the copy it started is the one to
@@ -413,10 +435,10 @@ for suite in $suites; do
     cp "$work/Tests/$f" "$logs/$name-$f" 2>/dev/null
   done
   sed -n '/^ *[0-9][0-9]* [A-Z][a-z]/p' "$logs/$name.out"
-  if [ $status -ne 0 ] || ! kill -0 "$wspid" 2>/dev/null; then
+  if [ $status -ne 0 ] || ! running "$wspid"; then
     failed="$failed $suite"
     grep -B 2 -A 12 '^Failed \|^Uncaught\|aborted without\|error:' "$logs/$name-tests.log" | head -n 200
-    kill -0 "$wspid" 2>/dev/null || { echo "the application died:"; tail -n "$died_lines" "$logs/$name-app.log"; }
+    running "$wspid" || { echo "the application died:"; tail -n "$died_lines" "$logs/$name-app.log"; }
     # A test that waited in vain may have met a stuck main thread.
     if [ -n "$(stalls "$logs/$name-app.log")" ]; then
       echo "the application's main thread stalled:"
