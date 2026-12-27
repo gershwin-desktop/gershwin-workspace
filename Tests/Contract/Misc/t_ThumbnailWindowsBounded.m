@@ -18,7 +18,6 @@
 #import <X11/Xlib.h>
 #import <X11/Xutil.h>
 #import "Testing.h"
-#import "WTPExpect.h"
 #import "MiscSupport.h"
 
 /* Pictures in each folder, and the X windows two folders of them may
@@ -143,9 +142,9 @@ int main(void)
     Browse(client, second);
     Browse(client, third);
     after = Settled();
-    WTP_PASS_FIXED(after - before <= Allowed, "S-PLAT-653",
-                   "two folders of %d pictures leave at most %d more X windows (%d before, %d after)",
-                   Pictures, Allowed, before, after);
+    PASS(after - before <= Allowed,
+         "S-PLAT-653 two folders of %d pictures leave at most %d more X windows (%d before, %d after)",
+         Pictures, Allowed, before, after);
     [[NSFileManager defaultManager] removeItemAtPath: first error: NULL];
     [[NSFileManager defaultManager] removeItemAtPath: second error: NULL];
     [[NSFileManager defaultManager] removeItemAtPath: third error: NULL];

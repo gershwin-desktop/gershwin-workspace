@@ -2075,8 +2075,8 @@ shape.
   after the window closed.  Cards: Q-A-0287.  Test: unit
   `rewrite/Tests/Workspace/t_ThumbnailCache.m` (bounds, no X window, the
   same pixels as drawn in a window), `t_IconCacheTheme.m` (the oldest entry
-  goes); contract `Tests/Contract/Misc/t_ThumbnailWindowsBounded.m` (the
-  old application keeps them: dashed).
+  goes); contract `Tests/Contract/Misc/t_ThumbnailWindowsBounded.m` (both
+  applications).
 
 ## 3.8 Services (7xx)
 
