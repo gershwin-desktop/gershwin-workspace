@@ -2127,7 +2127,12 @@ NSRectFill(NSMakeRect(p.x + 2, p.y + 1, 1, 1)); \
             {
               NS_DURING
                 {
-                  [ws openFile: path withApplication: appName];
+                  /* A bundle outside the application folders is not known
+                     by its name, so it is asked for by its path. */
+                  NSString *app = [ws fullPathForApplication: appName]
+                    ? appName : [node path];
+
+                  [ws openFile: path withApplication: app];
                 }
               NS_HANDLER
                 {
