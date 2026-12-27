@@ -1390,9 +1390,7 @@ FSNGitBadgedImage(NSImage *image, NSImage *logo)
         }
     }
 
-  NSImage *result = [[NSImage alloc] initWithSize: sz];
-  [result addRepresentation: dstRep];
-  return [result autorelease];
+  return FSNWindowlessImage(dstRep, sz);
 }
 
 NSString *FSNBadgeCountDidChangeNotification = @"FSNBadgeCountDidChangeNotification";

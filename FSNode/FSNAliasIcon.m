@@ -250,10 +250,7 @@ appendChunk(NSMutableData *icns, const char *type, NSData *png)
   BadgePoints pts;
   int n = addBadge(shapes, 0, &pts, 0, 0, 1);
   int pixels = (int)ceil(side);
-  NSImage *badge = [[[NSImage alloc] initWithSize:NSMakeSize(pixels, pixels)] autorelease];
-
-  [badge addRepresentation:render(shapes, n, pixels)];
-  return badge;
+  return FSNWindowlessImage(render(shapes, n, pixels), NSMakeSize(pixels, pixels));
 }
 
 + (NSRect)badgeRectInRect:(NSRect)r
@@ -270,16 +267,14 @@ appendChunk(NSMutableData *icns, const char *type, NSData *png)
   NSSize size = [image size];
   NSRect r = NSMakeRect(0, 0, size.width, size.height);
   NSRect badgeRect = [self badgeRectInRect:r];
-  NSImage *badged = [[[NSImage alloc] initWithSize:size] autorelease];
+  NSImage *canvas = FSNBeginWindowlessImage(size);
 
-  [badged lockFocus];
   [image drawInRect:r fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1.0];
   [[self badgeOfSide:NSWidth(badgeRect)] drawInRect:badgeRect
                                            fromRect:NSZeroRect
                                           operation:NSCompositeSourceOver
                                            fraction:1.0];
-  [badged unlockFocus];
-  return badged;
+  return FSNEndWindowlessImage(canvas);
 }
 
 + (NSData *)icnsDataForDirectory:(BOOL)isDirectory

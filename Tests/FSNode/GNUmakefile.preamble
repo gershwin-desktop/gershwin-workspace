@@ -278,3 +278,8 @@ t_FSNSelectionIdentity_OBJC_FILES += ../../FSNode/FSNSelectionIdentity.m
 # position, against the built framework.
 t_FSNReloadKeepsSelection_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
                                        -lgnustep-gui
+
+# t_FSNWindowlessIcons counts the X windows the icons FSNode makes keep,
+# against the built framework.
+t_FSNWindowlessIcons_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                  -lgnustep-gui

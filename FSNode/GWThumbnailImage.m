@@ -182,7 +182,6 @@ GWThumbnailImageFromPNG(NSData *png, CGFloat points, CGFloat scale)
   const unsigned char *src;
   unsigned char *dst;
   NSSize size;
-  NSImage *image;
 
   if (rgba == nil || box == 0)
     {
@@ -207,7 +206,5 @@ GWThumbnailImageFromPNG(NSData *png, CGFloat points, CGFloat scale)
     }
   size = NSMakeSize(tw / scale, th / scale);
   [rep setSize: size];
-  image = [[NSImage alloc] initWithSize: size];
-  [image addRepresentation: rep];
-  return [image autorelease];
+  return FSNWindowlessImage(rep, size);
 }

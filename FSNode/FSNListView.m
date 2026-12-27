@@ -29,6 +29,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FSNListView.h"
+#import "FSNBitmap.h"
 #import "FSNCutMarker.h"
 #import "FSNListRowModel.h"
 #import "FSNTextCell.h"
@@ -4174,10 +4175,10 @@ doCommandBySelector:(SEL)command
 	  if (isOpened)
 	    {
 	      DESTROY (openicon);
-	      openicon = [[NSImage alloc] initWithSize: [opicn size]];
-	      [openicon lockFocus];
+	      NSImage *canvas = FSNBeginWindowlessImage([opicn size]);
+
 	      [opicn dissolveToPoint: NSZeroPoint fraction: 0.5];
-	      [openicon unlockFocus];
+	      openicon = RETAIN (FSNEndWindowlessImage(canvas));
 	    }
 	  else
 	    {
@@ -4341,10 +4342,10 @@ doCommandBySelector:(SEL)command
 
       if (isOpened && (spopenicon == nil))
 	{
-	  spopenicon = [[NSImage alloc] initWithSize: [icon size]];
-	  [spopenicon lockFocus];
+	  NSImage *canvas = FSNBeginWindowlessImage([icon size]);
+
 	  [icon dissolveToPoint: NSZeroPoint fraction: 0.5];
-	  [spopenicon unlockFocus];
+	  spopenicon = RETAIN (FSNEndWindowlessImage(canvas));
 	}
 
       [self selectIcon: iconSelected];
@@ -4365,10 +4366,10 @@ doCommandBySelector:(SEL)command
 
       if (isLocked && (lockedicon == nil))
 	{
-	  lockedicon = [[NSImage alloc] initWithSize: [icon size]];
-	  [lockedicon lockFocus];
+	  NSImage *canvas = FSNBeginWindowlessImage([icon size]);
+
 	  [icon dissolveToPoint: NSZeroPoint fraction: 0.3];
-	  [lockedicon unlockFocus];
+	  lockedicon = RETAIN (FSNEndWindowlessImage(canvas));
 	}
 
       [dataSource redisplayRep: self];

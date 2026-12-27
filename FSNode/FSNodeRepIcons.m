@@ -778,23 +778,18 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   float fact = (icnsize.width >= icnsize.height) ? (icnsize.width / size) : (icnsize.height / size);
   NSSize newsize = NSMakeSize(floor(icnsize.width / fact + 0.5), floor(icnsize.height / fact + 0.5));	
   NSRect dstr = NSMakeRect(0, 0, newsize.width, newsize.height);
-  NSImage *newIcon = [[NSImage alloc] initWithSize: newsize];
-  NSBitmapImageRep *rep = nil;
-  
-  [newIcon lockFocus];
+  NSImage *canvas = FSNBeginWindowlessImage(newsize);
+  NSImage *newIcon;
 
   [FSNIconRepForSide([icon representations], MAX(newsize.width, newsize.height))
       drawInRect: dstr];
-
-  rep = [[NSBitmapImageRep alloc] initWithFocusedViewRect: dstr];
-  [newIcon addRepresentation: rep];
-  RELEASE (rep);
-
-  [newIcon unlockFocus];
+  /* Views and caches keep resized icons, one for each file of a folder of
+   * pictures: none may keep a window. */
+  newIcon = RETAIN (FSNEndWindowlessImage(canvas));
 
   RELEASE (arp);
 
-  return AUTORELEASE (newIcon);  
+  return AUTORELEASE (newIcon);
 }
 
 - (NSImage *)darkerIcon:(NSImage *)icon
@@ -818,11 +813,9 @@ FSNodeRepApplicationIconSource(NSString *appPath)
     unsigned char *pdst;
     unsigned char *limit;
 
-    newIcon = [[NSImage alloc] initWithSize: NSMakeSize(pixelsWide, pixelsHigh)];
-
     newrep = FSNRGBABitmap(pixelsWide, pixelsHigh, YES);
 
-    [newIcon addRepresentation: newrep];
+    newIcon = RETAIN (FSNWindowlessImage(newrep, NSMakeSize(pixelsWide, pixelsHigh)));
 
     srcData = [rep bitmapData];
     dstData = [newrep bitmapData];
@@ -841,6 +834,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 
   } else {
     newIcon = [icon copy];
+    [newIcon setCacheMode: NSImageCacheNever];
   }
 
   RELEASE (arp);
@@ -881,6 +875,8 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   tumb = [[[NSImage alloc] initWithContentsOfFile: file] autorelease];
   if (tumb != nil)
     {
+      /* Shown as it is when it is no larger than the icon. */
+      [tumb setCacheMode: NSImageCacheNever];
       [tumbsCache setObject: tumb forKey: apath];
     }
   return tumb;
