@@ -14,43 +14,74 @@
 #import "WTPExpect.h"
 #import "../Shell/ShellHelpers.h"
 
-/* Whether a nameless window of the application at least 500 wide, but narrower than the
- * screen as the desktop is not, is up: the question. */
-static BOOL QuestionShown(void)
+/* Whether the X window wid is the question: a nameless window of the application at least 500
+ * wide, but narrower than the screen as the desktop is not. */
+static BOOL IsQuestion(NSString *wid)
 {
   int screenWidth = 0, screenHeight = 0;
+  NSString *name, *geometry;
+  int w = 0, h = 0;
+
+  if ([wid length] == 0
+      || ![[ShX([NSString stringWithFormat: @"getwindowpid %@", wid])
+              stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]]
+            isEqual: ShAppPid()])
+    {
+      return NO;
+    }
+  name = [ShX([NSString stringWithFormat: @"getwindowname %@", wid])
+             stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  if ([name length] > 0)
+    {
+      return NO;
+    }
+  sscanf([ShX(@"getdisplaygeometry") UTF8String], "%d %d", &screenWidth, &screenHeight);
+  geometry = ShX([NSString stringWithFormat: @"getwindowgeometry %@", wid]);
+  return sscanf([[geometry stringByReplacingOccurrencesOfString: @"\n" withString: @" "] UTF8String],
+                "%*[^G]Geometry: %dx%d", &w, &h) == 2 && w >= 500 && w < screenWidth && h > 50;
+}
+
+/* The X id of the question when it is up, else nil. */
+static NSString *QuestionWindow(void)
+{
   NSArray *ids = [ShX([NSString stringWithFormat: @"search --onlyvisible --pid %@", ShAppPid()])
                      componentsSeparatedByString: @"\n"];
   NSUInteger i;
 
-  sscanf([ShX(@"getdisplaygeometry") UTF8String], "%d %d", &screenWidth, &screenHeight);
   for (i = 0; i < [ids count]; i++)
     {
-      NSString *wid = [ids objectAtIndex: i];
-      NSString *name, *geometry;
-      int w = 0, h = 0;
-
-      if ([wid length] == 0)
+      if (IsQuestion([ids objectAtIndex: i]))
         {
-          continue;
-        }
-      name = [ShX([NSString stringWithFormat: @"getwindowname %@", wid])
-                 stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-      if ([name length] > 0)
-        {
-          continue;
-        }
-      geometry = ShX([NSString stringWithFormat: @"getwindowgeometry %@", wid]);
-      if (sscanf([[geometry stringByReplacingOccurrencesOfString: @"\n" withString: @" "] UTF8String],
-                 "%*[^G]Geometry: %dx%d", &w, &h) == 2 && w >= 500 && w < screenWidth && h > 50)
-        {
-          return YES;
+          return [ids objectAtIndex: i];
         }
     }
-  return NO;
+  return nil;
 }
 
-static BOOL WaitForQuestion(BOOL shown, NSTimeInterval limit)
+static BOOL QuestionShown(void)
+{
+  return QuestionWindow() != nil;
+}
+
+/* Whether the question is up and has the keyboard.  Each question is a new window, and the
+ * keyboard comes to it a moment after it is mapped, on a busy machine well after: a key
+ * pressed before that goes to the window that had the keyboard, which the modal question
+ * keeps from acting on it, and the question stays up.  The window manager gives the keyboard
+ * to the question inside its frame, which the search finds: the window with the keyboard is
+ * looked at itself, and has to be mapped, as the question that went before is not. */
+static BOOL QuestionHasKeys(void)
+{
+  NSString *wid = [ShX(@"getwindowfocus")
+                     stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  NSString *state = ShSh([NSString stringWithFormat: @"DISPLAY=%@ xwininfo -id %@", ShDisplay(),
+                                   wid], NULL);
+
+  return [state rangeOfString: @"IsViewable"].location != NSNotFound && IsQuestion(wid);
+}
+
+/* Waits until the question is up (shown YES) or gone (shown NO); with keys, until it is up
+ * and has the keyboard too. */
+static BOOL WaitForQuestionKeys(BOOL shown, BOOL keys, NSTimeInterval limit)
 {
   NSDate *end = [NSDate dateWithTimeIntervalSinceNow: limit];
 
@@ -59,7 +90,7 @@ static BOOL WaitForQuestion(BOOL shown, NSTimeInterval limit)
       /* Every look runs xdotool a few times: without a pool of its own a long wait runs out
        * of file descriptors. */
       NSAutoreleasePool *pool = [NSAutoreleasePool new];
-      BOOL seen = (QuestionShown() == shown);
+      BOOL seen = (keys ? QuestionHasKeys() : (QuestionShown() == shown));
 
       [pool release];
       if (seen)
@@ -70,6 +101,34 @@ static BOOL WaitForQuestion(BOOL shown, NSTimeInterval limit)
     }
   while ([end timeIntervalSinceNow] > 0);
   return NO;
+}
+
+static BOOL WaitForQuestion(BOOL shown, NSTimeInterval limit)
+{
+  return WaitForQuestionKeys(shown, NO, limit);
+}
+
+/* Presses a key in the question once it has the keyboard. */
+static BOOL KeyInQuestion(NSString *key)
+{
+  BOOL keys = WaitForQuestionKeys(YES, YES, 10.0);
+
+  ShX([@"key " stringByAppendingString: key]);
+  return keys;
+}
+
+/* Answers every question still up with Stop.  The question is modal: one left up keeps the
+ * application from answering the test protocol, and every later test of the suite, which
+ * shares the application, would fail on it. */
+static void StopQuestions(void)
+{
+  int i;
+
+  for (i = 0; i < 5 && WaitForQuestion(YES, 1.0); i++)
+    {
+      KeyInQuestion(@"Escape");
+      WaitForQuestion(NO, 6.0);
+    }
 }
 
 static NSString *Read(NSString *path)
@@ -146,11 +205,11 @@ int main(void)
     PASS(asked, "S-OPS-101 copying onto a taken name asks")
     if (!asked)
       {
+        StopQuestions();
         [[NSFileManager defaultManager] removeItemAtPath: root error: NULL];
         SKIP("no conflict question came")
       }
-    [NSThread sleepForTimeInterval: 0.5];
-    ShX(@"key Return");
+    KeyInQuestion(@"Return");
     /* The answer for a.txt is given once its copy is there.  The question for b.txt comes
      * only after that, on a busy machine well over a second later, and a look can miss a
      * mapped window for a moment: it is waited for, not looked at once.  Had the answer
@@ -158,20 +217,20 @@ int main(void)
     asked = WaitForCount(dst, 3, 6.0) && WaitForQuestion(YES, 10.0);
     PASS(asked && Count(dst) == 3,
          "S-OPS-101 with Apply to All unchecked the next item is asked about")
-    ShX(@"key Escape");
-    PASS(WaitForQuestion(NO, 6.0), "Escape stops the copy")
+    PASS(KeyInQuestion(@"Escape") && WaitForQuestion(NO, 6.0), "Escape stops the copy")
     [NSThread sleepForTimeInterval: 1.0];
     PASS(Count(dst) == 3 && [Read([dst stringByAppendingPathComponent: @"a.txt"]) isEqual: @"old a"]
          && [Read([dst stringByAppendingPathComponent: @"b.txt"]) isEqual: @"old b"],
          "Keep Both kept a.txt and added a copy, Stop left b.txt alone (%lu items)",
          (unsigned long)Count(dst))
 
-    /* Apply to All checked from the keyboard: Keep Both answers both. */
+    /* Apply to All checked from the keyboard: Keep Both answers both.  A question the first
+     * copy left up would take these keys. */
+    StopQuestions();
     [client waitUntilIdle: 10.0];
     CopyOnto(client, win, src, dst);
     PASS(WaitForQuestion(YES, 6.0), "the second copy asks again")
-    [NSThread sleepForTimeInterval: 0.5];
-    ShX(@"key Tab");
+    KeyInQuestion(@"Tab");
     [NSThread sleepForTimeInterval: 0.3];
     ShX(@"key space");
     [NSThread sleepForTimeInterval: 0.3];
@@ -184,7 +243,7 @@ int main(void)
                    "Apply to All, checked with Tab and Space, answers the other items too");
     if (asked && WaitForQuestion(YES, 10.0))
       {
-        ShX(@"key Escape");
+        KeyInQuestion(@"Escape");
         WaitForQuestion(NO, 6.0);
       }
     [NSThread sleepForTimeInterval: 1.0];
@@ -193,6 +252,7 @@ int main(void)
                    && [Read([dst stringByAppendingPathComponent: @"b.txt"]) isEqual: @"old b"],
                    "S-OPS-101", "both were kept with a copy beside them (%lu items)",
                    (unsigned long)Count(dst));
+    StopQuestions();
     [[NSFileManager defaultManager] removeItemAtPath: root error: NULL];
   END_SET("Misc: the conflict question")
 
