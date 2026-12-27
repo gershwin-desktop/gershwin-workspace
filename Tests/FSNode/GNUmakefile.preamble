@@ -6,7 +6,7 @@ ADDITIONAL_INCLUDE_DIRS += -I../../FSNode -I../../GWMetadata
 # FSNAlias reads and writes its forks through GSFileMetadata, so every test
 # that compiles FSNAlias.m links the Finder-metadata sources with it.  They
 # reference NSImage/NSColor, hence gnustep-gui.
-GSMETA_OBJS = ../../FSNode/FSNAliasIcon.m \
+GSMETA_OBJS = ../../FSNode/FSNAliasIcon.m ../../FSNode/FSNBitmapImage.m \
               ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
               ../../GWMetadata/GSAppleDouble.m \
               ../../GWMetadata/GWMetaXattr.m
@@ -167,7 +167,7 @@ GW_THUMBNAIL_STORE_SOURCES = ../../FSNode/GWThumbnailFormat.m \
                              ../../FSNode/GWWorkerPool.m
 GW_PNG_FLAGS := $(shell pkg-config --cflags libpng)
 GW_PNG_LIBS := $(shell pkg-config --libs libpng)
-t_GWThumbnailStore_OBJC_FILES += $(GW_THUMBNAIL_STORE_SOURCES)
+t_GWThumbnailStore_OBJC_FILES += $(GW_THUMBNAIL_STORE_SOURCES) ../../FSNode/FSNBitmapImage.m
 t_GWThumbnailStore_OBJCFLAGS += $(GW_PNG_FLAGS)
 t_GWThumbnailStore_TOOL_LIBS += -lgnustep-gui $(GW_PNG_LIBS)
 # The tools above that link FSNodeRepIcons.m as a source get the store it
@@ -282,4 +282,8 @@ t_FSNReloadKeepsSelection_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/
 # t_FSNWindowlessIcons counts the X windows the icons FSNode makes keep,
 # against the built framework.
 t_FSNWindowlessIcons_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                  -lgnustep-gui
+
+# t_FSNWindowlessPrint prints a window of icons made by the built framework.
+t_FSNWindowlessPrint_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
                                   -lgnustep-gui

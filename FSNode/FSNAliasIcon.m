@@ -6,6 +6,7 @@
 
 #import "FSNAliasIcon.h"
 #import "FSNBitmap.h"
+#import "FSNBitmapImage.h"
 #import <AppKit/AppKit.h>
 #include <math.h>
 

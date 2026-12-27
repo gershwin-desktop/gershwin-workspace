@@ -4,7 +4,7 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 ADDITIONAL_INCLUDE_DIRS += -I../../FSNode -I../../../GWMetadata
 
 # FSNAlias.m reads and writes its forks through GSFileMetadata.
-t_FSNAliasInterop_OBJC_FILES += ../../../FSNode/FSNAliasIcon.m \
+t_FSNAliasInterop_OBJC_FILES += ../../../FSNode/FSNAliasIcon.m ../../../FSNode/FSNBitmapImage.m \
                                 ../../../GWMetadata/GSFileMetadata.m ../../../GWMetadata/GSIconFamily.m \
                                 ../../../GWMetadata/GSAppleDouble.m \
                                 ../../../GWMetadata/GWMetaXattr.m

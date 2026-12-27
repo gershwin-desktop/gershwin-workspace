@@ -29,7 +29,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FSNListView.h"
-#import "FSNBitmap.h"
+#import "FSNBitmapImage.h"
 #import "FSNCutMarker.h"
 #import "FSNListRowModel.h"
 #import "FSNTextCell.h"
