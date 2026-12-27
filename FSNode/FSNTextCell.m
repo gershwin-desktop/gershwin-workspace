@@ -26,7 +26,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FSNTextCell.h"
-#import "FSNBitmap.h"
+#import "FSNBitmapImage.h"
 #import "FSNCutMarker.h"
 #import "FSNFunctions.h"
 #import "FSNMetadataProvider.h"

@@ -46,6 +46,7 @@ FSNode_OBJC_FILES = \
           FSNAlias.m \
           FSNAliasFile.m \
           FSNAliasIcon.m \
+          FSNBitmapImage.m \
           FSNLocationFile.m \
           FSNSpringLoader.m \
           FSNIconDragSession.m \
@@ -67,6 +68,7 @@ FSNode_HEADER_FILES = \
          FSNAuthorization.h \
          FSNFunctions.h \
          FSNBitmap.h \
+         FSNBitmapImage.h \
          FSNMountTable.h \
          FSNKindNames.h \
          FSNTextCell.h \

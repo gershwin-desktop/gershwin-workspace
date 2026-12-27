@@ -6,7 +6,7 @@
 
 #import <AppKit/AppKit.h>
 #import "FSNIconPreview.h"
-#import "FSNBitmap.h"
+#import "FSNBitmapImage.h"
 #import "FSNode.h"
 #import "FSNodeRep.h"
 #import "GWThumbnailStore.h"
@@ -102,7 +102,7 @@ static const unsigned long long FSNIconPreviewMaxFileSize = 4ULL * 1000 * 1000;
       if (image == nil || [image isValid] == NO)
         return nil;
       /* Shown as it is when it is no larger than the icon. */
-      [image setCacheMode: NSImageCacheNever];
+      image = FSNWindowlessCopy(image);
       [self storePreview: image ofNode: node];
 
       /* Blowing a picture smaller than the icon up to the icon size would

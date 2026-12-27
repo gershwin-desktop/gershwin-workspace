@@ -37,6 +37,7 @@
 #import "GWThumbnailPNG.h"
 #import "FSNFunctions.h"
 #import "FSNBitmap.h"
+#import "FSNBitmapImage.h"
 #import "FSNMetadataProvider.h"
 #import "GSIconFamily.h"
 #import "FSNAliasFile.h"
@@ -833,8 +834,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
     }
 
   } else {
-    newIcon = [icon copy];
-    [newIcon setCacheMode: NSImageCacheNever];
+    newIcon = RETAIN (FSNWindowlessCopy(icon));
   }
 
   RELEASE (arp);
@@ -876,7 +876,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   if (tumb != nil)
     {
       /* Shown as it is when it is no larger than the icon. */
-      [tumb setCacheMode: NSImageCacheNever];
+      tumb = FSNWindowlessCopy(tumb);
       [tumbsCache setObject: tumb forKey: apath];
     }
   return tumb;

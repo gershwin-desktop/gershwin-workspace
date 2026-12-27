@@ -35,6 +35,7 @@
 #import <GNUstepBase/GNUstep.h>
 #import "FSNFunctions.h"
 #import "FSNBitmap.h"
+#import "FSNBitmapImage.h"
 #import "FSNAliasIcon.h"
 #import "GSFileMetadata.h"
 #import <GNUstepGUI/GSTheme.h>

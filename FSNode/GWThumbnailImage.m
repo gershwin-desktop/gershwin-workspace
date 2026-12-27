@@ -8,6 +8,7 @@
 
 #import "GWThumbnailImage.h"
 #import "FSNBitmap.h"
+#import "FSNBitmapImage.h"
 #import "GWThumbnailFormat.h"
 #import "GWThumbnailPNG.h"
 #include <math.h>
