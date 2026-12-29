@@ -1522,6 +1522,20 @@ is persisted; everything else is shared.
   threshold in the icon, list and column views; the old application keeps
   its icons in place on resize and dashes the icon sweep).
 
+### 4.6a What a window costs
+
+- **S-VIEW-435** The pictures of places (sidebar rows, the folders of the
+  path bar) are shared by all windows: a place has one picture per size,
+  made when first asked for, so a new window draws pictures that were drawn
+  before and the toolkit makes nothing anew to draw them.  They are made
+  again after a theme change, when volumes or servers come or go, when an
+  item is given an icon of its own, and after five minutes at the latest.
+  The path bar keeps its folders when only the selected item changes: the
+  item's part alone is made and drawn again, with one picture per item
+  picture, not one per selection.  The sidebar is drawn again only when
+  the highlighted place changes.  Cards: none (performance).  Test: unit
+  `rewrite/Tests/Workspace/t_SidebarLook.m`.
+
 ### 4.7 Item Flow
 
 - **S-VIEW-344** Item Flow (optional build, kept by decision 6) shows a
