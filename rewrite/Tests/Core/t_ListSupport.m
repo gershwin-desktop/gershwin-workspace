@@ -23,6 +23,30 @@ static unsigned long long Space(NSString *path)
   return (unsigned long long)st.st_blocks * 512;
 }
 
+/* Sizes that count how often they are asked. */
+@interface CountingSizes : NSDictionary {
+@public
+  NSDictionary *_sizes;
+  NSUInteger _asked;
+}
+@end
+
+@implementation CountingSizes
+- (NSUInteger)count
+{
+  return [_sizes count];
+}
+- (id)objectForKey:(id)key
+{
+  _asked++;
+  return [_sizes objectForKey:key];
+}
+- (NSEnumerator *)keyEnumerator
+{
+  return [_sizes keyEnumerator];
+}
+@end
+
 static NSArray *Sorted(NSArray *names, NSString *folder, NSDictionary *sizes)
 {
   NSMutableArray *items = [NSMutableArray array];
@@ -97,6 +121,52 @@ int main(void)
     };
     PASS([Sorted(all, folder, sizes) isEqual:(@[ @"big", @"tree", @"small", @"outside" ])],
          "with sizes the folders come first, the largest first")
+    PASS([NamesOf(GWSortedItemsWithFolderSizes(
+             (@[
+               [GWItem itemAtPath:[folder stringByAppendingPathComponent:@"small"]],
+               [GWItem itemAtPath:[folder stringByAppendingPathComponent:@"outside"]],
+               [GWItem itemAtPath:[folder stringByAppendingPathComponent:@"big"]],
+               [GWItem itemAtPath:[folder stringByAppendingPathComponent:@"tree"]]
+             ]),
+             GWSortBySize, NO, sizes)) isEqual:(@[ @"outside", @"small", @"tree", @"big" ])],
+         "and the other way round")
+    /* Many folders, some of one size: the order of a sort pair by pair,
+     * with each size asked once. */
+    NSString *many = [folder stringByAppendingPathComponent:@"many"];
+    MakeFolder(folder, @"many");
+    NSMutableDictionary *held = [NSMutableDictionary dictionary];
+    NSMutableArray *items = [NSMutableArray array];
+    enum { Folders = 400, Files = 100 };
+    for (int i = 0; i < Folders + Files; i++) {
+      NSString *name = [NSString stringWithFormat:@"entry%03d", (i * 37) % (Folders + Files)];
+      if (i < Folders) {
+        MakeFolder(many, name);
+        if (i % 5 != 0) {
+          [held setObject:@((unsigned long long)(i % 40) * 1000)
+                   forKey:[many stringByAppendingPathComponent:name]];
+        }
+      }
+      else {
+        WriteFile(many, name, (NSUInteger)(i % 7) * 100);
+      }
+      [items addObject:[GWItem itemAtPath:[many stringByAppendingPathComponent:name]]];
+    }
+    NSArray *byPairs = [items sortedArrayUsingComparator:^NSComparisonResult(GWItem *a, GWItem *b) {
+      if (a.kind == GWItemKindFolder && b.kind == GWItemKindFolder) {
+        unsigned long long sa = [[held objectForKey:a.path] unsignedLongLongValue];
+        unsigned long long sb = [[held objectForKey:b.path] unsignedLongLongValue];
+        if (sa != sb) {
+          return sa > sb ? NSOrderedAscending : NSOrderedDescending;
+        }
+      }
+      return GWCompareItems(a, b, GWSortBySize, YES);
+    }];
+    CountingSizes *counted = [[[CountingSizes alloc] init] autorelease];
+    counted->_sizes = held;
+    NSArray *byKeys = GWSortedItemsWithFolderSizes(items, GWSortBySize, YES, counted);
+    PASS([byKeys isEqual:byPairs], "many folders sort as a comparison pair by pair orders them")
+    PASS(counted->_asked == Folders, "with the size of each folder asked once (%lu for %d)",
+         (unsigned long)counted->_asked, Folders)
     END_SET("size order with calculated sizes (S-VIEW-123)")
 
     START_SET("background walk (S-VIEW-123)")

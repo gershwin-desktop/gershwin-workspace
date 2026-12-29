@@ -780,7 +780,8 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   (sizes are forgotten, folders show "--").  Folders sort by their calculated
   size and the order is redone when the walk ends; in the size order folders
   still come first (S-VIEW-017), the largest first, a folder not yet walked
-  as empty.  Each walk carries a generation; a result of an older one is
+  as empty.  That order is a sort by one key per item like the others: each
+  folder's size is asked once, not at every comparison.  Each walk carries a generation; a result of an older one is
   never delivered.  Cards: Q-A-0262.  Test: Viewers/t_ListView.m, unit
   `rewrite/Tests/Core/t_ListSupport.m`.
 
