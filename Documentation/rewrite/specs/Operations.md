@@ -2062,12 +2062,17 @@ shape.
 
 - **S-PLAT-653** Browsing picture after picture leaves the application
   with a bounded number of top-level X windows and a bounded amount of
-  memory.  A picture kept for an item (a thumbnail, a label dot, a custom,
+  memory.  A picture kept for an item (a label dot, a custom,
   classic or link icon) holds its pixels, made once by drawing, and is
   drawn from them, never from an X window of its own; a picture that is
-  drawn into such a one is drawn from its pixels too.  The caches of these
-  pictures hold at most 1024 entries each, the thumbnails also at most
-  64 MB of pixels each, and drop the ones used longest ago first: GNUstep's
+  drawn into such a one is drawn from its pixels too.  The square a
+  thumbnail is drawn as sits with others on a shared offscreen page, one X
+  window for many squares (256 of 64 points; S-LOOK-406), and its place is
+  free again when the square is dropped.  The caches of these
+  pictures hold at most 1024 entries each, the thumbnails' squares also at
+  most 64 MB of pixels and their full pictures 8 MB (a full picture is
+  needed only until its squares are made), and drop the ones used longest
+  ago first: GNUstep's
   own cache drops only objects that can discard their content, so a plain
   picture put into it stays whatever its limit.  A dropped thumbnail is
   read again from the store when it is shown.  Before, scrolling through a

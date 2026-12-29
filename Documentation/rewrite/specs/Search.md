@@ -882,8 +882,10 @@ about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
   The picture is decoded and reduced in pieces with an area average that
   weights colour by alpha, so transparent pixels do not darken the edges.  A
   PNG that is not interlaced is read row by row and reduced as it comes, so
-  a picture of any size needs memory for one row; other formats are expanded
-  whole and only within a size bound.  A picture that cannot be read (a
+  a picture of any size needs memory for one row; a JPEG is read row by row
+  too, at a reduced size (S-LOOK-406), within the size bound; other formats
+  are expanded whole and only within a size bound.  The thumbnail's size is
+  always that of the whole picture's reduction.  A picture that cannot be read (a
   60000 by 60000 header with no data in the contract fixture) is not stored
   and does not hurt the application.  Cards: Q-A-0300,
   Q-A-0301, Q-A-0303.  Test: Misc/t_Thumbnails.m (the oversized picture is
@@ -896,18 +898,48 @@ about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
   Test: unit `rewrite/Tests/Core/t_ThumbnailStore.m`.
 - **S-LOOK-406** Costs.  Every request is non-blocking for the view: a
   picture in a visible cell appears when ready and the cell keeps its
-  current image meanwhile.  At most one worker runs per folder at a time; a
-  request for a folder that is busy is kept and runs after, and a newer
-  request replaces an older pending one, since only the latest wish counts; a
-  worker always reports that it finished, so a folder is never left marked
-  busy.  The workers are plain threads of the platform, never libdispatch.
+  current image meanwhile.  A picture is asked for by drawing its item, so
+  pictures are made only for what is shown.  A few workers run per folder at
+  a time (all processors but one, three at most); a request for a folder
+  that is busy is kept, and the request asked for last is served first:
+  asking again for one that waits (its item was drawn again) puts it ahead,
+  since what is on screen now counts.  A view may give up the requests of
+  items that left it (`+[GWThumbnails cancelRequestsForItems:]`), and beyond
+  4096 waiting requests the ones asked for longest ago are given up; a
+  given-up request is made again by drawing the item.  A worker always
+  reports that it finished, so a folder is never left marked busy.  The
+  workers are plain threads of the platform, never libdispatch.
+  A picture is shown before its file is written to the store: a worker
+  writes the files when no request waits, or when eight of its pictures
+  wait to be written.  The file is a PNG whose pixels are stored as they
+  are, not deflated, and without an alpha channel for an opaque picture
+  (about 590 KB for 512 by 384): deflating took four fifths of the cost of
+  a thumbnail, and such a file is read back five times as fast.  A JPEG
+  is decoded by libjpeg, where that is installed with its headers, at the
+  smallest of a half, a quarter or an eighth of its size that is no smaller
+  than the box, row by row.  A picture that was shown is kept as the square
+  it is drawn as, on offscreen pages shared by many squares
+  (`GWImageAtlas`: one X window for 256 squares of 64 points), and is drawn
+  from there, whether or not its full picture is still kept: GNUstep copies
+  a picture held as pixels into a new offscreen window each time it is
+  drawn.  Scrolling over pictures already made asks for nothing and writes
+  nothing.  When pictures have come, `GWThumbnailsDidArriveNotification`
+  names their paths, once per burst, the first burst after 20 ms and later
+  ones every 100 ms; every visible window is drawn again, but for the
+  windows of views that said they draw the arrived pictures themselves
+  (`+viewDrawsArrivedPicturesItself:`).
   A burst of finished loads (a folder of 120 pictures) refreshes the windows
   once, not once per picture: the shared folder model publishes one batch and
   views draw once.  Cards: Q-C-0242, Q-B-0017 (design-away), Q-A-0297.  Test:
   Misc/t_Thumbnails.m (120 pictures settle within a bound of CPU and time
   that is well above the old app and well under what a per-picture refresh
   would cost: about 0.35 s of CPU was measured on the old app; the new
-  application should settle in well under a second).
+  application should settle in well under a second); unit
+  `rewrite/Tests/Workspace/t_ThumbnailCosts.m` (the store's file, the
+  reduced decoding counted in rows, the square drawn with the full picture
+  gone, newest first, giving up, one announcement per burst, who draws).
+  Measured (Tools/ab deep suite, thumbnails_500, 1600 by 1200 JPEG): 3940 ms
+  of CPU to open and 5440 ms to scroll before, 600 ms and 910 ms after.
 - **S-LOOK-407** Writing.  Only Workspace writes the store; every other
   process that uses the framework (tools, tests) opens it read-only and its
   store, remove and cleanup calls do nothing.  The store is opened lazily

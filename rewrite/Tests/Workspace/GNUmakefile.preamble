@@ -532,6 +532,9 @@ t_TerminalChoice_OBJC_FILES += GWExternalTool.m
 # the reducer in links.
 t_ThumbnailPieces_OBJC_FILES += GWThumbnails.m
 ADDITIONAL_TOOL_LIBS += -lpng
+# libjpeg as the application links it, for the reduced decoding of a JPEG.
+include ../../Jpeg.make
+ADDITIONAL_TOOL_LIBS += $(GW_JPEG_LIBS)
 
 # (S-VIEW-023, Q-A-0308) The icon view is built in as for t_IconLayout; its ARC flag is set there.
 t_TitleMargin_OBJC_FILES += GWIconLayout.m Support/IconLayoutStubs.m
@@ -612,8 +615,14 @@ t_KeyHandover_OBJC_FILES += GWKeyHandover.m
 t_ThumbnailPlugIn_OBJC_FILES += GWThumbnails.m
 # (S-PLAT-653) The thumbnails kept, built in as they are.
 t_ThumbnailCache_OBJC_FILES += GWThumbnails.m
+# (S-LOOK-406) What a thumbnail costs, built in as it is.
+t_ThumbnailCosts_OBJC_FILES += GWThumbnails.m
+# The squares of thumbnails sit on shared offscreen pages, in every tool that builds them.
 $(foreach tool,t_ThumbnailOpenQuirks t_ThumbnailSetting t_ThumbnailAudio t_ThumbnailQuirksA4 \
-  t_ThumbnailPieces t_ThumbnailPlugIn t_ThumbnailCache t_LookInsideFacts t_LookInsidePreviews t_LookInsidePanel \
+  t_ThumbnailPieces t_ThumbnailPlugIn t_ThumbnailCache t_ThumbnailCosts,$(eval $(tool)_OBJC_FILES += GWImageAtlas.m))
+../../Workspace/GWImageAtlas.m_FILE_FLAGS += -fobjc-arc
+$(foreach tool,t_ThumbnailOpenQuirks t_ThumbnailSetting t_ThumbnailAudio t_ThumbnailQuirksA4 \
+  t_ThumbnailPieces t_ThumbnailPlugIn t_ThumbnailCache t_ThumbnailCosts t_LookInsideFacts t_LookInsidePreviews t_LookInsidePanel \
   t_LookInsidePlugIn t_LookInsideSelection t_LookInsideZoom,$(eval $(tool)_OBJC_FILES += GWPreviewPlugIns.m))
 ../../Workspace/GWPreviewPlugIns.m_FILE_FLAGS += -fobjc-arc
 

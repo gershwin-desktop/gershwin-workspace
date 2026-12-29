@@ -23,7 +23,7 @@ WorkspaceNext_OBJC_FILES += GWInspector.m GWInspectorWindowController.m GWInspec
 	GWInspectorSummary.m
 # Search, Look Inside, thumbnails and preferences (T-025).
 WorkspaceNext_OBJC_FILES += GWSearchController.m GWSearchBarLayout.m GWThumbnails.m GWLookInsidePanel.m \
-	GWLookInsidePreview.m GWPreferencesWindow.m GWPreviewPlugIns.m
+	GWLookInsidePreview.m GWPreferencesWindow.m GWPreviewPlugIns.m GWImageAtlas.m
 # Make Alias, Show Original and the alias badge (T-026).
 WorkspaceNext_OBJC_FILES += GWAliasCommands.m GWLinkArrow.m
 # Go to Folder, Open in Terminal, the file manager bus and volume watch (T-027).
@@ -135,6 +135,9 @@ ADDITIONAL_INCLUDE_DIRS += -I.. -I../../Tests/Contract
 ADDITIONAL_LIB_DIRS += -L../Core/GWCore.framework/Versions/Current \
 	-L../CoreServices/GWCoreServices.framework/Versions/Current
 ADDITIONAL_GUI_LIBS += -lGWCore -lGWCoreServices -lpng
+# A JPEG is decoded at a reduced size for its thumbnail where libjpeg is installed.
+include ../Jpeg.make
+ADDITIONAL_GUI_LIBS += $(GW_JPEG_LIBS)
 # The desktop and the Dock reach the window system through GWPlatform.
 ADDITIONAL_LIB_DIRS += -L../Platform/GWPlatform.framework/Versions/Current
 ADDITIONAL_GUI_LIBS += -lGWPlatform
