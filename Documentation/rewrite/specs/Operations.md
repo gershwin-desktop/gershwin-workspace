@@ -2098,7 +2098,10 @@ shape.
   ago first: GNUstep's
   own cache drops only objects that can discard their content, so a plain
   picture put into it stays whatever its limit.  A dropped thumbnail is
-  read again from the store when it is shown.  Before, scrolling through a
+  read again from the store when it is shown.  A lookup, an insertion and
+  dropping the oldest entry each take the same time however many entries a
+  cache holds (the views look a picture up for every item they draw; unit
+  `rewrite/Tests/Core/t_BoundedCache.m`).  Before, scrolling through a
   folder of 500 pictures left some 1,000 more X windows, which stayed
   after the window closed.  Cards: Q-A-0287.  Test: unit
   `rewrite/Tests/Workspace/t_ThumbnailCache.m` (bounds, no X window, the
