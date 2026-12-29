@@ -143,6 +143,9 @@ static void LinkNewest(GWBoundedCacheEntry *entry, GWBoundedCacheEntry *head)
     [self removeEntry:entry];
   }
   [_lock unlock];
+  /* The object ends here, outside the lock: its end may come back into
+   * the cache. */
+  entry = nil;
 }
 
 - (void)removeAllObjects
