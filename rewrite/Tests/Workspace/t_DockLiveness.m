@@ -146,6 +146,30 @@ int main(void)
        "no window of the class: the application has ended");
   END_SET("Q-B-0163 an application is found again by its window class")
 
+  START_SET("S-DOCK-070 a wrapper's program is followed by a process of its windows")
+  NSSet *programs = [NSSet setWithObjects:@300, @200, nil];
+  PASS(GWLivingProcess(programs,
+                       ^BOOL(int pid) {
+                         return YES;
+                       }) == 200,
+       "the lowest process of the program's windows is the one to follow");
+  PASS(GWLivingProcess(programs,
+                       ^BOOL(int pid) {
+                         return pid == 300;
+                       }) == 300,
+       "a process that has ended is not followed");
+  PASS(GWLivingProcess(programs,
+                       ^BOOL(int pid) {
+                         return NO;
+                       }) == 0,
+       "with none alive there is nothing to follow");
+  PASS(GWLivingProcess(nil,
+                       ^BOOL(int pid) {
+                         return YES;
+                       }) == 0,
+       "a tile with no windows known has nothing to follow");
+  END_SET("S-DOCK-070 a wrapper's program is followed by a process of its windows")
+
   [pool release];
   return 0;
 }

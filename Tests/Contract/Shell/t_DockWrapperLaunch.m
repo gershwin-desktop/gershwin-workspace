@@ -9,7 +9,8 @@
  * entry) runs a script, the script forks a program file of another name
  * whose window class names neither and ends at once.  A click on the kept
  * tile must make that tile bounce, stop once the window shows, and show
- * its running dot, with the Dock keeping one tile for the program. */
+ * its running dot for as long as the program runs, with the Dock keeping
+ * one tile for the program. */
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
@@ -151,8 +152,31 @@ int main(void)
           }
         WTP_PASS_FIXED([[tile objectForKey: WTPTileRunning] boolValue], "S-DOCK-070",
                        "the kept tile shows the running dot");
+        /* The dot is the program's, not the script's that started it and
+         * has ended: it stays when the Dock looks at its tiles again, as it
+         * does with the pointer on it (the dot went on Debian at d1d46467
+         * whenever that look came while the tile still hopped). */
+        frame = NSRectFromString([tile objectForKey: WTPTileFrame]);
+        ShX([NSString stringWithFormat: @"mousemove %d %d", (int)NSMidX(frame),
+                                        height - (int)NSMidY(frame)]);
+        [NSThread sleepForTimeInterval: 2.5];
+        ShX(@"mousemove 400 300");
+        [client waitUntilIdle: 10.0];
+        [NSThread sleepForTimeInterval: 1.0];
+        tile = TileOfPath(client, entry);
+        WTP_PASS_FIXED([[tile objectForKey: WTPTileRunning] boolValue], "S-DOCK-070",
+                       "the dot stays while the program runs, with the script long ended");
 
-        ShSh(@"pkill -u $(id -u) -f 'wtp-wrappe[r]/zebra-bin'", NULL);
+        /* The end of the program is an event to the Dock: the dot goes
+         * with no pointer near it. */
+        ShSh(@"pkill -u $(id -u) -f 'wtp-wrappe[r]/'", NULL);
+        for (int i = 0; i < 40 && [[tile objectForKey: WTPTileRunning] boolValue]; i++)
+          {
+            [NSThread sleepForTimeInterval: 0.25];
+            tile = TileOfPath(client, entry);
+          }
+        WTP_PASS_FIXED(tile != nil && ![[tile objectForKey: WTPTileRunning] boolValue],
+                       "S-DOCK-070", "the dot goes when the program ends and the tile stays");
         [NSThread sleepForTimeInterval: 2.0];
         frame = NSRectFromString([TileOfPath(client, entry) objectForKey: WTPTileFrame]);
         [client.app performContextMenuItem: @"Remove from Dock"
@@ -162,7 +186,7 @@ int main(void)
                                               objectForKey: WTPWindowNumber]];
         [client waitUntilIdle: 10.0];
       }
-    ShSh(@"pkill -u $(id -u) -f 'wtp-wrappe[r]/zebra-bin'", NULL);
+    ShSh(@"pkill -u $(id -u) -f 'wtp-wrappe[r]/'", NULL);
     [[NSFileManager defaultManager] removeItemAtPath: entry error: NULL];
     [[NSFileManager defaultManager] removeItemAtPath: folder error: NULL];
     XCloseDisplay(d);

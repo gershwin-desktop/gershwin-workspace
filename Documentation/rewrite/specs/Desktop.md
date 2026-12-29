@@ -1607,12 +1607,16 @@ not a separate process.
   A title never identifies a program.  A matched program shows on its kept
   tile: the tile bounces while it starts, rests when its window shows and
   then has its running dot, and no second tile appears, also for a program
-  started outside Workspace while the tile is kept.  The processes are read
+  started outside Workspace while the tile is kept.  The tile then follows a
+  process of the program's windows, not the process its launch started,
+  once that one has ended (a wrapper script ends at once): the dot stays
+  for as long as the program runs, whenever the Dock looks at its tiles,
+  and goes when the program ends.  The processes are read
   from /proc on Linux and the process table on FreeBSD; on OpenBSD and
   Windows, whose systems do not give another process's environment or
   program file, the launch's processes and the class decide.  Tests: unit
-  `rewrite/Tests/Workspace/t_AppIdentity.m`, Contract
-  Shell/t_DockWrapperLaunch.m.
+  `rewrite/Tests/Workspace/t_AppIdentity.m`, `t_DockLiveness.m`,
+  `t_DockController.m`, Contract Shell/t_DockWrapperLaunch.m.
 
 ### 2.12 Start-up
 

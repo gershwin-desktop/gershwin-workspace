@@ -62,6 +62,16 @@ int GWRediscoveredProcess(int recorded, BOOL (^isRunning)(int pid), NSArray *win
   return found > 0 && isRunning(found) ? found : 0;
 }
 
+int GWLivingProcess(NSSet *pids, BOOL (^isRunning)(int pid))
+{
+  for (NSNumber *pid in [[pids allObjects] sortedArrayUsingSelector:@selector(compare:)]) {
+    if ([pid intValue] > 0 && isRunning([pid intValue])) {
+      return [pid intValue];
+    }
+  }
+  return 0;
+}
+
 @implementation GWLivenessCache {
   id _value;
   NSTimeInterval _readAt;

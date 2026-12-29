@@ -193,6 +193,7 @@ static void UseMemoryDefaults(void)
 - (void)checkLiveness:(NSTimeInterval)now;
 - (void)applyAdoptions:(NSArray *)result;
 - (void)updateProgramTiles:(NSArray *)programs;
+- (BOOL)rediscoverProcessOfTile:(GWDockTile *)tile;
 - (void)openTile:(NSMenuItem *)sender;
 - (void)chooseStackSetting:(NSMenuItem *)sender;
 - (void)processEnded:(int)pid;
@@ -1297,6 +1298,22 @@ int main(void)
   [dock updateProgramTiles:@[ clockProgram ]];
   PASS([Names(dock, GWDockTileProgram) count] == 0 && TileNamed(dock, @"XClock") == keptClock,
        "its windows make no program tile beside it");
+  /* S-DOCK-070: the launch was a wrapper script that has ended, and a
+   * window ended the launch before the program's windows were read. */
+  NSMutableDictionary *forked = [[clockProgram mutableCopy] autorelease];
+  [forked setObject:[NSSet setWithObject:@(getppid())] forKey:@"pids"];
+  keptClock.pid = 66666;
+  [dock updateProgramTiles:@[ forked ]];
+  PASS(keptClock.running && keptClock.pid == (int)getppid(),
+       "a running tile whose recorded process has ended follows the program's process");
+  keptClock.pid = (int)getpid();
+  [dock updateProgramTiles:@[ forked ]];
+  PASS(keptClock.pid == (int)getpid(), "a recorded process that lives is kept");
+  keptClock.pid = 66666;
+  PASS([dock rediscoverProcessOfTile:keptClock] && keptClock.pid == (int)getppid(),
+       "and when it ends later, the program's process takes its place");
+  keptClock.pid = 77777;
+  keptClock.pids = [clockProgram objectForKey:@"pids"];
   [dock processEnded:77777];
   PASS(TileNamed(dock, @"XClock") == keptClock && !keptClock.running,
        "the tile stays, not running, when the program ends");

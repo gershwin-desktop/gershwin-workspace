@@ -1240,19 +1240,23 @@ static BOOL IsPlainFolder(NSString *path)
 
 /* After a restart or a re-exec under sudo the process id changed, so an
  * application whose recorded process is gone is found again by the window
- * class of its bundle (S-PLAT-504). */
+ * class of its bundle (S-PLAT-504).  A kept program whose recorded process
+ * was a wrapper that forked it and ended is found by a process of the
+ * program's windows (S-DOCK-070). */
 - (BOOL)rediscoverProcessOfTile:(GWDockTile *)tile
 {
   if (tile == nil || tile.path == nil || tile.launchState != GWLaunchStateRunning) {
     return NO;
   }
-  int pid = GWRediscoveredProcess(
-      tile.pid,
-      ^BOOL(int candidate) {
-        return [GWProcessTree processIsRunning:candidate];
-      },
-      [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES],
-      GWWindowClassNamesOfBundle(tile.path));
+  BOOL (^isRunning)(int) = ^BOOL(int candidate) {
+    return [GWProcessTree processIsRunning:candidate];
+  };
+  int pid = GWRediscoveredProcess(tile.pid, isRunning,
+                                  [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES],
+                                  GWWindowClassNamesOfBundle(tile.path));
+  if (pid == 0) {
+    pid = GWLivingProcess(tile.pids, isRunning);
+  }
   if (pid > 0 && pid != tile.pid) {
     tile.pid = pid;
     [self watchProcessOfTile:tile];
@@ -1634,7 +1638,10 @@ static BOOL IsPlainFolder(NSString *path)
   if ([program objectForKey:GWProgramImage] != nil || [program objectForKey:GWProgramIcon] != nil) {
     tile.image = GWDockProgramImage(program);
   }
-  if (tile.launchState == GWLaunchStateRunning && tile.pid > 0) {
+  /* A window may have ended the launch before this scan came back: the
+   * tile then still has the process the launch started, which is kept
+   * only while it lives (S-DOCK-070). */
+  if (tile.launchState == GWLaunchStateRunning && [GWProcessTree processIsRunning:tile.pid]) {
     return;
   }
   int pid = [[[[tile.pids allObjects] sortedArrayUsingSelector:@selector(compare:)] firstObject]

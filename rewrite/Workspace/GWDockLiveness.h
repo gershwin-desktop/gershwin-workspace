@@ -45,6 +45,12 @@ NSString *GWDockApplicationName(NSString *name, NSString *path, NSString *proces
 int GWRediscoveredProcess(int recorded, BOOL (^isRunning)(int pid), NSArray *windows,
                           NSArray *classes);
 
+/* S-DOCK-070: the process a kept program's tile follows: the lowest of pids
+ * (numbers, the processes of the program's windows) that isRunning says
+ * has not ended, as the lowest is the one that started the others; 0 when
+ * there is none. */
+int GWLivingProcess(NSSet *pids, BOOL (^isRunning)(int pid));
+
 /* One value read at most once per GWLivenessCacheInterval. */
 @interface GWLivenessCache : NSObject
 - (id)valueAt:(NSTimeInterval)now load:(id (^)(void))load;
