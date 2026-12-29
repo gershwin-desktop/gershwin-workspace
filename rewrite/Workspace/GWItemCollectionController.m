@@ -212,6 +212,37 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
   return nil;
 }
 
+- (NSArray *)itemsNamed:(NSArray *)names missing:(NSString **)missing
+{
+  /* The same answer as -itemNamed: for each name, from one pass over the
+   * items: selecting the ten thousand results of a copy must not look
+   * through ten thousand items for each. */
+  NSMutableDictionary *found = [NSMutableDictionary dictionary];
+  for (NSArray *list in @[ _items, _shownItems ?: @[] ]) {
+    for (GWItem *item in list) {
+      NSString *name = item.name, *shown = item.displayName;
+      if ([found objectForKey:name] == nil) {
+        [found setObject:item forKey:name];
+      }
+      if (shown != name && [found objectForKey:shown] == nil) {
+        [found setObject:item forKey:shown];
+      }
+    }
+  }
+  NSMutableArray *items = [NSMutableArray arrayWithCapacity:[names count]];
+  for (NSString *name in names) {
+    GWItem *item = [found objectForKey:name];
+    if (item == nil) {
+      if (missing != NULL) {
+        *missing = name;
+      }
+      return nil;
+    }
+    [items addObject:item];
+  }
+  return items;
+}
+
 - (GWItem *)itemWithIdentity:(GWItemIdentity *)identity
 {
   for (GWItem *item in [self allShownItems]) {

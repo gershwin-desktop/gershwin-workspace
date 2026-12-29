@@ -1368,13 +1368,10 @@ static BOOL ItemFlowBuiltIn(void)
 
 - (NSString *)selectItemsNamed:(NSArray *)names
 {
-  NSMutableArray *items = [NSMutableArray array];
-  for (NSString *name in names) {
-    GWItem *item = [_collection itemNamed:name];
-    if (item == nil) {
-      return name;
-    }
-    [items addObject:item];
+  NSString *missing = nil;
+  NSArray *items = [_collection itemsNamed:names missing:&missing];
+  if (items == nil) {
+    return missing;
   }
   [_collection selectItems:items];
   if ([items count] > 0) {

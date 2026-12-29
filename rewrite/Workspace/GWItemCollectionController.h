@@ -84,6 +84,9 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 - (GWItem *)firstSelectedItemPassing:(BOOL (^)(GWItem *item))test;
 - (BOOL)isSelected:(GWItem *)item;
 - (GWItem *)itemNamed:(NSString *)name;
+/* The items -itemNamed: finds for names, in their order; nil, and the first
+ * name without an item in *missing, when one has none. */
+- (NSArray *)itemsNamed:(NSArray *)names missing:(NSString **)missing;
 - (void)selectItems:(NSArray *)items;
 
 /* Pointer gestures, points in the layout's document view. */
