@@ -1304,12 +1304,22 @@ not a separate process.
   Workspace has drawn, which flickers.  The tiles stay inside the window.
   Cards: Q-B-0135, Q-B-0136.  Test: Shell/t_Dock.m (the window keeps its
   frame while the tiles grow).
-- **S-DOCK-052** The pointer is read once per frame while it is near the Dock
-  and far less often when it is far away (a speed bound of about 1000 pixels
-  per second decides), because each read is a round trip to the X server.  It
-  is read also while a menu, a drag or a modal alert of Workspace is running,
-  so a Dock left half grown is brought back.  Cards: Q-B-0128, Q-B-0138,
-  Q-B-0139.  Test: unit `rewrite/Tests/Platform/t_Geometry.m`.
+- **S-DOCK-052** The pointer is read once per frame while the Dock's frames
+  run, and far less often when it is far away (a speed bound of about 1000
+  pixels per second decides), because each read is a round trip to the X
+  server.  The frames start when the pointer shows on the Dock's window (a
+  move, a press, a release, the wheel, or a drag entering or moving over
+  it) and when the Dock's window is shown, and the pointer is read at once
+  then; nothing reads the pointer while it is elsewhere and the Dock is at
+  rest (S-DOCK-072).  While the tiles are grown the frames run on, also
+  while a menu, a drag or a modal alert of Workspace is running, so a Dock
+  left half grown is brought back.  Decided: the Dock used to ask the
+  server for the pointer several times a second for as long as it ran;
+  the classic convention is a Dock that does nothing until the pointer
+  comes to it.  A pointer that comes to rest on the Dock while another
+  program holds a grab of it is seen at its next move.  Cards: Q-B-0128,
+  Q-B-0138, Q-B-0139.  Test: unit `rewrite/Tests/Platform/t_Geometry.m`,
+  `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-053** The style is `dockstyle`: 0 Classic (default), 1 Modern, 2
   3D.  An unknown value is Classic, so a value written by a later version
   never leaves the Dock unstyled.  Classic is a flat, opaque, square-cornered bar (60 percent white); Modern is a
@@ -1525,6 +1535,33 @@ not a separate process.
   in their order before the Trash, the documents TextEdit hid have none and
   come back on a click on its tile while the minimized one stays, and a
   click on a tile restores its window).
+- **S-DOCK-072** A Dock at rest wakes nothing: it has no timer.  The frame
+  timer (30 frames a second) runs only while the next frame may differ
+  from this one: a tile bounces, grows in or is being launched, the tiles
+  are magnified or return to rest, a label is shown or due, or the
+  pointer was on the Dock's window in the last half second (S-DOCK-052).  The frame that finds none of these ends the timer,
+  and the next cause starts it again with a fresh clock, so the pause is
+  not taken for one long frame.  What the frames used to look at from time
+  to time now comes as an event: a kept folder that is deleted or moved
+  away is told by a watch of the folder it is in (one watch per such
+  folder, kept in step with the tiles); the application's own badge is
+  looked at when the application has handled an event and drawn again only
+  when its text changed; a running application's end is told by its
+  process watch (S-PLAT-506).  The window scans of the Dock's start (for
+  applications that were starting meanwhile) follow the schedule of
+  S-PLAT-505 only until its interval reaches the cap, five scans in the
+  first 16 seconds; afterwards a scan follows a change of the window
+  manager's client list, never the clock.  The threads that serve other
+  programs (the file panel service, the network browser) wait without a
+  time limit and are woken to stop.  Measured on the test machine: an idle
+  session went from 62 wakeups and 0.9 percent of a processor each second
+  to about one wakeup, none of them the Dock's.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_DockController.m` (no timer before the Dock is
+  shown, none after the frame that finds it at rest, one while a tile
+  bounces and none after, one after the pointer shows and none once it has
+  left; a deleted kept folder leaves the Dock with no timer running),
+  `rewrite/Tests/Workspace/t_DockAdoption.m` (five start-up rescans, then
+  none).
 - **S-DOCK-069** A miniature tile carries its application's icon on the lower
   right corner (the classic convention; the old Dock shows none), so windows
   of different applications can be told apart.  A window of Workspace's own

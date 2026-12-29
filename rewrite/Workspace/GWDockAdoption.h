@@ -35,6 +35,12 @@ NSArray *GWAdoptionsToApply(NSArray *adoptions,
  * ignored. */
 BOOL GWLaunchNoticeIsRedundant(int knownPid);
 
+/* S-DOCK-072: whether the start-up scan is made once more after delay, the
+ * next of its back-off (S-PLAT-505).  The scans end when the back-off
+ * reaches its cap: from then on every new window brings a scan by the
+ * change of the window manager's list, and a Dock at rest scans nothing. */
+BOOL GWStartupRescanIsDue(NSTimeInterval delay);
+
 /* S-DOCK-071: the windows that were minimized when Workspace started and
  * that the Dock shows as miniatures, in the client list's order, at most
  * limit: of windows (GWClientWindow objects) those that are minimized,

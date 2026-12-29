@@ -57,6 +57,9 @@ static const NSTimeInterval EaseTime = 0.2;
 static const NSTimeInterval ScreenSettleDelay = 0.5;
 static const NSTimeInterval FrameInterval = 1.0 / 30;
 static const NSTimeInterval SlowReadInterval = 0.25;
+/* How long after the last sign of the pointer on the Dock the frames keep
+ * coming, so its first reading is taken (S-DOCK-052). */
+static const NSTimeInterval PointerLinger = 0.5;
 static const CGFloat NearDistance = 120;
 /* The bar of the Classic style, and the 3D shelf's measures: its height,
  * where its front face ends, how far its back edge is drawn in, and how
@@ -169,9 +172,27 @@ static BOOL IsPlainFolder(NSString *path)
 @end
 
 @interface GWDockPanel : NSPanel
+/* Told of every pointer event the window gets (S-DOCK-052). */
+@property (nonatomic, weak) GWDockWindowController *controller;
+@end
+
+@interface GWDockWindowController ()
+- (void)pointerDidShow;
 @end
 
 @implementation GWDockPanel
+
+/* The pointer on the Dock is learned from the events of its window; a
+ * Dock at rest asks the server nothing (S-DOCK-052). */
+- (void)sendEvent:(NSEvent *)event
+{
+  NSEventType type = [event type];
+  if (type == NSMouseMoved || type == NSLeftMouseDown || type == NSRightMouseDown ||
+      type == NSLeftMouseDragged || type == NSLeftMouseUp || type == NSScrollWheel) {
+    [_controller pointerDidShow];
+  }
+  [super sendEvent:event];
+}
 
 - (BOOL)canBecomeKeyWindow
 {
@@ -351,6 +372,8 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info
 {
+  /* A drag brings no pointer events of its own to the window. */
+  [_controller pointerDidShow];
   _relayTarget = nil;
   NSView *target = [_controller desktopViewForDrag:info];
   if (target != nil) {
@@ -362,6 +385,7 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info
 {
+  [_controller pointerDidShow];
   NSView *target = [_controller desktopViewForDrag:info];
   if (target != _relayTarget) {
     [self leaveDrag:info];
@@ -450,6 +474,9 @@ static BOOL IsPlainFolder(NSString *path)
   NSPoint _lastPointer;
   NSTimeInterval _lastRead;
   BOOL _readSoon;
+  NSTimeInterval _pointerShown;
+  NSString *_badgeLabel;
+  NSMutableDictionary *_folderWatches; /* parent folder -> watch token */
   NSTimeInterval _lastTick;
   NSTimeInterval _lastLiveness;
   GWLivenessCache *_processTree;
@@ -554,6 +581,8 @@ static BOOL IsPlainFolder(NSString *path)
   [panel setHasShadow:NO];
   [panel setOpaque:NO];
   [panel setBackgroundColor:[NSColor clearColor]];
+  [panel setAcceptsMouseMovedEvents:YES];
+  panel.controller = self;
   _view = [[GWDockView alloc] initWithFrame:[[panel contentView] bounds]];
   _view.controller = self;
   [_view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
@@ -642,7 +671,15 @@ static BOOL IsPlainFolder(NSString *path)
              selector:@selector(themeDidActivate:)
                  name:GSThemeDidActivateNotification
                object:nil];
+  /* The toolkit's tile has no notice of its own for a new badge; whatever
+   * set one did so in a turn of the run loop that ends in this one
+   * (S-DOCK-011, S-DOCK-072). */
+  [center addObserver:self
+             selector:@selector(applicationDidUpdate:)
+                 name:NSApplicationDidUpdateNotification
+               object:nil];
   [self watchPreferencesFolder];
+  [self watchKeptFolders];
   [self touch];
   return self;
 }
@@ -669,6 +706,9 @@ static BOOL IsPlainFolder(NSString *path)
 {
   if (_prefsWatch != nil) {
     [[GWFolderModel changeSource] unwatch:_prefsWatch];
+  }
+  for (id token in [_folderWatches allValues]) {
+    [[GWFolderModel changeSource] unwatch:token];
   }
   [NSObject cancelPreviousPerformRequestsWithTarget:self];
   [_iconService unregister];
@@ -912,6 +952,8 @@ static BOOL IsPlainFolder(NSString *path)
  * configuration are written (S-DOCK-018). */
 - (void)saveConfiguration
 {
+  /* Every change of the kept tiles comes here. */
+  [self watchKeptFolders];
   NSMutableDictionary *applications = [NSMutableDictionary dictionary];
   NSMutableArray *folders = [NSMutableArray array];
   NSUInteger position = 0;
@@ -976,6 +1018,40 @@ static BOOL IsPlainFolder(NSString *path)
     end--;
   }
   return end;
+}
+
+/* The folders that kept folders lie in are watched, each once, so one that
+ * goes is noticed by event and not by asking every second (S-DOCK-072). */
+- (void)watchKeptFolders
+{
+  NSMutableSet *parents = [NSMutableSet set];
+  for (GWDockTile *tile in _tiles) {
+    if (tile.kind == GWDockTileFolder && tile.path != nil) {
+      [parents addObject:[tile.path stringByDeletingLastPathComponent]];
+    }
+  }
+  if (_folderWatches == nil) {
+    _folderWatches = [NSMutableDictionary dictionary];
+  }
+  id<GWChangeSource> source = [GWFolderModel changeSource];
+  for (NSString *parent in [_folderWatches allKeys]) {
+    if (![parents containsObject:parent]) {
+      [source unwatch:[_folderWatches objectForKey:parent]];
+      [_folderWatches removeObjectForKey:parent];
+    }
+  }
+  __weak GWDockWindowController *weakSelf = self;
+  for (NSString *parent in parents) {
+    if ([_folderWatches objectForKey:parent] == nil) {
+      id token = [source watchPath:parent
+                           handler:^(NSSet *names) {
+                             [weakSelf checkKeptFolders];
+                           }];
+      if (token != nil) {
+        [_folderWatches setObject:token forKey:parent];
+      }
+    }
+  }
 }
 
 - (void)tilesChanged
@@ -1516,7 +1592,7 @@ static BOOL IsPlainFolder(NSString *path)
   if (_scheduledScan) {
     _scheduledScan = NO;
     NSTimeInterval delay = [_adoptionSchedule nextDelay];
-    if (delay >= 0) {
+    if (GWStartupRescanIsDue(delay)) {
       [self performSelector:@selector(scanForRunningApplications) withObject:nil afterDelay:delay];
     }
   }
@@ -1664,14 +1740,8 @@ static BOOL IsPlainFolder(NSString *path)
   }
   _lastLiveness = now;
   [self updateWorkspaceBadge];
-  BOOL foldersGone = NO;
+  [self checkKeptFolders];
   for (GWDockTile *tile in [_tiles copy]) {
-    if (tile.kind == GWDockTileFolder && !IsPlainFolder(tile.path)) {
-      /* A kept folder deleted or moved away leaves the Dock (S-DOCK-015). */
-      [self removeTileFromList:tile];
-      foldersGone = YES;
-      continue;
-    }
     if (tile.kind != GWDockTileApplication) {
       continue;
     }
@@ -1680,6 +1750,19 @@ static BOOL IsPlainFolder(NSString *path)
     }
     else if (tile.launchState == GWLaunchStateLaunching && ![self launchIsAlive:tile]) {
       [self applicationEnded:tile];
+    }
+  }
+}
+
+/* A kept folder deleted or moved away leaves the Dock (S-DOCK-015); looked
+ * at when the folder it lies in changes (S-DOCK-072). */
+- (void)checkKeptFolders
+{
+  BOOL foldersGone = NO;
+  for (GWDockTile *tile in [_tiles copy]) {
+    if (tile.kind == GWDockTileFolder && !IsPlainFolder(tile.path)) {
+      [self removeTileFromList:tile];
+      foldersGone = YES;
     }
   }
   if (foldersGone) {
@@ -1704,11 +1787,21 @@ static BOOL IsPlainFolder(NSString *path)
 
 /* Workspace's own count comes from the toolkit's standard tile, so any
  * code in Workspace can set it without the service (S-DOCK-011). */
+- (void)applicationDidUpdate:(NSNotification *)note
+{
+  [self updateWorkspaceBadge];
+}
+
 - (void)updateWorkspaceBadge
 {
   GWDockTile *workspace = [_tiles firstObject];
   NSString *label =
       [NSApp respondsToSelector:@selector(dockTile)] ? [[NSApp dockTile] badgeLabel] : nil;
+  /* Asked after every event: the same label as before is no work. */
+  if (label == _badgeLabel || [label isEqualToString:_badgeLabel]) {
+    return;
+  }
+  _badgeLabel = [label copy];
   long long count = [label longLongValue];
   NSDictionary *properties =
       @{ GWDockCountKey : @(count), GWDockCountVisibleKey : @([label length] > 0 && count > 0) };
@@ -2448,6 +2541,11 @@ static BOOL IsPlainFolder(NSString *path)
   _inputRect = NSZeroRect;
   [self reserveEdge];
   [self touch];
+  /* A window that comes up under a resting pointer gets no motion event:
+   * the pointer is read once (S-DOCK-052). */
+  _readSoon = YES;
+  _labelRead = 0;
+  [self ensureTimer];
 }
 
 - (void)applicationDidActivate
@@ -2459,11 +2557,14 @@ static BOOL IsPlainFolder(NSString *path)
 
 #pragma mark - Pointer and animation
 
+/* The frames come only while something moves or may be about to: a Dock
+ * at rest has no timer and wakes nothing (S-DOCK-072). */
 - (void)ensureTimer
 {
   if (_timer != nil) {
     return;
   }
+  _lastTick = 0;
   /* The pointer is read in every run loop mode, so a Dock left half
    * grown under a menu or an alert is brought back (S-DOCK-052). */
   _timer = [NSTimer timerWithTimeInterval:FrameInterval
@@ -2475,6 +2576,43 @@ static BOOL IsPlainFolder(NSString *path)
   for (NSString *mode in
        @[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode, NSEventTrackingRunLoopMode ]) {
     [[NSRunLoop currentRunLoop] addTimer:_timer forMode:mode];
+  }
+}
+
+/* A pointer event came to the Dock's window: the frames run and read
+ * the pointer at once, until it has left (S-DOCK-052). */
+- (void)pointerDidShow
+{
+  _pointerShown = [NSDate timeIntervalSinceReferenceDate];
+  _readSoon = YES;
+  _labelRead = 0;
+  if (_shown && !_hidden) {
+    [self ensureTimer];
+  }
+}
+
+/* Whether the next frame may differ from this one (S-DOCK-072): a tile
+ * bounces, grows in or is being launched, the tiles are magnified or a
+ * label is due, or the pointer was on the Dock a moment ago. */
+- (BOOL)needsFramesAt:(NSTimeInterval)now
+{
+  if ([_growing count] > 0 || _armed || _progress > 0 || _labelTile != nil ||
+      now - _pointerShown < PointerLinger) {
+    return YES;
+  }
+  for (GWDockTile *tile in _tiles) {
+    if (tile.bounce != nil || tile.launchState == GWLaunchStateLaunching) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+- (void)stopTimerAtRest:(NSTimeInterval)now
+{
+  if (![self needsFramesAt:now]) {
+    [_timer invalidate];
+    _timer = nil;
   }
 }
 
@@ -2509,6 +2647,12 @@ static BOOL IsPlainFolder(NSString *path)
 }
 
 - (void)tick:(NSTimer *)timer
+{
+  [self stepFrame];
+  [self stopTimerAtRest:[NSDate timeIntervalSinceReferenceDate]];
+}
+
+- (void)stepFrame
 {
   NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
   NSTimeInterval elapsed = _lastTick > 0 ? MIN(now - _lastTick, 0.1) : FrameInterval;

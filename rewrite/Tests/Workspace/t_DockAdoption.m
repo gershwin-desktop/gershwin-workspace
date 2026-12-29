@@ -75,6 +75,19 @@ int main(void)
        "an application whose process is known is left alone");
   PASS(GWLaunchNoticeIsRedundant(77) && !GWLaunchNoticeIsRedundant(0),
        "a launch notice for a tile with a process is ignored");
+  GWScanSchedule *schedule = [[[GWScanSchedule alloc] initWithFirstDelay:0.5] autorelease];
+  NSUInteger rescans = 0;
+  NSTimeInterval span = 0, delay;
+  while (GWStartupRescanIsDue(delay = [schedule nextDelay]) && rescans < 100) {
+    rescans++;
+    span += delay;
+  }
+  PASS(rescans == 5 && span < 16,
+       "S-DOCK-072 the start-up scan is made again five times in 16 seconds, then no more "
+       "(%lu in %g s)",
+       (unsigned long)rescans, span);
+  PASS(!GWStartupRescanIsDue(-1) && !GWStartupRescanIsDue(GWScanDelayCap),
+       "not after the schedule gave up, nor at its cap");
   END_SET("S-PLAT-505 bounded adoption")
 
   START_SET("S-DOCK-071 windows minimized before the start")

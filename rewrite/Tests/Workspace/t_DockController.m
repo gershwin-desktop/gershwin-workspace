@@ -196,6 +196,11 @@ static void UseMemoryDefaults(void)
 - (void)openTile:(NSMenuItem *)sender;
 - (void)chooseStackSetting:(NSMenuItem *)sender;
 - (void)processEnded:(int)pid;
+- (void)tick:(NSTimer *)timer;
+- (void)pointerDidShow;
+- (void)stopTimerAtRest:(NSTimeInterval)now;
+- (void)beginBounceOfTile:(GWDockTile *)tile;
+- (void)tilesChanged;
 @end
 
 /* A drag of file names that rests at a point of the Dock's view. */
@@ -811,6 +816,62 @@ int main(void)
        "switching it back brings the window and its strut back");
   [[NSNotificationCenter defaultCenter] removeObserver:observer];
   END_SET("S-DOCK-001 S-DOCK-006 the Dock window and Show Dock")
+
+  START_SET("S-DOCK-072 a Dock at rest wakes nothing")
+  NSString *kept = P(root, @"KeptAtRest");
+  MakeFolder(kept);
+  dock = MakeDock(@{@"folders" : @[ kept ]});
+  PASS([dock valueForKey:@"_timer"] == nil, "a Dock not yet shown has no timer");
+  [dock showDock];
+  PASS([dock valueForKey:@"_timer"] != nil, "showing it reads the pointer once");
+  [dock tick:nil];
+  PASS([dock valueForKey:@"_timer"] == nil, "at rest the timer is gone");
+  GWDockTile *restTile = TileNamed(dock, @"KeptAtRest");
+  [dock beginBounceOfTile:restTile];
+  [dock tick:nil];
+  PASS([dock valueForKey:@"_timer"] != nil, "a bouncing tile gets its frames");
+  restTile.bounce = nil;
+  [dock tick:nil];
+  PASS([dock valueForKey:@"_timer"] == nil, "and none once the bounce is over");
+  [dock pointerDidShow];
+  [dock tick:nil];
+  PASS([dock valueForKey:@"_timer"] != nil, "a pointer event on the Dock starts the frames");
+  [dock stopTimerAtRest:[NSDate timeIntervalSinceReferenceDate] + 1];
+  PASS([dock valueForKey:@"_timer"] == nil, "which end when the pointer has left");
+  /* With no timer and nobody asking: the folder's own event tells. */
+  [manager removeItemAtPath:kept error:NULL];
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:5];
+  while (TileNamed(dock, @"KeptAtRest") != nil && [limit timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  }
+  PASS(TileNamed(dock, @"KeptAtRest") == nil && [dock valueForKey:@"_timer"] == nil,
+       "a kept folder that is deleted leaves the Dock with no timer running");
+  /* One kept while the Dock runs is watched from then on, like one it
+   * started with. */
+  NSString *later =
+      [[kept stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"later/KeptLater"];
+  [manager createDirectoryAtPath:later withIntermediateDirectories:YES attributes:nil error:NULL];
+  [[dock window] orderOut:nil];
+  dock = MakeDock(@{});
+  [dock showDock];
+  [dock keepPaths:@[ later ] atAlong:5000];
+  PASS(TileNamed(dock, @"KeptLater") != nil, "a folder is kept while the Dock runs");
+  [(NSMapTable *)[dock valueForKey:@"_growing"] removeAllObjects];
+  [dock stopTimerAtRest:[NSDate timeIntervalSinceReferenceDate] + 1];
+  PASS([dock valueForKey:@"_timer"] == nil, "the Dock is at rest again");
+  /* No frame that happens to run looks for it: only the event can tell. */
+  [dock setValue:@([NSDate timeIntervalSinceReferenceDate] + 1000) forKey:@"_lastLiveness"];
+  [manager removeItemAtPath:later error:NULL];
+  limit = [NSDate dateWithTimeIntervalSinceNow:5];
+  while (TileNamed(dock, @"KeptLater") != nil && [limit timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  }
+  PASS(TileNamed(dock, @"KeptLater") == nil && [dock valueForKey:@"_timer"] == nil,
+       "and leaves by the event of its own folder when it is deleted");
+  [[dock window] orderOut:nil];
+  END_SET("S-DOCK-072 a Dock at rest wakes nothing")
 
   START_SET("S-DOCK-005 Q-B-0140 the input shape of the Dock")
   dock = MakeDock(@{@"dockposition" : @2});

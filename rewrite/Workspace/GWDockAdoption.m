@@ -75,6 +75,11 @@ BOOL GWLaunchNoticeIsRedundant(int knownPid)
   return knownPid > 0;
 }
 
+BOOL GWStartupRescanIsDue(NSTimeInterval delay)
+{
+  return delay >= 0 && delay < GWScanDelayCap;
+}
+
 NSArray *GWMinimizedWindowsToAdopt(NSArray *windows, NSSet *iconic, NSSet *putAway, int ownPid,
                                    NSUInteger limit)
 {
