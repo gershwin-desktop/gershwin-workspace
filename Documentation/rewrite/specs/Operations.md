@@ -2101,6 +2101,16 @@ shape.
   goes); contract `Tests/Contract/Misc/t_ThumbnailWindowsBounded.m` (both
   applications).
 
+- **S-PLAT-654** The threads of the application share two heaps.  glibc
+  gives a thread that allocates beside others a heap of its own, up to
+  eight per processor, and what is freed in one stays in the process until
+  a trim; the application's threads wait for files and allocate little.
+  `GWLimitHeapArenas` sets the limit (`M_ARENA_MAX` 2) first thing in
+  `main`, before any thread is started, and does nothing on other systems
+  (guarded by `__GLIBC__`).  The start itself ends with a request for an
+  idle trim (S-PLAT-650).  Cards: none.  Test: unit
+  `rewrite/Tests/Platform/t_HeapArenas.m` (six threads allocating at once
+  use at most two heaps; seven without the limit).
 ## 3.8 Services (7xx)
 
 - **S-PLAT-701** Bus service `org.freedesktop.FileManager1`, object path

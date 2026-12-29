@@ -22,6 +22,15 @@ BOOL GWHeapTrimNow(void)
 #endif
 }
 
+BOOL GWLimitHeapArenas(void)
+{
+#if defined(__GLIBC__)
+  return mallopt(M_ARENA_MAX, 2) == 1;
+#else
+  return NO;
+#endif
+}
+
 static NSString *const GWIdleHeapTrimNotification = @"GWIdleHeapTrimNotification";
 
 /* 1 while a thread trims; a trim asked for meanwhile is that one. */

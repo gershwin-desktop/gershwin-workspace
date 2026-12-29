@@ -17,6 +17,14 @@
  * the system has the call (glibc) and it was made; NO elsewhere. */
 BOOL GWHeapTrimNow(void);
 
+/* Keeps the heaps of the threads few (S-PLAT-654).  glibc gives every
+ * thread that finds the others busy a heap of its own, up to eight per
+ * processor, and the free memory of each stays in the process; the
+ * application's threads wait for files and do little allocating, so two
+ * heaps serve them.  Called first thing in main, before any thread; YES
+ * when the limit was set (glibc), NO elsewhere. */
+BOOL GWLimitHeapArenas(void);
+
 @interface GWIdleHeapTrim : NSObject
 
 /* The one the application uses. */

@@ -41,6 +41,7 @@
 #import "GWViewerEffects.h"
 #import "GWViewerWindowRules.h"
 #import <GWCore/GWStallGuard.h>
+#import <GWPlatform/GWIdleHeapTrim.h>
 #import <GWPlatform/GWVolumes.h>
 #import <GWPlatform/GWWindowServer.h>
 
@@ -241,6 +242,9 @@ static void CreateStandardFolders(void)
       NSLog(@"WorkspaceNext: the test protocol name is taken");
     }
   }
+  /* What the start allocated and freed goes back to the system once the
+   * start is over (S-PLAT-650). */
+  [[GWIdleHeapTrim sharedTrimmer] requestTrim];
 }
 
 /* Workspace runs for the whole session and has no Quit (S-DESK-047), so

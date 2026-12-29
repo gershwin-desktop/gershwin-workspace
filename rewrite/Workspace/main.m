@@ -7,6 +7,7 @@
 #import "GWInspector.h"
 #import <AppKit/AppKit.h>
 #import <GWCore/GWCore.h>
+#import <GWPlatform/GWIdleHeapTrim.h>
 
 int main(int argc, const char *argv[])
 {
@@ -19,6 +20,8 @@ int main(int argc, const char *argv[])
   if (argc == 2 && strcmp(argv[1], GWFileOperationHelperFlag) == 0) {
     return GWAdministratorMain();
   }
+  /* Before the first thread is started (S-PLAT-654). */
+  GWLimitHeapArenas();
   @autoreleasepool {
     /* The password window of every elevation (sudo -A) says who asks. */
     setenv("ASKPASS_REQUESTER", "Workspace", 1);
