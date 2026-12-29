@@ -230,6 +230,9 @@ draws all it shows on every word does not draw a large folder hundreds of
 times.  A cancelled request is marked and
 skipped, which costs the same however long the queue is; a batch that is
 being read when its view cancels is read to the end and not delivered.
+The items of a volume that can stop answering (a network share) are read in
+a lane of their own, one thread and one batch at a time per volume, so a
+share that hangs holds up its own items and those of no other volume.
 Cards: Q-A-0162, Q-A-0235.  Test: unit `rewrite/Tests/Core/t_DecorationQueue.m`, `rewrite/Tests/Workspace/t_IconLayout.m`.
 
 **S-CORE-028** The label menu lists "None" first, then the seven colours in the

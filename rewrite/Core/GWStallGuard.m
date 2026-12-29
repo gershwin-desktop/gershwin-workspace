@@ -64,6 +64,11 @@ static NSTimeInterval Patience = 0.25;
   return (resolver != nil && [path length] > 0) ? resolver(path) : nil;
 }
 
++ (NSString *)stallVolumeOfPath:(NSString *)path
+{
+  return [self volumeOfPath:path];
+}
+
 + (BOOL)mayStallAtPath:(NSString *)path
 {
   return [self volumeOfPath:path] != nil;
