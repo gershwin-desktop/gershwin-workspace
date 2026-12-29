@@ -24,17 +24,24 @@ static NSArray *GroupsByParent(NSArray *paths)
 {
   NSMutableArray *folders = [NSMutableArray array];
   NSMutableDictionary *names = [NSMutableDictionary dictionary];
+  /* What each list holds, so that ten thousand names are not each looked
+   * for among the ones before them. */
+  NSMutableDictionary *seen = [NSMutableDictionary dictionary];
   for (NSString *path in paths) {
     NSString *standard = [path stringByStandardizingPath];
     NSString *folder = [standard stringByDeletingLastPathComponent];
+    NSString *name = [standard lastPathComponent];
     NSMutableArray *list = [names objectForKey:folder];
     if (list == nil) {
       list = [NSMutableArray array];
       [names setObject:list forKey:folder];
+      [seen setObject:[NSMutableSet set] forKey:folder];
       [folders addObject:folder];
     }
-    if (![list containsObject:[standard lastPathComponent]]) {
-      [list addObject:[standard lastPathComponent]];
+    NSMutableSet *held = [seen objectForKey:folder];
+    if (![held containsObject:name]) {
+      [held addObject:name];
+      [list addObject:name];
     }
   }
   NSMutableArray *groups = [NSMutableArray array];
