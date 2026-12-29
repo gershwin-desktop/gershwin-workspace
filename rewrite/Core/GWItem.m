@@ -4,15 +4,22 @@
  */
 
 #import "GWItem.h"
+#import "GWExtendedAttributes.h"
 #import "GWItemInfo.h"
 #import "GWItemPrivate.h"
 #import "GWLocalization.h"
 #import "GWSettings.h"
+#import "GWSort.h"
 #import "GWStallGuard.h"
 
+#include <errno.h>
+#include <limits.h>
 #include <pwd.h>
+#include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <unistd.h>
 
 #if defined(__linux__)
 #define GW_MTIME(st) ((st).st_mtim)
@@ -23,8 +30,13 @@
 #endif
 
 /* The attribute name; GWReadExtendedAttribute adds the namespace each
- * system wants. */
+ * system wants, GWXattrGet takes it with the namespace (InfoAttribute, made
+ * from this one at first use of the class). */
 static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
+static const char *InfoAttribute;
+enum { FinderInfoSize = 32, LinkInfoSize = 10 };
+
+GWItemReadCounts GWItemReads;
 
 @implementation GWItemIdentity {
   unsigned long long _device;
@@ -79,36 +91,436 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
 }
 
 @end
+#pragma mark - The folder of a listing
+
+@implementation GWItemFolder {
+@public
+  NSString *_path;
+  /* The folder with the separator a name is appended to, as a string and
+   * as the system writes it: a listed item makes its path, when asked, by
+   * one concatenation, and reads its flags without making a path at all. */
+  NSString *_prefix;
+  char *_systemPrefix;
+  size_t _systemPrefixLength;
+  unsigned long long _device;
+}
+
+- (instancetype)initWithPath:(NSString *)path device:(unsigned long long)device
+{
+  self = [super init];
+  if (self != nil) {
+    _path = [path copy];
+    _device = device;
+    /* The toolkit's own joining once, so every path is what it would give. */
+    NSString *probe = [_path stringByAppendingPathComponent:@"x"];
+    _prefix = [probe substringToIndex:[probe length] - 1];
+    const char *system = [_prefix fileSystemRepresentation];
+    _systemPrefixLength = strlen(system);
+    _systemPrefix = malloc(_systemPrefixLength + 1);
+    memcpy(_systemPrefix, system, _systemPrefixLength + 1);
+  }
+  return self;
+}
+
+- (void)dealloc
+{
+  free(_systemPrefix);
+}
+
+@end
+
+#pragma mark - What only a looked-at item keeps
+
+/* Everything an item reads or is given after the listing.  An item nobody
+ * looked at has none of it, so a listed entry costs its name and a few
+ * words (S-CORE-130). */
+@interface GWItemLazy : NSObject {
+@public
+  long long size;
+  long long blocks;
+  long long modified;
+  long long changed;
+  int modifiedNanos;
+  int changedNanos;
+  unsigned owner;
+  unsigned mode;
+  NSString *shown; /* the name without a hidden extension */
+  NSString *folded;
+  NSString *foldedFor;
+  NSString *badge;
+  NSString *launcherName;
+  NSString *launcherIcon;
+}
+@end
+
+@implementation GWItemLazy
+@end
+
+#pragma mark - Kinds by name
+
+/* What a file's name says it is.  The table holds name patterns, so a kind
+ * can belong to a run of extensions ("*.tar.gz"); the longest pattern that
+ * fits wins, so "a.tar.gz" is not taken for a plain gzip file (Q-A-0220).
+ * Every pattern is "*" and a suffix that starts with a period, so the name
+ * is looked up once per period in its tail, longest tail first, in a table
+ * sorted once: no string is made and nothing is tried in turn (S-CORE-131). */
+enum { MaxKindSuffix = 15 };
+
+typedef struct {
+  char suffix[MaxKindSuffix + 1]; /* without the period */
+  unsigned char code;
+} KindPattern;
+
+static KindPattern *Patterns;
+static size_t PatternCount;
+static NSUInteger LongestSuffix; /* with the period */
+/* The English key of each kind code; code 0 is no kind. */
+static NSMutableArray *KindKeys;
+static unsigned char KindApplication, KindPackage, KindFolder, KindLink, KindClassicApplication,
+    KindClassicDocument, KindExecutable, KindDocument, KindOther;
+static unsigned char KindOfRole[GWExecutableRoleCoreDump + 1];
+
+/* The translated kinds and their place in name order, made at first use:
+ * the translation needs the bundle, which a class's first message may be
+ * too early for. */
+static NSLock *KindLock;
+static NSArray *KindTexts;
+static unsigned char KindRanks[256];
+static int KindsReady;
+
+static NSRecursiveLock *Stripes[61];
+
+static unsigned char KindCode(NSString *key)
+{
+  NSUInteger code = [KindKeys indexOfObject:key];
+  if (code == NSNotFound) {
+    code = [KindKeys count];
+    [KindKeys addObject:key];
+  }
+  return (unsigned char)code;
+}
+
+static int ComparePatterns(const void *a, const void *b)
+{
+  return strcmp(((const KindPattern *)a)->suffix, ((const KindPattern *)b)->suffix);
+}
+
+static void BuildKinds(void)
+{
+  NSDictionary *kinds = @{
+    @"*.txt" : GWLocalizedNoop(@"Plain Text Document", @"kind of a file"),
+    @"*.log" : GWLocalizedNoop(@"Plain Text Document", @"kind of a file"),
+    @"*.rtf" : GWLocalizedNoop(@"Rich Text Document", @"kind of a file"),
+    @"*.rtfd" : GWLocalizedNoop(@"Rich Text Document", @"kind of a file"),
+    @"*.png" : GWLocalizedNoop(@"PNG Image", @"kind of a file"),
+    @"*.jpg" : GWLocalizedNoop(@"JPEG Image", @"kind of a file"),
+    @"*.jpeg" : GWLocalizedNoop(@"JPEG Image", @"kind of a file"),
+    @"*.gif" : GWLocalizedNoop(@"GIF Image", @"kind of a file"),
+    @"*.bmp" : GWLocalizedNoop(@"BMP Image", @"kind of a file"),
+    @"*.tiff" : GWLocalizedNoop(@"TIFF Image", @"kind of a file"),
+    @"*.tif" : GWLocalizedNoop(@"TIFF Image", @"kind of a file"),
+    @"*.svg" : GWLocalizedNoop(@"SVG Image", @"kind of a file"),
+    @"*.webp" : GWLocalizedNoop(@"WebP Image", @"kind of a file"),
+    @"*.ico" : GWLocalizedNoop(@"Icon Image", @"kind of a file"),
+    @"*.pdf" : GWLocalizedNoop(@"PDF Document", @"kind of a file"),
+    @"*.ps" : GWLocalizedNoop(@"PostScript Document", @"kind of a file"),
+    @"*.eps" : GWLocalizedNoop(@"PostScript Document", @"kind of a file"),
+    @"*.iso" : GWLocalizedNoop(@"Disk Image", @"kind of a file"),
+    @"*.dmg" : GWLocalizedNoop(@"Disk Image", @"kind of a file"),
+    @"*.dsk" : GWLocalizedNoop(@"Disk Image", @"kind of a file"),
+    @"*.toast" : GWLocalizedNoop(@"Disk Image", @"kind of a file"),
+    @"*.appimage" : GWLocalizedNoop(@"AppImage Application", @"kind of a file"),
+    @"*.avi" : GWLocalizedNoop(@"AVI Movie", @"kind of a file"),
+    @"*.mkv" : GWLocalizedNoop(@"Matroska Movie", @"kind of a file"),
+    @"*.mov" : GWLocalizedNoop(@"MOV Movie", @"kind of a file"),
+    @"*.mp4" : GWLocalizedNoop(@"MPEG-4 Movie", @"kind of a file"),
+    @"*.mp3" : GWLocalizedNoop(@"MP3 Audio", @"kind of a file"),
+    @"*.wav" : GWLocalizedNoop(@"WAV Audio", @"kind of a file"),
+    @"*.ogg" : GWLocalizedNoop(@"Ogg Audio", @"kind of a file"),
+    @"*.flac" : GWLocalizedNoop(@"FLAC Audio", @"kind of a file"),
+    @"*.c" : GWLocalizedNoop(@"C Source", @"kind of a file"),
+    @"*.h" : GWLocalizedNoop(@"C Header", @"kind of a file"),
+    @"*.m" : GWLocalizedNoop(@"Objective-C Source", @"kind of a file"),
+    @"*.cc" : GWLocalizedNoop(@"C++ Source", @"kind of a file"),
+    @"*.cpp" : GWLocalizedNoop(@"C++ Source", @"kind of a file"),
+    @"*.js" : GWLocalizedNoop(@"JavaScript Source", @"kind of a file"),
+    @"*.py" : GWLocalizedNoop(@"Python Script", @"kind of a file"),
+    @"*.sh" : GWLocalizedNoop(@"Shell Script", @"kind of a file"),
+    @"*.json" : GWLocalizedNoop(@"JSON Document", @"kind of a file"),
+    @"*.xml" : GWLocalizedNoop(@"XML Document", @"kind of a file"),
+    @"*.css" : GWLocalizedNoop(@"CSS Stylesheet", @"kind of a file"),
+    @"*.html" : GWLocalizedNoop(@"HTML Document", @"kind of a file"),
+    @"*.htm" : GWLocalizedNoop(@"HTML Document", @"kind of a file"),
+    @"*.md" : GWLocalizedNoop(@"Markdown Document", @"kind of a file"),
+    @"*.csv" : GWLocalizedNoop(@"Spreadsheet", @"kind of a file"),
+    @"*.plist" : GWLocalizedNoop(@"Property List", @"kind of a file"),
+    @"*.doc" : GWLocalizedNoop(@"Microsoft Word Document", @"kind of a file"),
+    @"*.docx" : GWLocalizedNoop(@"Microsoft Word Document", @"kind of a file"),
+    @"*.xls" : GWLocalizedNoop(@"Microsoft Excel Spreadsheet", @"kind of a file"),
+    @"*.odt" : GWLocalizedNoop(@"OpenDocument Text", @"kind of a file"),
+    @"*.sit" : GWLocalizedNoop(@"StuffIt Archive", @"kind of a file"),
+    @"*.sitx" : GWLocalizedNoop(@"StuffIt Archive", @"kind of a file"),
+    @"*.cpt" : GWLocalizedNoop(@"Compact Pro Archive", @"kind of a file"),
+    @"*.hqx" : GWLocalizedNoop(@"BinHex File", @"kind of a file"),
+    @"*.sea" : GWLocalizedNoop(@"Self-Extracting Archive", @"kind of a file"),
+    @"*.rsrc" : GWLocalizedNoop(@"Resource Fork", @"kind of a file"),
+    @"*.zip" : GWLocalizedNoop(@"ZIP Archive", @"kind of a file"),
+    @"*.tar" : GWLocalizedNoop(@"Tar Archive", @"kind of a file"),
+    @"*.gz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+    @"*.bz2" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+    @"*.xz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+    @"*.7z" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+    @"*.tar.gz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+    @"*.tar.bz2" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+    @"*.tar.xz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+    @"*.tgz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+    @"*.tbz2" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
+    @"*.txz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file")
+  };
+  KindKeys = [NSMutableArray arrayWithObject:@""];
+  Patterns = calloc([kinds count], sizeof(KindPattern));
+  for (NSString *pattern in kinds) {
+    /* "*." and the suffix. */
+    const char *suffix = [[pattern substringFromIndex:2] UTF8String];
+    NSCAssert(strlen(suffix) <= MaxKindSuffix, @"kind pattern too long");
+    strcpy(Patterns[PatternCount].suffix, suffix);
+    Patterns[PatternCount].code = KindCode([kinds objectForKey:pattern]);
+    PatternCount++;
+    LongestSuffix = MAX(LongestSuffix, strlen(suffix) + 1);
+  }
+  qsort(Patterns, PatternCount, sizeof(KindPattern), ComparePatterns);
+  KindApplication = KindCode(GWLocalizedNoop(@"Application", @"kind of a file"));
+  KindPackage = KindCode(GWLocalizedNoop(@"Package", @"kind of a file"));
+  KindFolder = KindCode(GWLocalizedNoop(@"Folder", @"kind of a file"));
+  KindLink = KindCode(GWLocalizedNoop(@"symbolic link", @"kind of a file"));
+  KindClassicApplication = KindCode(GWLocalizedNoop(@"Classic Application", @"kind of a file"));
+  KindClassicDocument = KindCode(GWLocalizedNoop(@"Classic Document", @"kind of a file"));
+  KindExecutable = KindCode(GWLocalizedNoop(@"Executable", @"kind of a file"));
+  KindDocument = KindCode(GWLocalizedNoop(@"Document", @"kind of a file"));
+  KindOther = KindCode(GWLocalizedNoop(@"Other", @"kind of a file"));
+  for (NSInteger role = GWExecutableRoleProgram; role <= GWExecutableRoleCoreDump; role++) {
+    KindOfRole[role] = KindCode(GWExecutableRoleKind((GWExecutableRole)role));
+  }
+  NSCAssert([KindKeys count] < 256, @"too many kinds for one byte");
+}
+
+/* Translates every kind and ranks the texts in name order; kinds with the
+ * same text share a rank. */
+static void PrepareKinds(void)
+{
+  if (__atomic_load_n(&KindsReady, __ATOMIC_SEQ_CST)) {
+    return;
+  }
+  [KindLock lock];
+  if (!KindsReady) {
+    NSMutableArray *texts = [NSMutableArray array];
+    NSMutableArray *order = [NSMutableArray array];
+    for (NSUInteger code = 0; code < [KindKeys count]; code++) {
+      [texts addObject:GWLocalizedKey([KindKeys objectAtIndex:code])];
+      [order addObject:@(code)];
+    }
+    [order sortUsingComparator:^NSComparisonResult(NSNumber *a, NSNumber *b) {
+      return GWCompareNames([texts objectAtIndex:[a unsignedIntegerValue]],
+                            [texts objectAtIndex:[b unsignedIntegerValue]]);
+    }];
+    unsigned char rank = 0;
+    NSString *previous = nil;
+    for (NSNumber *code in order) {
+      NSString *text = [texts objectAtIndex:[code unsignedIntegerValue]];
+      if (previous != nil && ![text isEqualToString:previous]) {
+        rank++;
+      }
+      KindRanks[[code unsignedIntegerValue]] = rank;
+      previous = text;
+    }
+    KindTexts = [texts copy];
+    __atomic_store_n(&KindsReady, 1, __ATOMIC_SEQ_CST);
+  }
+  [KindLock unlock];
+}
+
+NSString *GWKindText(unsigned char code)
+{
+  PrepareKinds();
+  return code < [KindTexts count] ? [KindTexts objectAtIndex:code] : nil;
+}
+
+unsigned char GWKindRank(unsigned char code)
+{
+  PrepareKinds();
+  return KindRanks[code];
+}
+
+/* The kind code of the pattern that fits characters, which are the last
+ * `window` characters of a name of `length`; 0 for none.  Anything outside
+ * ASCII fits no pattern. */
+static unsigned char KindOfTail(const unichar *characters, NSUInteger window, NSUInteger length)
+{
+  char tail[MaxKindSuffix + 2];
+  for (NSUInteger i = 0; i < window; i++) {
+    unichar c = characters[i];
+    tail[i] = c >= 0x80 ? (char)0xff : (char)((c >= 'A' && c <= 'Z') ? c + 32 : c);
+  }
+  tail[window] = '\0';
+  for (NSUInteger i = 0; i + 1 < window; i++) {
+    /* The star stands for at least one character, so a file named ".txt"
+     * has no kind by its name. */
+    if (tail[i] != '.' || length - window + i < 1) {
+      continue;
+    }
+    KindPattern key;
+    strcpy(key.suffix, tail + i + 1);
+    KindPattern *found =
+        bsearch(&key, Patterns, PatternCount, sizeof(KindPattern), ComparePatterns);
+    if (found != NULL) {
+      return found->code;
+    }
+  }
+  return 0;
+}
+
+static unsigned char KindOfName(NSString *name)
+{
+  unichar characters[MaxKindSuffix + 1];
+  NSUInteger length = [name length];
+  NSUInteger window = MIN(length, LongestSuffix);
+  [name getCharacters:characters range:NSMakeRange(length - window, window)];
+  for (NSUInteger i = 0; i < window; i++) {
+    if (characters[i] >= 0x80) {
+      /* A letter outside ASCII may still lower to one inside. */
+      name = [name lowercaseString];
+      length = [name length];
+      window = MIN(length, LongestSuffix);
+      [name getCharacters:characters range:NSMakeRange(length - window, window)];
+      break;
+    }
+  }
+  return KindOfTail(characters, window, length);
+}
+
+static NSString *OwnerName(unsigned owner)
+{
+  struct passwd entry, *found = NULL;
+  char buffer[2048];
+  if (getpwuid_r((uid_t)owner, &entry, buffer, sizeof(buffer), &found) == 0 && found != NULL &&
+      found->pw_name != NULL) {
+    NSString *name = [NSString stringWithUTF8String:found->pw_name];
+    if (name != nil) {
+      return name;
+    }
+  }
+  return [NSString stringWithFormat:@"%u", owner];
+}
+
+NSString *GWOwnerName(unsigned owner)
+{
+  return OwnerName(owner);
+}
+
+#pragma mark - The item
+
+/* What is loaded, in one word that is read without a lock; a tier is
+ * loaded under the item's lock and its bit set last, so whoever sees the
+ * bit sees all of the tier, on any thread. */
+enum {
+  StateFlags = 1 << 0,
+  StateAttributes = 1 << 1,
+  StateRole = 1 << 2,
+  StateClassic = 1 << 3,
+  StateKind = 1 << 4,
+  StateDecoration = 1 << 5,
+  StateLazy = 1 << 6,
+  StatePath = 1 << 7,
+  StateIdentity = 1 << 8
+};
+
+/* What the listing saw of the entry. */
+enum {
+  HintListed = 1 << 0,  /* made by a listing: the other hints hold */
+  HintSidecar = 1 << 1, /* a "._name" file was listed beside it */
+  HintDotName = 1 << 2
+};
+
+/* The flags tier in one word; the label is the three low bits. */
+enum {
+  BitLabelMask = 7,
+  BitNameLocked = 1 << 3,
+  BitExtensionHidden = 1 << 4,
+  BitInvisible = 1 << 5,
+  BitAlias = 1 << 6,
+  BitCustomIcon = 1 << 7,
+  BitBundle = 1 << 8,
+  /* The attribute itself held the information (not a sidecar, not nothing). */
+  BitAttributeFound = 1 << 9
+};
+
+enum { ModelCut = 1 << 0, ModelBusy = 1 << 1 };
 
 static void (^LauncherDecorator)(GWItem *);
 
 @implementation GWItem {
-  NSString *_folder;
-  BOOL _attributesLoaded;
+  NSString *_name;
+  GWItemFolder *_folder;
+  unsigned long long _inode;
+  GWItemLazy *_lazy;
+  NSString *_path;
+  GWItemIdentity *_identity;
+  unsigned short _state;
+  unsigned short _finderBits;
+  unsigned char _kindOfEntry;
+  unsigned char _hints;
   signed char _linkTarget; /* 0 unread, 1 folder, -1 not */
-  struct stat _stat;
-  NSDate *_creationDate;
-  BOOL _finderInfoLoaded;
-  BOOL _isAlias;
-  BOOL _classicLoaded;
-  GWClassicRole _classicRole;
-  BOOL _hasCustomIcon;
-  BOOL _hasBundle;
-  GWLabel _label;
-  BOOL _nameLocked;
-  BOOL _extensionHidden;
-  BOOL _invisible;
-  BOOL _roleLoaded;
-  GWExecutableRole _executableRole;
-  NSString *_displayName;
-  GWExtensionDisplayMode _displayNameMode;
-  NSString *_foldedName;
-  NSString *_foldedFor;
+  unsigned char _kindCode;
+  unsigned char _executableRole;
+  unsigned char _classicRole;
+  unsigned char _modelBits; /* main thread only */
 }
 
-@synthesize badge = _badge;
-@synthesize cut = _cut;
-@synthesize busy = _busy;
++ (void)initialize
+{
+  if (self == [GWItem class]) {
+    BuildKinds();
+    InfoAttribute = strdup([[@"user." stringByAppendingString:GWFinderInfoName] UTF8String]);
+    KindLock = [[NSLock alloc] init];
+    for (size_t i = 0; i < sizeof(Stripes) / sizeof(*Stripes); i++) {
+      Stripes[i] = [[NSRecursiveLock alloc] init];
+    }
+  }
+}
+
+/* One lock per item would cost every item its memory; items share a few,
+ * taken only while something is read for the first time. */
+static inline NSRecursiveLock *LockOf(GWItem *item)
+{
+  return Stripes[((uintptr_t)item >> 4) % (sizeof(Stripes) / sizeof(*Stripes))];
+}
+
+static inline unsigned StateOf(GWItem *item)
+{
+  return __atomic_load_n(&item->_state, __ATOMIC_SEQ_CST);
+}
+
+static inline void Mark(GWItem *item, unsigned bits)
+{
+  __atomic_fetch_or(&item->_state, (unsigned short)bits, __ATOMIC_SEQ_CST);
+}
+
+- (instancetype)initInFolder:(GWItemFolder *)folder
+                        name:(NSString *)name
+                        kind:(GWItemKind)kind
+                       inode:(unsigned long long)inode
+                     dotName:(BOOL)dotName
+{
+  self = [super init];
+  if (self != nil) {
+    _folder = folder;
+    _name = name;
+    _kindOfEntry = (unsigned char)kind;
+    _inode = inode;
+    _hints = (unsigned char)(HintListed | (dotName ? HintDotName : 0));
+  }
+  return self;
+}
 
 - (instancetype)initWithFolder:(NSString *)folder
                           name:(NSString *)name
@@ -117,11 +529,13 @@ static void (^LauncherDecorator)(GWItem *);
 {
   self = [super init];
   if (self != nil) {
-    _folder = [folder copy];
+    _folder = [[GWItemFolder alloc] initWithPath:folder device:0];
     _name = [name copy];
-    _kind = kind;
+    _kindOfEntry = (unsigned char)kind;
     _identity = identity;
-    _path = [_folder stringByAppendingPathComponent:_name];
+    _path = [_folder->_path stringByAppendingPathComponent:_name];
+    _hints = [_name hasPrefix:@"."] ? HintDotName : 0;
+    _state = StatePath | StateIdentity;
   }
   return self;
 }
@@ -150,314 +564,430 @@ static void (^LauncherDecorator)(GWItem *);
                              identity:identity];
 }
 
+- (void)noteSidecarListed
+{
+  _hints |= HintSidecar;
+}
+
+- (BOOL)wasListed
+{
+  return (_hints & HintListed) != 0;
+}
+
+- (BOOL)hasDotName
+{
+  return (_hints & HintDotName) != 0;
+}
+
+- (NSString *)name
+{
+  return _name;
+}
+
+- (GWItemKind)kind
+{
+  return (GWItemKind)_kindOfEntry;
+}
+
+/* Made when first asked for: most items of a big folder are never asked. */
+- (NSString *)path
+{
+  if ((StateOf(self) & StatePath) == 0) {
+    NSRecursiveLock *lock = LockOf(self);
+    [lock lock];
+    if ((StateOf(self) & StatePath) == 0) {
+      _path = [_folder->_prefix stringByAppendingString:_name];
+      Mark(self, StatePath);
+    }
+    [lock unlock];
+  }
+  return _path;
+}
+
+- (GWItemIdentity *)identity
+{
+  if ((StateOf(self) & StateIdentity) == 0) {
+    NSRecursiveLock *lock = LockOf(self);
+    [lock lock];
+    if ((StateOf(self) & StateIdentity) == 0) {
+      _identity = [GWItemIdentity identityWithDevice:_folder->_device inode:_inode];
+      Mark(self, StateIdentity);
+    }
+    [lock unlock];
+  }
+  return _identity;
+}
+
+/* nil until something made it. */
+static inline GWItemLazy *LazyOf(GWItem *item)
+{
+  return (StateOf(item) & StateLazy) != 0 ? item->_lazy : nil;
+}
+
+- (GWItemLazy *)lazy
+{
+  if ((StateOf(self) & StateLazy) == 0) {
+    NSRecursiveLock *lock = LockOf(self);
+    [lock lock];
+    if ((StateOf(self) & StateLazy) == 0) {
+      _lazy = [[GWItemLazy alloc] init];
+      Mark(self, StateLazy);
+    }
+    [lock unlock];
+  }
+  return _lazy;
+}
+
+/* The path as the system takes it, without making the path string of an
+ * item that has none yet. */
+- (const char *)systemPathInBuffer:(char *)buffer
+{
+  if ((StateOf(self) & StatePath) == 0 && (_hints & HintListed) != 0) {
+    size_t prefix = _folder->_systemPrefixLength;
+    if (prefix < PATH_MAX) {
+      memcpy(buffer, _folder->_systemPrefix, prefix);
+      if ([_name getCString:buffer + prefix
+                  maxLength:PATH_MAX - prefix
+                   encoding:NSUTF8StringEncoding]) {
+        return buffer;
+      }
+    }
+  }
+  return [self.path fileSystemRepresentation];
+}
+
 #pragma mark - Lazy attributes
 
 - (BOOL)leadsToFolder
 {
-  if (_kind != GWItemKindSymbolicLink) {
-    return _kind == GWItemKindFolder;
+  if (_kindOfEntry != GWItemKindSymbolicLink) {
+    return _kindOfEntry == GWItemKindFolder;
   }
   if (_linkTarget == 0) {
     struct stat st;
-    BOOL folder = stat([_path fileSystemRepresentation], &st) == 0 && S_ISDIR(st.st_mode);
+    BOOL folder = stat([self.path fileSystemRepresentation], &st) == 0 && S_ISDIR(st.st_mode);
     _linkTarget = folder ? 1 : -1;
   }
   return _linkTarget > 0;
 }
 
 /* One lstat for everything the file system gives, taken on first use. */
-- (void)loadAttributes
+- (GWItemLazy *)loadAttributes
 {
-  if (_attributesLoaded) {
-    return;
+  GWItemLazy *lazy = [self lazy];
+  if ((StateOf(self) & StateAttributes) != 0) {
+    return lazy;
   }
-  _attributesLoaded = YES;
-  if (lstat([_path fileSystemRepresentation], &_stat) != 0) {
-    memset(&_stat, 0, sizeof(_stat));
+  NSRecursiveLock *lock = LockOf(self);
+  [lock lock];
+  if ((StateOf(self) & StateAttributes) == 0) {
+    char buffer[PATH_MAX];
+    struct stat st;
+    GWItemReads.attributes++;
+    if (lstat([self systemPathInBuffer:buffer], &st) == 0) {
+      lazy->size = (long long)st.st_size;
+      lazy->blocks = (long long)st.st_blocks;
+      lazy->modified = (long long)GW_MTIME(st).tv_sec;
+      lazy->modifiedNanos = (int)GW_MTIME(st).tv_nsec;
+      lazy->changed = (long long)GW_CTIME(st).tv_sec;
+      lazy->changedNanos = (int)GW_CTIME(st).tv_nsec;
+      lazy->owner = (unsigned)st.st_uid;
+      lazy->mode = (unsigned)st.st_mode;
+    }
+    Mark(self, StateAttributes);
   }
+  [lock unlock];
+  return lazy;
 }
 
 - (unsigned long long)size
 {
-  [self loadAttributes];
-  return (unsigned long long)_stat.st_size;
+  return (unsigned long long)[self loadAttributes]->size;
 }
 
 - (unsigned long long)spaceTaken
 {
-  [self loadAttributes];
-  return (unsigned long long)_stat.st_blocks * 512;
+  return (unsigned long long)[self loadAttributes]->blocks * 512;
 }
 
 - (NSDate *)modificationDate
 {
-  [self loadAttributes];
-  return [NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)_stat.st_mtime];
+  return [NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)[self loadAttributes]->modified];
 }
 
 - (NSDate *)creationDate
 {
-  if (_creationDate == nil) {
-    [self loadAttributes];
-    /* No portable birth time: where the file system keeps none, the
-     * change time is the closest stable stand-in. */
-    _creationDate = [NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)_stat.st_ctime];
-  }
-  return _creationDate;
+  /* No portable birth time: where the file system keeps none, the change
+   * time is the closest stable stand-in. */
+  return [NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)[self loadAttributes]->changed];
 }
 
 - (NSString *)owner
 {
-  [self loadAttributes];
-  struct passwd *entry = getpwuid(_stat.st_uid);
-  if (entry != NULL && entry->pw_name != NULL) {
-    return [NSString stringWithUTF8String:entry->pw_name];
-  }
-  return [NSString stringWithFormat:@"%u", (unsigned)_stat.st_uid];
+  return OwnerName([self loadAttributes]->owner);
 }
 
-/* What a file's name says it is.  The table holds name patterns, so a kind
- * can belong to a run of extensions ("*.tar.gz"); the patterns are tried
- * longest first, so the first match is the most specific and "a.tar.gz" is
- * not taken for a plain gzip file (Q-A-0220).  Sorted once, not per item. */
-static NSString *KindOfName(NSString *name)
+- (long long)modificationSeconds
 {
-  static NSDictionary *kinds;
-  static NSArray *patterns;
-  if (kinds == nil) {
-    kinds = @{
-      @"*.txt" : GWLocalizedNoop(@"Plain Text Document", @"kind of a file"),
-      @"*.log" : GWLocalizedNoop(@"Plain Text Document", @"kind of a file"),
-      @"*.rtf" : GWLocalizedNoop(@"Rich Text Document", @"kind of a file"),
-      @"*.rtfd" : GWLocalizedNoop(@"Rich Text Document", @"kind of a file"),
-      @"*.png" : GWLocalizedNoop(@"PNG Image", @"kind of a file"),
-      @"*.jpg" : GWLocalizedNoop(@"JPEG Image", @"kind of a file"),
-      @"*.jpeg" : GWLocalizedNoop(@"JPEG Image", @"kind of a file"),
-      @"*.gif" : GWLocalizedNoop(@"GIF Image", @"kind of a file"),
-      @"*.bmp" : GWLocalizedNoop(@"BMP Image", @"kind of a file"),
-      @"*.tiff" : GWLocalizedNoop(@"TIFF Image", @"kind of a file"),
-      @"*.tif" : GWLocalizedNoop(@"TIFF Image", @"kind of a file"),
-      @"*.svg" : GWLocalizedNoop(@"SVG Image", @"kind of a file"),
-      @"*.webp" : GWLocalizedNoop(@"WebP Image", @"kind of a file"),
-      @"*.ico" : GWLocalizedNoop(@"Icon Image", @"kind of a file"),
-      @"*.pdf" : GWLocalizedNoop(@"PDF Document", @"kind of a file"),
-      @"*.ps" : GWLocalizedNoop(@"PostScript Document", @"kind of a file"),
-      @"*.eps" : GWLocalizedNoop(@"PostScript Document", @"kind of a file"),
-      @"*.iso" : GWLocalizedNoop(@"Disk Image", @"kind of a file"),
-      @"*.dmg" : GWLocalizedNoop(@"Disk Image", @"kind of a file"),
-      @"*.dsk" : GWLocalizedNoop(@"Disk Image", @"kind of a file"),
-      @"*.toast" : GWLocalizedNoop(@"Disk Image", @"kind of a file"),
-      @"*.appimage" : GWLocalizedNoop(@"AppImage Application", @"kind of a file"),
-      @"*.avi" : GWLocalizedNoop(@"AVI Movie", @"kind of a file"),
-      @"*.mkv" : GWLocalizedNoop(@"Matroska Movie", @"kind of a file"),
-      @"*.mov" : GWLocalizedNoop(@"MOV Movie", @"kind of a file"),
-      @"*.mp4" : GWLocalizedNoop(@"MPEG-4 Movie", @"kind of a file"),
-      @"*.mp3" : GWLocalizedNoop(@"MP3 Audio", @"kind of a file"),
-      @"*.wav" : GWLocalizedNoop(@"WAV Audio", @"kind of a file"),
-      @"*.ogg" : GWLocalizedNoop(@"Ogg Audio", @"kind of a file"),
-      @"*.flac" : GWLocalizedNoop(@"FLAC Audio", @"kind of a file"),
-      @"*.c" : GWLocalizedNoop(@"C Source", @"kind of a file"),
-      @"*.h" : GWLocalizedNoop(@"C Header", @"kind of a file"),
-      @"*.m" : GWLocalizedNoop(@"Objective-C Source", @"kind of a file"),
-      @"*.cc" : GWLocalizedNoop(@"C++ Source", @"kind of a file"),
-      @"*.cpp" : GWLocalizedNoop(@"C++ Source", @"kind of a file"),
-      @"*.js" : GWLocalizedNoop(@"JavaScript Source", @"kind of a file"),
-      @"*.py" : GWLocalizedNoop(@"Python Script", @"kind of a file"),
-      @"*.sh" : GWLocalizedNoop(@"Shell Script", @"kind of a file"),
-      @"*.json" : GWLocalizedNoop(@"JSON Document", @"kind of a file"),
-      @"*.xml" : GWLocalizedNoop(@"XML Document", @"kind of a file"),
-      @"*.css" : GWLocalizedNoop(@"CSS Stylesheet", @"kind of a file"),
-      @"*.html" : GWLocalizedNoop(@"HTML Document", @"kind of a file"),
-      @"*.htm" : GWLocalizedNoop(@"HTML Document", @"kind of a file"),
-      @"*.md" : GWLocalizedNoop(@"Markdown Document", @"kind of a file"),
-      @"*.csv" : GWLocalizedNoop(@"Spreadsheet", @"kind of a file"),
-      @"*.plist" : GWLocalizedNoop(@"Property List", @"kind of a file"),
-      @"*.doc" : GWLocalizedNoop(@"Microsoft Word Document", @"kind of a file"),
-      @"*.docx" : GWLocalizedNoop(@"Microsoft Word Document", @"kind of a file"),
-      @"*.xls" : GWLocalizedNoop(@"Microsoft Excel Spreadsheet", @"kind of a file"),
-      @"*.odt" : GWLocalizedNoop(@"OpenDocument Text", @"kind of a file"),
-      @"*.sit" : GWLocalizedNoop(@"StuffIt Archive", @"kind of a file"),
-      @"*.sitx" : GWLocalizedNoop(@"StuffIt Archive", @"kind of a file"),
-      @"*.cpt" : GWLocalizedNoop(@"Compact Pro Archive", @"kind of a file"),
-      @"*.hqx" : GWLocalizedNoop(@"BinHex File", @"kind of a file"),
-      @"*.sea" : GWLocalizedNoop(@"Self-Extracting Archive", @"kind of a file"),
-      @"*.rsrc" : GWLocalizedNoop(@"Resource Fork", @"kind of a file"),
-      @"*.zip" : GWLocalizedNoop(@"ZIP Archive", @"kind of a file"),
-      @"*.tar" : GWLocalizedNoop(@"Tar Archive", @"kind of a file"),
-      @"*.gz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
-      @"*.bz2" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
-      @"*.xz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
-      @"*.7z" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
-      @"*.tar.gz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
-      @"*.tar.bz2" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
-      @"*.tar.xz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
-      @"*.tgz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
-      @"*.tbz2" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file"),
-      @"*.txz" : GWLocalizedNoop(@"Compressed Archive", @"kind of a file")
-    };
-    patterns =
-        [[kinds allKeys] sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
-          if ([a length] != [b length]) {
-            return [a length] > [b length] ? NSOrderedAscending : NSOrderedDescending;
-          }
-          return [a compare:b];
-        }];
+  return [self loadAttributes]->modified;
+}
+
+- (long long)creationSeconds
+{
+  return [self loadAttributes]->changed;
+}
+
+- (unsigned)ownerNumber
+{
+  return [self loadAttributes]->owner;
+}
+
+#pragma mark - Kind
+
+- (unsigned char)kindCode
+{
+  if ((StateOf(self) & StateKind) != 0) {
+    return _kindCode;
   }
-  NSString *lower = [name lowercaseString];
-  for (NSString *pattern in patterns) {
-    /* Every pattern is "*" and a suffix; the star matches at least one
-     * character, so a file named ".txt" has no kind by its name. */
-    NSString *suffix = [pattern substringFromIndex:1];
-    if ([lower length] > [suffix length] && [lower hasSuffix:suffix]) {
-      return [kinds objectForKey:pattern];
-    }
+  unsigned char code = KindOther;
+  switch (_kindOfEntry) {
+    case GWItemKindFolder:
+      /* A document package is the document it holds (Doc.rtfd). */
+      code = KindOfName(_name);
+      if (code == 0) {
+        code = [self hasApplicationExtension] ? KindApplication
+                                              : (self.isPackage ? KindPackage : KindFolder);
+      }
+      break;
+    case GWItemKindSymbolicLink:
+      code = KindLink;
+      break;
+    case GWItemKindFile:
+      code = KindOfName(_name);
+      if (code != 0) {
+        break;
+      }
+      /* An ELF file is what its header says, whatever its permissions
+       * (S-SHELL-116). */
+      code = KindOfRole[self.executableRole];
+      if (code != 0) {
+        break;
+      }
+      if (self.classicRole != GWClassicRoleNone) {
+        code =
+            _classicRole == GWClassicRoleApplication ? KindClassicApplication : KindClassicDocument;
+        break;
+      }
+      /* Any other program is what its permissions say, not what its name
+       * says. */
+      code = ([self loadAttributes]->mode & (S_IXUSR | S_IXGRP | S_IXOTH)) != 0 ? KindExecutable
+                                                                                : KindDocument;
+      break;
+    default:
+      break;
   }
-  return nil;
+  NSRecursiveLock *lock = LockOf(self);
+  [lock lock];
+  _kindCode = code;
+  Mark(self, StateKind);
+  [lock unlock];
+  return code;
 }
 
 - (NSString *)kindDescription
 {
-  switch (_kind) {
-    case GWItemKindFolder: {
-      /* A document package is the document it holds (Doc.rtfd). */
-      NSString *known = KindOfName(_name);
-      if (known != nil) {
-        return GWLocalizedKey(known);
-      }
-      if ([[_name pathExtension] isEqualToString:@"app"]) {
-        return GWLocalized(@"Application", @"kind of a file");
-      }
-      return self.isPackage ? GWLocalized(@"Package", @"kind of a file")
-                            : GWLocalized(@"Folder", @"kind of a file");
-    }
-    case GWItemKindSymbolicLink:
-      return GWLocalized(@"symbolic link", @"kind of a file");
-    case GWItemKindFile: {
-      NSString *known = KindOfName(_name);
-      if (known != nil) {
-        return GWLocalizedKey(known);
-      }
-      /* An ELF file is what its header says, whatever its permissions
-       * (S-SHELL-116). */
-      NSString *role = GWExecutableRoleKind(self.executableRole);
-      if (role != nil) {
-        return GWLocalizedKey(role);
-      }
-      if (self.classicRole != GWClassicRoleNone) {
-        return _classicRole == GWClassicRoleApplication
-                   ? GWLocalized(@"Classic Application", @"kind of a file")
-                   : GWLocalized(@"Classic Document", @"kind of a file");
-      }
-      /* Any other program is what its permissions say, not what its name
-       * says. */
-      [self loadAttributes];
-      BOOL executable = (_stat.st_mode & (S_IXUSR | S_IXGRP | S_IXOTH)) != 0;
-      return executable ? GWLocalized(@"Executable", @"kind of a file")
-                        : GWLocalized(@"Document", @"kind of a file");
-    }
-    case GWItemKindOther:
-      break;
-  }
-  return GWLocalized(@"Other", @"kind of a file");
+  return GWKindText([self kindCode]);
 }
 
 #pragma mark - Display name
 
+/* Where the extension of name starts (the index of its period), 0 for a
+ * name without one: the last period, when it is neither the first nor the
+ * last character, as the toolkit's -pathExtension has it for a name
+ * without separators.  Scanned in place, as every sort asks it of every
+ * item. */
+NSUInteger GWExtensionStart(NSString *name)
+{
+  unichar stack[256];
+  NSUInteger length = [name length];
+  if (length < 3 || length > sizeof(stack) / sizeof(*stack)) {
+    NSString *extension = [name pathExtension];
+    return [extension length] > 0 ? length - [extension length] - 1 : 0;
+  }
+  [name getCharacters:stack range:NSMakeRange(0, length)];
+  if (stack[0] == '~') {
+    /* A home folder to the toolkit, which finds no extension in it. */
+    return [[name pathExtension] length] > 0 ? length - [[name pathExtension] length] - 1 : 0;
+  }
+  for (NSUInteger i = length - 1; i > 0; i--) {
+    if (stack[i] == '.') {
+      return i < length - 1 ? i : 0;
+    }
+    if (stack[i] == '/') {
+      break;
+    }
+  }
+  return 0;
+}
+
+- (BOOL)hasApplicationExtension
+{
+  NSUInteger start = _kindOfEntry == GWItemKindFolder ? GWExtensionStart(_name) : 0;
+  return start > 0 && start + 4 == [_name length] && [_name hasSuffix:@".app"];
+}
+
+/* Where the shown name ends in the name: its length, or the start of an
+ * extension that mode hides. */
+- (NSUInteger)shownLengthInMode:(GWExtensionDisplayMode)mode
+{
+  NSUInteger length = [_name length];
+  if (mode == GWExtensionsShowAll) {
+    return length;
+  }
+  NSUInteger start = GWExtensionStart(_name);
+  if (start == 0) {
+    return length;
+  }
+  BOOL hide = mode == GWExtensionsHideAll || [self hasApplicationExtension] || self.extensionHidden;
+  return hide ? start : length;
+}
+
 - (NSString *)displayName
 {
-  if ([_launcherName length] > 0) {
-    return _launcherName;
+  NSUInteger length;
+  NSString *name = [self sortNameLength:&length];
+  if (length == [name length]) {
+    /* The plain case keeps nothing: the name is what is shown. */
+    return name;
   }
-  GWExtensionDisplayMode mode = [[GWSettings sharedSettings] extensionDisplayMode];
-  if (_displayName != nil && _displayNameMode == mode) {
-    return _displayName;
+  GWItemLazy *lazy = [self lazy];
+  NSRecursiveLock *lock = LockOf(self);
+  [lock lock];
+  if (lazy->shown == nil || [lazy->shown length] != length) {
+    lazy->shown = [_name substringToIndex:length];
   }
-  NSString *extension = [_name pathExtension];
-  BOOL application = _kind == GWItemKindFolder && [extension isEqualToString:@"app"];
-  BOOL strip = NO;
-  switch (mode) {
-    case GWExtensionsShowAll:
-      break;
-    case GWExtensionsHidePackagesAndFlagged:
-      strip = application || self.extensionHidden;
-      break;
-    case GWExtensionsHideAll:
-      strip = application || [extension length] > 0;
-      break;
+  NSString *shown = lazy->shown;
+  [lock unlock];
+  return shown;
+}
+
+- (NSString *)sortNameLength:(NSUInteger *)length
+{
+  NSString *launcher = self.launcherName;
+  if ([launcher length] > 0) {
+    *length = [launcher length];
+    return launcher;
   }
-  _displayName = strip && [extension length] > 0 ? [_name stringByDeletingPathExtension] : _name;
-  _displayNameMode = mode;
-  return _displayName;
+  *length = [self shownLengthInMode:[[GWSettings sharedSettings] extensionDisplayMode]];
+  return _name;
 }
 
 #pragma mark - Decoration
 
-/* FinderInfo is read once; a value set by the model first wins. */
-- (void)loadFinderInfo
+/* The flags tier: the flag word of the information attribute, read once; a value set by the model
+ * first wins.  The attribute is read into the stack, and the "._" sidecar
+ * (S-ALIAS-002) only when the listing saw one, so an item with neither,
+ * as most are, costs one system call and no memory (S-CORE-130). */
+- (void)loadFlags
 {
-  if (_finderInfoLoaded) {
+  if ((StateOf(self) & StateFlags) != 0) {
     return;
   }
-  _finderInfoLoaded = YES;
-  /* Reading metadata makes the item one the model compares on reload. */
-  [self loadAttributes];
-  /* The attribute, or where attributes are refused the "._" sidecar
-   * (S-ALIAS-002), so labels and alias badges show everywhere; read once,
-   * as most items have neither.  A link has no sidecar of its own. */
-  NSData *data = _kind == GWItemKindSymbolicLink ? GWReadExtendedAttribute(_path, GWFinderInfoName)
-                                                 : GWReadFinderInfo(_path);
-  if ([data length] >= 10) {
-    unsigned flags = GWFinderFlagsOf(data);
-    _label = (GWLabel)((flags & GWFinderFlagLabelMask) >> 1);
-    _nameLocked = (flags & GWFinderFlagNameLocked) != 0;
-    _extensionHidden = (flags & GWFinderFlagExtensionHidden) != 0;
-    _invisible = (flags & GWFinderFlagInvisible) != 0;
-    _isAlias = _kind == GWItemKindFile && (flags & GWFinderFlagIsAlias) != 0;
-    _hasCustomIcon = (flags & GWFinderFlagHasCustomIcon) != 0;
-    _hasBundle = (flags & GWFinderFlagHasBundle) != 0;
+  NSRecursiveLock *lock = LockOf(self);
+  [lock lock];
+  if ((StateOf(self) & StateFlags) == 0) {
+    char buffer[PATH_MAX];
+    unsigned char info[FinderInfoSize];
+    BOOL link = _kindOfEntry == GWItemKindSymbolicLink;
+    NSData *data = nil;
+    unsigned bits = 0;
+    GWItemReads.flags++;
+    ssize_t got = GWXattrGet([self systemPathInBuffer:buffer], InfoAttribute, info, sizeof(info));
+    if (got < 0 && errno == ERANGE) {
+      /* Longer than it should be; its start still counts. */
+      data = GWReadExtendedAttribute(self.path, GWFinderInfoName);
+    }
+    else if (got >= (link ? LinkInfoSize : FinderInfoSize)) {
+      data = [NSData dataWithBytes:info length:(NSUInteger)got];
+    }
+    if (data != nil && !link && [data length] >= FinderInfoSize) {
+      bits |= BitAttributeFound;
+    }
+    /* A link has no sidecar of its own. */
+    if (!link && (bits & BitAttributeFound) == 0) {
+      data = nil;
+      if ((_hints & (HintListed | HintSidecar)) != HintListed) {
+        GWItemReads.sidecars++;
+        data = GWReadFinderInfo(self.path);
+      }
+    }
+    if ([data length] >= LinkInfoSize) {
+      unsigned flags = GWFinderFlagsOf(data);
+      bits |= (flags & GWFinderFlagLabelMask) >> 1;
+      bits |= (flags & GWFinderFlagNameLocked) != 0 ? BitNameLocked : 0;
+      bits |= (flags & GWFinderFlagExtensionHidden) != 0 ? BitExtensionHidden : 0;
+      bits |= (flags & GWFinderFlagInvisible) != 0 ? BitInvisible : 0;
+      bits |= (_kindOfEntry == GWItemKindFile && (flags & GWFinderFlagIsAlias) != 0) ? BitAlias : 0;
+      bits |= (flags & GWFinderFlagHasCustomIcon) != 0 ? BitCustomIcon : 0;
+      bits |= (flags & GWFinderFlagHasBundle) != 0 ? BitBundle : 0;
+    }
+    _finderBits = (unsigned short)bits;
+    Mark(self, StateFlags);
   }
-  if (LauncherDecorator != nil && _kind == GWItemKindFile &&
-      [[_name pathExtension] isEqualToString:@"desktop"]) {
-    LauncherDecorator(self);
-  }
-  /* Read with the decoration, so views draw the program picture without
-   * reading while they draw (S-SHELL-116). */
-  [self executableRole];
-  [self classicRole];
+  [lock unlock];
 }
 
 - (GWClassicRole)classicRole
 {
-  if (_classicLoaded) {
-    return _classicRole;
+  if ((StateOf(self) & StateClassic) != 0) {
+    return (GWClassicRole)_classicRole;
   }
-  _classicLoaded = YES;
-  _classicRole = GWClassicRoleNone;
-  if (_kind == GWItemKindFile && KindOfName(_name) == nil && ![GWStallGuard mayStallAtPath:_path]) {
-    _classicRole = GWClassicRoleOfFile(_path);
+  GWClassicRole role = GWClassicRoleNone;
+  if (_kindOfEntry == GWItemKindFile && KindOfName(_name) == 0) {
+    /* A classic file says so in its information record, which is in the
+     * attribute, a sidecar or the folder's helper folder.  The listing saw
+     * whether the last two are there and the flags tier read the first, so
+     * a file with none of them, as most are, is settled without a read. */
+    [self loadFlags];
+    BOOL none = (_hints & (HintListed | HintSidecar)) == HintListed && !_folder.hasClassicHelpers &&
+                (_finderBits & BitAttributeFound) == 0;
+    if (!none && ![GWStallGuard mayStallAtPath:self.path]) {
+      GWItemReads.classic++;
+      role = GWClassicRoleOfFile(self.path);
+    }
   }
-  return _classicRole;
+  NSRecursiveLock *lock = LockOf(self);
+  [lock lock];
+  _classicRole = (unsigned char)role;
+  Mark(self, StateClassic);
+  [lock unlock];
+  return role;
 }
 
 - (GWExecutableRole)executableRole
 {
-  if (_roleLoaded) {
-    return _executableRole;
+  if ((StateOf(self) & StateRole) != 0) {
+    return (GWExecutableRole)_executableRole;
   }
-  _roleLoaded = YES;
-  _executableRole = GWExecutableRoleNone;
-  /* Only files that no name explains are read: a picture or a text file
-   * named so is never an ELF file worth telling apart, and every read is
-   * one more open on the main thread.  A share that can stall is not
-   * read at all. */
-  if (_kind != GWItemKindFile || KindOfName(_name) != nil) {
-    return _executableRole;
+  NSRecursiveLock *lock = LockOf(self);
+  [lock lock];
+  if ((StateOf(self) & StateRole) == 0) {
+    GWExecutableRole role = GWExecutableRoleNone;
+    /* Only files that no name explains are read: a picture or a text file
+     * named so is never an ELF file worth telling apart.  A share that can
+     * stall is not read at all. */
+    if (_kindOfEntry == GWItemKindFile && KindOfName(_name) == 0) {
+      GWItemLazy *lazy = [self loadAttributes];
+      if (S_ISREG(lazy->mode) && lazy->size >= 52 && ![GWStallGuard mayStallAtPath:self.path]) {
+        GWItemReads.headers++;
+        role = GWExecutableRoleOfFile(self.path);
+      }
+    }
+    _executableRole = (unsigned char)role;
+    Mark(self, StateRole);
   }
-  [self loadAttributes];
-  if (S_ISREG(_stat.st_mode) && _stat.st_size >= 52 && ![GWStallGuard mayStallAtPath:_path]) {
-    _executableRole = GWExecutableRoleOfFile(_path);
-  }
-  return _executableRole;
+  [lock unlock];
+  return (GWExecutableRole)_executableRole;
 }
 
 + (void)setLauncherDecorator:(void (^)(GWItem *))decorator
@@ -467,135 +997,262 @@ static NSString *KindOfName(NSString *name)
 
 - (BOOL)decorationLoaded
 {
-  return _finderInfoLoaded;
+  return (StateOf(self) & StateDecoration) != 0;
 }
 
+/* The full tier, on any thread (S-CORE-027): after it every getter answers
+ * from memory, so views draw without reading. */
 - (void)loadDecoration
 {
-  [self loadFinderInfo];
+  if ((StateOf(self) & StateDecoration) != 0) {
+    return;
+  }
+  NSRecursiveLock *lock = LockOf(self);
+  [lock lock];
+  if ((StateOf(self) & StateDecoration) == 0) {
+    [self loadFlags];
+    /* Reading metadata makes the item one the model compares on reload. */
+    [self loadAttributes];
+    if (LauncherDecorator != nil && _kindOfEntry == GWItemKindFile &&
+        [[_name pathExtension] isEqualToString:@"desktop"]) {
+      LauncherDecorator(self);
+    }
+    /* The roles and the kind text too (S-SHELL-116). */
+    [self executableRole];
+    [self classicRole];
+    [self kindCode];
+    (void)self.path;
+    Mark(self, StateDecoration);
+  }
+  [lock unlock];
 }
 
 - (BOOL)hasCustomIcon
 {
-  [self loadFinderInfo];
-  return _hasCustomIcon;
+  [self loadFlags];
+  return (_finderBits & BitCustomIcon) != 0;
 }
 
 - (BOOL)isPackage
 {
-  if (_kind != GWItemKindFolder) {
+  if (_kindOfEntry != GWItemKindFolder) {
     return NO;
   }
-  [self loadFinderInfo];
-  return GWNameIsPackage(_name) || _hasBundle;
+  [self loadFlags];
+  return (_finderBits & BitBundle) != 0 || GWNameIsPackage(_name);
 }
 
 - (BOOL)isAlias
 {
-  if (_kind == GWItemKindSymbolicLink) {
+  if (_kindOfEntry == GWItemKindSymbolicLink) {
     return YES;
   }
-  [self loadFinderInfo];
-  return _isAlias;
+  [self loadFlags];
+  return (_finderBits & BitAlias) != 0;
+}
+
+- (void)setFinderBits:(unsigned)bits on:(BOOL)on
+{
+  [self loadFlags];
+  _finderBits = (unsigned short)(on ? (_finderBits | bits) : (_finderBits & ~bits));
 }
 
 - (GWLabel)label
 {
-  [self loadFinderInfo];
-  return _label;
+  [self loadFlags];
+  return (GWLabel)(_finderBits & BitLabelMask);
 }
 
 - (void)setLabel:(GWLabel)label
 {
-  [self loadFinderInfo];
-  _label = label;
+  [self loadFlags];
+  _finderBits = (unsigned short)((_finderBits & ~BitLabelMask) | ((unsigned)label & BitLabelMask));
 }
 
 - (BOOL)nameLocked
 {
-  [self loadFinderInfo];
-  return _nameLocked;
+  [self loadFlags];
+  return (_finderBits & BitNameLocked) != 0;
 }
 
 - (void)setNameLocked:(BOOL)nameLocked
 {
-  [self loadFinderInfo];
-  _nameLocked = nameLocked;
+  [self setFinderBits:BitNameLocked on:nameLocked];
 }
 
 - (BOOL)extensionHidden
 {
-  [self loadFinderInfo];
-  return _extensionHidden;
+  [self loadFlags];
+  return (_finderBits & BitExtensionHidden) != 0;
 }
 
 - (void)setExtensionHidden:(BOOL)extensionHidden
 {
-  [self loadFinderInfo];
-  _extensionHidden = extensionHidden;
+  [self setFinderBits:BitExtensionHidden on:extensionHidden];
 }
 
 - (BOOL)invisible
 {
-  [self loadFinderInfo];
-  return _invisible;
+  [self loadFlags];
+  return (_finderBits & BitInvisible) != 0;
 }
 
 - (void)setInvisible:(BOOL)invisible
 {
-  [self loadFinderInfo];
-  _invisible = invisible;
+  [self setFinderBits:BitInvisible on:invisible];
+}
+
+#pragma mark - What the model and the launcher give
+
+- (BOOL)cut
+{
+  return (_modelBits & ModelCut) != 0;
+}
+
+- (void)setCut:(BOOL)cut
+{
+  _modelBits = (unsigned char)(cut ? (_modelBits | ModelCut) : (_modelBits & ~ModelCut));
+}
+
+- (BOOL)busy
+{
+  return (_modelBits & ModelBusy) != 0;
+}
+
+- (void)setBusy:(BOOL)busy
+{
+  _modelBits = (unsigned char)(busy ? (_modelBits | ModelBusy) : (_modelBits & ~ModelBusy));
+}
+
+- (BOOL)dimmed
+{
+  return _modelBits != 0;
+}
+
+/* The strings below live in the part only a looked-at item has; they are
+ * read and set under the item's lock, as the launcher's are set by the
+ * worker that decorates. */
+- (NSString *)lazyString:(NSString *__strong *)field
+{
+  NSRecursiveLock *lock = LockOf(self);
+  [lock lock];
+  NSString *value = *field;
+  [lock unlock];
+  return value;
+}
+
+- (void)setLazyString:(NSString *__strong *)field to:(NSString *)value
+{
+  NSRecursiveLock *lock = LockOf(self);
+  [lock lock];
+  *field = [value copy];
+  [lock unlock];
+}
+
+- (NSString *)badge
+{
+  GWItemLazy *lazy = LazyOf(self);
+  return lazy != nil ? [self lazyString:&lazy->badge] : nil;
+}
+
+- (void)setBadge:(NSString *)badge
+{
+  if (badge != nil || LazyOf(self) != nil) {
+    [self setLazyString:&[self lazy]->badge to:badge];
+  }
+}
+
+- (NSString *)launcherName
+{
+  GWItemLazy *lazy = LazyOf(self);
+  return lazy != nil ? [self lazyString:&lazy->launcherName] : nil;
+}
+
+- (void)setLauncherName:(NSString *)launcherName
+{
+  if (launcherName != nil || LazyOf(self) != nil) {
+    [self setLazyString:&[self lazy]->launcherName to:launcherName];
+  }
+}
+
+- (NSString *)launcherIcon
+{
+  GWItemLazy *lazy = LazyOf(self);
+  return lazy != nil ? [self lazyString:&lazy->launcherIcon] : nil;
+}
+
+- (void)setLauncherIcon:(NSString *)launcherIcon
+{
+  if (launcherIcon != nil || LazyOf(self) != nil) {
+    [self setLazyString:&[self lazy]->launcherIcon to:launcherIcon];
+  }
 }
 
 #pragma mark - Model support
 
 - (BOOL)isStaleComparedTo:(GWItem *)fresh
 {
-  if (!_attributesLoaded) {
+  unsigned state = StateOf(self);
+  /* A sidecar or the classic helpers came or went: what was read without
+   * them, or will be, no longer holds. */
+  if ((_hints & HintListed) != 0 && (fresh->_hints & HintListed) != 0 &&
+      (((_hints ^ fresh->_hints) & HintSidecar) != 0 ||
+       _folder.hasClassicHelpers != fresh->_folder.hasClassicHelpers)) {
+    return YES;
+  }
+  /* The flags are compared as read: an item nobody took the attributes of
+   * still shows a label another program gave it. */
+  if ((state & StateFlags) != 0) {
+    [fresh loadFlags];
+    if (_finderBits != fresh->_finderBits) {
+      return YES;
+    }
+  }
+  if ((state & StateAttributes) == 0) {
     return NO;
   }
-  [fresh loadAttributes];
+  GWItemLazy *mine = _lazy, *theirs = [fresh loadAttributes];
   /* The change time moves with extended attributes too (S-CORE-036). */
-  struct timespec m0 = GW_MTIME(_stat), m1 = GW_MTIME(fresh->_stat);
-  struct timespec c0 = GW_CTIME(_stat), c1 = GW_CTIME(fresh->_stat);
-  return m0.tv_sec != m1.tv_sec || m0.tv_nsec != m1.tv_nsec || c0.tv_sec != c1.tv_sec ||
-         c0.tv_nsec != c1.tv_nsec || _stat.st_size != fresh->_stat.st_size;
+  return mine->modified != theirs->modified || mine->modifiedNanos != theirs->modifiedNanos ||
+         mine->changed != theirs->changed || mine->changedNanos != theirs->changedNanos ||
+         mine->size != theirs->size;
 }
 
 - (BOOL)wasModifiedAfter:(NSDate *)date
 {
-  [self loadAttributes];
-  struct timespec m = GW_MTIME(_stat);
-  return (NSTimeInterval)m.tv_sec + (NSTimeInterval)m.tv_nsec / 1e9 > [date timeIntervalSince1970];
+  GWItemLazy *lazy = [self loadAttributes];
+  return (NSTimeInterval)lazy->modified + (NSTimeInterval)lazy->modifiedNanos / 1e9 >
+         [date timeIntervalSince1970];
 }
 
 - (NSString *)foldedDisplayName
 {
   NSString *shown = self.displayName;
-  if (_foldedName == nil || _foldedFor != shown) {
-    _foldedName = GWFoldedName(shown);
-    _foldedFor = shown;
+  if (GWNameIsFolded(shown)) {
+    /* Most names are their own folded form: nothing is kept for those. */
+    return shown;
   }
-  return _foldedName;
+  GWItemLazy *lazy = [self lazy];
+  NSRecursiveLock *lock = LockOf(self);
+  [lock lock];
+  if (lazy->folded == nil || lazy->foldedFor != shown) {
+    lazy->folded = GWFoldedName(shown);
+    lazy->foldedFor = shown;
+  }
+  NSString *folded = lazy->folded;
+  [lock unlock];
+  return folded;
 }
 
 - (NSComparisonResult)compareDisplayName:(GWItem *)other
 {
-  NSComparisonResult result =
-      GWCompareFoldedNames([self foldedDisplayName], [other foldedDisplayName]);
-  return result != NSOrderedSame ? result : [self.displayName compare:other.displayName];
+  return GWCompareNames(self.displayName, other.displayName);
 }
 
 - (void)copyModelDecorationTo:(GWItem *)other
 {
-  other.badge = _badge;
-  other.cut = _cut;
-  other.busy = _busy;
-}
-
-- (BOOL)dimmed
-{
-  return _cut || _busy;
+  other.badge = self.badge;
+  other->_modelBits = _modelBits;
 }
 
 @end

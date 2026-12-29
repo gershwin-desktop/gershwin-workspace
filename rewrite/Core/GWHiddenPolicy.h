@@ -9,6 +9,10 @@
 
 @class GWItem;
 
+/* +isAlwaysHiddenName: for a name as the system gives it, which is how a
+ * listing asks before it makes anything of an entry. */
+BOOL GWIsAlwaysHiddenRawName(const char *name);
+
 @interface GWHiddenPolicy : NSObject
 
 /* The policy the settings describe now: the dot-file switch and the
@@ -23,7 +27,9 @@
 + (BOOL)isAlwaysHiddenName:(NSString *)name;
 
 /* Whether item is shown in its folder; folderHiddenNames are the lines of
- * the folder's `.hidden` file (S-CORE-009). */
+ * the folder's `.hidden` file (S-CORE-009).  Reads at most the item's
+ * flags, and those only when dot files are hidden and the name does not
+ * decide (S-CORE-130). */
 - (BOOL)showsItem:(GWItem *)item folderHiddenNames:(NSSet *)folderHiddenNames;
 
 /* The lines of the folder's `.hidden` file (S-CORE-009) in their order,

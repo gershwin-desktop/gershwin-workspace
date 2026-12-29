@@ -393,6 +393,37 @@ Cards: Q-A-0253.  Test: Viewers/t_ListView.m, unit
 name of an item twice or compute a display name more than once per sort.
 Cards: Q-A-0272, Q-A-0222.  Test: unit `rewrite/Tests/Core/t_CoreRules.m`.
 
+**S-CORE-130** A listed entry that nobody looked at costs its name and a few
+words: no path string, no identity object, no attributes, and no system call of
+its own where the file system names the type of an entry.  Everything else is
+read at first use, once, in three tiers: the flags (label, invisible, name
+locked, extension hidden, alias, custom icon, bundle: one read of the
+information attribute into the stack, and the "._" sidecar only where the
+listing saw one beside the entry), the attributes (one lstat) and the full
+decoration (both, the launcher's name and picture, the executable and classic
+roles and the kind).  The hidden test reads the flags tier at most, and nothing
+when dot files are shown or the name decides.  A file whose name explains
+nothing is examined for a classic role only when an information record exists for
+it (attribute, sidecar or the folder's helper folder).  `decorationLoaded` is
+true only after the full tier; views draw the plain picture until then.  Every
+tier may be loaded on any thread while another thread reads the item, and is
+read once.  An item never reads again: the model replaces an item that went
+stale, and stale is judged by what the old item had read (flags against flags,
+attributes against attributes, a sidecar or helper folder that came or went).
+Cards: Q-A-0187, Q-A-0236.  Test: unit `rewrite/Tests/Core/t_LazyItems.m`
+(counts the reads).
+
+**S-CORE-131** The kind of a name with a known extension is told from a table
+looked up once per period in the name's tail, without reading the file and
+without making a string; the kind is kept per item.  A sort reads one number
+per item for its key (the kind's rank among all kinds in name order, the time,
+the size, the rank of the owner's or the label's name) and the folded name
+once, then compares without touching an object; names in ASCII are folded and
+compared in place.  The fast sort gives exactly the order the pairwise rule
+(S-CORE-014 to S-CORE-020) gives, equal items keeping their order.
+Cards: Q-A-0220, Q-A-0272.  Test: unit `rewrite/Tests/Core/t_LazyItems.m`,
+`rewrite/Tests/Core/t_Sort.m`.
+
 ### 1.8 Source cards and design notes (FolderModel)
 
 Cards covered: Q-A-0139, 0140, 0153, 0154, 0162, 0165, 0168, 0178, 0181, 0186,

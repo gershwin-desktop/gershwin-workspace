@@ -4,10 +4,24 @@
  */
 
 #import "GWHiddenPolicy.h"
-#import "GWClassicFile.h"
 #import "GWItem.h"
+#import "GWItemPrivate.h"
 #import "GWSettings.h"
 #import "GWSort.h"
+
+#include <string.h>
+
+BOOL GWIsAlwaysHiddenRawName(const char *name)
+{
+  if (name[0] == '.') {
+    /* The store file is also written under temporary names that start
+     * with its own name; ".finf" and ".rsrc" are the classic helpers
+     * (GWIsClassicHelperName). */
+    return strncmp(name, ".DS_Store", 9) == 0 || name[1] == '_' || strcmp(name, ".gwsort") == 0 ||
+           strcmp(name, ".finf") == 0 || strcmp(name, ".rsrc") == 0;
+  }
+  return strcmp(name, "__MACOSX") == 0 || strcmp(name, "Icon\r") == 0;
+}
 
 @implementation GWHiddenPolicy {
   NSSet *_hiddenPaths;
@@ -31,24 +45,29 @@
 
 + (BOOL)isAlwaysHiddenName:(NSString *)name
 {
-  /* The store file is also written under temporary names that start with
-   * its own name. */
-  return [name hasPrefix:@".DS_Store"] || [name hasPrefix:@"._"] ||
-         [name isEqualToString:@".gwsort"] || [name isEqualToString:@"__MACOSX"] ||
-         [name isEqualToString:@"Icon\r"] || GWIsClassicHelperName(name);
+  const char *raw = [name UTF8String];
+  return raw != NULL && GWIsAlwaysHiddenRawName(raw);
 }
 
 - (BOOL)showsItem:(GWItem *)item folderHiddenNames:(NSSet *)folderHiddenNames
 {
-  NSString *name = item.name;
-  if ([GWHiddenPolicy isAlwaysHiddenName:name] || [folderHiddenNames containsObject:name] ||
-      [_hiddenPaths containsObject:item.path]) {
+  /* Asked for every entry of every listing: nothing is made here, and no
+   * set is asked that is empty.  A listing never yields the names that are
+   * always hidden. */
+  BOOL dotName = [item hasDotName];
+  if (dotName && _hideDotFiles) {
     return NO;
   }
-  if (_hideDotFiles && ([name hasPrefix:@"."] || item.invisible)) {
+  if (![item wasListed] && [GWHiddenPolicy isAlwaysHiddenName:item.name]) {
     return NO;
   }
-  return YES;
+  if ([folderHiddenNames count] > 0 && [folderHiddenNames containsObject:item.name]) {
+    return NO;
+  }
+  if ([_hiddenPaths count] > 0 && [_hiddenPaths containsObject:item.path]) {
+    return NO;
+  }
+  return !(_hideDotFiles && item.invisible);
 }
 
 + (NSArray *)hiddenNamesInFolder:(NSString *)path

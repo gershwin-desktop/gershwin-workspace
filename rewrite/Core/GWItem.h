@@ -6,8 +6,12 @@
 /* One entry of a folder as every presentation sees it (Core.md 1.1, 1.4).
  * The name, coarse kind and identity come from the single directory pass
  * that built the snapshot (S-CORE-003); everything else is read once, on
- * first use (S-CORE-004), and decoration may be replaced by the model as
- * metadata arrives (S-CORE-027). */
+ * first use (S-CORE-004), in three tiers (S-CORE-130): the flags (one
+ * attribute read), the attributes (one lstat) and the full decoration
+ * (-loadDecoration: both, the launcher's name and picture, the roles and
+ * the kind).  Each tier may be loaded on any thread while another thread
+ * reads the item.  An item never reads twice: the model replaces one that
+ * went stale by the next listing's (S-CORE-036). */
 
 #import <Foundation/Foundation.h>
 
@@ -63,7 +67,9 @@ typedef NS_ENUM(NSInteger, GWLabel) {
  * ".app" from application bundles (S-CORE-015). */
 @property (nonatomic, readonly, copy) NSString *displayName;
 
-/* Read on first use and cached for the life of the item (S-CORE-004). */
+/* Read on first use and cached for the life of the item (S-CORE-004).
+ * The kind of a name with a known extension is told without reading
+ * (S-CORE-131). */
 @property (nonatomic, readonly) unsigned long long size;
 /* The space the item takes on disk, which the Size column shows (S-VIEW-121). */
 @property (nonatomic, readonly) unsigned long long spaceTaken;
@@ -84,16 +90,18 @@ typedef NS_ENUM(NSInteger, GWLabel) {
 @property (nonatomic, readonly) BOOL dimmed;
 @property (nonatomic, copy) NSString *badge;
 
-/* Whether the Finder information above was read.  Reading it is a file
- * system access, so views draw the plain picture until the decoration queue
- * has read it (S-CORE-027); every getter above still reads it at first use. */
+/* Whether the full decoration was read: then every getter of the item
+ * answers from memory.  Reading is a file system access, so views draw the
+ * plain picture until the decoration queue has read it (S-CORE-027); every
+ * getter still reads its own tier at first use.  -loadDecoration may run
+ * on any thread and reads once. */
 @property (nonatomic, readonly) BOOL decorationLoaded;
 - (void)loadDecoration;
 
 /* The name and picture file a launcher gives itself, read with the other
  * decoration by the block +setLauncherDecorator: installs. */
-@property (nonatomic, copy) NSString *launcherName;
-@property (nonatomic, copy) NSString *launcherIcon;
+@property (copy) NSString *launcherName;
+@property (copy) NSString *launcherIcon;
 + (void)setLauncherDecorator:(void (^)(GWItem *item))decorator;
 
 /* A Finder alias file (alias flag in its Finder information attribute) or
