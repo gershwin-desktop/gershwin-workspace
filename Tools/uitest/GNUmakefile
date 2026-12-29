@@ -14,6 +14,12 @@ uitest_INCLUDE_DIRS += -I../../Workspace
 uitest_LDFLAGS += -lX11
 uitest_LIBS_DEPEND_UPON += -lgnustep-gui -lgnustep-base
 
+# NextBSD keeps X in /usr/X11, which is not on the compiler's search path.
+ifneq ($(wildcard /usr/X11/include/X11/Xlib.h),)
+  ADDITIONAL_INCLUDE_DIRS += -I/usr/X11/include
+  ADDITIONAL_LIB_DIRS += -L/usr/X11/lib
+endif
+
 -include GNUmakefile.preamble
 
 -include GNUmakefile.local
