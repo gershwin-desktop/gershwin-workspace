@@ -74,6 +74,73 @@ NSString *const GWOperationBusyItemsDidChangeNotification =
  * a view asks about an item, not about a queue (S-OPS-007a). */
 static NSMutableArray *BusyOperations;
 
+/* What those operations make busy, kept as hash tables so that a question
+ * about one path costs the same whether ten items are busy or ten
+ * thousand: a folder asks about every item it shows.  Counted, as two
+ * operations may share an item. */
+static NSCountedSet *BusyItemPaths;            /* busy with all they hold */
+static NSCountedSet *BusyFolderPaths;          /* busy themselves only */
+static NSMutableDictionary *BusyNamesByParent; /* folder -> NSCountedSet of names */
+static NSUInteger BusyLookups;
+
+static void CountBusyPath(NSString *path, NSCountedSet *paths, BOOL add)
+{
+  NSString *parent = [path stringByDeletingLastPathComponent];
+  NSString *name = [path lastPathComponent];
+  NSCountedSet *names = [BusyNamesByParent objectForKey:parent];
+  if (add) {
+    [paths addObject:path];
+    if (names == nil) {
+      names = [NSCountedSet set];
+      [BusyNamesByParent setObject:names forKey:parent];
+    }
+    [names addObject:name];
+    return;
+  }
+  [paths removeObject:path];
+  [names removeObject:name];
+  if (names != nil && [names count] == 0) {
+    [BusyNamesByParent removeObjectForKey:parent];
+  }
+}
+
+static void CountBusyOperation(GWOperation *op, BOOL add)
+{
+  if (BusyItemPaths == nil) {
+    BusyItemPaths = [NSCountedSet set];
+    BusyFolderPaths = [NSCountedSet set];
+    BusyNamesByParent = [NSMutableDictionary dictionary];
+  }
+  for (NSString *item in op.busyItems) {
+    /* "/a/" and "/a" are one item. */
+    CountBusyPath([item length] > 1 && [item hasSuffix:@"/"] ? [item stringByStandardizingPath]
+                                                             : item,
+                  BusyItemPaths, add);
+  }
+  if (op.busyFolder != nil) {
+    CountBusyPath(op.busyFolder, BusyFolderPaths, add);
+  }
+}
+
+/* Whether path is one of the busy items or inside one. */
+static BOOL IsInBusyItem(NSString *path)
+{
+  if ([BusyItemPaths count] == 0) {
+    return NO;
+  }
+  for (;;) {
+    BusyLookups++;
+    if ([BusyItemPaths containsObject:path]) {
+      return YES;
+    }
+    NSString *parent = [path stringByDeletingLastPathComponent];
+    if ([parent length] == 0 || [parent isEqualToString:path]) {
+      return NO;
+    }
+    path = parent;
+  }
+}
+
 static BOOL AnyOverlap(NSArray *these, NSArray *those)
 {
   for (NSString *a in these) {
@@ -119,18 +186,26 @@ static NSString *ConfirmKey(GWOperationKind kind)
 
 + (BOOL)pathIsBusy:(NSString *)path
 {
-  path = [path stringByStandardizingPath];
-  for (GWOperation *op in BusyOperations) {
-    if ([path isEqual:op.busyFolder]) {
-      return YES;
-    }
-    for (NSString *item in op.busyItems) {
-      if (IsOrIsInside(path, item)) {
-        return YES;
-      }
-    }
+  if ([BusyOperations count] == 0) {
+    return NO;
   }
-  return NO;
+  path = [path stringByStandardizingPath];
+  BusyLookups++;
+  return [BusyFolderPaths containsObject:path] || IsInBusyItem(path);
+}
+
++ (NSSet *)busyNamesInFolder:(NSString *)folder allBusy:(BOOL *)allBusy
+{
+  BOOL all = [BusyOperations count] > 0 && IsInBusyItem(folder);
+  if (allBusy != NULL) {
+    *allBusy = all;
+  }
+  return all ? nil : [BusyNamesByParent objectForKey:folder];
+}
+
++ (NSUInteger)busyLookupCount
+{
+  return BusyLookups;
 }
 
 + (instancetype)sharedQueue
@@ -546,6 +621,7 @@ static BOOL IsFolder(NSString *path)
     BusyOperations = [NSMutableArray array];
   }
   [BusyOperations addObject:op];
+  CountBusyOperation(op, YES);
   [[NSNotificationCenter defaultCenter]
       postNotificationName:GWOperationBusyItemsDidChangeNotification
                     object:self];
@@ -775,6 +851,7 @@ static BOOL IsFolder(NSString *path)
                                              object:operation];
   if ([BusyOperations containsObject:operation]) {
     [BusyOperations removeObjectIdenticalTo:operation];
+    CountBusyOperation(operation, NO);
     [[NSNotificationCenter defaultCenter]
         postNotificationName:GWOperationBusyItemsDidChangeNotification
                       object:self];

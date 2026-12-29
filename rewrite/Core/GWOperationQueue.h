@@ -32,6 +32,17 @@ extern NSString *const GWOperationBusyItemsDidChangeNotification;
  * and refuse to drag it or to drop on it. */
 + (BOOL)pathIsBusy:(NSString *)path;
 
+/* The same for everything a folder shows, in one question: the names of
+ * the busy entries of folder (a standardized path), or nil with allBusy
+ * set when the folder itself is, or is inside, a busy item and so
+ * everything it holds is busy.  Costs the same however many items are
+ * busy elsewhere. */
++ (NSSet *)busyNamesInFolder:(NSString *)folder allBusy:(BOOL *)allBusy;
+
+/* (Tests) Hash lookups made so far by the two questions above: what a
+ * question costs must not grow with the number of busy items. */
++ (NSUInteger)busyLookupCount;
+
 /* The application's queue over the user's Trash and standard defaults. */
 + (instancetype)sharedQueue;
 

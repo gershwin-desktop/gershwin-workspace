@@ -116,6 +116,11 @@ history.
   dropped on a busy folder; it can still be selected and opened.  A
   command on it that would change it is refused by S-OPS-007 with its
   alert.  The views hear of the change from the engine, not by asking.
+  Whether a path is busy is answered from hash tables, in a time that
+  does not grow with the number of busy items, and a folder learns the
+  busy names it holds in one question; a folder that no operation touches
+  is not looked at when the busy items change (ten thousand busy items
+  once cost a minute of processor time after the copy had ended).
   The earlier Workspace was meant to do this (its locked items) but dims
   nothing and drags busy items, which an operation then refuses with the
   S-OPS-007 alert.  Cards: none.  Test: unit

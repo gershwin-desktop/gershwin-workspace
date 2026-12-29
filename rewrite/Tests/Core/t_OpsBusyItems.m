@@ -127,6 +127,75 @@ int main(void)
        "cancelling it frees the item")
   END_SET("S-OPS-007a a cancelled operation frees its items")
 
+  /* PERF-01: ten thousand busy items made every question walk all of them,
+   * for every item of every open folder. */
+  START_SET("S-OPS-007a asking about a path costs the same however many items are busy")
+  NSString *many = P(root, @"many");
+  NSString *into = P(root, @"into");
+  NSString *aside = P(root, @"aside");
+  MakeFolder(root, @"many");
+  MakeFolder(root, @"into");
+  MakeFolder(root, @"aside");
+  WriteText(P(aside, @"bystander"), @"x");
+  NSMutableArray *names = [NSMutableArray array];
+  for (int i = 0; i < 2000; i++) {
+    NSString *name = [NSString stringWithFormat:@"m%04d", i];
+    WriteText(P(many, name), @"x");
+    [names addObject:name];
+  }
+  WriteText(P(into, @"m0000"), @"old");
+  GWFolderModel *manyModel = [GWFolderModel modelForPath:many];
+  GWFolderModel *asideModel = [GWFolderModel modelForPath:aside];
+  BusyCounter *manyCounter = [[BusyCounter new] autorelease];
+  BusyCounter *asideCounter = [[BusyCounter new] autorelease];
+  [manyModel addObserver:manyCounter];
+  [asideModel addObserver:asideCounter];
+  ScriptedDelegate *held = [[ScriptedDelegate new] autorelease];
+  held.holdConflict = YES;
+  GWOperation *big = [queue addRequest:[GWOperationRequest requestWithKind:GWOperationKindCopy
+                                                                    source:many
+                                                               destination:into
+                                                                     names:names]
+                              delegate:held
+                                 error:NULL];
+  NSUInteger before = [GWOperationQueue busyLookupCount];
+  SpinRunLoop(GWOperationNoticeDelay + 0.3);
+  NSUInteger announced = [GWOperationQueue busyLookupCount] - before;
+  PASS(big != nil && [manyModel itemNamed:@"m1999"].busy && [manyModel itemNamed:@"m0000"].busy,
+       "all two thousand items of the copy are busy")
+  PASS(announced < 200, "marking them asks per folder, not per item and busy item (%lu lookups)",
+       (unsigned long)announced)
+  PASS(asideCounter.changes == 0 && ![asideModel itemNamed:@"bystander"].busy,
+       "a folder the operation does not touch is not stirred")
+  before = [GWOperationQueue busyLookupCount];
+  BOOL allBusy = YES;
+  for (NSString *name in names) {
+    allBusy = allBusy && Busy(P(many, name)) && Busy(P(into, name));
+  }
+  BOOL noneBusy = !Busy(P(aside, @"bystander")) && !Busy(P(many, @"m0000x")) && !Busy(many);
+  NSUInteger asked = [GWOperationQueue busyLookupCount] - before;
+  PASS(allBusy && noneBusy, "every source and every new item is busy, and nothing else")
+  PASS(asked < 4003 * 12, "4003 questions cost a few lookups each, not 4000 each (%lu)",
+       (unsigned long)asked)
+  PASS(Busy(P(P(many, @"m0007"), @"inside/deeper")), "what is inside a busy item is busy")
+  BOOL all = NO;
+  NSSet *busyNames = [GWOperationQueue busyNamesInFolder:many allBusy:&all];
+  PASS(!all && [busyNames count] == 2000, "a folder learns its busy names in one question")
+  busyNames = [GWOperationQueue busyNamesInFolder:P(many, @"m0007") allBusy:&all];
+  PASS(all && busyNames == nil, "and that all it holds is busy when it is inside a busy item")
+  busyNames = [GWOperationQueue busyNamesInFolder:root allBusy:&all];
+  PASS(!all && [busyNames containsObject:@"into"] && ![busyNames containsObject:@"many"],
+       "the destination folder is a busy name of its parent, the source folder is not")
+  held.heldConflictReply(GWConflictChoiceSkip, NO);
+  SpinUntilDone(@[ big ], 30);
+  PASS(!Busy(P(many, @"m0000")) && !Busy(into) && ![manyModel itemNamed:@"m1999"].busy,
+       "and all are free once it has ended")
+  busyNames = [GWOperationQueue busyNamesInFolder:many allBusy:&all];
+  PASS(!all && [busyNames count] == 0, "no busy name is left behind")
+  [manyModel removeObserver:manyCounter];
+  [asideModel removeObserver:asideCounter];
+  END_SET("S-OPS-007a asking about a path costs the same however many items are busy")
+
   [srcModel removeObserver:counter];
   RemoveFolder(root);
   [pool drain];

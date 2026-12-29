@@ -227,6 +227,9 @@ static void ReadListing(GWListingJob *job)
    * that one lands, with these names as hints. */
   BOOL _relistWhenDone;
   NSMutableSet *_deferredHints;
+  /* Some item may be marked busy: only then is there anything to clear
+   * when the busy items change. */
+  BOOL _mayHaveBusyItems;
 }
 
 /* Listings still being read, and reports still waiting out their
@@ -630,10 +633,13 @@ static BOOL AgeingScheduled;
 {
   NSMutableArray *shown = [NSMutableArray arrayWithCapacity:[_entries count]];
   NSSet *cut = [[GWCutSet sharedCutSet] paths];
+  BOOL allBusy = NO;
+  NSSet *busyNames = [GWOperationQueue busyNamesInFolder:_path allBusy:&allBusy];
+  _mayHaveBusyItems = allBusy || [busyNames count] > 0;
   for (GWItem *item in _entries) {
     if ([_policy showsItem:item folderHiddenNames:_folderHiddenNames]) {
-      item.cut = [cut containsObject:item.path];
-      item.busy = [GWOperationQueue pathIsBusy:item.path];
+      item.cut = [cut count] > 0 && [cut containsObject:item.path];
+      item.busy = allBusy || [busyNames containsObject:item.name];
       [shown addObject:item];
     }
   }
@@ -1056,12 +1062,22 @@ static BOOL AgeingScheduled;
 }
 
 /* Any item may have become busy or free: an operation's items include
- * everything inside the folders it works on (S-OPS-007a). */
+ * everything inside the folders it works on (S-OPS-007a).  A folder that
+ * no operation touches, now or before, has nothing to look at: with many
+ * windows open and ten thousand items busy elsewhere, each announcement
+ * must cost such a folder nothing. */
 - (void)busyStateChanged
 {
+  BOOL allBusy = NO;
+  NSSet *busyNames = [GWOperationQueue busyNamesInFolder:_path allBusy:&allBusy];
+  BOOL mayHave = allBusy || [busyNames count] > 0;
+  if (!mayHave && !_mayHaveBusyItems) {
+    return;
+  }
+  _mayHaveBusyItems = mayHave;
   NSMutableArray *changed = [NSMutableArray array];
   for (GWItem *item in _items) {
-    BOOL busy = [GWOperationQueue pathIsBusy:item.path];
+    BOOL busy = allBusy || (busyNames != nil && [busyNames containsObject:item.name]);
     if (busy != item.busy) {
       item.busy = busy;
       [changed addObject:item];
