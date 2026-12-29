@@ -243,17 +243,17 @@ int main(void)
          (unsigned long)looks, (unsigned long)([observer.batches count] - batches))
     NSUInteger listings = [GWFolderModel listingCount];
     NSMutableArray *many = [NSMutableArray array];
-    for (NSUInteger i = 0; i < 300; i++) {
-      NSString *name = [NSString stringWithFormat:@"many%03lu.dat", (unsigned long)i];
+    for (NSUInteger i = 0; i < 1500; i++) {
+      NSString *name = [NSString stringWithFormat:@"many%04lu.dat", (unsigned long)i];
       WriteFile(folder, name, 0);
       [many addObject:name];
     }
     Fire(folder, many);
     Settle();
     change = [observer.batches lastObject];
-    PASS([GWFolderModel listingCount] == listings + 1 && [change.insertedItems count] == 300 &&
+    PASS([GWFolderModel listingCount] == listings + 1 && [change.insertedItems count] == 1500 &&
              SameObjects(RowsAfter(change), model.items),
-         "a report of hundreds of names is one reading of the folder off the main thread")
+         "a report of more than a thousand names is one reading of the folder off the main thread")
     listings = [GWFolderModel listingCount];
     [@"file00002.dat\n" writeToFile:[folder stringByAppendingPathComponent:@".hidden"]
                          atomically:NO

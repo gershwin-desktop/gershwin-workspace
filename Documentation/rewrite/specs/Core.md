@@ -400,7 +400,7 @@ Cards: Q-A-0188, Q-A-0239.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`,
   listing.  The item is put in its place by a binary search of the sorted
   order.  One file changed in a folder of ten thousand costs a few dozen
   comparisons.  The whole folder is read instead when a report names nothing,
-  names more than 64 entries, names `.hidden`, when an entry cannot be told
+  names more than 1024 entries, names `.hidden`, when an entry cannot be told
   from one the model has under another name (a rename of which only one side
   was reported), or when the folder is on another device than the entry.
 - Where the system only says that the folder changed, the folder is read and

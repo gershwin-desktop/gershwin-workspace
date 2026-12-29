@@ -32,8 +32,10 @@
 static const NSTimeInterval GWCoalescingGap = 0.05;
 
 /* More names than this in one report and the folder is read whole, off
- * the main thread, rather than entry by entry. */
-static const NSUInteger GWNamedUpdateLimit = 64;
+ * the main thread, rather than entry by entry.  A copy into the folder
+ * reports some hundreds of names per look; reading those costs less than
+ * reading all the folder holds by then. */
+static const NSUInteger GWNamedUpdateLimit = 1024;
 
 /* The registry holds models weakly: a model lives only while someone
  * observes it or holds it.  (A weak map table is not reliable on every
