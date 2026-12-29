@@ -736,6 +736,10 @@ $(foreach t,Alerts OpenQueue Launcher DockController DockLabel ExtensionBadges E
 t_BulkRows_OBJC_FILES += GWListLayout.m GWColumnLayout.m \
   GWIconLayout.m Support/IconLayoutStubs.m
 
+# (S-VIEW-128) The virtual list.
+t_ListVirtual_OBJC_FILES += GWListLayout.m GWColumnLayout.m \
+  GWIconLayout.m Support/IconLayoutStubs.m
+
 # (S-PREF-004) Every control of the preferences window takes effect at once.
 t_PrefsImmediate_OBJC_FILES += GWPreferencesWindow.m GWDesktopBackground.m
 

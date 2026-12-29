@@ -5,7 +5,9 @@
 
 /* The list view (Views.md section 2): rows under a header of the store's
  * columns.  Every column keeps its own sort direction; the header is the
- * scroll view's, so the rows scroll under it (S-VIEW-127). */
+ * scroll view's, so the rows scroll under it (S-VIEW-127).  Nothing is made
+ * per row: a row's place is arithmetic, and only the rows near the viewport
+ * are decorated and keep their texts (S-VIEW-128). */
 
 #import "GWLayoutHost.h"
 #import <GWCore/GWCore.h>
@@ -45,7 +47,8 @@ static inline CGFloat GWListTextSize(CGFloat size)
  * it and shows the top of the list. */
 - (void)sortByColumn:(NSString *)name;
 /* The window shows another folder: the next first click on each column
- * sorts in its natural direction again (S-VIEW-109). */
+ * sorts in its natural direction again (S-VIEW-109), and the Size column
+ * forgets the room the last folder's sizes took (S-VIEW-108). */
 - (void)forgetSortDirections;
 
 /* Disclosure (S-VIEW-124): expands or folds the folder row at path;

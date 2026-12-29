@@ -294,6 +294,8 @@ int main(void)
   list = ListOf(@[ wideItem ]);
   list.columns = @{@"size" : @{@"width" : @40}};
   [list reloadItems];
+  /* The size is known once the row's decoration is read (S-VIEW-116). */
+  [[GWDecorationQueue sharedQueue] drainUpTo:10];
   NSDictionary *face = @{NSFontAttributeName : [NSFont systemFontOfSize:list.textSize]};
   CGFloat text =
       ceil([[[list cellsOfItem:wideItem] objectForKey:@"size"] sizeWithAttributes:face].width);

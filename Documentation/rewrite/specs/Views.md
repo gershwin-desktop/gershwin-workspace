@@ -611,8 +611,12 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   missing (pixel golden).
 - **S-VIEW-108** The Size column is never truncated: it keeps room for the
   longest size: the column is never narrower than the widest size text
-  plus its insets, whatever width is stored.  Cards: Q-A-0248.  Test: unit
-  `rewrite/Tests/Workspace/t_ListColumnLayout.m`.
+  plus its insets, whatever width is stored.  The widest is that of the
+  rows shown so far in this folder (those on screen and a screen each way,
+  once their size is read, S-VIEW-128), so the column may grow as the list
+  is scrolled and never shrinks until the window shows another folder: no
+  folder has all its sizes measured to be opened.  Cards: Q-A-0248.  Test:
+  unit `rewrite/Tests/Workspace/t_ListColumnLayout.m`.
 
 ### 2.2 Sorting
 
@@ -660,9 +664,12 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
 - **S-VIEW-116** Icon and tag colour come later through the same
   decoration queue as in the icon view (S-CORE-027): the list and column
   views draw the plain picture and are redrawn when the queue has read the
-  item.  Cards: Q-A-0255, Q-A-0235.  Test: unit
-  `rewrite/Tests/Core/t_DecorationQueue.m`; the list view is not drawn in a
-  test.
+  item.  A list row whose item is not read yet shows its name as the folder
+  lists it, its kind and the plain picture; the size, date, label, version
+  and comments cells stay empty until the queue has read it, and then that
+  row alone is drawn again.  Cards: Q-A-0255, Q-A-0235.  Test: unit
+  `rewrite/Tests/Core/t_DecorationQueue.m`,
+  `rewrite/Tests/Workspace/t_ListVirtual.m`.
 - **S-VIEW-117** A right click on an unselected row makes it the only
   selection before the menu is built; Control-click is the context menu.  A
   drag from a row's Name column drags the item, whether it was selected or
@@ -702,6 +709,27 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   before the edge.  A list that fits the width never shows a horizontal
   scroller, also once the vertical scroller appears.  Cards: none.  Test:
   Viewers/t_FolderLook.m.
+
+- **S-VIEW-128** The list makes nothing per row to show a folder, whatever
+  its size.  A row's place is its number in the sorted rows times the row
+  height, so hit testing, the band, the arrow keys and the rows in a
+  rectangle are arithmetic.  Only the rows on screen and one screen above
+  and below are asked of the decoration queue (the ones on screen first);
+  what was asked for rows that scrolled away unread is taken back.  Only
+  rows that were drawn keep their cell texts, and lose them when they leave
+  that range.  A change of the folder keeps the rows sorted by placing the
+  items that came or changed with a binary search (the model hands
+  unchanged items over as the same objects), and draws again only the rows
+  on screen that now show something else; a file that comes or goes out of
+  sight draws nothing.  A selection change draws the rows whose selection
+  changed.  Plain text (space to tilde) that fits its cell is drawn from a
+  table of the glyphs and advances the toolkit's layout gives the font,
+  with no layout made per string; it comes out pixel for pixel as the
+  toolkit's string drawing draws it, and all other text is drawn by the
+  toolkit.  Cards: none (performance, PERF-04 to PERF-06, PERF-23).  Test:
+  unit `rewrite/Tests/Workspace/t_ListVirtual.m` (counts of reads, requests,
+  texts made, rows drawn and comparisons; a pixel comparison of both ways
+  of drawing text).
 
 ### 2.4 Dates
 
