@@ -38,8 +38,12 @@ NSDictionary *GWDesktopPlacesOfCells(NSDictionary *cells, GWIconGrid *grid);
 /* NSValue rects of the monitors in the layout's coordinates. */
 @property (nonatomic, copy) NSArray *monitorRects;
 @property (nonatomic, strong) NSColor *backgroundColor;
-/* nil for no picture (also when the image cannot be read, S-DESK-029). */
-@property (nonatomic, strong) NSImage *picture;
+/* Reads the picture; nil for no picture.  A loader that answers nil (the
+ * image cannot be read) shows none either (S-DESK-029).  The decoded
+ * picture is asked for when a monitor needs its rendering and let go once
+ * every monitor has one, so at rest only the renderings are held
+ * (S-DESK-054). */
+@property (nonatomic, copy) NSImage * (^pictureLoader)(void);
 @property (nonatomic) GWBackgroundStyle pictureStyle;
 /* The usable area of S-DESK-011 in the layout's coordinates. */
 - (void)setIconArea:(NSRect)area;

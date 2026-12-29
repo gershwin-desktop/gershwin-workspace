@@ -470,12 +470,14 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   _backgroundInfo = [info copy];
   _layout.backgroundColor = GWBackgroundColorFromRecord([info objectForKey:@"backcolor"]);
   NSString *path = [info objectForKey:@"imagepath"];
-  NSImage *picture = nil;
-  if ([[info objectForKey:@"usebackimage"] boolValue] && [path isKindOfClass:[NSString class]]) {
-    picture = [[NSImage alloc] initWithContentsOfFile:path];
-  }
+  BOOL shown =
+      [[info objectForKey:@"usebackimage"] boolValue] && [path isKindOfClass:[NSString class]];
   _layout.pictureStyle = (GWBackgroundStyle)[[info objectForKey:@"imagestyle"] integerValue];
-  _layout.picture = picture;
+  /* Read when the desktop is drawn, and again only when a monitor or the
+   * style changes (S-DESK-054). */
+  _layout.pictureLoader = shown ? ^NSImage * {
+    return [[NSImage alloc] initWithContentsOfFile:path];
+  } : nil;
   [self touch];
 }
 

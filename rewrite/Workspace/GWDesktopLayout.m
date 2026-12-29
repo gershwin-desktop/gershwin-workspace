@@ -96,7 +96,9 @@ NSDictionary *GWDesktopPlacesOfCells(NSDictionary *cells, GWIconGrid *grid)
   /* One rendering per monitor, kept until picture, style or geometry
    * change, so the picture is resampled once (S-DESK-028). */
   NSMutableDictionary *_renderings;
-  NSImage *_drawablePicture;
+  /* The decoded picture, only while renderings are being made of it. */
+  NSImage *_source;
+  BOOL _unreadable;
 }
 
 + (Class)gridClass
@@ -156,14 +158,28 @@ NSDictionary *GWDesktopPlacesOfCells(NSDictionary *cells, GWIconGrid *grid)
   }
 }
 
-- (void)setPicture:(NSImage *)picture
+- (void)setPictureLoader:(NSImage * (^)(void))loader
 {
-  if (picture != _picture) {
-    _picture = picture;
-    _drawablePicture = nil;
-    [_renderings removeAllObjects];
-    [self setNeedsDisplay:YES];
+  _pictureLoader = [loader copy];
+  _source = nil;
+  _unreadable = NO;
+  [_renderings removeAllObjects];
+  [self setNeedsDisplay:YES];
+}
+
+/* The picture as the back end takes it, read when a rendering needs it
+ * (S-DESK-054); nil when there is none or it cannot be read, which is
+ * found out once. */
+- (NSImage *)source
+{
+  if (_source == nil && _pictureLoader != nil && !_unreadable) {
+    _source = GWDrawablePicture(_pictureLoader());
+    /* Drawn once per monitor: a copy of it kept by the window server
+     * would be as large as the picture and never used again. */
+    [_source setCacheMode:NSImageCacheNever];
+    _unreadable = _source == nil;
   }
+  return _source;
 }
 
 - (void)setPictureStyle:(GWBackgroundStyle)style
@@ -184,12 +200,12 @@ NSDictionary *GWDesktopPlacesOfCells(NSDictionary *cells, GWIconGrid *grid)
 
 /* The picture's own size: its pixels at the toolkit's scale, so a centred
  * or tiled picture keeps its physical size (S-DESK-028). */
-- (NSSize)pictureSize
+- (NSSize)sizeOfPicture:(NSImage *)picture
 {
-  NSImageRep *rep = [_picture bestRepresentationForDevice:nil];
+  NSImageRep *rep = [picture bestRepresentationForDevice:nil];
   CGFloat scale = [[self window] userSpaceScaleFactor];
   if (rep == nil || [rep pixelsWide] <= 0 || scale <= 0) {
-    return [_picture size];
+    return [picture size];
   }
   return NSMakeSize([rep pixelsWide] / scale, [rep pixelsHigh] / scale);
 }
@@ -201,10 +217,11 @@ NSDictionary *GWDesktopPlacesOfCells(NSDictionary *cells, GWIconGrid *grid)
   if (rendering != nil) {
     return rendering;
   }
-  if (_drawablePicture == nil) {
-    _drawablePicture = GWDrawablePicture(_picture);
+  NSImage *source = [self source];
+  if (source == nil) {
+    return nil;
   }
-  rendering = GWBackgroundRendering(_drawablePicture, [self pictureSize], _backgroundColor,
+  rendering = GWBackgroundRendering(source, [self sizeOfPicture:source], _backgroundColor,
                                     monitor.size, _pictureStyle);
   [_renderings setObject:rendering forKey:key];
   return rendering;
@@ -214,14 +231,20 @@ NSDictionary *GWDesktopPlacesOfCells(NSDictionary *cells, GWIconGrid *grid)
 {
   [_backgroundColor set];
   NSRectFill(rect);
-  if (_picture == nil) {
+  if (_pictureLoader == nil) {
     return;
   }
   for (NSValue *value in _monitorRects) {
     NSRect monitor = [value rectValue];
-    if (NSIntersectsRect(monitor, rect)) {
-      GWDrawBackgroundRendering([self renderingForMonitor:monitor], monitor);
+    NSImage *rendering = NSIntersectsRect(monitor, rect) ? [self renderingForMonitor:monitor] : nil;
+    if (rendering != nil) {
+      GWDrawBackgroundRendering(rendering, monitor);
     }
+  }
+  /* Every monitor has its rendering: the decoded picture, several times
+   * their size, is not needed until one of them changes (S-DESK-054). */
+  if ([_renderings count] >= [[NSSet setWithArray:_monitorRects] count]) {
+    _source = nil;
   }
 }
 

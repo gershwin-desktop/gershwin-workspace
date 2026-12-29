@@ -358,6 +358,20 @@ Dock and the menu bar.
   rewrite/Tests/Workspace/t_DesktopBackground.m (upright in a flipped and a
   plain view); old unit: Tests/Desktop/t_GWDesktopBackImageGeometry.m,
   Tests/Desktop/t_GWDesktopBackImageBitmap.m.
+- **S-DESK-054** The desktop holds its picture only while it makes the
+  renderings of S-DESK-028.  The file is read when the desktop is first
+  drawn, not when the setting is read, once for all monitors; when every
+  monitor has its rendering the decoded picture is let go, and it is read
+  again when the picture, the style, the colour or a monitor changes.  The
+  picture is drawn without the copy the toolkit would keep of it in the
+  window server (its cache mode is never), since it is drawn once per
+  monitor.  A file that cannot be read is asked for once, not at every
+  drawing.  Before, the decoded picture (a 1536 x 1024 photo is 6 MB, and
+  as much again in the window server) stayed for the whole session beside
+  the renderings.  Measured with the default picture on an 800 x 600
+  screen: 12 MB less pixmap memory in the X server and 10 MB less resident
+  memory.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_DesktopPictureLoad.m`.
 - **S-DESK-029** The background's settings are in the `desktopinfo` default:
   `usebackimage` (bool), `imagepath`, `imagestyle`, and `backcolor` with
   `red`, `green`, `blue`, `alpha`.  They are written only when Workspace's
