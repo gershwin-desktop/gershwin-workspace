@@ -23,6 +23,56 @@
 }
 @end
 
+/* A view that hears of each item, and notes whether it was told on the
+ * main thread. */
+@interface ItemClient : Client
+@property (nonatomic, retain) NSMutableArray *arrived;
+@property (nonatomic) BOOL toldOffMain;
+@end
+
+@implementation ItemClient
+- (void)decorationDidLoadForItem:(GWItem *)item
+{
+  if (self.arrived == nil) {
+    self.arrived = [NSMutableArray array];
+  }
+  [self.arrived addObject:item.name];
+  if (![NSThread isMainThread] || !item.decorationLoaded) {
+    self.toldOffMain = YES;
+  }
+}
+@end
+
+/* An item that notes the thread its decoration is read on. */
+static int ReadsOnMain, ReadsOffMain;
+
+@interface WatchedItem : GWItem
+@end
+
+@implementation WatchedItem
+- (void)loadDecoration
+{
+  if ([NSThread isMainThread]) {
+    ReadsOnMain++;
+  }
+  else {
+    @synchronized([WatchedItem class]) {
+      ReadsOffMain++;
+    }
+  }
+  [super loadDecoration];
+}
+@end
+
+static void SpinUntilIdle(GWDecorationQueue *queue)
+{
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:10.0];
+  while (queue.busy && [limit timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+  }
+}
+
 int main(void)
 {
   @autoreleasepool {
@@ -84,6 +134,71 @@ int main(void)
     PASS([queue drainUpTo:100] == 6 && a.redraws == 0 && b.redraws == 1,
          "the other view is still served and the closed one is not told");
     END_SET("S-CORE-027 per view cancel and stale requests")
+
+    START_SET("S-CORE-027 a view asks for what it shows and hears of each item")
+    NSMutableArray *watched = [NSMutableArray array];
+    for (int i = 0; i < 200; i++) {
+      NSString *path =
+          [folder stringByAppendingPathComponent:[NSString stringWithFormat:@"w%03d", i]];
+      [@"x" writeToFile:path atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+      [watched addObject:[WatchedItem itemAtPath:path]];
+    }
+    ItemClient *view = [[[ItemClient alloc] init] autorelease];
+    ItemClient *other = [[[ItemClient alloc] init] autorelease];
+    NSArray *shown = [watched subarrayWithRange:NSMakeRange(0, 20)];
+    [queue requestItems:shown forClient:view];
+    [queue requestItems:shown forClient:view];
+    PASS([queue pendingCountForClient:view] == 20, "asking again for the same items adds nothing");
+    PASS(queue.busy && ![[watched objectAtIndex:0] decorationLoaded],
+         "asking reads nothing on the spot");
+    SpinUntilIdle(queue);
+    PASS(ReadsOffMain == 20 && ReadsOnMain == 0,
+         "the items are read on another thread (%d there, %d on the main thread)", ReadsOffMain,
+         ReadsOnMain);
+    PASS([view.arrived count] == 20 && !view.toldOffMain,
+         "the view hears of each item, decorated, on the main thread");
+    PASS([[view.arrived objectAtIndex:0] isEqual:@"w000"] &&
+             [[view.arrived lastObject] isEqual:@"w019"],
+         "in the order it asked");
+    PASS(view.redraws >= 1 && view.redraws <= 2 && [queue pendingCountForClient:view] == 0,
+         "and once per arrival that items came (%d for 20 items)", view.redraws);
+    PASS(![[watched objectAtIndex:20] decorationLoaded],
+         "what the view did not ask for is not read");
+    [view.arrived removeAllObjects];
+    [queue requestItems:shown forClient:view];
+    PASS(!queue.busy && [queue pendingCountForClient:view] == 0,
+         "decorated items are not queued again");
+
+    /* The view scrolls: what it asked for last is served first, and what
+     * left its margin is taken back. */
+    NSArray *first = [watched subarrayWithRange:NSMakeRange(20, 60)];
+    NSArray *second = [watched subarrayWithRange:NSMakeRange(100, 10)];
+    [queue requestItems:first forClient:view];
+    [queue requestItems:second forClient:view];
+    [queue cancelItems:[first subarrayWithRange:NSMakeRange(10, 50)] forClient:view];
+    PASS([queue pendingCountForClient:view] == 20, "taking back leaves the rest waiting");
+    SpinUntilIdle(queue);
+    PASS([view.arrived count] == 20 && [[view.arrived objectAtIndex:0] isEqual:@"w100"] &&
+             [[view.arrived objectAtIndex:10] isEqual:@"w020"],
+         "the newest request is served first, then the older one");
+    PASS(![[watched objectAtIndex:30] decorationLoaded] &&
+             ![[watched objectAtIndex:79] decorationLoaded],
+         "what was taken back is never read");
+
+    /* A view that closes while its items are being read hears nothing. */
+    [view.arrived removeAllObjects];
+    view.redraws = 0;
+    NSArray *third = [watched subarrayWithRange:NSMakeRange(120, 40)];
+    [queue requestItems:third forClient:view];
+    [queue requestItems:third forClient:other];
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.001]];
+    [queue cancelClient:view];
+    SpinUntilIdle(queue);
+    PASS([view.arrived count] == 0 && view.redraws == 0 && [queue pendingCountForClient:view] == 0,
+         "a view that cancelled hears of nothing more, not even of items in flight");
+    PASS([other.arrived count] == 40, "the other view is served in full");
+    END_SET("S-CORE-027 a view asks for what it shows and hears of each item")
 
     [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
   }
