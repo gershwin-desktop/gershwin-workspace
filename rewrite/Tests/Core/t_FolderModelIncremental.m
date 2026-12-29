@@ -206,6 +206,14 @@ int main(void)
     Fire(folder, nil);
     Settle();
     PASS([observer.batches count] == batches, "a comparison that finds nothing publishes nothing")
+    for (GWItem *item in model.items) {
+      [item loadDecoration];
+    }
+    Fire(folder, nil);
+    Settle();
+    PASS([observer.batches count] == batches,
+         "nor does one of items that were read in full meanwhile (%lu changed)",
+         (unsigned long)[[[observer.batches lastObject] changedItems] count])
 
     before = model.items;
     model.sortKey = GWSortBySize;

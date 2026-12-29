@@ -468,6 +468,11 @@ static GWModelDiff *DiffOfListing(NSArray *shown, NSSet *hints, GWModelState *st
       [diff->_changedOld addObject:old];
     }
     else if (entries != nil) {
+      /* Under the name object the model already holds: setting alone would
+       * keep the key just read, fifty thousand small strings that outlive
+       * the listing among whatever else is allocated meanwhile, and the
+       * memory around them could not be given back. */
+      [entries removeObjectForKey:old.name];
       [entries setObject:old forKey:old.name];
     }
   }
@@ -684,6 +689,17 @@ static void ReadListing(GWListingJob *job)
       }
       diff = DiffOfListing(ShownAmong(entries, job->_policy, hidden), job->_hints, job->_state,
                            byName, NO);
+      /* What a view asks of every row (size, dates) is read here, not on
+       * the main thread when the view measures its rows; and what each
+       * new item keeps of it lies together in memory, not strewn among
+       * what the view allocates and frees while it is built, where it
+       * kept a hundred megabytes of a closed folder from going back to
+       * the system. */
+      for (NSArray *list in @[ diff->_inserted, diff->_changed ]) {
+        for (GWItem *item in list) {
+          (void)[item modificationSeconds];
+        }
+      }
     }
     BOOL writable = [[read objectAtIndex:2] boolValue];
     BOOL takesItems = [[read objectAtIndex:3] boolValue];

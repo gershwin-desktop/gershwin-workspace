@@ -224,7 +224,10 @@ Urgent items are read newest first, the rest in the order asked.  The reading
 is done on a worker thread, 32 items per batch and one batch at a time, never
 on the main thread; the main thread then tells each view once per batch
 (`decorationDidLoad`), and item by item where the view wants to redraw only
-those (`decorationDidLoadForItem:`).  A cancelled request is marked and
+those (`decorationDidLoadForItem:`).  Of items that were not urgent a view
+hears at most ten times a second and when the last is read, so a view that
+draws all it shows on every word does not draw a large folder hundreds of
+times.  A cancelled request is marked and
 skipped, which costs the same however long the queue is; a batch that is
 being read when its view cancels is read to the end and not delivered.
 Cards: Q-A-0162, Q-A-0235.  Test: unit `rewrite/Tests/Core/t_DecorationQueue.m`, `rewrite/Tests/Workspace/t_IconLayout.m`.
@@ -417,7 +420,12 @@ Cards: Q-A-0188, Q-A-0239.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`,
   at the rest.  A batch that changes only how items look (cut, busy) has no
   previous items.
 - A listing no longer reads the decoration of every item; views ask for what
-  they show (S-CORE-027).
+  they show (S-CORE-027).  It does read the attributes (one `lstat`) of the
+  items that are new or changed, on its worker thread: a view that measures
+  every row then reads nothing on the main thread, and what the items keep
+  lies together in memory instead of among what the view allocates while it
+  is built (which kept some hundred megabytes of a closed folder of fifty
+  thousand from going back to the system).
 Cards: none (performance findings PERF-04, PERF-16).  Test: unit
 `rewrite/Tests/Core/t_FolderModelIncremental.m`,
 `rewrite/Tests/Core/t_EventsSource.m`.
