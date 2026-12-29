@@ -44,6 +44,17 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 
 @implementation GWItemCollectionController {
   GWTypeSelect *_typeSelect;
+  /* The model whose items the collection shows as they are, so its tables
+   * answer for an identity or a name; nil when the items are other ones or
+   * in another order. */
+  GWFolderModel *_itemsModel;
+  /* The place of every shown item by identity, made when one is first
+   * asked for and no model answers; dropped when the items change. */
+  NSDictionary *_placesByIdentity;
+  /* The selected items in display order and the items in name order, each
+   * made when first asked for and kept until it no longer holds. */
+  NSArray *_selectedItems;
+  NSArray *_nameOrder;
   GWItem *_pressItem;
   NSInteger _pressClicks;
   NSUInteger _pressModifiers;
@@ -73,6 +84,7 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
   if (self != nil) {
     _selection = [[GWSelection alloc] init];
     _selection.observer = self;
+    _selection.order = self;
     _typeSelect = [[GWTypeSelect alloc] init];
     _items = @[];
   }
@@ -81,24 +93,77 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 
 #pragma mark - Items and selection
 
-- (void)setItems:(NSArray *)items
+/* The rows the layout shows for the items, nil when they are the items.
+ * The selection's order is the order of the rows on screen: a list sorts
+ * by its own column and shows the rows of expanded folders, and a Shift
+ * range in the folder's order would take in rows that are not between
+ * the clicked ones.  Asked of the layout now rather than at its next
+ * reload, so the selected rows of expanded folders are not lost in
+ * between (S-CORE-053, S-VIEW-124). */
+- (NSArray *)rowsOfLayout
 {
-  _items = [items copy];
-  /* The selection's order is the order of the rows on screen: a list sorts
-   * by its own column and shows the rows of expanded folders, and a Shift
-   * range in the folder's order would take in rows that are not between
-   * the clicked ones.  Asked of the layout now rather than at its next
-   * reload, so the selected rows of expanded folders are not lost in
-   * between (S-CORE-053, S-VIEW-124). */
   NSArray *rows = [_layout respondsToSelector:@selector(rowsShowingItems:)]
                       ? [_layout rowsShowingItems:_items]
                       : nil;
-  _shownItems = rows == nil || [rows isEqualToArray:_items] ? nil : [rows copy];
-  [_selection setOrderedIdentities:[[self allShownItems] valueForKey:@"identity"]];
-  if (_renamed != nil && ![[_items valueForKey:@"identity"] containsObject:_renamed.identity]) {
+  return rows == nil || rows == _items || [rows isEqualToArray:_items] ? nil : [rows copy];
+}
+
+- (void)forgetOrder
+{
+  _placesByIdentity = nil;
+  _selectedItems = nil;
+  _nameOrder = nil;
+}
+
+- (void)setItems:(NSArray *)items
+{
+  [self setItems:items ofModel:nil change:nil];
+}
+
+- (void)setItems:(NSArray *)items ofModel:(GWFolderModel *)model change:(GWFolderChange *)change
+{
+  BOOL hadRows = _shownItems != nil;
+  _items = [items copy];
+  _itemsModel = model;
+  _shownItems = [self rowsOfLayout];
+  [self forgetOrder];
+  if (change != nil && change.previousItems != nil && !hadRows && _shownItems == nil) {
+    /* What went leaves the selection; nothing else is looked up.  An entry
+     * renamed on a file system that knows it only by its name is another
+     * entry to the selection. */
+    NSMutableArray *gone = [[change.removedItems valueForKey:@"identity"] mutableCopy];
+    [change.renamedItems enumerateKeysAndObjectsUsingBlock:^(id old, GWItem *item, BOOL *stop) {
+      if (![old isEqual:item.identity]) {
+        [gone addObject:old];
+      }
+    }];
+    [_selection orderDidChangeRemoving:gone];
+    if (_renamed != nil && [gone containsObject:_renamed.identity]) {
+      [self endRename:NO];
+    }
+    [self selectArrivalsAmong:change.insertedItems];
+    return;
+  }
+  [_selection orderDidChange];
+  if (_renamed != nil && [self placeOfIdentity:_renamed.identity among:_items] == NSNotFound) {
     [self endRename:NO];
   }
-  [self selectArrivals];
+  [self selectArrivalsAmong:_items];
+}
+
+- (void)forgetItems
+{
+  _selection.observer = nil;
+  _items = @[];
+  _shownItems = nil;
+  _itemsModel = nil;
+  [self forgetOrder];
+  [_selection orderDidChange];
+  [_selection clear];
+  _renamed = nil;
+  _pressItem = nil;
+  _bandBase = nil;
+  _arriving = nil;
 }
 
 /* The rows of expanded folders take part in the selection like the
@@ -106,31 +171,46 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 - (void)setShownItems:(NSArray *)shownItems
 {
   _shownItems = [shownItems copy];
-  [_selection setOrderedIdentities:[[self allShownItems] valueForKey:@"identity"]];
-  [self selectArrivals];
+  [self forgetOrder];
+  [_selection orderDidChange];
+  [self selectArrivalsAmong:_items];
 }
 
 /* Dropped items are selected in the folder they land in as the model reports
- * them; a press or a key of the user ends that. */
-- (void)selectArrivals
+ * them; a press or a key of the user ends that.  candidates are the items
+ * that may be new. */
+- (void)selectArrivalsAmong:(NSArray *)candidates
 {
   if ([_arriving count] == 0) {
     return;
   }
-  NSMutableArray *arrived = [NSMutableArray array];
-  NSUInteger found = 0;
   /* They land in the window's folder: a row of the same name in an
    * expanded folder is another file. */
-  for (GWItem *item in _items) {
-    if ([_arriving containsObject:item.name]) {
-      [arrived addObject:item];
-      found++;
+  BOOL arrived = NO;
+  for (GWItem *item in candidates) {
+    arrived = arrived || [_arriving containsObject:item.name];
+  }
+  if (!arrived) {
+    return;
+  }
+  NSMutableArray *present = [NSMutableArray array];
+  if (_itemsModel != nil) {
+    for (NSString *name in _arriving) {
+      GWItem *item = [_itemsModel itemNamed:name];
+      if (item != nil) {
+        [present addObject:item];
+      }
     }
   }
-  if (found > 0) {
-    [self selectItems:arrived];
+  else {
+    for (GWItem *item in _items) {
+      if ([_arriving containsObject:item.name]) {
+        [present addObject:item];
+      }
+    }
   }
-  if (found == [_arriving count]) {
+  [self selectItems:present];
+  if ([present count] == [_arriving count]) {
     _arriving = nil;
   }
 }
@@ -140,54 +220,109 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
   return _shownItems ?: _items;
 }
 
+#pragma mark - Places
+
+/* Whether the model's own tables answer for what is shown. */
+- (BOOL)modelAnswers
+{
+  return _itemsModel != nil && _shownItems == nil && _itemsModel.items == _items;
+}
+
+- (NSUInteger)placeOfIdentity:(GWItemIdentity *)identity
+{
+  if (identity == nil) {
+    return NSNotFound;
+  }
+  if ([self modelAnswers]) {
+    return [_itemsModel indexOfItemWithIdentity:identity];
+  }
+  if (_placesByIdentity == nil) {
+    NSArray *shown = [self allShownItems];
+    NSMutableDictionary *places = [NSMutableDictionary dictionaryWithCapacity:[shown count]];
+    NSUInteger place = [shown count];
+    /* The first of equal identities, as a search from the top finds it. */
+    for (GWItem *item in [shown reverseObjectEnumerator]) {
+      [places setObject:@(--place) forKey:item.identity];
+    }
+    _placesByIdentity = places;
+  }
+  NSNumber *place = [_placesByIdentity objectForKey:identity];
+  return place != nil ? [place unsignedIntegerValue] : NSNotFound;
+}
+
+/* The same among the folder's own items only. */
+- (NSUInteger)placeOfIdentity:(GWItemIdentity *)identity among:(NSArray *)items
+{
+  NSUInteger place = [self placeOfIdentity:identity];
+  if (place == NSNotFound || _shownItems == nil) {
+    return place;
+  }
+  return [items indexOfObjectIdenticalTo:[_shownItems objectAtIndex:place]];
+}
+
+- (NSUInteger)selectionOrderCount
+{
+  return [[self allShownItems] count];
+}
+
+- (GWItemIdentity *)selectionOrderIdentityAtIndex:(NSUInteger)index
+{
+  return [[[self allShownItems] objectAtIndex:index] identity];
+}
+
+- (NSUInteger)selectionOrderIndexOfIdentity:(GWItemIdentity *)identity
+{
+  return [self placeOfIdentity:identity];
+}
+
 - (NSArray *)selectedItems
 {
-  return [self selectedItemsUpTo:NSUIntegerMax];
+  if (_selectedItems == nil) {
+    if ([_selection count] == 0) {
+      _selectedItems = @[];
+    }
+    else if ([_selection coversOrder]) {
+      _selectedItems = [self allShownItems];
+    }
+    else {
+      _selectedItems = [[self allShownItems] objectsAtIndexes:[_selection indexes]];
+    }
+  }
+  return _selectedItems;
+}
+
+- (NSUInteger)selectedCount
+{
+  return [_selection count];
 }
 
 - (NSString *)pathOfOnlySelectedFolder
 {
   /* Asked on every event: the item answers, not the file system. */
-  NSArray *selected = [self selectedItemsUpTo:2];
-  GWItem *item = [selected firstObject];
-  return [selected count] == 1 && item.leadsToFolder ? item.path : nil;
+  GWItem *item = [_selection count] == 1 ? [[self selectedItems] firstObject] : nil;
+  return item.leadsToFolder ? item.path : nil;
 }
 
 - (NSArray *)selectedItemsUpTo:(NSUInteger)limit
 {
   /* Menus are validated on every event and most commands only ask whether
-   * anything (or exactly one thing) is selected, so the walk over the
-   * shown items stops as soon as the answer is known: with thousands of
-   * items selected it ends at the first. */
-  if ([_selection count] == 0 || limit == 0) {
-    return @[];
-  }
-  NSMutableArray *selected = [NSMutableArray array];
-  for (GWItem *item in [self allShownItems]) {
-    if ([_selection containsIdentity:item.identity]) {
-      [selected addObject:item];
-      if ([selected count] >= limit) {
-        break;
-      }
-    }
-  }
-  return selected;
+   * anything (or exactly one thing) is selected: the selected items are
+   * worked out once per selection, not per question. */
+  NSArray *selected = [self selectedItems];
+  return [selected count] <= limit ? selected : [selected subarrayWithRange:NSMakeRange(0, limit)];
 }
 
 - (BOOL)hasSelectedItems
 {
-  return [[self selectedItemsUpTo:1] count] > 0;
+  return [_selection count] > 0;
 }
 
 - (GWItem *)firstSelectedItemPassing:(BOOL (^)(GWItem *item))test
 {
   /* A menu check that asks about the selected items one by one must not
    * cost more with a bigger selection: it ends at the first that answers. */
-  if ([_selection count] == 0) {
-    return nil;
-  }
-  for (GWItem *item in [self allShownItems]) {
-    if ([_selection containsIdentity:item.identity] && test(item)) {
+  for (GWItem *item in [self selectedItems]) {
+    if (test(item)) {
       return item;
     }
   }
@@ -196,12 +331,18 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 
 - (BOOL)isSelected:(GWItem *)item
 {
-  return [_selection containsIdentity:item.identity];
+  return [_selection count] > 0 && [_selection containsIdentity:item.identity];
 }
 
 - (GWItem *)itemNamed:(NSString *)name
 {
   /* The folder's own items first, then the rows of expanded folders. */
+  if (_itemsModel != nil && _itemsModel.items == _items) {
+    GWItem *item = [_itemsModel itemNamed:name];
+    if (item != nil) {
+      return item;
+    }
+  }
   for (NSArray *list in @[ _items, _shownItems ?: @[] ]) {
     for (GWItem *item in list) {
       if ([item.name isEqualToString:name] || [item.displayName isEqualToString:name]) {
@@ -216,7 +357,21 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 {
   /* The same answer as -itemNamed: for each name, from one pass over the
    * items: selecting the ten thousand results of a copy must not look
-   * through ten thousand items for each. */
+   * through ten thousand items for each.  A few names are each looked up. */
+  NSMutableArray *items = [NSMutableArray arrayWithCapacity:[names count]];
+  if ([names count] <= 4) {
+    for (NSString *name in names) {
+      GWItem *item = [self itemNamed:name];
+      if (item == nil) {
+        if (missing != NULL) {
+          *missing = name;
+        }
+        return nil;
+      }
+      [items addObject:item];
+    }
+    return items;
+  }
   NSMutableDictionary *found = [NSMutableDictionary dictionary];
   for (NSArray *list in @[ _items, _shownItems ?: @[] ]) {
     for (GWItem *item in list) {
@@ -229,7 +384,6 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
       }
     }
   }
-  NSMutableArray *items = [NSMutableArray arrayWithCapacity:[names count]];
   for (NSString *name in names) {
     GWItem *item = [found objectForKey:name];
     if (item == nil) {
@@ -245,12 +399,8 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 
 - (GWItem *)itemWithIdentity:(GWItemIdentity *)identity
 {
-  for (GWItem *item in [self allShownItems]) {
-    if ([item.identity isEqual:identity]) {
-      return item;
-    }
-  }
-  return nil;
+  NSUInteger place = [self placeOfIdentity:identity];
+  return place != NSNotFound ? [[self allShownItems] objectAtIndex:place] : nil;
 }
 
 - (void)selectItems:(NSArray *)items
@@ -260,8 +410,9 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 
 - (void)selectionDidChange:(GWSelection *)selection
 {
+  _selectedItems = nil;
   /* A selection change ends a rename in progress (S-CORE-052). */
-  if (_renamed != nil && !([[self selectedItems] count] == 1 && [self isSelected:_renamed])) {
+  if (_renamed != nil && !([_selection count] == 1 && [self isSelected:_renamed])) {
     [self endRename:YES];
   }
   [_layout refreshSelection];
@@ -297,7 +448,7 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
    * rectangle (T-034, S-CORE-064, S-CORE-075). */
   _pressRenames = item != nil && clicks == 1 && ![self isActivatingPress] &&
                   (modifiers & (NSCommandKeyMask | NSShiftKeyMask)) == 0 &&
-                  [[self selectedItems] count] == 1 && [self isSelected:item] &&
+                  [_selection count] == 1 && [self isSelected:item] &&
                   NSPointInRect(point, [_layout rectOfPart:GWItemPartLabel forItem:item]);
   _pressItem = item;
   _pressClicks = clicks;
@@ -344,24 +495,26 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
   NSArray *touched = [[_layout itemsInRect:band] valueForKey:@"identity"];
   NSMutableArray *chosen = [NSMutableArray arrayWithArray:touched];
   if (_pressModifiers & (NSShiftKeyMask | NSCommandKeyMask)) {
+    NSSet *under = [NSSet setWithArray:touched];
     if ([_layout extendsRanges]) {
       /* A list adds what the band covers. */
       for (GWItemIdentity *identity in _bandBase) {
-        if (![chosen containsObject:identity]) {
+        if (![under containsObject:identity]) {
           [chosen addObject:identity];
         }
       }
     }
     else {
       /* An icon view toggles it against the selection at the start (S-CORE-061). */
+      NSSet *base = [NSSet setWithArray:_bandBase];
       chosen = [NSMutableArray array];
       for (GWItemIdentity *identity in _bandBase) {
-        if (![touched containsObject:identity]) {
+        if (![under containsObject:identity]) {
           [chosen addObject:identity];
         }
       }
       for (GWItemIdentity *identity in touched) {
-        if (![_bandBase containsObject:identity]) {
+        if (![base containsObject:identity]) {
           [chosen addObject:identity];
         }
       }
@@ -479,6 +632,23 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 
 - (NSArray *)shownItemsAtPaths:(NSArray *)paths
 {
+  /* The entries of the shown folder are known by their names: only paths
+   * of other folders (the rows of expanded folders, search results) make
+   * every shown item tell its path. */
+  if ([self modelAnswers]) {
+    NSMutableIndexSet *places = [NSMutableIndexSet indexSet];
+    NSString *folder = _itemsModel.path;
+    for (NSString *path in paths) {
+      GWItem *item = [[path stringByDeletingLastPathComponent] isEqualToString:folder]
+                         ? [_itemsModel itemNamed:[path lastPathComponent]]
+                         : nil;
+      NSUInteger place = item != nil ? [self placeOfIdentity:item.identity] : NSNotFound;
+      if (place != NSNotFound) {
+        [places addIndex:place];
+      }
+    }
+    return [_items objectsAtIndexes:places];
+  }
   NSSet *wanted = [NSSet setWithArray:paths];
   NSMutableArray *found = [NSMutableArray array];
   for (GWItem *item in [self allShownItems]) {
@@ -558,7 +728,7 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
   GWItem *target = [_layout itemInDirection:direction from:from];
   if (target == nil) {
     /* At the edge a plain arrow collapses a multiple selection (S-CORE-066). */
-    if (!extend && from != nil && [[self selectedItems] count] > 1) {
+    if (!extend && from != nil && [_selection count] > 1) {
       [_selection selectOnly:from.identity];
     }
     return;
@@ -583,17 +753,25 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 
 - (NSArray *)itemsInNameOrder
 {
-  return [_items sortedArrayUsingComparator:^NSComparisonResult(GWItem *a, GWItem *b) {
-    return GWCompareNames(a.displayName, b.displayName);
-  }];
+  if (_nameOrder == nil) {
+    /* A folder listed by name is in that order already (S-CORE-050). */
+    BOOL listed = _itemsModel != nil && _itemsModel.items == _items &&
+                  _itemsModel.sortKey == GWSortByName && _itemsModel.ascending;
+    _nameOrder = listed ? _items : GWSortedItems(_items, GWSortByName, YES);
+  }
+  return _nameOrder;
 }
 
 - (void)stepInNameOrder:(NSInteger)step
 {
   NSArray *ordered = [self itemsInNameOrder];
   GWItem *from = [self cursorItem];
-  NSInteger index = from != nil ? (NSInteger)[ordered indexOfObject:from] + step
-                                : (step > 0 ? 0 : (NSInteger)[ordered count] - 1);
+  NSUInteger place =
+      from != nil ? GWIndexOfItemInSortedItems(ordered, from, GWSortByName, YES) : NSNotFound;
+  /* A row of an expanded folder is no item of the folder's own: from it
+   * the step forward reaches the first item. */
+  NSInteger before = place != NSNotFound ? (NSInteger)place : -1;
+  NSInteger index = from != nil ? before + step : (step > 0 ? 0 : (NSInteger)[ordered count] - 1);
   if (index >= 0 && index < (NSInteger)[ordered count]) {
     GWItem *target = [ordered objectAtIndex:(NSUInteger)index];
     [_selection selectOnly:target.identity];
@@ -688,7 +866,7 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
     if ((modifiers & NSShiftKeyMask) != 0) {
       [NSApp sendAction:@selector(openSelection:) to:nil from:self];
     }
-    else if ([[self selectedItems] count] > 0) {
+    else if ([_selection count] > 0) {
       [self openItems:[self selectedItems]];
     }
     return YES;
@@ -738,8 +916,7 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
     case 0x03:
       /* Only a bare Return renames; with Shift it does nothing, with
        * Option it opened above (S-CORE-070). */
-      if ((modifiers & (NSShiftKeyMask | NSAlternateKeyMask)) == 0 &&
-          [[self selectedItems] count] == 1) {
+      if ((modifiers & (NSShiftKeyMask | NSAlternateKeyMask)) == 0 && [_selection count] == 1) {
         [self beginRenameOfItem:[[self selectedItems] firstObject]];
       }
       return YES;
@@ -782,10 +959,15 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
     default:
       break;
   }
+  /* The item is found in the names as they are ordered already: a key
+   * sorts nothing and walks nothing (S-CORE-151). */
+  NSString *typed = [_typeSelect textAfterTyping:characters
+                                          atTime:[NSDate timeIntervalSinceReferenceDate]];
+  if (typed == nil) {
+    return NO;
+  }
   NSArray *ordered = [self itemsInNameOrder];
-  NSUInteger index = [_typeSelect indexAfterTyping:characters
-                                            atTime:[NSDate timeIntervalSinceReferenceDate]
-                                           inNames:[ordered valueForKey:@"displayName"]];
+  NSUInteger index = GWIndexOfTypedNameInItems(ordered, typed);
   if (index == NSNotFound) {
     return NO;
   }
@@ -812,8 +994,7 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 {
   _renameAfterClick = nil;
   GWItem *item = [self itemWithIdentity:identity];
-  if (item != nil && _renamed == nil && [[self selectedItems] count] == 1 &&
-      [self isSelected:item]) {
+  if (item != nil && _renamed == nil && [_selection count] == 1 && [self isSelected:item]) {
     /* The name field edits only in the key window. */
     [[[_layout documentView] window] makeKeyWindow];
     [self beginRenameOfItem:item];
@@ -932,12 +1113,7 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 
 - (void)renamePath:(NSString *)path toName:(NSString *)name
 {
-  GWItem *renamed = nil;
-  for (GWItem *item in [self allShownItems]) {
-    if ([item.path isEqualToString:path]) {
-      renamed = item;
-    }
-  }
+  GWItem *renamed = [[self shownItemsAtPaths:@[ path ]] lastObject];
   NSRect icon = renamed != nil ? [_layout rectOfPart:GWItemPartIcon forItem:renamed] : NSZeroRect;
   NSString *error = nil;
   if (![[GWOperations sharedOperations] renamePath:path toName:name error:&error]) {
