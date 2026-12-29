@@ -341,7 +341,7 @@ static GWLookInsidePanel *SharedPanel;
   }
 }
 
-- (BOOL)canToggleFromMenuForCollection:(GWItemCollectionController *)collection
++ (BOOL)canToggleFromMenuForCollection:(GWItemCollectionController *)collection
 {
   return collection != nil;
 }

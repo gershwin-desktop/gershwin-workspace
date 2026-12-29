@@ -37,7 +37,9 @@
 /* File > Look Inside (S-LOOK-011): also with nothing selected, when it
  * shows the folder of the collection itself. */
 - (void)toggleFromMenuForCollection:(GWItemCollectionController *)collection;
-- (BOOL)canToggleFromMenuForCollection:(GWItemCollectionController *)collection;
+/* Asked of the class: validating the menu item must not make the panel,
+ * whose window exists from its creation on (S-LOOK-012). */
++ (BOOL)canToggleFromMenuForCollection:(GWItemCollectionController *)collection;
 /* The action's two senders: the collection itself for the Space key, which
  * keeps the rule of the key; the menu or a button otherwise. */
 - (void)toggleForCollection:(GWItemCollectionController *)collection sender:(id)sender;

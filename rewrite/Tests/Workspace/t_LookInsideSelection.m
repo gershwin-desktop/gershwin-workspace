@@ -58,6 +58,10 @@ int main(void)
   root = [root stringByResolvingSymlinksInPath];
 
   START_SET("Q-C-0200 Q-C-0202 Q-C-0213 S-LOOK-005 the panel follows the selection")
+  /* (S-SHELL-360) The File menu asks at the start of the application. */
+  PASS(![GWLookInsidePanel canToggleFromMenuForCollection:nil] &&
+           ![GWLookInsidePanel sharedPreviewPanelExists],
+       "asking whether the menu item is on offer makes no panel");
   if (!StartApplicationServer()) {
     SKIP("no Xvfb could start")
   }
@@ -140,7 +144,7 @@ int main(void)
   [[shown window] close];
   [shown toggleForCollection:empty];
   PASS(![shown isOpen], "Space and the button do nothing with nothing selected");
-  PASS([shown canToggleFromMenuForCollection:empty], "the menu item is on offer");
+  PASS([GWLookInsidePanel canToggleFromMenuForCollection:empty], "the menu item is on offer");
   [shown toggleFromMenuForCollection:empty];
   PASS([shown isOpen] && [[[shown window] title] isEqual:@"tmp"],
        "the menu command opens the panel on the folder itself");

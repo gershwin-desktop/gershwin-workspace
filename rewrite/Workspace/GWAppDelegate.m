@@ -5,11 +5,13 @@
 
 #import "GWAppDelegate.h"
 #import "GWAlert.h"
+#import "GWAppIcon.h"
 #import "GWClassicOpen.h"
 #import "GWCommandTable.h"
 #import "GWDesktopArea.h"
 #import "GWDesktopWindowController.h"
 #import "GWDockWindowController.h"
+#import "GWDragEscape.h"
 #import "GWExtensionsManager.h"
 #import "GWFontWatcher.h"
 #import "GWGlobalShortcuts.h"
@@ -128,6 +130,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   if (![self startDesktop]) {
     return;
   }
+  [self finishStartAfterFirstFrame];
   [NSApp setMainMenu:[GWCommandTable buildMainMenu]];
   [self attachToolkitMenus];
   [[GWRecentFolders sharedRecentFolders]
@@ -150,6 +153,26 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
     [GWLauncher decorateLauncher:item];
   }];
   [[GWSettings sharedSettings] observeExternalChanges];
+}
+
+/* What the first picture on the screen does not need comes after it
+ * (S-SHELL-360); still before the first event is handled. */
+- (void)finishStartAfterFirstFrame
+{
+  /* The drawing is still in the connection's buffer, and what follows
+   * waits for other programs: sent now, the desktop is seen meanwhile. */
+  [[GWWindowServer sharedServer] synchronize];
+  /* Before a window can take part in a drag (S-CORE-117): the desktop is
+   * shown, but no event has reached it yet.  The pasteboard server is asked
+   * here, which takes a while when it has to be started first. */
+  GWHoldDragPasteboard();
+  /* (T-039) Before the Dock and the menu take it; 128 pixels stay sharp
+   * at the largest magnified size (S-DOCK-048). */
+  [NSApp setApplicationIconImage:GWWorkspaceIcon(128)];
+  /* The picture the icon was made of is several times its size, and so is
+   * the copy the window server keeps of it; nothing draws it again. */
+  NSImage *full = [NSImage imageNamed:@"Workspace"];
+  [full setName:nil];
 }
 
 /* The standard folders of the home folder that the sidebar lists, made
@@ -1011,8 +1034,7 @@ static void GWTakeOffForReplacement(GWViewerWindowController *viewer)
   if (sel_isEqual(action, @selector(lookInside:))) {
     /* Always on offer in the old application; with nothing selected it
      * shows the folder itself (S-LOOK-011). */
-    return [[GWLookInsidePanel sharedPreviewPanel]
-        canToggleFromMenuForCollection:[[self commandTarget] collection]];
+    return [GWLookInsidePanel canToggleFromMenuForCollection:[[self commandTarget] collection]];
   }
   if (sel_isEqual(action, @selector(writeImageToDisk:))) {
     return [self canWriteImageToDisk];

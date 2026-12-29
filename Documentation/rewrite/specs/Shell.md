@@ -1056,6 +1056,23 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   method that holds it; three stacks for a long stall; the end of the
   stall with its length; nothing once stopped).
 
+- **S-SHELL-360** The desktop is on the screen before anything it does not
+  need.  At the start the application makes the desktop's window, shows it
+  and sends the drawing to the window server; only then does it ask for
+  the drag pasteboard (which waits for the pasteboard server, and for its
+  start when it is not running), make its 128-pixel icon, build the menus
+  and start the Dock, still before the first event is handled, so a drag
+  cannot begin without the pasteboard (S-CORE-117).  The full-size picture
+  the icon is made of is let go once the icon exists.  Nothing is made for
+  validating a menu item: the Look Inside panel, whose window exists from
+  its creation on (S-LOOK-012), is made when it is first opened, not when
+  the File menu first asks whether the item is on offer.  Measured with
+  the helper servers running: the desktop showed 0.84 s after the start
+  before and shows after 0.3 to 0.45 s now, of which 0.15 to 0.3 s and 90
+  ms of processor time pass before the toolkit hands over to the
+  application.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_LookInsideSelection.m` (the menu asks the
+  class, no panel is made).
 # Part 7: localization (40x)
 
 - **S-SHELL-400** Every string the user reads (menus, windows, alerts,
