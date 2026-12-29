@@ -7,10 +7,11 @@
  * Dock tile through a wrapper is that tile's, and no second tile appears.
  * The program is made as many packaged programs are: a launcher (desktop
  * entry) runs a script, the script forks a program file of another name
- * whose window class names neither and ends at once.  A click on the kept
- * tile must make that tile bounce, stop once the window shows, and show
- * its running dot for as long as the program runs, with the Dock keeping
- * one tile for the program. */
+ * whose window class names neither and ends at once; the program takes two
+ * seconds to show its window.  A click on the kept tile must make that
+ * tile bounce, stop once the window shows, and show its running dot for as
+ * long as the program runs, with the Dock keeping one tile for the
+ * program. */
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
@@ -87,10 +88,16 @@ int main(void)
     XSetErrorHandler(LBIgnoreErrors);
 
     /* The program file has a name of its own, and its windows a class
-     * that names neither the launcher nor the script. */
+     * that names neither the launcher nor the script.  It is slow to show
+     * its window, as a large program is, so the tile hops several times:
+     * of the single hop of a window that shows at once, a loaded machine
+     * drew as little as the first and the last frame (5 pixels up on Arch
+     * at 932c0efc), and what is asked is that the tile bounces until the
+     * window shows, not how many frames of one hop a machine draws. */
     ShSh([NSString stringWithFormat: @"mkdir -p '%@' && cp '%@' '%@'", folder, xterm, program], NULL);
     ShWrite(script, [NSString stringWithFormat:
-      @"#!/bin/sh\n'%@' -class Quagga -name quagga -title quagga -e sleep 600 &\nexit 0\n",
+      @"#!/bin/sh\n(sleep 2; exec '%@' -class Quagga -name quagga -title quagga -e sleep 600) &\n"
+      @"exit 0\n",
       program]);
     ShWrite(entry, [NSString stringWithFormat:
       @"[Desktop Entry]\nType=Application\nName=Wtp Wrapper\nExec=%@\n", script]);
@@ -121,17 +128,17 @@ int main(void)
             [NSThread sleepForTimeInterval: 0.3];
           }
         rest = LBRestOfFrame(d, frame, height, &r, &size);
-        /* The click runs beside the watch, so the first hop, which a fast
-         * program's window may end, is seen from its start. */
+        /* The click runs beside the watch, so the bounce is seen from its
+         * first hop. */
         ShSh([NSString stringWithFormat: @"DISPLAY=%@ xdotool mousemove %d %d click 1 sleep 0.05 "
                                          @"mousemove 400 300 >/dev/null 2>&1 &",
                                          ShDisplay(), (int)NSMidX(frame),
                                          height - (int)NSMidY(frame)], NULL);
         watched = rest != nil && LBWatch(d, r, size, rest, @"quagga", &during, &after);
         PASS(watched, "a click on the kept tile starts the program through its wrapper")
-        /* Only that the tile bounces at all: the wrapper's window shows
-         * so soon that a loaded machine drew the one hop as low as 12 of
-         * 17 points (Debian at 0016ec25); its height is t_LaunchBounce's. */
+        /* Only that the tile bounces at all: a loaded machine drew a hop
+         * as low as 12 of 17 points (Debian at 0016ec25); its height is
+         * t_LaunchBounce's. */
         WTP_PASS_FIXED(watched && during >= size / 8, "S-DOCK-022",
                        "the kept tile bounced (%d pixels up)", during);
         PASS(watched && after <= 1,
