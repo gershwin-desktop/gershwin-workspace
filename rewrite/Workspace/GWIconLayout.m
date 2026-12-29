@@ -436,6 +436,9 @@ static const NSUInteger WalkedLookups = 8;
   NSRange _nearSlots;
   const void *_nearItems;
   BOOL _nearVirtual;
+  /* Removed from the view that showed it; it has no viewport until it is shown again. */
+  BOOL _setAside;
+  BOOL _wasHeld; /* some view held it once */
   /* Line of text -> GWTextLine, the ink a line is drawn in -> its attributes; the second
    * table of lines holds the shadows of light names. */
   NSMutableDictionary *_lines[2];
@@ -566,7 +569,16 @@ static const NSUInteger WalkedLookups = 8;
   NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
   [center removeObserver:self name:NSViewFrameDidChangeNotification object:[self superview]];
   [center removeObserver:self name:NSViewBoundsDidChangeNotification object:[self superview]];
+  /* Taken out of its scroll view (the window shows another view of the folder), the view
+   * has no viewport: all of it would count as visible, so a folder of fifty thousand items
+   * would be asked of the queue and looked through whole at every batch that came back.
+   * Set aside it asks for nothing and looks at nothing (S-VIEW-421). */
+  _setAside = superview == nil ? (_setAside || [self superview] != nil) : _setAside;
+  if (_setAside) {
+    [self letGoOfRequests];
+  }
   if (superview != nil) {
+    _wasHeld = YES;
     [superview setPostsFrameChangedNotifications:YES];
     [center addObserver:self
                selector:@selector(holderFrameDidChange:)
@@ -579,6 +591,43 @@ static const NSUInteger WalkedLookups = 8;
                    name:NSViewBoundsDidChangeNotification
                  object:superview];
   }
+}
+
+- (void)letGoOfRequests
+{
+  if ([_requested count] > 0) {
+    [[GWDecorationQueue sharedQueue] cancelClient:self];
+    [_requested removeAllObjects];
+  }
+  _nearItems = NULL;
+}
+
+/* The toolkit does not announce every way out of a holder beforehand. */
+- (void)viewDidMoveToSuperview
+{
+  [super viewDidMoveToSuperview];
+  if ([self superview] == nil && _wasHeld) {
+    _setAside = YES;
+    [self letGoOfRequests];
+  }
+  else if ([self superview] != nil && _setAside) {
+    /* Shown again: what is near the viewport is asked for anew. */
+    _setAside = NO;
+    [self noteViewport];
+  }
+}
+
+/* Also a view its window never showed, while the window shows another. */
+- (BOOL)isSetAside
+{
+  if ([self superview] != nil) {
+    return NO;
+  }
+  if (_setAside || _wasHeld || (_collection.layout != nil && _collection.layout != self)) {
+    [self letGoOfRequests];
+    return YES;
+  }
+  return NO;
 }
 
 - (void)holderDidScroll:(NSNotification *)note
@@ -1456,6 +1505,9 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
  * batch of the folder's changes, decorations and info lines that arrived. */
 - (void)repaintChangedItems
 {
+  if ([self isSetAside]) {
+    return;
+  }
   NSRect visible = [self visibleRect];
   _pass++;
   NSRange slots = [self slotsReaching:visible];
@@ -1491,6 +1543,9 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
  * rest of the folder holds nothing and is asked nothing. */
 - (void)noteViewport
 {
+  if ([self isSetAside]) {
+    return;
+  }
   NSRect visible = [self visibleRect];
   NSRect near = NSInsetRect(visible, 0, -NSHeight(visible));
   NSRange slots = [self slotsReaching:near];

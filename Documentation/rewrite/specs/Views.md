@@ -1991,7 +1991,12 @@ schedule file.
   they leave that band their pending requests are given up and their
   records, measured plates past a cap, and text layouts are dropped.
   Decision: the margin is one viewport each way, so a page scroll lands on
-  decorated items.  Cards: none (performance; PERF-07, PERF-11, PERF-12).
+  decorated items.  A view taken out of its scroll view (the window shows
+  another view of the folder and keeps this one) has no viewport, and the
+  toolkit calls all of it visible: set aside it lets go of what it asked
+  for, asks for nothing and looks at none of its items when a batch of
+  decorations arrives, and asks anew for what is near its viewport when it
+  is shown again.  Cards: none (performance; PERF-07, PERF-11, PERF-12).
   Test: unit `rewrite/Tests/Workspace/t_IconLayoutVirtual.m` (counts of
   names measured, items requested and records kept for 50 000 items, and
   after a scroll), `t_IconLayoutScale.m`.
