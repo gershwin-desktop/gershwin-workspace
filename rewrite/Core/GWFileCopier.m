@@ -90,10 +90,23 @@ BOOL GWDeviceOfPath(NSString *path, unsigned long long *device)
   return YES;
 }
 
+/* GWCopyExtendedAttributes; *listed is what the source said it has (the
+ * size of its list of names, negative where it could not be asked), -2
+ * where the platform is not asked this way. */
+static BOOL CopyAttributes(int fromFD, int toFD, long *listed);
+
 BOOL GWCopyExtendedAttributes(int fromFD, int toFD)
 {
+  long listed;
+  return CopyAttributes(fromFD, toFD, &listed);
+}
+
+static BOOL CopyAttributes(int fromFD, int toFD, long *listed)
+{
+  *listed = -2;
 #if defined(__linux__)
   ssize_t size = flistxattr(fromFD, NULL, 0);
+  *listed = size < 0 ? -1 : (long)size;
   if (size < 0) {
     /* No attribute support on the source is nothing to carry. */
     return errno == ENOTSUP;
@@ -531,6 +544,17 @@ BOOL GWCopyFileDataThrough(NSString *source, NSString *destination, GWStopCheck 
                            GWBytesProgress progress, GWWriteThrough *writeThrough,
                            BOOL *attributesFailed, NSError **error)
 {
+  return GWCopyFileDataNoting(source, destination, stop, progress, writeThrough, attributesFailed,
+                              NULL, error);
+}
+
+BOOL GWCopyFileDataNoting(NSString *source, NSString *destination, GWStopCheck stop,
+                          GWBytesProgress progress, GWWriteThrough *writeThrough,
+                          BOOL *attributesFailed, GWCopyFacts *facts, NSError **error)
+{
+  if (facts != NULL) {
+    memset(facts, 0, sizeof(*facts));
+  }
   if (attributesFailed != NULL) {
     *attributesFailed = NO;
   }
@@ -670,10 +694,23 @@ BOOL GWCopyFileDataThrough(NSString *source, NSString *destination, GWStopCheck 
   }
   if (result == 0) {
     ApplyMetadata(out, &st);
-    if (!GWCopyExtendedAttributes(in, out) && attributesFailed != NULL) {
+    long listed;
+    if (!CopyAttributes(in, out, &listed) && attributesFailed != NULL) {
       *attributesFailed = YES;
     }
-    CopyAccessLists(in, out, NO);
+    if (listed != 0) {
+      /* The lists are attributes: a source without any has none. */
+      CopyAccessLists(in, out, NO);
+    }
+    struct stat made;
+    if (facts != NULL && fstat(out, &made) == 0) {
+      /* What the caller would ask the two paths again for. */
+      facts->identityKnown = YES;
+      facts->device = (unsigned long long)made.st_dev;
+      facts->inode = (unsigned long long)made.st_ino;
+      facts->attributesKnown = listed != -2;
+      facts->sourceHasAttributes = listed > 0;
+    }
     CopyFlags(in, out, &st);
 #if defined(POSIX_FADV_DONTNEED)
     /* Keep a big copy from pushing the user's programs out of memory.  The

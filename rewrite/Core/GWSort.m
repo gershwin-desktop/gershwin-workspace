@@ -209,7 +209,13 @@ typedef struct {
   BOOL tooManyOwners;
   long long labelRanks[GWLabelOrange + 1];
   BOOL labelsRanked;
+  /* Path -> size of what a folder holds, where a list shows those. */
+  __unsafe_unretained NSDictionary *folderSizes;
 } KeyMaker;
+
+/* Folders come before files and, where their sizes are known, largest
+ * first among themselves: their keys lie below those of every file. */
+static const long long LargestSize = 0x3fffffffffffffffLL;
 
 /* Ranks texts in name order; equal texts share a rank. */
 static void RankTexts(NSArray *texts, long long *ranks)
@@ -298,6 +304,18 @@ static BOOL PrimaryKey(KeyMaker *maker, GWItem *item, long long *primary)
       *primary = -[item creationSeconds];
       return YES;
     case GWSortBySize:
+      if (maker->folderSizes != nil) {
+        if (item.kind == GWItemKindFolder) {
+          unsigned long long holds =
+              [[maker->folderSizes objectForKey:item.path] unsignedLongLongValue];
+          *primary =
+              LLONG_MIN + (LargestSize - (long long)MIN(holds, (unsigned long long)LargestSize));
+        }
+        else {
+          *primary = -(long long)MIN(item.size, (unsigned long long)LargestSize);
+        }
+        return YES;
+      }
       *primary = item.kind == GWItemKindFolder ? LLONG_MIN : -(long long)MIN(item.size, LLONG_MAX);
       return YES;
     case GWSortByOwner:
@@ -402,7 +420,256 @@ static void SortEntries(SortEntry *entries, SortEntry *scratch, NSUInteger count
   }
 }
 
+BOOL GWSortKeyNeedsAttributes(GWSortKey key)
+{
+  return key == GWSortByDateModified || key == GWSortByDateCreated || key == GWSortBySize ||
+         key == GWSortByOwner;
+}
+
+static NSMutableOrderedSet *AttributeOrderFolders;
+static NSLock *AttributeOrderLock;
+enum { AttributeOrderLimit = 128 };
+
+static void PrepareAttributeOrders(void)
+{
+  static int once;
+  if (__atomic_load_n(&once, __ATOMIC_SEQ_CST) == 2) {
+    return;
+  }
+  @synchronized([GWItem class]) {
+    if (once == 0) {
+      AttributeOrderFolders = [[NSMutableOrderedSet alloc] init];
+      AttributeOrderLock = [[NSLock alloc] init];
+      __atomic_store_n(&once, 2, __ATOMIC_SEQ_CST);
+    }
+  }
+}
+
+void GWNoteAttributeOrderInFolder(NSString *path)
+{
+  if (path == nil) {
+    return;
+  }
+  PrepareAttributeOrders();
+  [AttributeOrderLock lock];
+  if (![AttributeOrderFolders containsObject:path]) {
+    if ([AttributeOrderFolders count] >= AttributeOrderLimit) {
+      [AttributeOrderFolders removeObjectAtIndex:0];
+    }
+    [AttributeOrderFolders addObject:[path copy]];
+  }
+  [AttributeOrderLock unlock];
+}
+
+BOOL GWFolderHasAttributeOrder(NSString *path)
+{
+  if (path == nil) {
+    return NO;
+  }
+  PrepareAttributeOrders();
+  [AttributeOrderLock lock];
+  BOOL has = [AttributeOrderFolders containsObject:path];
+  [AttributeOrderLock unlock];
+  return has;
+}
+
+/* One name of a first-screen search: its folded characters, and how many
+ * of them are left when its extension is not shown. */
+typedef struct {
+  const unichar *folded;
+  unsigned length;
+  unsigned stem;
+  unsigned index;
+} FirstEntry;
+
+static inline int CompareFirst(const FirstEntry *a, const FirstEntry *b)
+{
+  return (int)CompareFoldedCharacters(a->folded, a->length, b->folded, b->length);
+}
+
+/* Where the extension of the folded characters starts, as GWExtensionStart
+ * has it; 0 for none. */
+static unsigned StemOfFolded(const unichar *characters, NSUInteger length)
+{
+  if (length < 3) {
+    return 0;
+  }
+  for (NSUInteger i = length - 1; i > 0; i--) {
+    if (characters[i] == '.') {
+      return i < length - 1 ? (unsigned)i : 0;
+    }
+    if (characters[i] == '/') {
+      break;
+    }
+  }
+  return 0;
+}
+
+NSArray *GWFirstItemsByName(NSArray *items, NSUInteger wanted, BOOL (^shows)(GWItem *item))
+{
+  NSUInteger count = [items count];
+  if (wanted == 0 || count < 4 * wanted) {
+    return nil;
+  }
+  /* A shown name is the name itself or the name short of its extension,
+   * and the shorter one never comes after the longer.  So the item that
+   * is number `wanted` by the whole names bounds the first screen from
+   * above, and only the items whose short name is not behind it can be on
+   * that screen: those few are tested and sorted as a listing does it,
+   * and the ones not behind the bound are the start of the final order. */
+  NSMutableData *entryData = [NSMutableData dataWithLength:count * sizeof(FirstEntry)];
+  FirstEntry *entries = [entryData mutableBytes];
+  NSMutableData *itemData = [NSMutableData dataWithLength:count * sizeof(id)];
+  __unsafe_unretained id *objects = (__unsafe_unretained id *)[itemData mutableBytes];
+  [items getObjects:objects range:NSMakeRange(0, count)];
+  NSUInteger capacity = count * 24, used = 0;
+  NSMutableData *characterData = [NSMutableData dataWithLength:capacity * sizeof(unichar)];
+  for (NSUInteger i = 0; i < count; i++) {
+    NSString *name = [(GWItem *)objects[i] name];
+    NSUInteger length = [name length];
+    NSString *foldedStem = nil;
+    unichar probe[StackName];
+    BOOL plain = NO;
+    if (length <= StackName && length > 0) {
+      [name getCharacters:probe range:NSMakeRange(0, length)];
+      plain = probe[0] != '~' && FoldASCII(probe, length, NULL);
+    }
+    NSUInteger stem = 0;
+    NSString *folded = nil;
+    if (!plain) {
+      /* Outside ASCII, or a name the toolkit reads as a home folder: both
+       * forms the slow way, the short one behind the whole one. */
+      NSUInteger start = GWExtensionStart(name);
+      folded = GWFoldedName(name);
+      foldedStem = start > 0 ? GWFoldedName([name substringToIndex:start]) : nil;
+      length = [folded length] + [foldedStem length];
+    }
+    if (used + length > capacity) {
+      capacity = MAX(capacity * 2, used + length);
+      [characterData setLength:capacity * sizeof(unichar)];
+    }
+    unichar *characters = (unichar *)[characterData mutableBytes] + used;
+    if (plain) {
+      memcpy(characters, probe, length * sizeof(unichar));
+      stem = StemOfFolded(characters, length);
+      entries[i].length = (unsigned)length;
+      entries[i].stem = stem > 0 ? (unsigned)stem : (unsigned)length;
+    }
+    else {
+      NSUInteger whole = [folded length];
+      [folded getCharacters:characters range:NSMakeRange(0, whole)];
+      [foldedStem getCharacters:characters + whole range:NSMakeRange(0, [foldedStem length])];
+      entries[i].length = (unsigned)whole;
+      /* Marked by the top bit: the short form lies behind the whole one. */
+      entries[i].stem =
+          foldedStem != nil ? (unsigned)[foldedStem length] | 0x80000000u : (unsigned)whole;
+    }
+    entries[i].folded = (const unichar *)(uintptr_t)used;
+    entries[i].index = (unsigned)i;
+    used += length;
+  }
+  const unichar *base = [characterData bytes];
+  for (NSUInteger i = 0; i < count; i++) {
+    entries[i].folded = base + (uintptr_t)entries[i].folded;
+  }
+  /* The `wanted` smallest whole names, the largest of them on top of a
+   * heap: most names are behind it and cost one comparison. */
+  NSMutableData *heapData = [NSMutableData dataWithLength:wanted * sizeof(FirstEntry)];
+  FirstEntry *heap = [heapData mutableBytes];
+  NSUInteger held = 0;
+  for (NSUInteger i = 0; i < count; i++) {
+    if (held < wanted) {
+      NSUInteger at = held++;
+      heap[at] = entries[i];
+      while (at > 0 && CompareFirst(&heap[(at - 1) / 2], &heap[at]) < 0) {
+        FirstEntry swap = heap[at];
+        heap[at] = heap[(at - 1) / 2];
+        heap[(at - 1) / 2] = swap;
+        at = (at - 1) / 2;
+      }
+      continue;
+    }
+    if (CompareFirst(&entries[i], &heap[0]) >= 0) {
+      continue;
+    }
+    heap[0] = entries[i];
+    NSUInteger at = 0;
+    for (;;) {
+      NSUInteger left = 2 * at + 1, right = left + 1, top = at;
+      if (left < held && CompareFirst(&heap[left], &heap[top]) > 0) {
+        top = left;
+      }
+      if (right < held && CompareFirst(&heap[right], &heap[top]) > 0) {
+        top = right;
+      }
+      if (top == at) {
+        break;
+      }
+      FirstEntry swap = heap[at];
+      heap[at] = heap[top];
+      heap[top] = swap;
+      at = top;
+    }
+  }
+  FirstEntry bound = heap[0];
+  NSMutableArray *candidates = [NSMutableArray arrayWithCapacity:wanted + 64];
+  for (NSUInteger i = 0; i < count; i++) {
+    BOOL apart = (entries[i].stem & 0x80000000u) != 0;
+    FirstEntry shortest = entries[i];
+    if (apart) {
+      shortest.folded += entries[i].length;
+      shortest.length = entries[i].stem & 0x7fffffffu;
+    }
+    else {
+      shortest.length = entries[i].stem;
+    }
+    if (CompareFirst(&shortest, &bound) <= 0) {
+      GWItem *item = objects[i];
+      if (shows == nil || shows(item)) {
+        [candidates addObject:item];
+      }
+    }
+  }
+  NSArray *sorted = GWSortedItems(candidates, GWSortByName, YES);
+  NSUInteger kept = [sorted count];
+  unichar shown[StackName];
+  while (kept > 0) {
+    GWItem *item = [sorted objectAtIndex:kept - 1];
+    NSUInteger length;
+    NSString *name = [item sortNameLength:&length];
+    FirstEntry last = { shown, (unsigned)length, 0, 0 };
+    NSString *folded = nil;
+    BOOL plain = length <= StackName;
+    if (plain) {
+      [name getCharacters:shown range:NSMakeRange(0, length)];
+      plain = FoldASCII(shown, length, NULL);
+    }
+    NSMutableData *slow = nil;
+    if (!plain) {
+      folded = [item foldedDisplayName];
+      slow = [NSMutableData dataWithLength:([folded length] + 1) * sizeof(unichar)];
+      [folded getCharacters:[slow mutableBytes] range:NSMakeRange(0, [folded length])];
+      last.folded = [slow bytes];
+      last.length = (unsigned)[folded length];
+    }
+    if (CompareFirst(&last, &bound) <= 0) {
+      break;
+    }
+    kept--;
+  }
+  if (kept == 0) {
+    return nil;
+  }
+  return kept == [sorted count] ? sorted : [sorted subarrayWithRange:NSMakeRange(0, kept)];
+}
+
 NSArray *GWSortedItems(NSArray *items, GWSortKey key, BOOL ascending)
+{
+  return GWSortedItemsWithSizes(items, key, ascending, nil);
+}
+
+NSArray *GWSortedItemsWithSizes(NSArray *items, GWSortKey key, BOOL ascending,
+                                NSDictionary *folderSizes)
 {
   /* Decorate, sort, undecorate: what the order needs is read from each
    * item once (the item keeps what it read), the names are folded and
@@ -417,7 +684,12 @@ NSArray *GWSortedItems(NSArray *items, GWSortKey key, BOOL ascending)
   __unsafe_unretained id *objects = (__unsafe_unretained id *)[itemData mutableBytes];
   [items getObjects:objects range:NSMakeRange(0, count)];
 
+  if (GWSortKeyNeedsAttributes(key) && count >= 64 && ![objects[0] attributesLoaded]) {
+    /* Read here this once; the folder's next listings bring them along. */
+    GWNoteAttributeOrderInFolder([(GWItem *)objects[0] folderPath]);
+  }
   KeyMaker maker = { .key = key };
+  maker.folderSizes = key == GWSortBySize && [folderSizes count] > 0 ? folderSizes : nil;
   BOOL ranked = YES;
   NSUInteger capacity = count * 24, used = 0;
   NSMutableData *characterData = [NSMutableData dataWithLength:capacity * sizeof(unichar)];

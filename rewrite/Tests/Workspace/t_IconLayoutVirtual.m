@@ -349,6 +349,41 @@ int main(void)
        "and an icon stands where it was put");
   END_SET("S-VIEW-421 freely placed icons measure few names too")
 
+  START_SET("S-VIEW-421 a view set aside asks for nothing")
+  /* The window goes on to another view of the folder and keeps this one: out of its
+   * scroll view it has no viewport, and all of it would count as showing. */
+  items = [MakeItems(20000) retain];
+  layout = ShownLayout(items, &window);
+  NSUInteger near = 3 * [layout.grid columns] *
+                    (NSUInteger)(ceil(NSHeight([layout visibleRect]) / layout.grid.cellHeight) + 2);
+  GWDecorationQueue *queue = [GWDecorationQueue sharedQueue];
+  PASS([queue pendingCountForClient:layout] > 0 && [queue pendingCountForClient:layout] <= near,
+       "shown, it asks for the items near its viewport");
+  [layout retain];
+  NSScrollView *holder = [layout enclosingScrollView];
+  NSView *other = [[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)] autorelease];
+  [holder setDocumentView:other];
+  PASS([layout superview] == nil && NSHeight([layout visibleRect]) > 100 * 600,
+       "(set aside, the whole folder is what the toolkit calls its visible part)");
+  PASS([queue pendingCountForClient:layout] == 0 && [[layout valueForKey:@"_requested"] count] == 0,
+       "what it asked for is let go");
+  NSUInteger asked = Count(layout, @"_requestCount");
+  NSUInteger painted = Count(layout, @"_paintCount");
+  [layout->_asked removeAllObjects];
+  [(id<GWDecorationClient>)layout decorationDidLoad];
+  [layout refreshSelection];
+  PASS(Count(layout, @"_requestCount") == asked && [queue pendingCountForClient:layout] == 0,
+       "a batch that arrives makes it ask for nothing");
+  PASS([layout->_asked count] == 0 && Count(layout, @"_paintCount") == painted,
+       "and paint nothing");
+  [holder setDocumentView:layout];
+  [layout tileForVisibleSize:[holder contentSize]];
+  PASS([queue pendingCountForClient:layout] > 0 && [queue pendingCountForClient:layout] <= near,
+       "shown again, it asks for what is near its viewport again");
+  [layout release];
+  [window close];
+  END_SET("S-VIEW-421 a view set aside asks for nothing")
+
   [pool release];
   return 0;
 }

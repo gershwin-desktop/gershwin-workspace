@@ -521,6 +521,11 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
    * not ask again. */
   struct stat _handedStat;
   NSString *_handedSource;
+  /* What the copy of the file made last learned of it and of its source
+   * (S-OPS-321): the two are not asked again by path. */
+  GWCopyFacts _copiedFacts;
+  NSString *_copiedSource;
+  NSString *_copiedDestination;
   /* Destination folder to {name: comment} of copied items, written into
    * the folder's store once its items are all there (S-OPS-320). */
   NSMutableDictionary *_commentRecords;
@@ -1228,7 +1233,10 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
     NSError *error = nil;
     BOOL attributesFailed = NO;
     __weak GWOperation *weakSelf = self;
-    BOOL ok = GWCopyFileDataThrough(
+    GWCopyFacts facts;
+    _copiedSource = nil;
+    _copiedDestination = nil;
+    BOOL ok = GWCopyFileDataNoting(
         source, destination,
         ^BOOL {
           return weakSelf.isStopped;
@@ -1236,7 +1244,12 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
         ^(unsigned long long bytes) {
           [weakSelf addBytes:bytes];
         },
-        _writeThrough, &attributesFailed, &error);
+        _writeThrough, &attributesFailed, &facts, &error);
+    if (ok && !attributesFailed) {
+      _copiedFacts = facts;
+      _copiedSource = source;
+      _copiedDestination = destination;
+    }
     if (!ok) {
       *complete = NO;
       if (self.isStopped) {
@@ -1362,8 +1375,14 @@ static BOOL HasSidecar(GWFolderFacts *facts, NSString *source)
    * neither has none, which one question tells. */
   GWFolderFacts *from = nil, *to = nil;
   if ([self getFactsFrom:&from to:&to source:source destination:destination] &&
-      !HasSidecar(from, source) && GWXattrList([source fileSystemRepresentation], NULL, 0) <= 0) {
-    return;
+      !HasSidecar(from, source)) {
+    /* The copy of a file listed the attributes of its source already. */
+    BOOL none = source == _copiedSource && _copiedFacts.attributesKnown
+                    ? !_copiedFacts.sourceHasAttributes
+                    : GWXattrList([source fileSystemRepresentation], NULL, 0) <= 0;
+    if (none) {
+      return;
+    }
   }
   CompanionProbes++;
   NSString *comment = [GWItemInfo commentForPath:source];
@@ -1687,7 +1706,13 @@ static int OpenFolderNoFollow(NSString *path)
   if (step == GWStepStop) {
     return step;
   }
-  GWItemIdentity *made = IdentityOf(destination);
+  /* A file copied just now told who it is; anything else is asked. */
+  GWItemIdentity *made =
+      step == GWStepDone && destination == _copiedDestination && _copiedFacts.identityKnown
+          ? [GWItemIdentity identityWithDevice:_copiedFacts.device inode:_copiedFacts.inode]
+          : IdentityOf(destination);
+  _copiedSource = nil;
+  _copiedDestination = nil;
   if (made == nil) {
     return GWStepFailed;
   }

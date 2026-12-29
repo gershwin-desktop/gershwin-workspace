@@ -29,6 +29,15 @@ typedef struct {
 } GWPositionReadCounts;
 extern GWPositionReadCounts GWPositionReads;
 
+/* The positions a state hands out are read when first asked for, the ones
+ * the entries carry themselves from what the folder's listing found
+ * (S-VIEW-420).  While that listing is still being read a view asks this
+ * instead of the count: how many positions the stores alone hold, which
+ * asks no entry and waits for no listing. */
+@interface NSDictionary (GWStoredPositions)
+- (NSUInteger)countInStores;
+@end
+
 @interface GWFolderViewState : NSObject
 
 /* Reads the state of the folder at path for a spatial or a browsing

@@ -40,6 +40,10 @@ extern NSString *const GWStallGuardVolumeDidRecoverNotification;
 /* YES when path is on a volume that can stall. */
 + (BOOL)mayStallAtPath:(NSString *)path;
 
+/* The mount point of that volume, nil for a path on a volume that cannot
+ * stall.  Asks the resolver alone, never the file system. */
++ (NSString *)stallVolumeOfPath:(NSString *)path;
+
 /* YES while a call on the volume of path has not come back. */
 + (BOOL)isStalledAtPath:(NSString *)path;
 

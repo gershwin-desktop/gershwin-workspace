@@ -98,23 +98,9 @@ NSDate *GWLastOpenedDate(NSString *path)
 NSArray *GWSortedItemsWithFolderSizes(NSArray *items, GWSortKey key, BOOL ascending,
                                       NSDictionary *folderSizes)
 {
-  if (key != GWSortBySize || [folderSizes count] == 0) {
-    return GWSortedItems(items, key, ascending);
-  }
-  return [items sortedArrayUsingComparator:^NSComparisonResult(GWItem *a, GWItem *b) {
-    BOOL fa = a.kind == GWItemKindFolder, fb = b.kind == GWItemKindFolder;
-    if (fa && fb) {
-      /* Largest first, like the files; a folder still walking counts as
-       * empty until the walk ends and the order is redone. */
-      unsigned long long sa = [[folderSizes objectForKey:a.path] unsignedLongLongValue];
-      unsigned long long sb = [[folderSizes objectForKey:b.path] unsignedLongLongValue];
-      if (sa != sb) {
-        NSComparisonResult primary = sa > sb ? NSOrderedAscending : NSOrderedDescending;
-        return ascending ? primary : (NSComparisonResult)-primary;
-      }
-    }
-    return GWCompareItems(a, b, key, ascending);
-  }];
+  /* One key per item, as every other order: no comparison asks an item or
+   * the sizes anything (S-CORE-050). */
+  return GWSortedItemsWithSizes(items, key, ascending, folderSizes);
 }
 
 static BOOL Expand(NSString *folder, NSArray * (^children)(NSString *),

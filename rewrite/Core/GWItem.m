@@ -105,6 +105,11 @@ GWItemReadCounts GWItemReads;
   size_t _systemPrefixLength;
   unsigned long long _device;
   int _stalls; /* 0 not asked, 1 no, 2 yes */
+  /* 1: the folder's file system keeps no extended attributes, as an entry
+   * and then the folder itself said, so the other entries are not asked
+   * (S-CORE-130); 2: it keeps them, and an entry that says otherwise is on
+   * another file system mounted there. */
+  int _attributeSupport;
 }
 
 /* Whether reading a file of this folder may stall (a share), asked once
@@ -468,7 +473,9 @@ enum {
   BitCustomIcon = 1 << 7,
   BitBundle = 1 << 8,
   /* The attribute itself held the information (not a sidecar, not nothing). */
-  BitAttributeFound = 1 << 9
+  BitAttributeFound = 1 << 9,
+  /* The information names a place for the icon (S-VIEW-031). */
+  BitOwnPosition = 1 << 10
 };
 
 enum { ModelCut = 1 << 0, ModelBusy = 1 << 1 };
@@ -614,6 +621,7 @@ static inline void Mark(GWItem *item, unsigned bits)
     [lock lock];
     if ((StateOf(self) & StatePath) == 0) {
       _path = [_folder->_prefix stringByAppendingString:_name];
+      GWItemReads.paths++;
       Mark(self, StatePath);
     }
     [lock unlock];
@@ -919,7 +927,24 @@ NSUInteger GWExtensionStart(NSString *name)
     NSData *data = nil;
     unsigned bits = 0;
     GWItemReads.flags++;
-    ssize_t got = GWXattrGet([self systemPathInBuffer:buffer], InfoAttribute, info, sizeof(info));
+    ssize_t got = -1;
+    BOOL listed = (_hints & HintListed) != 0;
+    if (listed && __atomic_load_n(&_folder->_attributeSupport, __ATOMIC_RELAXED) == 1) {
+      errno = ENOTSUP;
+    }
+    else {
+      GWItemReads.attributeCalls++;
+      got = GWXattrGet([self systemPathInBuffer:buffer], InfoAttribute, info, sizeof(info));
+      if (got < 0 && (errno == ENOTSUP || errno == EOPNOTSUPP) && listed && !link &&
+          __atomic_load_n(&_folder->_attributeSupport, __ATOMIC_RELAXED) == 0) {
+        unsigned char probe[FinderInfoSize];
+        ssize_t own = GWXattrGet([_folder->_path fileSystemRepresentation], InfoAttribute, probe,
+                                 sizeof(probe));
+        int support = own < 0 && (errno == ENOTSUP || errno == EOPNOTSUPP) ? 1 : 2;
+        __atomic_store_n(&_folder->_attributeSupport, support, __ATOMIC_RELAXED);
+        errno = ENOTSUP;
+      }
+    }
     if (got < 0 && errno == ERANGE) {
       /* Longer than it should be; its start still counts. */
       data = GWReadExtendedAttribute(self.path, GWFinderInfoName);
@@ -947,6 +972,8 @@ NSUInteger GWExtensionStart(NSString *name)
       bits |= (_kindOfEntry == GWItemKindFile && (flags & GWFinderFlagIsAlias) != 0) ? BitAlias : 0;
       bits |= (flags & GWFinderFlagHasCustomIcon) != 0 ? BitCustomIcon : 0;
       bits |= (flags & GWFinderFlagHasBundle) != 0 ? BitBundle : 0;
+      NSPoint place;
+      bits |= GWFinderInfoLocation(data, &place) ? BitOwnPosition : 0;
     }
     _finderBits = (unsigned short)bits;
     Mark(self, StateFlags);
@@ -1246,6 +1273,27 @@ NSUInteger GWExtensionStart(NSString *name)
   GWItemLazy *lazy = [self loadAttributes];
   return (NSTimeInterval)lazy->modified + (NSTimeInterval)lazy->modifiedNanos / 1e9 >
          [date timeIntervalSince1970];
+}
+
+- (BOOL)flagsLoaded
+{
+  return (StateOf(self) & StateFlags) != 0;
+}
+
+- (BOOL)hasOwnPosition
+{
+  [self loadFlags];
+  return (_finderBits & BitOwnPosition) != 0;
+}
+
+- (BOOL)attributesLoaded
+{
+  return (StateOf(self) & StateAttributes) != 0;
+}
+
+- (NSString *)folderPath
+{
+  return _folder->_path;
 }
 
 - (NSString *)foldedDisplayName

@@ -13,7 +13,7 @@
 #import <GWCore/GWDecorationQueue.h>
 #import <GWPlatform/GWNetwork.h>
 
-@class GWItem, GWItemCollectionController;
+@class GWItem, GWItemCollectionController, GWFolderChange;
 
 typedef NS_ENUM(NSInteger, GWItemPart) { GWItemPartWhole = 0, GWItemPartIcon, GWItemPartLabel };
 
@@ -53,6 +53,10 @@ NSColor *GWSelectionTextColor(BOOL active);
 /* Shift extends a range (list and column) or toggles (icons) (S-CORE-058). */
 - (BOOL)extendsRanges;
 @optional
+/* The collection's items are a folder's, which changed as change says
+ * (a GWFolderChange): a layout that has this applies the change instead of
+ * being sent -reloadItems, and does nothing per item that stayed. */
+- (void)itemsDidChange:(GWFolderChange *)change;
 /* Every row the layout shows for items, in the order on screen, when it
  * differs from items: a list sorts them by its own column and adds the rows
  * of expanded folders.  The selection keeps this order, so a Shift range

@@ -24,6 +24,13 @@ unsigned char GWKindRank(unsigned char code);
 /* The account name of a user number, the number where there is none. */
 NSString *GWOwnerName(unsigned owner);
 
+/* The first items of the order by name, A to Z, when all of items were
+ * sorted: at least wanted of them where that many are shown, each tested
+ * with shows, in their final order (S-CORE-141).  Only these are tested and
+ * read; the others are neither looked at nor sorted.  nil when items are
+ * so few that sorting them all costs no more. */
+NSArray *GWFirstItemsByName(NSArray *items, NSUInteger wanted, BOOL (^shows)(GWItem *item));
+
 /* How often items went to the file system, for the tests that pin what a
  * listing, a hidden test or a sort may read (S-CORE-130).  Not exact when
  * several threads read at once. */
@@ -34,6 +41,10 @@ typedef struct {
   unsigned long headers;    /* files opened for their executable role */
   unsigned long classic;    /* files examined for their classic role */
   unsigned long folds;      /* names folded the slow way, through the toolkit */
+  /* Of the reads of the information attribute, those that went to the
+   * system: none after a folder's file system said it keeps no attributes. */
+  unsigned long attributeCalls;
+  unsigned long paths; /* path strings made for listed items */
 } GWItemReadCounts;
 extern GWItemReadCounts GWItemReads;
 
@@ -76,6 +87,16 @@ extern GWItemReadCounts GWItemReads;
 - (long long)modificationSeconds;
 - (long long)creationSeconds;
 - (unsigned)ownerNumber;
+
+/* The flags tier was read; asking never reads. */
+- (BOOL)flagsLoaded;
+/* The entry carries a place for its icon in its own information (the
+ * flags tier, so the read that tells a hidden entry tells this too). */
+- (BOOL)hasOwnPosition;
+/* The attributes tier was read; asking never reads. */
+- (BOOL)attributesLoaded;
+/* The folder the item is in, without making the item's path. */
+- (NSString *)folderPath;
 
 /* YES when a fresh item for the same entry shows that what this item has
  * read moved on since: the flags where it read those, content, size or

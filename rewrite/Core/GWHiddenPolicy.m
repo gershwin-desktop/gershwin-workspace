@@ -25,6 +25,10 @@ BOOL GWIsAlwaysHiddenRawName(const char *name)
 
 @implementation GWHiddenPolicy {
   NSSet *_hiddenPaths;
+  /* The last components of the hidden paths: an item of another name is
+   * on none of them, and is not asked for its path, which an item makes
+   * only when asked (S-CORE-130). */
+  NSSet *_hiddenPathNames;
 }
 
 + (instancetype)currentPolicy
@@ -39,6 +43,11 @@ BOOL GWIsAlwaysHiddenRawName(const char *name)
   if (self != nil) {
     _hideDotFiles = hideDotFiles;
     _hiddenPaths = [NSSet setWithArray:hiddenPaths ?: @[]];
+    NSMutableSet *names = [NSMutableSet set];
+    for (NSString *path in _hiddenPaths) {
+      [names addObject:[path lastPathComponent]];
+    }
+    _hiddenPathNames = [names copy];
   }
   return self;
 }
@@ -64,7 +73,8 @@ BOOL GWIsAlwaysHiddenRawName(const char *name)
   if ([folderHiddenNames count] > 0 && [folderHiddenNames containsObject:item.name]) {
     return NO;
   }
-  if ([_hiddenPaths count] > 0 && [_hiddenPaths containsObject:item.path]) {
+  if ([_hiddenPathNames count] > 0 && [_hiddenPathNames containsObject:item.name] &&
+      [_hiddenPaths containsObject:item.path]) {
     return NO;
   }
   return !(_hideDotFiles && item.invisible);

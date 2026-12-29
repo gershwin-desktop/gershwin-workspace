@@ -9,6 +9,7 @@
 
 #import "GWDecorationQueue.h"
 #import "GWItem.h"
+#import "GWStallGuard.h"
 #import "Testing.h"
 #import <Foundation/Foundation.h>
 
@@ -60,6 +61,28 @@ static int ReadsOnMain, ReadsOffMain;
       ReadsOffMain++;
     }
   }
+  [super loadDecoration];
+}
+@end
+
+/* An item of a volume that does not answer until the test lets it. */
+static NSCondition *Gate;
+static BOOL GateOpen;
+static int HeldReaders;
+
+@interface StalledItem : GWItem
+@end
+
+@implementation StalledItem
+- (void)loadDecoration
+{
+  [Gate lock];
+  HeldReaders++;
+  while (!GateOpen) {
+    [Gate wait];
+  }
+  HeldReaders--;
+  [Gate unlock];
   [super loadDecoration];
 }
 @end
@@ -228,6 +251,67 @@ int main(void)
     SpinUntilIdle(queue);
     PASS(plain.redraws == 1, "an urgent item is told at once");
     END_SET("S-CORE-027 a view hears of a folder queued in bulk a few times, not per batch")
+
+    START_SET("S-CORE-027 a volume that does not answer holds up its own items only")
+    Gate = [[NSCondition alloc] init];
+    NSString *share = @"/nonexistent-gw-share";
+    [GWStallGuard setVolumeResolver:^NSString *(NSString *path) {
+      return [path hasPrefix:share] ? share : nil;
+    }];
+    ItemClient *view = [[ItemClient new] autorelease];
+    NSMutableArray *remote = [NSMutableArray array], *local = [NSMutableArray array];
+    for (int i = 0; i < 80; i++) {
+      StalledItem *far =
+          [[StalledItem alloc] initWithFolder:[share stringByAppendingPathComponent:@"docs"]
+                                         name:[NSString stringWithFormat:@"far%02d", i]
+                                         kind:GWItemKindFile
+                                     identity:[GWItemIdentity identityWithDevice:11 inode:100 + i]];
+      [remote addObject:far];
+      [far release];
+      WatchedItem *near =
+          [[WatchedItem alloc] initWithFolder:folder
+                                         name:[NSString stringWithFormat:@"near%02d", i]
+                                         kind:GWItemKindFile
+                                     identity:[GWItemIdentity identityWithDevice:9 inode:7000 + i]];
+      [local addObject:near];
+      [near release];
+    }
+    [queue requestItems:remote forClient:view];
+    NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:10.0];
+    while ([limit timeIntervalSinceNow] > 0) {
+      [Gate lock];
+      int held = HeldReaders;
+      [Gate unlock];
+      if (held > 0) {
+        break;
+      }
+      [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                               beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+    }
+    [queue requestItems:local forClient:view];
+    limit = [NSDate dateWithTimeIntervalSinceNow:10.0];
+    while ([view.arrived count] < 80 && [limit timeIntervalSinceNow] > 0) {
+      [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                               beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+    }
+    [Gate lock];
+    int held = HeldReaders;
+    [Gate unlock];
+    PASS(held == 1, "one thread waits for the volume, however many of its items are asked for");
+    PASS([view.arrived count] == 80 && [[local lastObject] decorationLoaded] &&
+             ![[remote objectAtIndex:0] decorationLoaded],
+         "the items of other volumes are read while it waits");
+    PASS([queue pendingCountForClient:view] == 80 && queue.busy, "and its own stay asked for");
+    [Gate lock];
+    GateOpen = YES;
+    [Gate broadcast];
+    [Gate unlock];
+    SpinUntilIdle(queue);
+    PASS([view.arrived count] == 160 && [[remote lastObject] decorationLoaded] &&
+             [queue pendingCountForClient:view] == 0,
+         "they are read when the volume answers again");
+    [GWStallGuard setVolumeResolver:nil];
+    END_SET("S-CORE-027 a volume that does not answer holds up its own items only")
 
     [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
   }

@@ -230,6 +230,9 @@ draws all it shows on every word does not draw a large folder hundreds of
 times.  A cancelled request is marked and
 skipped, which costs the same however long the queue is; a batch that is
 being read when its view cancels is read to the end and not delivered.
+The items of a volume that can stop answering (a network share) are read in
+a lane of their own, one thread and one batch at a time per volume, so a
+share that hangs holds up its own items and those of no other volume.
 Cards: Q-A-0162, Q-A-0235.  Test: unit `rewrite/Tests/Core/t_DecorationQueue.m`, `rewrite/Tests/Workspace/t_IconLayout.m`.
 
 **S-CORE-028** The label menu lists "None" first, then the seven colours in the
@@ -375,7 +378,8 @@ thumbnails are still being read.  An asynchronous load carries a generation
 number, and a result from an older generation (for example after a quick
 re-open or a reload) is discarded.  A window never waits for a slow or hung
 folder: after 50 ms it is shown without items, its status bar says
-"Loading...", and the items come as one batch when the folder answers.  The
+"Loading...", and the items come as one batch when the folder answers (a
+big folder's first screen comes ahead of it, S-CORE-141).  The
 menus' and drags' questions to the file system (Rewind, Recent Folders, Put
 Back, spring loading) are likewise asked off the main thread and waited for
 at most 50 ms.
@@ -395,6 +399,33 @@ have to renumber it.)  Selecting thousands of items, or sorting them, does not
 turn quadratic.
 Cards: Q-A-0188, Q-A-0239.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`,
 `rewrite/Tests/Core/t_FolderModelIncremental.m`.
+
+**S-CORE-150** A selection costs what is selected and what changes, not what
+is shown.  The selection keeps the identities that are selected and asks the
+presentation that owns the order for the place of an identity and the identity
+at a place (`GWSelectionOrder`); it keeps no copy of the order and no table of
+places.  Setting ten thousand shown items makes no identity and no path of
+any of them.  When items leave a folder, only those are looked up in the
+selection; the items that stay are not visited.  The selected items in display
+order are worked out once per selection and kept until the selection or the
+items change; asking how many are selected never gathers them.
+Cards: none (performance).  Test: unit `rewrite/Tests/Core/t_Selection.m`,
+`rewrite/Tests/Workspace/t_SelectionCost.m`.
+
+**S-CORE-151** Looking for a name in a folder does not walk the folder.  The
+item a typed name selects (S-CORE-072, S-CORE-073) is found by halving the
+items in name order, with the names as the listing folded them; the order is
+the folder's own when the folder is listed by name and is otherwise made once
+and kept until the items change.  A key sorts nothing and reloads nothing.
+Because name order reads a run of digits as a number, names that write the
+typed number with other leading zeros ("a007" for "a7") lie apart from those
+that go on after it ("a70"); each of these stretches is found by halving too.
+The result is the item the plain walk of S-CORE-072 names, for every typed
+text.  The place of an item in a sorted array and the place a new item takes
+are found the same way.
+Cards: none (performance).  Test: unit `rewrite/Tests/Core/t_SortedSearch.m`
+(4,800 typed texts against the walk; no more than a fixed number of items
+looked at among 20,000), `rewrite/Tests/Workspace/t_SelectionCost.m`.
 
 **S-CORE-140** A change costs what changed, not what the folder holds.
 - Where the system names the entry that changed (Linux, through the events
@@ -420,15 +451,48 @@ Cards: Q-A-0188, Q-A-0239.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`,
   at the rest.  A batch that changes only how items look (cut, busy) has no
   previous items.
 - A listing no longer reads the decoration of every item; views ask for what
-  they show (S-CORE-027).  It does read the attributes (one `lstat`) of the
-  items that are new or changed, on its worker thread: a view that measures
-  every row then reads nothing on the main thread, and what the items keep
-  lies together in memory instead of among what the view allocates while it
-  is built (which kept some hundred megabytes of a closed folder of fifty
-  thousand from going back to the system).
+  they show (S-CORE-027).  The first listing of a folder reads no attributes
+  either: the views ask them of the rows near their viewport.  They are read
+  with the listing, on its worker thread, only where every item is known to
+  be asked: the items that came or changed in a folder already shown, a
+  folder that some view orders by a date, the size or the owner (its stored
+  view state says so when it is opened, and a sort by such a key notes the
+  folder for the listings that follow), and a volume that may stall, which
+  the main thread must never ask.
 Cards: none (performance findings PERF-04, PERF-16).  Test: unit
 `rewrite/Tests/Core/t_FolderModelIncremental.m`,
-`rewrite/Tests/Core/t_EventsSource.m`.
+`rewrite/Tests/Core/t_EventsSource.m`, `rewrite/Tests/Core/t_FirstScreen.m`.
+
+**S-CORE-141** A big folder shows its first screen before it is listed whole.
+- The model of a folder a window shows (`modelShownForPath:`) waits 50 ms
+  for the listing, as every model does.  A listing of 4096 entries or more
+  that is not done by then hands over its first 1024 items or so, in the
+  order by name, and the window goes on with them; the rest follows as one
+  batch that only inserts.  The model is `partial` in between and still
+  `listing`.  A folder listed within the wait comes in one batch, as before.
+- The first items are exact: they are the start of the order the whole
+  folder sorts into, so no row moves and no hidden item shows when the rest
+  arrives.  They are found without testing or sorting the folder: an item is
+  shown under its name or under its name without the extension, which never
+  sorts after the name itself, so the items whose shorter form sorts no
+  later than the 1024th smallest whole name are the only ones that can be
+  among the first; those alone are tested for being hidden and sorted, and
+  the ones up to that bound are kept.
+- Only the order by name, A to Z, has a first screen.  A folder kept in
+  another order, and an icon view whose stores hold free positions, show
+  nothing until the folder is whole: their first screen depends on every
+  item.  The status bar shows that the folder is still being read.
+- The items array of a model says which order it is in and whether it is
+  only a start (`+items:areOrderedByKey:ascending:`, `+itemsArePartial:`).
+  A view that wants that order takes the array as its rows, with no item
+  compared; a view that wants another order holds its rows back while the
+  array is a start.
+- The hidden test of a folder of 8192 entries or more runs on two threads,
+  and it asks an item for its path only when a hidden path bears its name.
+  Once a folder's file system said that it keeps no extended attributes,
+  the other entries of the folder are not asked for theirs.
+Cards: none (performance; first screen).  Test: unit
+`rewrite/Tests/Core/t_FirstScreen.m`, `rewrite/Tests/Workspace/t_ListVirtual.m`.
 
 **S-CORE-049** Option-click expansion of a list tree expands at most 1000 rows,
 so a huge tree cannot freeze the list (detail in S-VIEW-124).

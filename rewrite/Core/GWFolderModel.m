@@ -17,6 +17,8 @@
 #import "GWSettings.h"
 #import "GWStallGuard.h"
 
+#import <objc/runtime.h>
+
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -36,6 +38,17 @@ static const NSTimeInterval GWCoalescingGap = 0.05;
  * reports some hundreds of names per look; reading those costs less than
  * reading all the folder holds by then. */
 static const NSUInteger GWNamedUpdateLimit = 1024;
+
+/* The first screen of a big folder (S-CORE-141): this many items, more than
+ * any window shows at once, are published as soon as their names are read,
+ * before the rest of the folder is tested and sorted.  A folder of fewer
+ * than four times as many entries is listed in one go: it is there about as
+ * soon. */
+static const NSUInteger GWFirstScreenItems = 1024;
+
+/* From this many entries on the hidden test, one read per entry, is shared
+ * with a second thread. */
+static const NSUInteger GWSharedTestLimit = 8192;
 
 /* The registry holds models weakly: a model lives only while someone
  * observes it or holds it.  (A weak map table is not reliable on every
@@ -315,7 +328,8 @@ static void OrderDiff(GWModelDiff *diff, GWModelState *state, BOOL resort)
           break;
         }
       }
-      diff->_items = next;
+      /* Handed out as the model's items: a value that no longer changes. */
+      diff->_items = [next copy];
       diff->_removedIndexes = removedIndexes;
       diff->_insertedIndexes = insertedIndexes;
       diff->_orderChanged = orderChanged;
@@ -441,8 +455,22 @@ static GWModelState *PairRenames(GWModelDiff *diff, GWModelState *state)
  * comparison finds.  entries, when given, maps every listed name to its
  * fresh item; an entry that did not change gets the item the model
  * already has, so that a folder is not kept twice. */
+/* The lookup tables of the state diff leads to, made where the diff is. */
+static void MakeTables(GWModelDiff *diff)
+{
+  NSUInteger count = [diff->_items count];
+  diff->_byName = [NSMutableDictionary dictionaryWithCapacity:count];
+  diff->_byIdentity = [NSMutableDictionary dictionaryWithCapacity:count];
+  for (GWItem *item in diff->_items) {
+    [diff->_byName setObject:item forKey:item.name];
+    [diff->_byIdentity setObject:item forKey:item.identity];
+  }
+}
+
+/* tables asks for the lookup tables of the new state whatever the old one
+ * held: the caller knows that the model takes the diff as it is. */
 static GWModelDiff *DiffOfListing(NSArray *shown, NSSet *hints, GWModelState *state,
-                                  NSMutableDictionary *entries, BOOL resort)
+                                  NSMutableDictionary *entries, BOOL resort, BOOL tables)
 {
   GWModelDiff *diff = [[GWModelDiff alloc] init];
   NSDictionary *byName = state->_byName;
@@ -486,16 +514,43 @@ static GWModelDiff *DiffOfListing(NSArray *shown, NSSet *hints, GWModelState *st
   BOOL fromNothing = [state->_items count] == 0;
   state = PairRenames(diff, state);
   OrderDiff(diff, state, resort);
-  if (fromNothing) {
-    NSUInteger count = [diff->_items count];
-    diff->_byName = [NSMutableDictionary dictionaryWithCapacity:count];
-    diff->_byIdentity = [NSMutableDictionary dictionaryWithCapacity:count];
-    for (GWItem *item in diff->_items) {
-      [diff->_byName setObject:item forKey:item.name];
-      [diff->_byIdentity setObject:item forKey:item.identity];
-    }
+  if (fromNothing || tables) {
+    MakeTables(diff);
   }
   return diff;
+}
+
+/* The diff that shows items, the first of a folder in its final order, in
+ * a model that shows nothing (S-CORE-141). */
+static GWModelDiff *DiffOfFirstItems(NSArray *items, GWModelState *state)
+{
+  GWModelDiff *diff = [[GWModelDiff alloc] init];
+  diff->_previous = state->_items;
+  diff->_items = items;
+  diff->_inserted = [items mutableCopy];
+  diff->_insertedIndexes = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, [items count])];
+  MakeTables(diff);
+  return diff;
+}
+
+/* diff leads from the first items of a folder to all of them; the same
+ * from a model that never showed the first ones.  nil when diff does more
+ * than add items, which only a new comparison can tell from nothing. */
+static GWModelDiff *DiffFromNothing(GWModelDiff *diff, GWModelState *state)
+{
+  if ([diff->_removed count] > 0 || [diff->_changed count] > 0 || [diff->_renamedNew count] > 0 ||
+      diff->_orderChanged || diff->_first != nil || diff->_byName == nil) {
+    return nil;
+  }
+  GWModelDiff *whole = [[GWModelDiff alloc] init];
+  whole->_previous = state->_items;
+  whole->_items = diff->_items;
+  whole->_inserted = [diff->_items mutableCopy];
+  whole->_insertedIndexes =
+      [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, [diff->_items count])];
+  whole->_byName = diff->_byName;
+  whole->_byIdentity = diff->_byIdentity;
+  return whole;
 }
 
 /* Compares only the entries a report named with state.  named maps each
@@ -539,7 +594,9 @@ static GWModelDiff *DiffOfNamedEntries(NSDictionary *named, GWModelState *state,
 
 /* How long the main thread waits for a listing before it goes on: enough
  * for a local folder, short of what a user notices. */
-static const NSTimeInterval GWListingWait = 0.05;
+static NSTimeInterval GWListingWait = 0.05;
+/* (Tests) How long a listing rests after it handed over its first screen. */
+static NSTimeInterval FirstScreenPause;
 
 /* One listing, made on a thread of its own and taken once on the main one. */
 @interface GWListingJob : NSObject {
@@ -570,10 +627,28 @@ static const NSTimeInterval GWListingWait = 0.05;
   BOOL _takesItems;
   NSArray *_stamp;
   BOOL _denied;
+  /* The first listing of a folder a window shows: the first screen is
+   * handed over as _firstDiff before the rest is read (S-CORE-141), and
+   * _diff then leads on from it.  _firstTaken (main thread) says the model
+   * showed it. */
+  BOOL _wantsFirst;
+  GWModelDiff *_firstDiff;
+  BOOL _firstTaken;
+  __weak GWFolderModel *_model;
 }
 @end
 
+@interface GWFolderModel ()
+- (void)takeFirstItems:(GWListingJob *)job;
+@end
+
 @implementation GWListingJob
+
+- (void)firstItemsReady
+{
+  [_model takeFirstItems:self];
+}
+
 @end
 
 static NSMutableDictionary *LiveModels; /* path -> GWModelBox */
@@ -656,15 +731,49 @@ static NSArray *ReadFolder(NSString *path)
   ];
 }
 
-/* The fresh items of entries that policy shows. */
-static NSMutableArray *ShownAmong(NSArray *entries, GWHiddenPolicy *policy, NSSet *hidden)
+static NSMutableArray *ShownInRange(NSArray *entries, NSRange range, GWHiddenPolicy *policy,
+                                    NSSet *hidden)
 {
-  NSMutableArray *shown = [NSMutableArray arrayWithCapacity:[entries count]];
-  for (GWItem *item in entries) {
+  NSMutableArray *shown = [NSMutableArray arrayWithCapacity:range.length];
+  for (NSUInteger i = range.location; i < NSMaxRange(range); i++) {
+    GWItem *item = [entries objectAtIndex:i];
     if ([policy showsItem:item folderHiddenNames:hidden]) {
       [shown addObject:item];
     }
   }
+  return shown;
+}
+
+/* The fresh items of entries that policy shows, in the order of entries.
+ * The test reads each entry's flags, which is most of what a listing costs
+ * (S-CORE-130): on a worker thread the entries of a big folder are shared
+ * with a second thread, so the listing lands in about half the time. */
+static NSMutableArray *ShownAmong(NSArray *entries, GWHiddenPolicy *policy, NSSet *hidden)
+{
+  NSUInteger count = [entries count];
+  if (count < GWSharedTestLimit || [NSThread isMainThread]) {
+    return ShownInRange(entries, NSMakeRange(0, count), policy, hidden);
+  }
+  NSUInteger half = count / 2;
+  NSCondition *condition = [[NSCondition alloc] init];
+  __block NSMutableArray *behind = nil;
+  GWDetach(
+      ^{
+        NSMutableArray *found =
+            ShownInRange(entries, NSMakeRange(half, count - half), policy, hidden);
+        [condition lock];
+        behind = found;
+        [condition signal];
+        [condition unlock];
+      },
+      nil);
+  NSMutableArray *shown = ShownInRange(entries, NSMakeRange(0, half), policy, hidden);
+  [condition lock];
+  while (behind == nil) {
+    [condition wait];
+  }
+  [condition unlock];
+  [shown addObjectsFromArray:behind];
   return shown;
 }
 
@@ -683,21 +792,59 @@ static void ReadListing(GWListingJob *job)
     NSMutableDictionary *byName = nil;
     GWModelDiff *diff = nil;
     if (entries != [NSNull null]) {
+      GWModelState *state = job->_state;
+      GWHiddenPolicy *policy = job->_policy;
+      NSArray *first = job->_wantsFirst ? GWFirstItemsByName(entries, GWFirstScreenItems,
+                                                             ^BOOL(GWItem *item) {
+                                                               return [policy showsItem:item
+                                                                      folderHiddenNames:hidden];
+                                                             })
+                                        : nil;
+      if ([first count] > 0) {
+        /* The window has its first screen while the rest is looked at. */
+        GWModelDiff *firstDiff = DiffOfFirstItems(first, state);
+        NSMutableDictionary *firstByName =
+            [NSMutableDictionary dictionaryWithCapacity:[first count]];
+        for (GWItem *item in first) {
+          [firstByName setObject:item forKey:item.name];
+        }
+        GWModelState *after = [[GWModelState alloc] init];
+        after->_items = first;
+        after->_byName = firstByName;
+        after->_sortKey = state->_sortKey;
+        after->_ascending = state->_ascending;
+        after->_listedAt = state->_listedAt;
+        [job->_condition lock];
+        job->_firstDiff = firstDiff;
+        [job->_condition signal];
+        [job->_condition unlock];
+        [job performSelectorOnMainThread:@selector(firstItemsReady)
+                              withObject:nil
+                           waitUntilDone:NO];
+        state = after;
+        if (FirstScreenPause > 0) {
+          [NSThread sleepForTimeInterval:FirstScreenPause];
+        }
+      }
       byName = [NSMutableDictionary dictionaryWithCapacity:[entries count]];
       for (GWItem *item in entries) {
         [byName setObject:item forKey:item.name];
       }
-      diff = DiffOfListing(ShownAmong(entries, job->_policy, hidden), job->_hints, job->_state,
-                           byName, NO);
-      /* What a view asks of every row (size, dates) is read here, not on
-       * the main thread when the view measures its rows; and what each
-       * new item keeps of it lies together in memory, not strewn among
-       * what the view allocates and frees while it is built, where it
-       * kept a hundred megabytes of a closed folder from going back to
-       * the system. */
-      for (NSArray *list in @[ diff->_inserted, diff->_changed ]) {
-        for (GWItem *item in list) {
-          (void)[item modificationSeconds];
+      diff = DiffOfListing(ShownAmong(entries, policy, hidden), job->_hints, state, byName, NO,
+                           state != job->_state);
+      /* A listing reads no attributes of an entry (S-CORE-130): a view asks
+       * them of the rows near its viewport, through the decoration queue.
+       * They are read here, off the main thread, only where something is
+       * known to want them of every item: the few items that came or
+       * changed in a folder already shown (a view places them in its order),
+       * a folder some view orders by date, size or owner, and a volume that
+       * may stall, which the main thread must never ask. */
+      if ([job->_state->_items count] > 0 || GWFolderHasAttributeOrder(job->_path) ||
+          [GWStallGuard mayStallAtPath:job->_path]) {
+        for (NSArray *list in @[ diff->_inserted, diff->_changed ]) {
+          for (GWItem *item in list) {
+            (void)[item modificationSeconds];
+          }
         }
       }
     }
@@ -790,6 +937,21 @@ static void ReadNamedEntries(GWListingJob *job)
 - (void)folderUnreadable;
 @end
 
+/* What the model says of an array it hands out as its items: views are
+ * given the array, not the model. */
+@interface GWItemsNote : NSObject {
+@public
+  GWSortKey _sortKey;
+  BOOL _ascending;
+  BOOL _partial;
+}
+@end
+
+@implementation GWItemsNote
+@end
+
+static const char ItemsNoteKey;
+
 @implementation GWFolderModel {
   NSMutableDictionary *_entriesByName; /* every listed item, hidden or not */
   NSSet *_folderHiddenNames;
@@ -845,6 +1007,10 @@ static void ReadNamedEntries(GWListingJob *job)
   /* Some item may be marked busy: only then is there anything to clear
    * when the busy items change. */
   BOOL _mayHaveBusyItems;
+  /* The items are the first of a listing still being read (S-CORE-141). */
+  BOOL _partial;
+  /* Made for a window, which shows a first screen before the rest. */
+  BOOL _showsFirst;
 }
 
 /* Listings still being read, and reports still waiting out their
@@ -962,6 +1128,7 @@ static BOOL AgeingScheduled;
       _loaded = YES;
     }
     else {
+      _showsFirst = YES;
       [self forgetItems];
       [self listNow];
       if (_loaded) {
@@ -1209,6 +1376,11 @@ static BOOL AgeingScheduled;
   GWListingJob *job = [self newJob];
   job->_state = [self stateForWorker:YES];
   job->_hints = [_hintsInFlight copy];
+  /* The first screen comes ahead only where it is cheap to tell: a folder
+   * nothing is shown of yet, in the order by name, A to Z. */
+  job->_wantsFirst =
+      _showsFirst && !_loaded && [_items count] == 0 && _sortKey == GWSortByName && _ascending;
+  job->_model = self;
   ListingCount++;
   [self startJob:job];
   return job;
@@ -1268,10 +1440,33 @@ static BOOL AgeingScheduled;
   }
 }
 
+/* The first screen of a listing still being read (S-CORE-141).  Nothing
+ * else of the listing is taken yet: the model goes on listing. */
+- (void)takeFirstItems:(GWListingJob *)job
+{
+  if (job->_taken || job->_firstTaken || job->_generation != _generation || _vanished ||
+      job->_stateVersion != _stateVersion) {
+    return;
+  }
+  [job->_condition lock];
+  GWModelDiff *first = job->_firstDiff;
+  [job->_condition unlock];
+  if (first == nil) {
+    return;
+  }
+  job->_firstTaken = YES;
+  _partial = YES;
+  [self install:first publishing:YES];
+  /* The rest was compared with what the model is now. */
+  job->_stateVersion = _stateVersion;
+}
+
 - (void)applyListing:(GWListingJob *)job
 {
   BOOL first = !_loaded;
+  BOOL wasPartial = _partial;
   _loaded = YES;
+  _partial = NO;
   _writable = job->_writable;
   _takesItems = job->_takesItems;
   _listedStamp = job->_stamp;
@@ -1286,17 +1481,32 @@ static BOOL AgeingScheduled;
   else {
     GWModelDiff *diff = job->_diff;
     NSMutableDictionary *entries = job->_entriesByName ?: [NSMutableDictionary dictionary];
+    if (diff != nil && job->_firstDiff != nil && !job->_firstTaken) {
+      /* The listing landed before its first screen was shown. */
+      diff = DiffFromNothing(diff, job->_state);
+    }
     if (diff == nil || job->_stateVersion != _stateVersion) {
       /* Nothing was read, or the model is no longer what the listing was
        * compared with (another order, another policy, a change applied
        * meanwhile): compared again, with what it is now. */
       diff = DiffOfListing(ShownAmong([entries allValues], _policy, job -> _hiddenNames),
-                           job->_hints, [self stateForWorker:NO], entries, NO);
+                           job->_hints, [self stateForWorker:NO], entries, NO, NO);
     }
     _folderHiddenNames = job->_hiddenNames ?: [NSSet set];
     _entriesByName = entries;
+    BOOL same = [diff isEmpty];
     [self install:diff publishing:YES];
     _listedAt = job->_started;
+    if (wasPartial && same && !_vanished) {
+      /* The first screen was all there is to show: the observers hear that
+       * the items are no longer the start of something. */
+      [self noteItems];
+      [self publish:[[GWFolderChange alloc] initWithInserted:nil
+                                                     removed:nil
+                                                     changed:nil
+                                                     renamed:nil
+                                                orderChanged:NO]];
+    }
   }
   /* Any listing that lands, not only the late one that was waited for:
    * a newer listing can overtake it and land at once. */
@@ -1359,6 +1569,12 @@ static BOOL AgeingScheduled;
   return PlacementComparisons;
 }
 
++ (void)setListingWait:(NSTimeInterval)wait firstScreenPause:(NSTimeInterval)pause
+{
+  GWListingWait = wait;
+  FirstScreenPause = pause;
+}
+
 #pragma mark - Reading the folder
 
 - (void)reload
@@ -1383,7 +1599,7 @@ static BOOL AgeingScheduled;
     id stamp = [read objectAtIndex:4];
     _listedStamp = stamp == [NSNull null] ? nil : stamp;
   }
-  [self install:DiffOfListing([self shownEntries], nil, [self stateForWorker:NO], nil, NO)
+  [self install:DiffOfListing([self shownEntries], nil, [self stateForWorker:NO], nil, NO, NO)
       publishing:NO];
   [self noteListedThisTurn];
 }
@@ -1427,7 +1643,7 @@ static BOOL AgeingScheduled;
     return;
   }
   NSArray *lists = @[ diff->_inserted, diff->_changed, diff->_renamedNew ];
-  if (diff->_byName != nil && [_items count] == 0) {
+  if (diff->_byName != nil && ([_items count] == 0 || _items == diff->_previous)) {
     _itemsByName = diff->_byName;
     _itemsByIdentity = diff->_byIdentity;
     _namesShared = NO;
@@ -1471,6 +1687,7 @@ static BOOL AgeingScheduled;
   }
   _items = diff->_items;
   _stateVersion++;
+  [self noteItems];
   if (!publishing) {
     return;
   }
@@ -1487,6 +1704,42 @@ static BOOL AgeingScheduled;
                                            previousItems:diff->_previous
                                           removedIndexes:diff->_removedIndexes
                                          insertedIndexes:diff->_insertedIndexes]];
+}
+
+/* Says of the items array what a view that is handed it alone may rely on
+ * (S-CORE-141): the order it is in, and whether more of a first listing
+ * follows. */
+- (void)noteItems
+{
+  if ([_items count] == 0) {
+    return;
+  }
+  GWItemsNote *note = [[GWItemsNote alloc] init];
+  note->_sortKey = _sortKey;
+  note->_ascending = _ascending;
+  note->_partial = _partial;
+  objc_setAssociatedObject(_items, &ItemsNoteKey, note, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
++ (BOOL)items:(NSArray *)items areOrderedByKey:(GWSortKey)key ascending:(BOOL)ascending
+{
+  NSUInteger count = [items count];
+  if (count < 2) {
+    return YES;
+  }
+  GWItemsNote *note = objc_getAssociatedObject(items, &ItemsNoteKey);
+  return note != nil && note->_sortKey == key && note->_ascending == ascending;
+}
+
++ (BOOL)itemsArePartial:(NSArray *)items
+{
+  GWItemsNote *note = [items count] > 0 ? objc_getAssociatedObject(items, &ItemsNoteKey) : nil;
+  return note != nil && note->_partial;
+}
+
+- (BOOL)isPartial
+{
+  return _partial;
 }
 
 /* Reads the folder, waiting only briefly: a folder that answers at once is
@@ -1514,6 +1767,10 @@ static BOOL AgeingScheduled;
   [job->_condition unlock];
   if (done) {
     [self finishListing:job];
+  }
+  else {
+    /* A big folder: what there is of it by now (S-CORE-141). */
+    [self takeFirstItems:job];
   }
 }
 
@@ -1735,7 +1992,7 @@ static BOOL AgeingScheduled;
   _policy = policy;
   _stateVersion++;
   [self install:DiffOfListing([self shownEntries], nil, [self stateForWorker:NO], _entriesByName,
-                              NO)
+                              NO, NO)
       publishing:YES];
 }
 
@@ -1753,6 +2010,35 @@ static BOOL AgeingScheduled;
 - (GWItem *)itemNamed:(NSString *)name
 {
   return [_itemsByName objectForKey:name];
+}
+
+#pragma mark - Own positions
+
+/* Asked when a view first places the folder's icons.  The flags a listing
+ * read to tell the hidden entries say which entries carry a place, so the
+ * folder is not read through a second time for that (S-VIEW-420). */
++ (NSArray *)namesWithOwnPositionInFolder:(NSString *)path
+{
+  if (![NSThread isMainThread]) {
+    return nil;
+  }
+  GWFolderModel *model = RegisteredModel([path stringByStandardizingPath]);
+  if (model == nil || !model->_loaded || model->_vanished || model->_awaitingVolume) {
+    return nil;
+  }
+  /* The entries nobody tested (those hidden by their name alone) are read
+   * here when they are few; a folder full of them is left to the caller. */
+  NSUInteger unread = 0;
+  NSMutableArray *names = [NSMutableArray array];
+  for (GWItem *item in [model->_entriesByName objectEnumerator]) {
+    if (![item flagsLoaded] && ++unread > 64) {
+      return nil;
+    }
+    if ([item hasOwnPosition]) {
+      [names addObject:item.name];
+    }
+  }
+  return names;
 }
 
 #pragma mark - Cut state and expected positions

@@ -13,6 +13,10 @@
  * timeout between keystrokes. */
 @interface GWTypeSelect : NSObject
 @property (nonatomic) NSTimeInterval timeout; /* 1.0 by default */
+/* The text typed so far once characters were typed at time, or nil when
+ * the keystroke is not text.  The caller finds the item it selects
+ * (GWIndexOfTypedNameInItems). */
+- (NSString *)textAfterTyping:(NSString *)characters atTime:(NSTimeInterval)time;
 /* The index in names (in name order) to select after typing characters
  * at time, or NSNotFound when the keystroke is not text. */
 - (NSUInteger)indexAfterTyping:(NSString *)characters

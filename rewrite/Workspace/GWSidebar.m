@@ -138,7 +138,81 @@ static NSString *ThemeImageNameOfPath(NSString *path)
   return [names objectForKey:[path lastPathComponent]];
 }
 
+/* The pictures of places, shared by every sidebar and path bar: a window
+ * that opens draws the pictures the last one drew, and the toolkit keeps
+ * what it made to draw them, instead of making each anew (S-VIEW-435).
+ * Emptied when what they show may have changed: with the theme, whose
+ * pictures they are, when volumes or servers come and go, and when an
+ * item is given an icon of its own.  A picture that changed without any
+ * of these shows after a while at the latest. */
+static const NSTimeInterval PlaceImageAge = 300.0;
+static const NSUInteger PlaceImageLimit = 256;
+
+static NSMutableDictionary *PlaceImages(void)
+{
+  static NSMutableDictionary *images;
+  if (images == nil) {
+    images = [[NSMutableDictionary alloc] init];
+    /* The custom icon notice by its text: the sidebar is built alone by
+     * tests and does not pull the icons into their link. */
+    for (NSString *notice in @[
+           GSThemeDidActivateNotification, GWSidebarVolumesDidChangeNotification,
+           GWNetworkHostsDidChangeNotification, @"GWCustomIconDidChangeNotification"
+         ]) {
+      [[NSNotificationCenter defaultCenter] addObserverForName:notice
+                                                        object:nil
+                                                         queue:nil
+                                                    usingBlock:^(NSNotification *note) {
+                                                      [images removeAllObjects];
+                                                    }];
+    }
+  }
+  return images;
+}
+
+static NSImage *MakePlaceImage(NSString *path, CGFloat size);
+
+/* The picture of a saved search's row, one for all rows. */
+static NSImage *SavedSearchImage(void)
+{
+  NSString *key = @"saved search";
+  NSImage *image = [PlaceImages() objectForKey:key];
+  if (image == nil) {
+    image = [[NSImage imageNamed:@"SmartFolder"] copy];
+    [image setSize:NSMakeSize(RowIconSize, RowIconSize)];
+    if (image != nil) {
+      [PlaceImages() setObject:image forKey:key];
+    }
+  }
+  return image;
+}
+
 NSImage *GWPlaceImage(NSString *path, CGFloat size)
+{
+  if (path == nil) {
+    return nil;
+  }
+  NSMutableDictionary *images = PlaceImages();
+  /* The Trash has two pictures. */
+  BOOL full = GWIsTrashFolder(path) && ![[GWTrash defaultTrash] isEmpty];
+  NSString *key = [NSString stringWithFormat:@"%d:%d:%@", (int)size, (int)full, path];
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  NSArray *kept = [images objectForKey:key];
+  if (kept != nil && now - [[kept objectAtIndex:0] doubleValue] < PlaceImageAge) {
+    return [kept objectAtIndex:1];
+  }
+  NSImage *image = MakePlaceImage(path, size);
+  if (image == nil) {
+    return nil;
+  }
+  if ([images count] >= PlaceImageLimit) {
+    [images removeAllObjects];
+  }
+  [images setObject:@[ @(now), image ] forKey:key];
+  return image;
+}
+
+static NSImage *MakePlaceImage(NSString *path, CGFloat size)
 {
   NSImage *image = nil;
   if ([path isEqualToString:@"/"]) {
@@ -362,8 +436,7 @@ static NSMutableSet *FoldedSections(void)
         NSString *path = [row objectForKey:@"path"];
         NSImage *image = path != nil && [row objectForKey:@"saved"] == nil
                              ? GWPlaceImage(path, RowIconSize)
-                             : [[NSImage imageNamed:@"SmartFolder"] copy];
-        [image setSize:NSMakeSize(RowIconSize, RowIconSize)];
+                             : SavedSearchImage();
         NSMutableDictionary *shown = [row mutableCopy];
         if (image != nil) {
           [shown setObject:image forKey:@"image"];
@@ -378,6 +451,11 @@ static NSMutableSet *FoldedSections(void)
 
 - (void)setHighlightedPath:(NSString *)path
 {
+  /* Told on every change of the window's bars: drawn again only for
+   * another path. */
+  if (path == _highlightedPath || [path isEqualToString:_highlightedPath]) {
+    return;
+  }
   _highlightedPath = [path copy];
   [self setNeedsDisplay:YES];
 }
@@ -604,6 +682,10 @@ GWVolume *GWUserVolumeOfPath(NSString *path, NSArray *volumes)
 @implementation GWPathBar {
   NSArray *_components; /* {title, path, image, frame} */
   GWItem *_selected;
+  /* Where the selected item's part starts, after the folders. */
+  CGFloat _itemX;
+  /* The item pictures made for the bar, by the picture they copy. */
+  NSMutableDictionary *_itemPictures;
 }
 
 /* The extension manager is looked up by name, and its notice by its
@@ -650,6 +732,7 @@ static NSString *const ExtensionBadgesNotice = @"GWExtensionBadgesDidChangeNotif
 {
   NSString *path = _path;
   _path = nil;
+  _itemPictures = nil;
   if (path != nil) {
     [self setPath:path selectedItem:_selected];
   }
@@ -660,10 +743,71 @@ static NSString *const ExtensionBadgesNotice = @"GWExtensionBadgesDidChangeNotif
   return YES;
 }
 
+/* The picture of a selected item at the bar's size.  The item's own
+ * picture is shared and may be of another size, so a copy is made, once
+ * per picture and not per selection: the toolkit keeps what it made to
+ * draw an image with the image. */
+- (NSImage *)pictureOfItem:(GWItem *)item
+{
+  NSImage *source = GWIconForItem(item, PathIconSize);
+  if (source == nil) {
+    return nil;
+  }
+  NSValue *key = [NSValue valueWithNonretainedObject:source];
+  NSArray *kept = [_itemPictures objectForKey:key];
+  if (kept != nil) {
+    return [kept objectAtIndex:1];
+  }
+  NSImage *image = [source copy];
+  [image setSize:NSMakeSize(PathIconSize, PathIconSize)];
+  if (_itemPictures == nil || [_itemPictures count] >= 64) {
+    _itemPictures = [NSMutableDictionary dictionary];
+  }
+  /* The source is kept with its copy, so its address names it alone. */
+  [_itemPictures setObject:@[ source, image ] forKey:key];
+  return image;
+}
+
+- (NSDictionary *)componentOfItem:(GWItem *)item at:(CGFloat)x
+{
+  NSString *title = item.displayName;
+  NSDictionary *attributes = @{ NSFontAttributeName : PlaceFont() };
+  CGFloat width = PathIconSize + PathIconGap + ceil([title sizeWithAttributes:attributes].width);
+  NSMutableDictionary *component = [NSMutableDictionary dictionary];
+  [component setObject:title forKey:@"title"];
+  [component setObject:item.path forKey:@"path"];
+  [component setObject:@YES forKey:@"item"];
+  [component setObject:[NSValue valueWithRect:NSMakeRect(x, 0, width, NSHeight([self bounds]))]
+                forKey:@"frame"];
+  NSImage *image = [self pictureOfItem:item];
+  if (image != nil) {
+    [component setObject:image forKey:@"image"];
+  }
+  return component;
+}
+
 - (void)setPath:(NSString *)path selectedItem:(GWItem *)item
 {
   /* Rebuilt only for another folder or item (S-VIEW-311). */
   if ([path isEqualToString:_path] && (item == _selected || [item isEqual:_selected])) {
+    return;
+  }
+  if ([path isEqualToString:_path] && _components != nil) {
+    /* Another item of the same folder: the folders stay as they are and
+     * only what follows them is made and drawn again. */
+    NSMutableArray *components = [_components mutableCopy];
+    if ([[components lastObject] objectForKey:@"item"] != nil) {
+      [components removeLastObject];
+    }
+    _selected = item;
+    if (item != nil) {
+      [components addObject:[self componentOfItem:item at:_itemX]];
+    }
+    _components = components;
+    /* From the separator before the item on. */
+    CGFloat from = _itemX - PathSeparatorGap - PathSeparatorWidth - PathComponentGap;
+    [self setNeedsDisplayInRect:NSMakeRect(from, 0, NSWidth([self bounds]) - from,
+                                           NSHeight([self bounds]))];
     return;
   }
   _path = [path copy];
@@ -699,21 +843,9 @@ static NSString *const ExtensionBadgesNotice = @"GWExtensionBadgesDidChangeNotif
     [components addObject:component];
     x += width + PathSeparatorGap + PathSeparatorWidth + PathComponentGap;
   }
+  _itemX = x;
   if (item != nil) {
-    NSString *title = item.displayName;
-    CGFloat width = PathIconSize + PathIconGap + ceil([title sizeWithAttributes:attributes].width);
-    NSMutableDictionary *component = [NSMutableDictionary dictionary];
-    [component setObject:title forKey:@"title"];
-    [component setObject:item.path forKey:@"path"];
-    [component setObject:@YES forKey:@"item"];
-    [component setObject:[NSValue valueWithRect:NSMakeRect(x, 0, width, NSHeight([self bounds]))]
-                  forKey:@"frame"];
-    NSImage *image = [GWIconForItem(item, PathIconSize) copy];
-    [image setSize:NSMakeSize(PathIconSize, PathIconSize)];
-    if (image != nil) {
-      [component setObject:image forKey:@"image"];
-    }
-    [components addObject:component];
+    [components addObject:[self componentOfItem:item at:x]];
   }
   _components = components;
   [self setNeedsDisplay:YES];
@@ -758,6 +890,11 @@ static NSString *const ExtensionBadgesNotice = @"GWExtensionBadgesDidChangeNotif
   CGFloat middle = floor(NSHeight([self bounds]) / 2) - 2;
   for (NSDictionary *component in _components) {
     NSRect frame = [[component objectForKey:@"frame"] rectValue];
+    /* A part outside what is drawn again, its separator included, is left. */
+    if (NSMaxX(frame) + PathSeparatorGap + PathSeparatorWidth < NSMinX(dirty) ||
+        NSMinX(frame) > NSMaxX(dirty)) {
+      continue;
+    }
     NSRect icon =
         NSMakeRect(NSMinX(frame), middle - PathIconSize / 2 + 1, PathIconSize, PathIconSize);
     GWDrawImageUpright([component objectForKey:@"image"], icon, 1.0);

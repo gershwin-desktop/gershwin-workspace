@@ -50,13 +50,25 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 - (void)renameTo:(NSString *)name;
 @end
 
-@interface GWItemCollectionController : NSObject <GWSelectionObserver>
+@interface GWItemCollectionController : NSObject <GWSelectionObserver, GWSelectionOrder>
 
 @property (nonatomic, weak) id<GWCollectionOwner> owner;
 @property (nonatomic, weak) id<GWLayoutView> layout;
 @property (nonatomic, readonly, strong) GWSelection *selection;
 /* The shown items in the folder's order. */
 @property (nonatomic, copy) NSArray *items;
+/* The same for the items of a folder model as they are after change, which
+ * is nil for another folder or another order of them.  What the change
+ * names is all that is looked at: nothing is done per shown item
+ * (S-CORE-150). */
+- (void)setItems:(NSArray *)items ofModel:(GWFolderModel *)model change:(GWFolderChange *)change;
+/* For a window that closes: lets go of the items and the selection
+ * without a word to the owner, the layout or anyone listening, who are
+ * going too (S-VIEW-434). */
+- (void)forgetItems;
+/* The model the items were last set with, nil for none: the items are its
+ * own while model.items is items. */
+@property (nonatomic, readonly) GWFolderModel *itemsModel;
 /* Every item shown, in display order, when the layout shows other rows than
  * items (a list sorted by a column of its own, the rows of expanded
  * folders); nil when it shows items as they are.  Setting items asks the
@@ -65,6 +77,10 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
 - (NSArray *)allShownItems;
 
 - (NSArray *)selectedItems;
+- (NSUInteger)selectedCount;
+/* The shown items in ascending name order, kept until the items change
+ * (S-CORE-151). */
+- (NSArray *)itemsInNameOrder;
 /* Opens items through the owner, the one way every open of shown items
  * goes (a double click, Command-Down, File > Open), so each grows from its
  * icon once the open is committed (S-PLAT-311).  Whether it was. */

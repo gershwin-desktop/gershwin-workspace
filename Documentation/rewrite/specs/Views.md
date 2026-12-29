@@ -728,7 +728,10 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   table of the glyphs and advances the toolkit's layout gives the font,
   with no layout made per string; it comes out pixel for pixel as the
   toolkit's string drawing draws it, and all other text is drawn by the
-  toolkit.  Cards: none (performance, PERF-04 to PERF-06, PERF-23).  Test:
+  toolkit.  The row of an item is found in a table of the rows; an item
+  that is another object than the row's (or is shown no more) is found by
+  its name in a second table, never by a walk over all rows per question.
+  Cards: none (performance, PERF-04 to PERF-06, PERF-23).  Test:
   unit `rewrite/Tests/Workspace/t_ListVirtual.m` (counts of reads, requests,
   texts made, rows drawn and comparisons; a pixel comparison of both ways
   of drawing text).
@@ -780,7 +783,8 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   (sizes are forgotten, folders show "--").  Folders sort by their calculated
   size and the order is redone when the walk ends; in the size order folders
   still come first (S-VIEW-017), the largest first, a folder not yet walked
-  as empty.  Each walk carries a generation; a result of an older one is
+  as empty.  That order is a sort by one key per item like the others: each
+  folder's size is asked once, not at every comparison.  Each walk carries a generation; a result of an older one is
   never delivered.  Cards: Q-A-0262.  Test: Viewers/t_ListView.m, unit
   `rewrite/Tests/Core/t_ListSupport.m`.
 
@@ -876,6 +880,19 @@ global, not per folder (E30).
   columns, because one browser shows many folders; the Trash flight uses this
   when other code passes paths.  Cards: Q-A-0216.  Test:
   Items/t_NeedsWTP.m.
+- **S-VIEW-430** A column costs what it shows.  A column is the folder's
+  items in the view's order and nothing else: the place of a row is its
+  index times the row height, the item at a point is found by dividing, and
+  the row of an item by halving the rows.  No path, identity or table is
+  made per row.  A folder whose model keeps the view's order shows the
+  model's own array, unsorted and uncopied.  Only rows in sight, and a
+  screen of them each way, are read for their looks, and a row that was
+  read repaints alone.  A selection change (an arrow key, a typed name)
+  rebuilds only the column after the window's folder; the columns before it
+  are not read, sorted or measured again.  A change in a folder is applied
+  to its column: rows that went are taken out and new ones put at their
+  place, without sorting the column again.  Cards: none (performance).
+  Test: unit `rewrite/Tests/Workspace/t_ColumnCost.m`.
 
 ### 3.2 Options
 
@@ -1509,6 +1526,51 @@ is persisted; everything else is shared.
   threshold in the icon, list and column views; the old application keeps
   its icons in place on resize and dashes the icon sweep).
 
+### 4.6a What a window costs
+
+- **S-VIEW-431** A window is on screen before its folder is shown in it.
+  While a new window is being put on screen (ordered front and placed by
+  the window manager) what its folder reports is noted and applied right
+  after, so the time until the window is there does not grow with the
+  folder.  Cards: none (performance).  Test: the performance harness
+  (`Tools/ab/run perf --suite deep`, `to_window` of `open_10000_*` and
+  `open_50000_column`); no unit test builds a viewer window.
+- **S-VIEW-432** The bars (status bar, path bar, sidebar highlight, preview
+  pane, Item Flow pane, toolbar) follow once per turn of the run loop,
+  however many changes of the selection or the folder the turn saw, and a
+  window with bars still to follow counts as busy.  Where a bar shows only
+  how many items are selected, the selected items are not gathered.  The
+  free space in the status bar is read again when the folder's item count
+  changes and otherwise at most every two seconds.  A bar that is hidden
+  is not updated.  Cards: none (performance).  Test: the performance
+  harness (`arrow_keys_10000_column`, `select_all_10000`); Contract
+  Viewers and Shell read the bars after every step.
+- **S-VIEW-433** A window that nothing happens to does nothing: no timer
+  runs for it.  The folder's store (S-VIEW-332) is looked at when the
+  change service reports the store's name, or a change without names, in
+  the folder; the watch starts once the folder has answered.  Cards: none
+  (performance).  Test: Viewers/t_ViewStateStore.m (the store written by
+  another program shows); the performance harness (`idle`: wakeups per
+  second).
+- **S-VIEW-434** A closed window holds nothing of its folder.  On close the
+  window gives up its items, the rows of its layouts, its columns' folders
+  and what it asked of the decoration queue, whoever still refers to the
+  window object; the folder's model goes when no other window shows it.
+  Cards: none (performance).  Test: unit
+  `rewrite/Tests/Workspace/t_SelectionCost.m` (the collection),
+  `rewrite/Tests/Workspace/t_ColumnCost.m` (the columns).
+- **S-VIEW-435** The pictures of places (sidebar rows, the folders of the
+  path bar) are shared by all windows: a place has one picture per size,
+  made when first asked for, so a new window draws pictures that were drawn
+  before and the toolkit makes nothing anew to draw them.  They are made
+  again after a theme change, when volumes or servers come or go, when an
+  item is given an icon of its own, and after five minutes at the latest.
+  The path bar keeps its folders when only the selected item changes: the
+  item's part alone is made and drawn again, with one picture per item
+  picture, not one per selection.  The sidebar is drawn again only when
+  the highlighted place changes.  Cards: none (performance).  Test: unit
+  `rewrite/Tests/Workspace/t_SidebarLook.m`.
+
 ### 4.7 Item Flow
 
 - **S-VIEW-344** Item Flow (optional build, kept by decision 6) shows a
@@ -1906,15 +1968,22 @@ schedule file.
   examined, and the same answers as the plain walk).
 - **S-VIEW-420** The stored icon positions of a folder cost nothing until
   they are asked for.  Opening a folder's view state does not read them; the
-  first question does, once, in one pass: the entries of the settings file
-  and of the folder's metadata store that still name a file, and the
-  position each file carries itself (S-VIEW-031), found by one read of the
-  folder that makes no object for a file without a position.  When the folder
-  is likely to show freely placed icons (icon view, no arrangement but the
-  grid) the pass starts on a worker thread as the state is made, so the view
-  that asks finds it done or waits for the rest of it only; a folder shown
-  as a list, in columns or arranged never pays for it.  A folder on a mount
-  that may stall is read by the guard as before.  Cards: none (performance;
+  first question does, once: the entries of the settings file and of the
+  folder's metadata store that still name a file, and the position each file
+  carries itself (S-VIEW-031).  Which files carry one the folder's listing
+  already knows, from the one read of each entry's information attribute
+  that its hidden test makes, so no entry is asked a second time; a folder
+  nobody listed, or whose listing tested nothing (dot files are shown), is
+  gone through in one pass that makes no object for a file without a
+  position.  When the folder is likely to show freely placed icons (icon
+  view, no arrangement but the grid) the stores are read on a worker thread
+  as the state is made (with the pass over the entries, where the listing
+  will not know them), so the view that asks finds it done or waits for the
+  rest of it only; a folder shown as a list, in columns or arranged never
+  pays for it.  How many positions the stores hold is known without the
+  entries (`countInStores`), which is what a view asks while the folder is
+  still being listed.  A folder on a mount that may stall is read by the
+  guard as before.  Cards: none (performance;
   PERF-07).  Test: unit `rewrite/Tests/Core/t_LazyIconPositions.m` (counts
   of passes, of entries looked at and of waits on the main thread).
 - **S-VIEW-421** The icon view is virtual.  Arranged on the grid with no
@@ -1933,7 +2002,12 @@ schedule file.
   they leave that band their pending requests are given up and their
   records, measured plates past a cap, and text layouts are dropped.
   Decision: the margin is one viewport each way, so a page scroll lands on
-  decorated items.  Cards: none (performance; PERF-07, PERF-11, PERF-12).
+  decorated items.  A view taken out of its scroll view (the window shows
+  another view of the folder and keeps this one) has no viewport, and the
+  toolkit calls all of it visible: set aside it lets go of what it asked
+  for, asks for nothing and looks at none of its items when a batch of
+  decorations arrives, and asks anew for what is near its viewport when it
+  is shown again.  Cards: none (performance; PERF-07, PERF-11, PERF-12).
   Test: unit `rewrite/Tests/Workspace/t_IconLayoutVirtual.m` (counts of
   names measured, items requested and records kept for 50 000 items, and
   after a scroll), `t_IconLayoutScale.m`.

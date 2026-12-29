@@ -7,6 +7,8 @@
 #import "GWAskWithin.h"
 #import "GWFileCopier.h"
 #import "GWItem.h"
+#import "GWItemPrivate.h"
+#import "GWStallGuard.h"
 
 /* Items read in one go on the worker: few enough that a newer request (the
  * view scrolled on) waits only briefly behind them, enough that the main
@@ -29,16 +31,43 @@ static const double BulkWordInterval = 0.1;
 @implementation GWDecorationRequest
 @end
 
-@implementation GWDecorationQueue {
+/* The requests for the items of one volume, read by a thread of their own:
+ * a volume that stopped answering holds up its own items and no others
+ * (S-CORE-027).  Every volume that cannot stall shares one lane. */
+@interface GWDecorationLane : NSObject {
+@public
   /* Served from the end: the request made last goes first. */
   NSMutableArray *_ahead;
   /* Served from _behindHead on, in the order made. */
   NSMutableArray *_behind;
   NSUInteger _behindHead;
+  BOOL _reading;
+}
+@end
+
+@implementation GWDecorationLane
+
+- (instancetype)init
+{
+  self = [super init];
+  _ahead = [NSMutableArray array];
+  _behind = [NSMutableArray array];
+  return self;
+}
+
+@end
+
+@implementation GWDecorationQueue {
+  /* Mount point of a volume that can stall -> its lane; the lane of all
+   * other volumes under the empty string, made first and served first. */
+  NSMutableDictionary *_lanes;
+  NSMutableArray *_laneOrder;
+  /* The lane of the folder asked about last: the items of a view share one. */
+  NSString *_lastFolder;
+  GWDecorationLane *_lastLane;
   /* client -> its requests by item identity, waiting or being read. */
   NSMapTable *_queued;
   BOOL _scheduled;
-  BOOL _reading;
   /* Clients whose bulk requests were read and that have not heard of it
    * yet, and when the last of them heard. */
   NSHashTable *_owed;
@@ -57,23 +86,56 @@ static const double BulkWordInterval = 0.1;
 - (instancetype)init
 {
   self = [super init];
-  _ahead = [NSMutableArray array];
-  _behind = [NSMutableArray array];
+  _lanes = [NSMutableDictionary dictionary];
+  _laneOrder = [NSMutableArray array];
+  [self laneNamed:@""];
   _queued = [NSMapTable weakToStrongObjectsMapTable];
   _owed = [NSHashTable weakObjectsHashTable];
   return self;
 }
 
+- (GWDecorationLane *)laneNamed:(NSString *)name
+{
+  GWDecorationLane *lane = [_lanes objectForKey:name];
+  if (lane == nil) {
+    lane = [[GWDecorationLane alloc] init];
+    [_lanes setObject:lane forKey:name];
+    [_laneOrder addObject:lane];
+  }
+  return lane;
+}
+
+/* The lane item is read in.  Asks the mount table, never the file system. */
+- (GWDecorationLane *)laneOfItem:(GWItem *)item
+{
+  NSString *folder = [item folderPath];
+  if (_lastLane != nil && (folder == _lastFolder || [folder isEqualToString:_lastFolder])) {
+    return _lastLane;
+  }
+  NSString *volume = [GWStallGuard stallVolumeOfPath:folder ?: item.path];
+  _lastFolder = folder;
+  _lastLane = [self laneNamed:volume ?: @""];
+  return _lastLane;
+}
+
 - (BOOL)isBusy
 {
-  return _reading || _scheduled;
+  if (_scheduled) {
+    return YES;
+  }
+  for (GWDecorationLane *lane in _laneOrder) {
+    if (lane->_reading) {
+      return YES;
+    }
+  }
+  return NO;
 }
 
 - (void)schedule
 {
-  if (!_scheduled && !_reading) {
+  if (!_scheduled) {
     _scheduled = YES;
-    [self performSelector:@selector(readBatch) withObject:nil afterDelay:0];
+    [self performSelector:@selector(readBatches) withObject:nil afterDelay:0];
   }
 }
 
@@ -109,7 +171,8 @@ static const double BulkWordInterval = 0.1;
 {
   GWDecorationRequest *request = [self queueItem:item forClient:client urgent:urgent];
   if (request != nil) {
-    [urgent ? _ahead : _behind addObject:request];
+    GWDecorationLane *lane = [self laneOfItem:item];
+    [urgent ? lane->_ahead : lane->_behind addObject:request];
     [self schedule];
   }
 }
@@ -121,7 +184,7 @@ static const double BulkWordInterval = 0.1;
   for (GWItem *item in [items reverseObjectEnumerator]) {
     GWDecorationRequest *request = [self queueItem:item forClient:client urgent:YES];
     if (request != nil) {
-      [_ahead addObject:request];
+      [[self laneOfItem:item]->_ahead addObject:request];
       any = YES;
     }
   }
@@ -161,25 +224,25 @@ static const double BulkWordInterval = 0.1;
 
 /* The next request to serve, taken off the queue; nil when none waits.
  * Requests taken back and those of clients that are gone are passed over. */
-- (GWDecorationRequest *)takeNext
+- (GWDecorationRequest *)takeNextOf:(GWDecorationLane *)lane
 {
   for (;;) {
     GWDecorationRequest *request = nil;
-    if ([_ahead count] > 0) {
-      request = [_ahead lastObject];
-      [_ahead removeLastObject];
+    if ([lane->_ahead count] > 0) {
+      request = [lane->_ahead lastObject];
+      [lane->_ahead removeLastObject];
     }
-    else if (_behindHead < [_behind count]) {
-      request = [_behind objectAtIndex:_behindHead++];
+    else if (lane->_behindHead < [lane->_behind count]) {
+      request = [lane->_behind objectAtIndex:lane->_behindHead++];
       /* The part already served is given back now and then, not on every
        * request, which would move all the others along each time. */
-      if (_behindHead == [_behind count]) {
-        [_behind removeAllObjects];
-        _behindHead = 0;
+      if (lane->_behindHead == [lane->_behind count]) {
+        [lane->_behind removeAllObjects];
+        lane->_behindHead = 0;
       }
-      else if (_behindHead >= 1024 && _behindHead * 2 >= [_behind count]) {
-        [_behind removeObjectsInRange:NSMakeRange(0, _behindHead)];
-        _behindHead = 0;
+      else if (lane->_behindHead >= 1024 && lane->_behindHead * 2 >= [lane->_behind count]) {
+        [lane->_behind removeObjectsInRange:NSMakeRange(0, lane->_behindHead)];
+        lane->_behindHead = 0;
       }
     }
     else {
@@ -191,11 +254,11 @@ static const double BulkWordInterval = 0.1;
   }
 }
 
-- (NSArray *)takeBatch:(NSUInteger)limit
+- (NSArray *)takeBatch:(NSUInteger)limit ofLane:(GWDecorationLane *)lane
 {
   NSMutableArray *batch = [NSMutableArray array];
   GWDecorationRequest *request;
-  while ([batch count] < limit && (request = [self takeNext]) != nil) {
+  while ([batch count] < limit && (request = [self takeNextOf:lane]) != nil) {
     [batch addObject:request];
   }
   return batch;
@@ -250,37 +313,48 @@ static const double BulkWordInterval = 0.1;
 
 - (NSUInteger)drainUpTo:(NSUInteger)limit
 {
-  NSArray *batch = [self takeBatch:limit];
-  for (GWDecorationRequest *request in batch) {
-    [request->_item loadDecoration];
+  NSUInteger drained = 0;
+  for (GWDecorationLane *lane in [_laneOrder copy]) {
+    NSArray *batch = [self takeBatch:limit - drained ofLane:lane];
+    for (GWDecorationRequest *request in batch) {
+      [request->_item loadDecoration];
+    }
+    [self deliver:batch];
+    drained += [batch count];
   }
-  [self deliver:batch];
   if ([_owed count] > 0) {
     [self tellOwed];
   }
-  return [batch count];
+  return drained;
 }
 
-/* One batch is read at a time, off the main thread; the next is taken
- * when it has arrived, so what was asked for meanwhile goes first. */
-- (void)readBatch
+- (void)readBatches
 {
   _scheduled = NO;
-  if (_reading) {
+  for (GWDecorationLane *lane in [_laneOrder copy]) {
+    [self readBatchOf:lane];
+  }
+  if (![self isBusy] && [_owed count] > 0) {
+    [self tellOwed];
+  }
+}
+
+/* One batch of a lane is read at a time, off the main thread; the next is
+ * taken when it has arrived, so what was asked for meanwhile goes first. */
+- (void)readBatchOf:(GWDecorationLane *)lane
+{
+  if (lane->_reading) {
     return;
   }
-  NSArray *batch = [self takeBatch:BatchSize];
+  NSArray *batch = [self takeBatch:BatchSize ofLane:lane];
   if ([batch count] == 0) {
-    if ([_owed count] > 0) {
-      [self tellOwed];
-    }
     return;
   }
   NSMutableArray *items = [NSMutableArray arrayWithCapacity:[batch count]];
   for (GWDecorationRequest *request in batch) {
     [items addObject:request->_item];
   }
-  _reading = YES;
+  lane->_reading = YES;
   GWDetach(
       ^{
         for (GWItem *item in items) {
@@ -288,9 +362,12 @@ static const double BulkWordInterval = 0.1;
         }
       },
       ^{
-        self->_reading = NO;
+        lane->_reading = NO;
         [self deliver:batch];
-        [self readBatch];
+        [self readBatchOf:lane];
+        if (![self isBusy] && [self->_owed count] > 0) {
+          [self tellOwed];
+        }
       });
 }
 

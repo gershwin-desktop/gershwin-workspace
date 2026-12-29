@@ -265,6 +265,61 @@ int main(void)
        "the path bar fetches its pictures again, for the same path");
   END_SET("Q-A-0285 the sidebar and the path bar take a new theme's pictures")
 
+  START_SET("S-VIEW-435 places share their pictures and the path bar keeps its folders")
+  NSImage *shared = GWPlaceImage(@"/", 16);
+  PASS(shared != nil && GWPlaceImage(@"/", 16) == shared,
+       "a place asked for twice has one picture");
+  GWSidebar *one = [[[GWSidebar alloc] initWithFrame:NSMakeRect(0, 0, 166, 200)] autorelease];
+  GWSidebar *two = [[[GWSidebar alloc] initWithFrame:NSMakeRect(0, 0, 166, 200)] autorelease];
+  NSArray *picturesOfOne = [[one valueForKey:@"_rows"] valueForKey:@"image"];
+  NSArray *picturesOfTwo = [[two valueForKey:@"_rows"] valueForKey:@"image"];
+  BOOL same = [picturesOfOne count] == [picturesOfTwo count] && [picturesOfOne count] > 3;
+  for (NSUInteger i = 0; same && i < [picturesOfOne count]; i++) {
+    same = [picturesOfOne objectAtIndex:i] == [picturesOfTwo objectAtIndex:i];
+  }
+  PASS(same, "two sidebars draw the same pictures, not a copy each");
+  GWPathBar *moving = [[[GWPathBar alloc] initWithFrame:NSMakeRect(0, 0, 400, 30)] autorelease];
+  [moving setPath:@"/tmp" selectedItem:nil];
+  NSArray *folders = [[[moving valueForKey:@"_components"] copy] autorelease];
+  GWItem *first =
+      [[[GWItem alloc] initWithFolder:@"/tmp"
+                                 name:@"first.txt"
+                                 kind:GWItemKindFile
+                             identity:[GWItemIdentity identityWithDevice:5 inode:1]] autorelease];
+  GWItem *second =
+      [[[GWItem alloc] initWithFolder:@"/tmp"
+                                 name:@"second.txt"
+                                 kind:GWItemKindFile
+                             identity:[GWItemIdentity identityWithDevice:5 inode:2]] autorelease];
+  [moving setPath:@"/tmp" selectedItem:first];
+  NSArray *withFirst = [[[moving valueForKey:@"_components"] copy] autorelease];
+  PASS([withFirst count] == 3 && [withFirst objectAtIndex:0] == [folders objectAtIndex:0] &&
+           [withFirst objectAtIndex:1] == [folders objectAtIndex:1] &&
+           [[[[moving componentDescriptions] lastObject] objectForKey:@"title"]
+               isEqual:first.displayName],
+       "a selected item is put after the folders, which stay as they are");
+  [moving setPath:@"/tmp" selectedItem:second];
+  NSArray *withSecond = [[[moving valueForKey:@"_components"] copy] autorelease];
+  PASS([withSecond count] == 3 && [withSecond objectAtIndex:0] == [folders objectAtIndex:0] &&
+           [withSecond objectAtIndex:1] == [folders objectAtIndex:1] &&
+           [[[[moving componentDescriptions] lastObject] objectForKey:@"title"]
+               isEqual:second.displayName] &&
+           [[[[moving componentDescriptions] lastObject] objectForKey:@"item"] boolValue],
+       "another item replaces only the item's part");
+  PASS(NSMinX([[[withSecond lastObject] objectForKey:@"frame"] rectValue]) ==
+           NSMinX([[[withFirst lastObject] objectForKey:@"frame"] rectValue]),
+       "at the same place");
+  [moving setPath:@"/tmp" selectedItem:first];
+  PASS([[[moving valueForKey:@"_components"] lastObject] objectForKey:@"image"] ==
+           [[withFirst lastObject] objectForKey:@"image"],
+       "an item shown again draws the picture made for it before");
+  [moving setPath:@"/tmp" selectedItem:nil];
+  PASS_EQUAL([moving valueForKey:@"_components"], folders, "no item leaves the folders alone");
+  [[NSNotificationCenter defaultCenter] postNotificationName:GSThemeDidActivateNotification
+                                                      object:nil];
+  PASS(GWPlaceImage(@"/", 16) != shared, "a new theme brings new pictures");
+  END_SET("S-VIEW-435 places share their pictures and the path bar keeps its folders")
+
   START_SET("S-VIEW-312, S-VIEW-372 volume rows with an eject button")
   GWVolumeClassifier *rules = [[[GWVolumeClassifier alloc] initWithSystem:GWSystemLinux
                                                                      user:@"ada"

@@ -21,6 +21,31 @@
 }
 @end
 
+/* An order that counts what it is asked. */
+@interface CountingOrder : NSObject <GWSelectionOrder>
+@property (nonatomic, strong) NSMutableArray *identities;
+@property (nonatomic) NSUInteger lookups, reads;
+@end
+
+@implementation CountingOrder
+- (NSUInteger)selectionOrderCount
+{
+  return [_identities count];
+}
+
+- (GWItemIdentity *)selectionOrderIdentityAtIndex:(NSUInteger)index
+{
+  _reads++;
+  return [_identities objectAtIndex:index];
+}
+
+- (NSUInteger)selectionOrderIndexOfIdentity:(GWItemIdentity *)identity
+{
+  _lookups++;
+  return [_identities indexOfObject:identity];
+}
+@end
+
 static NSArray *Identities(NSUInteger count)
 {
   NSMutableArray *list = [NSMutableArray array];
@@ -178,6 +203,46 @@ int main(void)
     PASS(([[selection identities] isEqualToArray:[ids subarrayWithRange:NSMakeRange(5, 3)]]),
          "the range starts at the item set from outside, not at the old cursor");
     END_SET("S-CORE-053 a selection set from outside starts a new range")
+
+    START_SET("S-CORE-150 a selection costs what is selected, not what is shown")
+    CountingOrder *order = [[CountingOrder alloc] init];
+    order.identities = [Identities(5000) mutableCopy];
+    GWSelection *lazy = [[GWSelection alloc] init];
+    lazy.order = order;
+    [lazy orderDidChange];
+    PASS(order.lookups == 0 && order.reads == 0,
+         "an order of 5000 with nothing selected is not looked at (%lu lookups, %lu reads)",
+         (unsigned long)order.lookups, (unsigned long)order.reads)
+    [lazy selectOnly:order.identities[4000]];
+    PASS(order.lookups <= 2 && order.reads == 0 && [lazy count] == 1,
+         "selecting one item asks for one place (%lu lookups, %lu reads)",
+         (unsigned long)order.lookups, (unsigned long)order.reads)
+    PASS([lazy count] == 1 && order.reads == 0, "the count is known without the order")
+    order.lookups = order.reads = 0;
+    [lazy extendTo:order.identities[4009]];
+    PASS([lazy count] == 10 && order.reads <= 12 && order.lookups <= 4,
+         "a range of ten reads ten places (%lu lookups, %lu reads)", (unsigned long)order.lookups,
+         (unsigned long)order.reads)
+    /* Three items go, one of them selected. */
+    NSArray *gone = @[ order.identities[10], order.identities[4005], order.identities[4900] ];
+    [order.identities removeObjectsInArray:gone];
+    order.lookups = order.reads = 0;
+    [lazy orderDidChangeRemoving:gone];
+    PASS([lazy count] == 9 && ![lazy containsIdentity:gone[1]] && order.lookups <= 3 &&
+             order.reads == 0,
+         "items that went are taken out without a look at those that stay (%lu lookups, %lu reads)",
+         (unsigned long)order.lookups, (unsigned long)order.reads)
+    order.lookups = order.reads = 0;
+    NSIndexSet *places = [lazy indexes];
+    PASS([places count] == 9 && [places firstIndex] == 3999 && order.lookups <= 9 &&
+             order.reads == 0,
+         "the places of the selected are found one lookup each (%lu lookups)",
+         (unsigned long)order.lookups)
+    [lazy selectAll];
+    order.lookups = order.reads = 0;
+    PASS([lazy coversOrder] && [lazy count] == 4997 && order.lookups == 0 && order.reads == 0,
+         "whether everything is selected is known by the count")
+    END_SET("S-CORE-150 a selection costs what is selected, not what is shown")
 
     START_SET("scale")
     NSArray *many = Identities(20000);

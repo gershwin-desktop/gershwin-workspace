@@ -580,7 +580,11 @@ static NSString *StatusText(NSUInteger count, NSUInteger selected, NSNumber *fre
   NSUInteger _count;
   NSUInteger _selected;
   BOOL _reading;
+  NSTimeInterval _readAt;
 }
+
+/* How old the free space shown may get while nothing changes in the folder. */
+static const NSTimeInterval FreeSizeAge = 2.0;
 
 + (NSString *)textForResultCount:(NSUInteger)count selected:(NSUInteger)selected
 {
@@ -598,15 +602,21 @@ static NSString *StatusText(NSUInteger count, NSUInteger selected, NSNumber *fre
 
 - (void)showCount:(NSUInteger)count selected:(NSUInteger)selected folder:(NSString *)folder
 {
-  _count = count;
   _selected = selected;
   /* Free space is read off the main thread, so a disk that stops answering
    * leaves the window usable; another folder shows none until it is read. */
+  BOOL fresh = _free == nil || count != _count;
+  _count = count;
   if (![folder isEqualToString:_folder]) {
     _folder = [folder copy];
     _free = nil;
+    fresh = YES;
   }
-  if (!_reading) {
+  /* Asked again when the folder's items changed, and after a while: a
+   * selection that moves does not start a read for every step. */
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  if (!_reading && (fresh || now - _readAt > FreeSizeAge)) {
+    _readAt = now;
     [self readFreeSize];
   }
   [self setText:StatusText(_count, _selected, _free)];
