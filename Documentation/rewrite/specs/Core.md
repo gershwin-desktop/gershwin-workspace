@@ -217,12 +217,16 @@ first, then the rest.  Work is queued per requesting view, an item is queued at
 most once per view, stale requests (from before a reload) are dropped, and
 closing a view cancels only its own requests.  A window of thousands of icons
 must remain usable while decoration continues.
-Built as GWDecorationQueue: a view draws the plain type picture of an item
-whose Finder information is not read yet and queues it urgent; a reload
-cancels the view's waiting requests and queues the folder in bulk; the run
-loop reads 16 items per turn and the view redraws once per batch.  Stale
-requests are dropped by that cancel (nothing is in flight: all on the main
-thread).
+Built as GWDecorationQueue: a view asks for the items it shows or is about
+to show (`requestItems:forClient:`), takes back the ones that scrolled away
+(`cancelItems:forClient:`), and may still queue a whole folder in bulk.
+Urgent items are read newest first, the rest in the order asked.  The reading
+is done on a worker thread, 32 items per batch and one batch at a time, never
+on the main thread; the main thread then tells each view once per batch
+(`decorationDidLoad`), and item by item where the view wants to redraw only
+those (`decorationDidLoadForItem:`).  A cancelled request is marked and
+skipped, which costs the same however long the queue is; a batch that is
+being read when its view cancels is read to the end and not delivered.
 Cards: Q-A-0162, Q-A-0235.  Test: unit `rewrite/Tests/Core/t_DecorationQueue.m`, `rewrite/Tests/Workspace/t_IconLayout.m`.
 
 **S-CORE-028** The label menu lists "None" first, then the seven colours in the
@@ -272,7 +276,8 @@ identity.  A batch reaches every observer before any observer acts on selection,
 and observers redraw once per batch.  A burst of file operations in the folder
 results in few batches, not one per file.  The last batch of a burst follows
 its last change as soon as the folder has been quiet for 0.05 seconds, and a
-folder that never rests still shows progress at least every 0.2 seconds; 200
+folder that never rests still shows progress at least every 0.2 seconds.  All
+reports that arrive within that gap are answered by one look at the folder.  200
 or 2000 files made or removed at once by another program are drawn within half
 a second of the last change, in every view and on the Desktop, and the
 application keeps answering meanwhile.
@@ -379,10 +384,43 @@ touched list them again at once instead of waiting for the change service,
 which can report late under load.  Cards: Q-B-0094.  Test: unit
 `rewrite/Tests/Core/t_FolderModel.m`.
 
-**S-CORE-048** Finding an item's position (for selection, diffs and drawing) takes
-constant time, not a search.  Selecting thousands of items, or sorting them, does
-not turn quadratic.
-Cards: Q-A-0188, Q-A-0239.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
+**S-CORE-048** Finding an item's position (for selection, diffs and drawing)
+does not search the folder: the item is found by its identity in a table and
+its row by the sort order, in a number of steps that grows with the logarithm
+of the folder's size.  (No table of rows is kept, as every insertion would
+have to renumber it.)  Selecting thousands of items, or sorting them, does not
+turn quadratic.
+Cards: Q-A-0188, Q-A-0239.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`,
+`rewrite/Tests/Core/t_FolderModelIncremental.m`.
+
+**S-CORE-140** A change costs what changed, not what the folder holds.
+- Where the system names the entry that changed (Linux, through the events
+  interface with its file events flag), the report carries the names, and the
+  model looks at those entries alone: one `lstat` each on a worker thread, no
+  listing.  The item is put in its place by a binary search of the sorted
+  order.  One file changed in a folder of ten thousand costs a few dozen
+  comparisons.  The whole folder is read instead when a report names nothing,
+  names more than 64 entries, names `.hidden`, when an entry cannot be told
+  from one the model has under another name (a rename of which only one side
+  was reported), or when the folder is on another device than the entry.
+- Where the system only says that the folder changed, the folder is read and
+  compared on a worker thread by name and identity; the main thread only
+  applies the difference.  A comparison that the model overtook (its sort
+  order, hidden policy or items changed meanwhile) is made again.
+- An item that did not change stays the same object, so what it has read and
+  what views keep for it stay valid.  The sort order of the unchanged items is
+  not computed again; few changes are merged into it, many are sorted once.
+- A batch also tells the rows: the items before it (`previousItems`), the
+  rows that left them (`removedIndexes`) and the rows of the new items in the
+  new order (`insertedIndexes`), with `insertedItems` and `removedItems` in
+  the order of those rows.  A view applies a batch to its rows without looking
+  at the rest.  A batch that changes only how items look (cut, busy) has no
+  previous items.
+- A listing no longer reads the decoration of every item; views ask for what
+  they show (S-CORE-027).
+Cards: none (performance findings PERF-04, PERF-16).  Test: unit
+`rewrite/Tests/Core/t_FolderModelIncremental.m`,
+`rewrite/Tests/Core/t_EventsSource.m`.
 
 **S-CORE-049** Option-click expansion of a list tree expands at most 1000 rows,
 so a huge tree cannot freeze the list (detail in S-VIEW-124).

@@ -7,6 +7,7 @@
 #import "GWAdministrator.h"
 #import "GWAskWithin.h"
 #import "GWEventsChangeSource.h"
+#import "GWFileCopier.h"
 #import "GWFolderListing.h"
 #import "GWHiddenPolicy.h"
 #import "GWItem.h"
@@ -23,11 +24,16 @@
 #include <unistd.h>
 
 /* A burst of file operations lands in one batch (S-CORE-035): the change
- * source reports a burst once it is over, so the model only gathers the
- * reports of one turn of the run loop (the source's and the application's
- * own for the same change) and lists at once; waiting longer would only
- * hold back the end of the burst. */
-static const NSTimeInterval GWCoalescingDelay = 0;
+ * source reports a burst once it is over, so the model gathers the reports
+ * of one turn of the run loop (the source's and the application's own for
+ * the same change) and looks at once.  Reports that keep coming are looked
+ * at no more often than this, so a folder that never rests costs a few
+ * looks a second, not one per report. */
+static const NSTimeInterval GWCoalescingGap = 0.05;
+
+/* More names than this in one report and the folder is read whole, off
+ * the main thread, rather than entry by entry. */
+static const NSUInteger GWNamedUpdateLimit = 64;
 
 /* The registry holds models weakly: a model lives only while someone
  * observes it or holds it.  (A weak map table is not reliable on every
@@ -38,6 +44,491 @@ static const NSTimeInterval GWCoalescingDelay = 0;
 
 @implementation GWModelBox
 @end
+
+#pragma mark - Comparing two states of a folder
+
+/* Counted for the tests: see +placementComparisonCount. */
+static NSUInteger PlacementComparisons;
+
+static NSComparisonResult Compare(GWItem *a, GWItem *b, GWSortKey key, BOOL ascending)
+{
+  PlacementComparisons++;
+  return GWCompareItems(a, b, key, ascending);
+}
+
+/* Where item is in items, which are in the order of key: a binary search,
+ * then a look among the neighbors that compare equal.  An item whose place
+ * no longer follows the order (a label set since the last sort) is still
+ * found, by looking at every item. */
+static NSUInteger IndexOfItem(NSArray *items, GWItem *item, GWSortKey key, BOOL ascending)
+{
+  NSUInteger count = [items count], low = 0, high = count;
+  while (low < high) {
+    NSUInteger middle = low + (high - low) / 2;
+    GWItem *other = [items objectAtIndex:middle];
+    if (other == item) {
+      return middle;
+    }
+    NSComparisonResult order = Compare(other, item, key, ascending);
+    if (order == NSOrderedSame) {
+      for (NSUInteger i = middle; i-- > low;) {
+        GWItem *near = [items objectAtIndex:i];
+        if (near == item) {
+          return i;
+        }
+        if (Compare(near, item, key, ascending) != NSOrderedSame) {
+          break;
+        }
+      }
+      for (NSUInteger i = middle + 1; i < high; i++) {
+        GWItem *near = [items objectAtIndex:i];
+        if (near == item) {
+          return i;
+        }
+        if (Compare(near, item, key, ascending) != NSOrderedSame) {
+          break;
+        }
+      }
+      break;
+    }
+    if (order == NSOrderedAscending) {
+      low = middle + 1;
+    }
+    else {
+      high = middle;
+    }
+  }
+  return [items indexOfObjectIdenticalTo:item];
+}
+
+/* Where item goes into items: after everything that is not behind it. */
+static NSUInteger PlaceForItem(NSArray *items, GWItem *item, GWSortKey key, BOOL ascending)
+{
+  NSUInteger low = 0, high = [items count];
+  while (low < high) {
+    NSUInteger middle = low + (high - low) / 2;
+    if (Compare([items objectAtIndex:middle], item, key, ascending) == NSOrderedDescending) {
+      high = middle;
+    }
+    else {
+      low = middle + 1;
+    }
+  }
+  return low;
+}
+
+static NSHashTable *PointerSet(NSArray *objects)
+{
+  NSHashTable *set = [[NSHashTable alloc] initWithOptions:NSPointerFunctionsObjectPointerPersonality
+                                                 capacity:[objects count]];
+  for (id object in objects) {
+    [set addObject:object];
+  }
+  return set;
+}
+
+/* What tells one state of a folder from the next, with the next state. */
+@interface GWModelDiff : NSObject {
+@public
+  NSArray *_previous;
+  NSArray *_items;
+  NSMutableArray *_inserted;
+  NSMutableArray *_removed;
+  NSMutableArray *_changed;    /* the fresh items */
+  NSMutableArray *_changedOld; /* the items they replace, in the same order */
+  NSMutableArray *_renamedOld;
+  NSMutableArray *_renamedNew;
+  NSIndexSet *_removedIndexes;
+  NSIndexSet *_insertedIndexes;
+  BOOL _orderChanged;
+  /* The items whose inode number a new file took: they go in a change of
+   * their own, before this one, as the observers key their selection by
+   * identity and would never see the identity go. */
+  GWModelDiff *_first;
+  /* When the folder had no items before, the lookup tables of the new
+   * state, so the main thread does not build them. */
+  NSMutableDictionary *_byName;
+  NSMutableDictionary *_byIdentity;
+}
+@end
+
+@implementation GWModelDiff
+
+- (instancetype)init
+{
+  self = [super init];
+  _inserted = [NSMutableArray array];
+  _removed = [NSMutableArray array];
+  _changed = [NSMutableArray array];
+  _changedOld = [NSMutableArray array];
+  _renamedOld = [NSMutableArray array];
+  _renamedNew = [NSMutableArray array];
+  _removedIndexes = _insertedIndexes = [NSIndexSet indexSet];
+  return self;
+}
+
+- (BOOL)isEmpty
+{
+  return [_inserted count] == 0 && [_removed count] == 0 && [_changed count] == 0 &&
+         [_renamedNew count] == 0 && !_orderChanged;
+}
+
+@end
+
+/* What a comparison starts from.  Read on any thread: everything in it is
+ * a value that no longer changes. */
+@interface GWModelState : NSObject {
+@public
+  NSArray *_items;
+  NSDictionary *_byName;
+  GWSortKey _sortKey;
+  BOOL _ascending;
+  NSDate *_listedAt;
+}
+@end
+
+@implementation GWModelState
+@end
+
+/* Few enough changes that placing each one by the order costs less than
+ * sorting the folder again. */
+static BOOL IsSmallChange(NSUInteger changes, NSUInteger count)
+{
+  return changes <= 16 || changes * 8 < count;
+}
+
+/* Removes the items whose inode numbers were taken, as a state of its own. */
+static GWModelDiff *DiffRemoving(NSArray *gone, GWModelState *state)
+{
+  GWModelDiff *diff = [[GWModelDiff alloc] init];
+  NSMutableIndexSet *indexes = [NSMutableIndexSet indexSet];
+  for (GWItem *item in gone) {
+    NSUInteger index = IndexOfItem(state->_items, item, state->_sortKey, state->_ascending);
+    if (index != NSNotFound) {
+      [indexes addIndex:index];
+    }
+  }
+  NSMutableArray *kept = [state->_items mutableCopy];
+  [kept removeObjectsAtIndexes:indexes];
+  diff->_previous = state->_items;
+  diff->_items = kept;
+  diff->_removed = [gone mutableCopy];
+  diff->_removedIndexes = indexes;
+  diff->_insertedIndexes = [NSIndexSet indexSet];
+  return diff;
+}
+
+/* Finishes diff, whose lists of inserted, removed, changed and renamed
+ * items are made: the next items in order, where the removed ones were and
+ * the inserted ones are, and whether the others changed their order.
+ * resort asks for a new sort whatever the lists say (another order). */
+static void OrderDiff(GWModelDiff *diff, GWModelState *state, BOOL resort)
+{
+  NSArray *old = state->_items;
+  GWSortKey key = state->_sortKey;
+  BOOL ascending = state->_ascending;
+  NSMutableArray *pulled = [NSMutableArray arrayWithArray:diff->_removed];
+  [pulled addObjectsFromArray:diff->_changedOld];
+  [pulled addObjectsFromArray:diff->_renamedOld];
+  NSMutableArray *added = [NSMutableArray arrayWithArray:diff->_inserted];
+  [added addObjectsFromArray:diff->_changed];
+  [added addObjectsFromArray:diff->_renamedNew];
+  NSMutableArray *moved = [NSMutableArray arrayWithArray:diff->_changed];
+  [moved addObjectsFromArray:diff->_renamedNew];
+  diff->_previous = old;
+  if (!resort && [pulled count] + [added count] == 0) {
+    diff->_items = old;
+    diff->_removedIndexes = diff->_insertedIndexes = [NSIndexSet indexSet];
+    return;
+  }
+
+  if (!resort && IsSmallChange([pulled count] + [added count], [old count])) {
+    /* Each item is taken out and put in by the order: nothing is done per
+     * item of the folder but moving the references along. */
+    NSMutableIndexSet *pulledIndexes = [NSMutableIndexSet indexSet];
+    NSMutableIndexSet *removedIndexes = [NSMutableIndexSet indexSet];
+    NSMutableArray *ranksBefore = [NSMutableArray array];
+    NSUInteger removedCount = [diff->_removed count];
+    NSMutableArray *oldIndexes = [NSMutableArray array];
+    for (NSUInteger i = 0; i < [pulled count]; i++) {
+      NSUInteger index = IndexOfItem(old, [pulled objectAtIndex:i], key, ascending);
+      if (index == NSNotFound) {
+        /* Not among the items: the lists do not describe this state. */
+        resort = YES;
+        break;
+      }
+      [pulledIndexes addIndex:index];
+      [oldIndexes addObject:@(index)];
+      if (i < removedCount) {
+        [removedIndexes addIndex:index];
+      }
+    }
+    if (!resort) {
+      for (NSUInteger i = removedCount; i < [pulled count]; i++) {
+        NSUInteger index = [[oldIndexes objectAtIndex:i] unsignedIntegerValue];
+        [ranksBefore
+            addObject:@(index - [removedIndexes countOfIndexesInRange:NSMakeRange(0, index)])];
+      }
+      NSMutableArray *next = [old mutableCopy];
+      [next removeObjectsAtIndexes:pulledIndexes];
+      /* In their own order, so that an item put in never moves one put in
+       * before it. */
+      NSArray *sortedAdded = GWSortedItems(added, key, ascending);
+      NSMapTable *places =
+          [[NSMapTable alloc] initWithKeyOptions:NSPointerFunctionsObjectPointerPersonality
+                                    valueOptions:NSPointerFunctionsStrongMemory
+                                        capacity:[added count]];
+      NSUInteger shift = 0;
+      NSMutableArray *slots = [NSMutableArray arrayWithCapacity:[sortedAdded count]];
+      for (GWItem *item in sortedAdded) {
+        [slots addObject:@(PlaceForItem(next, item, key, ascending))];
+      }
+      for (NSUInteger i = 0; i < [sortedAdded count]; i++) {
+        GWItem *item = [sortedAdded objectAtIndex:i];
+        NSUInteger place = [[slots objectAtIndex:i] unsignedIntegerValue] + shift++;
+        [next insertObject:item atIndex:place];
+        [places setObject:@(place) forKey:item];
+      }
+      /* The inserted and the removed items in the order of their places,
+       * as the index sets name them. */
+      NSMutableIndexSet *insertedIndexes = [NSMutableIndexSet indexSet];
+      NSHashTable *insertedSet = PointerSet(diff->_inserted);
+      [diff->_inserted removeAllObjects];
+      for (GWItem *item in sortedAdded) {
+        if ([insertedSet containsObject:item]) {
+          [insertedIndexes addIndex:[[places objectForKey:item] unsignedIntegerValue]];
+          [diff->_inserted addObject:item];
+        }
+      }
+      [diff->_removed removeAllObjects];
+      [removedIndexes enumerateIndexesUsingBlock:^(NSUInteger index, BOOL *stop) {
+        [diff->_removed addObject:[old objectAtIndex:index]];
+      }];
+      BOOL orderChanged = NO;
+      for (NSUInteger i = 0; i < [moved count]; i++) {
+        NSUInteger place = [[places objectForKey:[moved objectAtIndex:i]] unsignedIntegerValue];
+        NSUInteger rank = place - [insertedIndexes countOfIndexesInRange:NSMakeRange(0, place)];
+        if (rank != [[ranksBefore objectAtIndex:i] unsignedIntegerValue]) {
+          orderChanged = YES;
+          break;
+        }
+      }
+      diff->_items = next;
+      diff->_removedIndexes = removedIndexes;
+      diff->_insertedIndexes = insertedIndexes;
+      diff->_orderChanged = orderChanged;
+      return;
+    }
+  }
+
+  /* Many changes, or another order: one sort of everything. */
+  NSHashTable *pulledSet = PointerSet(pulled);
+  NSHashTable *removedSet = PointerSet(diff->_removed);
+  NSMutableArray *all = [NSMutableArray arrayWithCapacity:[old count] + [added count]];
+  NSMutableIndexSet *removedIndexes = [NSMutableIndexSet indexSet];
+  NSMutableArray *removedInOrder = [NSMutableArray arrayWithCapacity:[diff->_removed count]];
+  NSMutableArray *insertedInOrder = [NSMutableArray arrayWithCapacity:[diff->_inserted count]];
+  NSUInteger position = 0;
+  for (GWItem *item in old) {
+    if ([pulledSet count] == 0 || ![pulledSet containsObject:item]) {
+      [all addObject:item];
+    }
+    else if ([removedSet containsObject:item]) {
+      [removedIndexes addIndex:position];
+      [removedInOrder addObject:item];
+    }
+    position++;
+  }
+  [all addObjectsFromArray:added];
+  NSArray *next = GWSortedItems(all, key, ascending);
+  NSHashTable *insertedSet = PointerSet(diff->_inserted);
+  NSMutableIndexSet *insertedIndexes = [NSMutableIndexSet indexSet];
+  /* Whether the items both states share are in another order: the old
+   * items that stay, each as what it is now, against the next ones. */
+  NSMapTable *successors =
+      [[NSMapTable alloc] initWithKeyOptions:NSPointerFunctionsObjectPointerPersonality
+                                valueOptions:NSPointerFunctionsObjectPointerPersonality
+                                    capacity:[moved count]];
+  NSUInteger changedCount = [diff->_changed count];
+  for (NSUInteger i = 0; i < [moved count]; i++) {
+    GWItem *before = i < changedCount ? [diff->_changedOld objectAtIndex:i]
+                                      : [diff->_renamedOld objectAtIndex:i - changedCount];
+    [successors setObject:[moved objectAtIndex:i] forKey:before];
+  }
+  BOOL orderChanged = NO;
+  NSUInteger at = 0, oldCount = [old count];
+  position = 0;
+  for (GWItem *item in next) {
+    if ([insertedSet count] > 0 && [insertedSet containsObject:item]) {
+      [insertedIndexes addIndex:position++];
+      [insertedInOrder addObject:item];
+      continue;
+    }
+    position++;
+    if (orderChanged) {
+      continue;
+    }
+    while (at < oldCount && [removedSet count] > 0 &&
+           [removedSet containsObject:[old objectAtIndex:at]]) {
+      at++;
+    }
+    GWItem *before = at < oldCount ? [old objectAtIndex:at] : nil;
+    at++;
+    if (before != item && [successors objectForKey:before] != item) {
+      orderChanged = YES;
+    }
+  }
+  diff->_items = next;
+  diff->_removed = removedInOrder;
+  diff->_inserted = insertedInOrder;
+  diff->_removedIndexes = removedIndexes;
+  diff->_insertedIndexes = insertedIndexes;
+  diff->_orderChanged = orderChanged;
+}
+
+/* Pairs what went with what came under the same identity: a rename, not
+ * two events, unless the entry was written after the last listing saw the
+ * old one: then the old file went and the system gave its inode number to
+ * a new one, which must not inherit its selection, place or decoration.
+ * Returns the state the rest of the comparison starts from. */
+static GWModelState *PairRenames(GWModelDiff *diff, GWModelState *state)
+{
+  if ([diff->_removed count] == 0 || [diff->_inserted count] == 0) {
+    return state;
+  }
+  NSMutableDictionary *removedByIdentity = [NSMutableDictionary dictionary];
+  for (GWItem *old in diff->_removed) {
+    [removedByIdentity setObject:old forKey:old.identity];
+  }
+  NSMutableArray *replaced = [NSMutableArray array];
+  NSMutableArray *inserted = [NSMutableArray array];
+  for (GWItem *item in diff->_inserted) {
+    GWItem *before = [removedByIdentity objectForKey:item.identity];
+    if (before == nil) {
+      [inserted addObject:item];
+      continue;
+    }
+    [removedByIdentity removeObjectForKey:before.identity];
+    [diff->_removed removeObjectIdenticalTo:before];
+    if (state->_listedAt != nil && [item wasModifiedAfter:state->_listedAt]) {
+      [replaced addObject:before];
+      [inserted addObject:item];
+    }
+    else {
+      [before copyModelDecorationTo:item];
+      [diff->_renamedOld addObject:before];
+      [diff->_renamedNew addObject:item];
+    }
+  }
+  diff->_inserted = inserted;
+  if ([replaced count] == 0) {
+    return state;
+  }
+  diff->_first = DiffRemoving(replaced, state);
+  GWModelState *after = [[GWModelState alloc] init];
+  after->_items = diff->_first->_items;
+  after->_byName = state->_byName;
+  after->_sortKey = state->_sortKey;
+  after->_ascending = state->_ascending;
+  after->_listedAt = state->_listedAt;
+  return after;
+}
+
+/* Compares a whole listing with state.  shown are the fresh items the
+ * folder shows now; hints are names that count as changed whatever the
+ * comparison finds.  entries, when given, maps every listed name to its
+ * fresh item; an entry that did not change gets the item the model
+ * already has, so that a folder is not kept twice. */
+static GWModelDiff *DiffOfListing(NSArray *shown, NSSet *hints, GWModelState *state,
+                                  NSMutableDictionary *entries, BOOL resort)
+{
+  GWModelDiff *diff = [[GWModelDiff alloc] init];
+  NSDictionary *byName = state->_byName;
+  BOOL hinted = [hints count] > 0;
+  NSUInteger matches = 0;
+  NSHashTable *matched =
+      [[NSHashTable alloc] initWithOptions:NSPointerFunctionsObjectPointerPersonality
+                                  capacity:[byName count] > 0 ? [shown count] : 0];
+  for (GWItem *fresh in shown) {
+    GWItem *old = [byName count] > 0 ? [byName objectForKey:fresh.name] : nil;
+    if (old == nil || ![old.identity isEqual:fresh.identity]) {
+      [diff->_inserted addObject:fresh];
+      continue;
+    }
+    [matched addObject:old];
+    matches++;
+    if (old == fresh) {
+      continue;
+    }
+    if ((hinted && [hints containsObject:fresh.name]) || [old isStaleComparedTo:fresh]) {
+      [old copyModelDecorationTo:fresh];
+      [diff->_changed addObject:fresh];
+      [diff->_changedOld addObject:old];
+    }
+    else if (entries != nil) {
+      [entries setObject:old forKey:old.name];
+    }
+  }
+  if (matches < [state->_items count]) {
+    for (GWItem *old in state->_items) {
+      if (![matched containsObject:old]) {
+        [diff->_removed addObject:old];
+      }
+    }
+  }
+  BOOL fromNothing = [state->_items count] == 0;
+  state = PairRenames(diff, state);
+  OrderDiff(diff, state, resort);
+  if (fromNothing) {
+    NSUInteger count = [diff->_items count];
+    diff->_byName = [NSMutableDictionary dictionaryWithCapacity:count];
+    diff->_byIdentity = [NSMutableDictionary dictionaryWithCapacity:count];
+    for (GWItem *item in diff->_items) {
+      [diff->_byName setObject:item forKey:item.name];
+      [diff->_byIdentity setObject:item forKey:item.identity];
+    }
+  }
+  return diff;
+}
+
+/* Compares only the entries a report named with state.  named maps each
+ * name to the fresh item the folder shows under it now, or to NSNull when
+ * it shows none.  byIdentity is the model's table of the items it has.
+ * nil when the names alone do not tell what happened: an item came whose
+ * identity the folder already has under a name the report left out (the
+ * other half of a rename, or a second name of one file). */
+static GWModelDiff *DiffOfNamedEntries(NSDictionary *named, GWModelState *state,
+                                       NSDictionary *byIdentity)
+{
+  GWModelDiff *diff = [[GWModelDiff alloc] init];
+  for (NSString *name in named) {
+    id fresh = [named objectForKey:name];
+    GWItem *old = [state->_byName objectForKey:name];
+    if (fresh == [NSNull null]) {
+      if (old != nil) {
+        [diff->_removed addObject:old];
+      }
+    }
+    else if (old != nil && [old.identity isEqual:[fresh identity]]) {
+      [old copyModelDecorationTo:fresh];
+      [diff->_changed addObject:fresh];
+      [diff->_changedOld addObject:old];
+    }
+    else {
+      GWItem *holder = [byIdentity objectForKey:[fresh identity]];
+      if (holder != nil && [named objectForKey:holder.name] == nil) {
+        return nil;
+      }
+      if (old != nil) {
+        [diff->_removed addObject:old];
+      }
+      [diff->_inserted addObject:fresh];
+    }
+  }
+  state = PairRenames(diff, state);
+  OrderDiff(diff, state, NO);
+  return diff;
+}
 
 /* How long the main thread waits for a listing before it goes on: enough
  * for a local folder, short of what a user notices. */
@@ -53,8 +544,21 @@ static const NSTimeInterval GWListingWait = 0.05;
   GWHiddenPolicy *_policy;
   GWSortKey _sortKey;
   BOOL _done, _taken;
-  NSArray *_entries;
+  BOOL _readable; /* the folder could be read */
   NSSet *_hiddenNames;
+  /* A whole listing: what the model was when it started, every entry by
+   * name and what tells the listing from that state. */
+  GWModelState *_state;
+  NSUInteger _stateVersion;
+  NSSet *_hints;
+  NSMutableDictionary *_entriesByName;
+  GWModelDiff *_diff;
+  /* A look at named entries only: the names, and for each the item that
+   * is there now and the item the folder shows, or NSNull. */
+  NSSet *_names;
+  NSMutableDictionary *_namedEntries;
+  NSMutableDictionary *_namedShown;
+  BOOL _needsListing; /* the names alone cannot tell */
   BOOL _writable;
   BOOL _takesItems;
   NSArray *_stamp;
@@ -145,7 +649,23 @@ static NSArray *ReadFolder(NSString *path)
   ];
 }
 
-/* Runs on a worker thread. */
+/* The fresh items of entries that policy shows. */
+static NSMutableArray *ShownAmong(NSArray *entries, GWHiddenPolicy *policy, NSSet *hidden)
+{
+  NSMutableArray *shown = [NSMutableArray arrayWithCapacity:[entries count]];
+  for (GWItem *item in entries) {
+    if ([policy showsItem:item folderHiddenNames:hidden]) {
+      [shown addObject:item];
+    }
+  }
+  return shown;
+}
+
+static NSUInteger ListingCount;
+static NSUInteger NamedUpdateCount;
+
+/* Runs on a worker thread: reads the folder and works out what tells it
+ * from the state the model had, so the main thread only takes the result. */
 static void ReadListing(GWListingJob *job)
 {
   @autoreleasepool {
@@ -153,18 +673,16 @@ static void ReadListing(GWListingJob *job)
     NSArray *read = ReadFolder(job->_path);
     id entries = [read objectAtIndex:0];
     NSSet *hidden = [read objectAtIndex:1];
-    /* What hiding and sorting ask of each item is read here, once, not by
-     * the main thread. */
-    NSMutableArray *shown = [NSMutableArray array];
-    for (GWItem *item in entries == [NSNull null] ? @[] : entries) {
-      if ([job->_policy showsItem:item folderHiddenNames:hidden]) {
-        /* The attributes and the decoration too: the diff and the views
-         * read them for every item, and the main thread reads no disk. */
-        [item loadDecoration];
-        [shown addObject:item];
+    NSMutableDictionary *byName = nil;
+    GWModelDiff *diff = nil;
+    if (entries != [NSNull null]) {
+      byName = [NSMutableDictionary dictionaryWithCapacity:[entries count]];
+      for (GWItem *item in entries) {
+        [byName setObject:item forKey:item.name];
       }
+      diff = DiffOfListing(ShownAmong(entries, job->_policy, hidden), job->_hints, job->_state,
+                           byName, NO);
     }
-    (void)GWSortedItems(shown, job->_sortKey, YES);
     BOOL writable = [[read objectAtIndex:2] boolValue];
     BOOL takesItems = [[read objectAtIndex:3] boolValue];
     id stamp = [read objectAtIndex:4];
@@ -173,10 +691,77 @@ static void ReadListing(GWListingJob *job)
     job->_stamp = stamp == [NSNull null] ? nil : stamp;
     job->_denied = denied;
     job->_started = started;
-    job->_entries = entries == [NSNull null] ? nil : entries;
+    job->_readable = entries != [NSNull null];
+    job->_entriesByName = byName;
+    job->_diff = diff;
     job->_hiddenNames = hidden;
     job->_writable = writable;
     job->_takesItems = takesItems;
+    job->_done = YES;
+    [job->_condition signal];
+    [job->_condition unlock];
+  }
+}
+
+static GWItemKind KindOfMode(mode_t mode)
+{
+  return S_ISDIR(mode)   ? GWItemKindFolder
+         : S_ISREG(mode) ? GWItemKindFile
+         : S_ISLNK(mode) ? GWItemKindSymbolicLink
+                         : GWItemKindOther;
+}
+
+/* Runs on a worker thread: looks only at the entries a report named, so a
+ * change of one file in a folder of ten thousand costs one look, not a
+ * listing.  What a listing would tell differently is left to a listing:
+ * a folder that cannot be looked at, and an entry on another device (a
+ * mount point, whose listed identity is not the one it shows itself). */
+static void ReadNamedEntries(GWListingJob *job)
+{
+  @autoreleasepool {
+    NSDate *started = [NSDate date];
+    NSMutableDictionary *entries = [NSMutableDictionary dictionary];
+    NSMutableDictionary *shown = [NSMutableDictionary dictionary];
+    struct stat folder;
+    BOOL needsListing = stat([job->_path fileSystemRepresentation], &folder) != 0;
+    for (NSString *name in needsListing ? nil : job->_names) {
+      struct stat st;
+      NSString *path = [job->_path stringByAppendingPathComponent:name];
+      if (lstat([path fileSystemRepresentation], &st) != 0) {
+        if (errno != ENOENT) {
+          needsListing = YES;
+          break;
+        }
+        [entries setObject:[NSNull null] forKey:name];
+        [shown setObject:[NSNull null] forKey:name];
+        continue;
+      }
+      if (st.st_dev != folder.st_dev) {
+        needsListing = YES;
+        break;
+      }
+      GWItemIdentity *identity = [GWItemIdentity identityWithDevice:(unsigned long long)st.st_dev
+                                                              inode:(unsigned long long)st.st_ino];
+      GWItem *item = [[GWItem alloc] initWithFolder:job->_path
+                                               name:name
+                                               kind:KindOfMode(st.st_mode)
+                                           identity:identity];
+      [entries setObject:item forKey:name];
+      BOOL shows = [job->_policy showsItem:item folderHiddenNames:job->_hiddenNames];
+      [shown setObject:shows ? item : (id)[NSNull null] forKey:name];
+      if (shows) {
+        /* What placing the item in the order and telling a rename from a
+         * reused inode number read of it is read here. */
+        (void)[item wasModifiedAfter:started];
+        (void)GWCompareItems(item, item, job->_sortKey, YES);
+      }
+    }
+    [job->_condition lock];
+    job->_stamp = needsListing ? nil : FolderStamp(&folder);
+    job->_started = started;
+    job->_namedEntries = entries;
+    job->_namedShown = shown;
+    job->_needsListing = needsListing;
     job->_done = YES;
     [job->_condition signal];
     [job->_condition unlock];
@@ -188,11 +773,20 @@ static void ReadListing(GWListingJob *job)
 @end
 
 @implementation GWFolderModel {
-  NSArray *_entries; /* every listed item, hidden or not */
+  NSMutableDictionary *_entriesByName; /* every listed item, hidden or not */
   NSSet *_folderHiddenNames;
   GWHiddenPolicy *_policy;
-  NSDictionary *_indexByIdentity;
-  NSDictionary *_itemsByName;
+  /* The shown items by name and by identity, kept up with every change by
+   * touching only what changed. */
+  NSMutableDictionary *_itemsByName;
+  NSMutableDictionary *_itemsByIdentity;
+  /* A listing being compared on its thread reads _itemsByName as it was
+   * when the listing started: while one does, a change goes to a copy. */
+  BOOL _namesShared;
+  NSUInteger _statesOut;
+  /* Counts what a comparison depends on: the items, the order and the
+   * hidden policy.  A comparison made of an older state is made again. */
+  NSUInteger _stateVersion;
   NSHashTable *_observers;
   GWFolderModel *_keepAlive; /* a model lives while somebody observes it */
   id _watchToken;
@@ -200,7 +794,9 @@ static void ReadListing(GWListingJob *job)
   dev_t _device; /* the watched folder's identity */
   ino_t _inode;
   NSMutableSet *_pendingNames;
+  BOOL _pendingWhole; /* a report named nothing: the whole folder is compared */
   BOOL _flushScheduled;
+  double _lastFlush;
   BOOL _vanished;
   NSMutableDictionary *_expectedPositions;
   /* (T-036) Listings read off the main thread carry the generation they
@@ -227,6 +823,7 @@ static void ReadListing(GWListingJob *job)
    * that one lands, with these names as hints. */
   BOOL _relistWhenDone;
   NSMutableSet *_deferredHints;
+  BOOL _deferredWhole;
   /* Some item may be marked busy: only then is there anything to clear
    * when the busy items change. */
   BOOL _mayHaveBusyItems;
@@ -347,8 +944,7 @@ static BOOL AgeingScheduled;
       _loaded = YES;
     }
     else {
-      _entries = @[];
-      [self installItems:@[]];
+      [self forgetItems];
       [self listNow];
       if (_loaded) {
         [self noteListedThisTurn];
@@ -462,7 +1058,9 @@ static BOOL AgeingScheduled;
     LoadsInFlight--;
   }
   _pendingNames = nil;
+  _pendingWhole = NO;
   _deferredHints = nil;
+  _deferredWhole = NO;
 }
 
 - (void)sourceReported:(NSSet *)names
@@ -481,10 +1079,18 @@ static BOOL AgeingScheduled;
   if (onlyUnlisted) {
     return;
   }
+  if ([names count] == 0) {
+    _pendingWhole = YES;
+  }
   if (!_flushScheduled) {
     _flushScheduled = YES;
     LoadsInFlight++;
-    [self performSelector:@selector(flushPending) withObject:nil afterDelay:GWCoalescingDelay];
+    /* At once after a quiet time; a report that follows another closely
+     * waits out the gap, and those that come meanwhile go with it. */
+    NSTimeInterval wait = _lastFlush + GWCoalescingGap - GWMonotonicNow();
+    [self performSelector:@selector(flushPending)
+               withObject:nil
+               afterDelay:MAX(0, MIN(wait, GWCoalescingGap))];
   }
 }
 
@@ -494,26 +1100,48 @@ static BOOL AgeingScheduled;
 - (void)flushPending
 {
   NSSet *names = _pendingNames ?: [NSSet set];
+  BOOL whole = _pendingWhole;
   _pendingNames = nil;
+  _pendingWhole = NO;
   _flushScheduled = NO;
+  _lastFlush = GWMonotonicNow();
   LoadsInFlight--;
   if (_vanished) {
     return;
   }
   /* A listing being read is not thrown away for a newer report: under a
    * steady stream of changes no listing would ever land.  The folder is
-   * listed again once it has. */
+   * looked at again once it has. */
   if (_listing) {
     if (_deferredHints == nil) {
       _deferredHints = [NSMutableSet set];
     }
     [_deferredHints unionSet:names];
+    _deferredWhole = _deferredWhole || whole;
     if (!_relistWhenDone) {
       _relistWhenDone = YES;
       LoadsInFlight++;
     }
     return;
   }
+  [self lookAtNames:names whole:whole];
+}
+
+/* Looks at the named entries alone when the report names a few and the
+ * model has a listing to change (S-CORE-140); otherwise reads the folder.
+ * The folder's own list of hidden names changes what every entry shows. */
+- (void)lookAtNames:(NSSet *)names whole:(BOOL)whole
+{
+  if (!whole && _loaded && [names count] > 0 && [names count] <= GWNamedUpdateLimit &&
+      ![names containsObject:@".hidden"] && ![GWStallGuard isStalledAtPath:_path]) {
+    [self startJob:[self jobForNames:names]];
+    return;
+  }
+  [self listWithHints:names];
+}
+
+- (void)listWithHints:(NSSet *)names
+{
   if (_hintsInFlight == nil) {
     _hintsInFlight = [NSMutableSet set];
   }
@@ -521,7 +1149,23 @@ static BOOL AgeingScheduled;
   [self startListing];
 }
 
-- (GWListingJob *)startListing
+/* The model as a comparison on another thread may read it. */
+- (GWModelState *)stateForWorker:(BOOL)worker
+{
+  GWModelState *state = [[GWModelState alloc] init];
+  state->_items = _items;
+  state->_byName = _itemsByName;
+  state->_sortKey = _sortKey;
+  state->_ascending = _ascending;
+  state->_listedAt = _listedAt;
+  if (worker) {
+    _namesShared = YES;
+    _statesOut++;
+  }
+  return state;
+}
+
+- (GWListingJob *)newJob
 {
   GWListingJob *job = [[GWListingJob alloc] init];
   job->_condition = [[NSCondition alloc] init];
@@ -529,16 +1173,45 @@ static BOOL AgeingScheduled;
   job->_generation = ++_generation;
   job->_policy = _policy;
   job->_sortKey = _sortKey;
+  job->_stateVersion = _stateVersion;
+  return job;
+}
+
+- (GWListingJob *)jobForNames:(NSSet *)names
+{
+  GWListingJob *job = [self newJob];
+  job->_names = [names copy];
+  job->_hiddenNames = _folderHiddenNames;
+  NamedUpdateCount++;
+  return job;
+}
+
+- (GWListingJob *)startListing
+{
+  GWListingJob *job = [self newJob];
+  job->_state = [self stateForWorker:YES];
+  job->_hints = [_hintsInFlight copy];
+  ListingCount++;
+  [self startJob:job];
+  return job;
+}
+
+- (void)startJob:(GWListingJob *)job
+{
   _listing = YES;
   LoadsInFlight++;
   GWDetach(
       ^{
-        ReadListing(job);
+        if (job->_names != nil) {
+          ReadNamedEntries(job);
+        }
+        else {
+          ReadListing(job);
+        }
       },
       ^{
         [self finishListing:job];
       });
-  return job;
 }
 
 - (void)finishListing:(GWListingJob *)job
@@ -548,22 +1221,65 @@ static BOOL AgeingScheduled;
   }
   job->_taken = YES;
   LoadsInFlight--;
+  if (job->_state != nil && --_statesOut == 0) {
+    _namesShared = NO;
+  }
   if (job->_generation != _generation || _vanished) {
     return;
   }
   _listing = NO;
+  if (job->_names != nil) {
+    if (![self applyNamedEntries:job]) {
+      /* The names alone could not tell: the folder is read, and what was
+       * reported meanwhile waits for that. */
+      [self listWithHints:job->_names];
+      return;
+    }
+  }
+  else {
+    [self applyListing:job];
+  }
+  if (_relistWhenDone && !_vanished) {
+    _relistWhenDone = NO;
+    LoadsInFlight--;
+    NSSet *names = _deferredHints ?: [NSSet set];
+    BOOL whole = _deferredWhole;
+    _deferredHints = nil;
+    _deferredWhole = NO;
+    [self lookAtNames:names whole:whole];
+  }
+}
+
+- (void)applyListing:(GWListingJob *)job
+{
   BOOL first = !_loaded;
   _loaded = YES;
   _writable = job->_writable;
   _takesItems = job->_takesItems;
   _listedStamp = job->_stamp;
+  _hintsInFlight = nil;
   /* A folder that could not be read the first time shows as empty; one
    * that stops being readable is gone or moved, unless it is still there
    * and only its permissions keep this user out: then its window stays and
    * shows nothing, until it may be read again. */
-  [self applyEntries:job->_entries ?: (first || job->_denied ? @[] : (id)[NSNull null])
-         hiddenNames:job->_hiddenNames
-            listedAt:job->_started];
+  if (!job->_readable && !first && !job->_denied) {
+    [self folderUnreadable];
+  }
+  else {
+    GWModelDiff *diff = job->_diff;
+    NSMutableDictionary *entries = job->_entriesByName ?: [NSMutableDictionary dictionary];
+    if (diff == nil || job->_stateVersion != _stateVersion) {
+      /* Nothing was read, or the model is no longer what the listing was
+       * compared with (another order, another policy, a change applied
+       * meanwhile): compared again, with what it is now. */
+      diff = DiffOfListing(ShownAmong([entries allValues], _policy, job -> _hiddenNames),
+                           job->_hints, [self stateForWorker:NO], entries, NO);
+    }
+    _folderHiddenNames = job->_hiddenNames ?: [NSSet set];
+    _entriesByName = entries;
+    [self install:diff publishing:YES];
+    _listedAt = job->_started;
+  }
   /* Any listing that lands, not only the late one that was waited for:
    * a newer listing can overtake it and land at once. */
   if (_watches) {
@@ -577,18 +1293,52 @@ static BOOL AgeingScheduled;
                                                    renamed:nil
                                               orderChanged:NO]];
   }
-  if (_relistWhenDone && !_vanished) {
-    _relistWhenDone = NO;
-    LoadsInFlight--;
-    _hintsInFlight = _deferredHints;
-    _deferredHints = nil;
-    [self startListing];
+}
+
+/* NO when the folder has to be read after all. */
+- (BOOL)applyNamedEntries:(GWListingJob *)job
+{
+  if (job->_needsListing || job->_stateVersion != _stateVersion) {
+    return NO;
   }
+  GWModelDiff *diff =
+      DiffOfNamedEntries(job->_namedShown, [self stateForWorker:NO], _itemsByIdentity);
+  if (diff == nil) {
+    return NO;
+  }
+  for (NSString *name in job->_namedEntries) {
+    id entry = [job->_namedEntries objectForKey:name];
+    if (entry == [NSNull null]) {
+      [_entriesByName removeObjectForKey:name];
+    }
+    else {
+      [_entriesByName setObject:entry forKey:name];
+    }
+  }
+  _listedStamp = job->_stamp;
+  [self install:diff publishing:YES];
+  _listedAt = job->_started;
+  return YES;
 }
 
 + (BOOL)isLoading
 {
   return LoadsInFlight > 0;
+}
+
++ (NSUInteger)listingCount
+{
+  return ListingCount;
+}
+
++ (NSUInteger)namedUpdateCount
+{
+  return NamedUpdateCount;
+}
+
++ (NSUInteger)placementComparisonCount
+{
+  return PlacementComparisons;
 }
 
 #pragma mark - Reading the folder
@@ -602,20 +1352,21 @@ static BOOL AgeingScheduled;
 {
   _listedAt = [NSDate date];
   NSArray *read = [self readFolder];
-  _entries = @[];
-  _folderHiddenNames = [NSSet set];
+  [self forgetItems];
   _listedStamp = nil;
   if (read != nil) {
     id entries = [read objectAtIndex:0];
-    _entries = entries == [NSNull null] ? @[] : entries;
+    for (GWItem *item in entries == [NSNull null] ? @[] : entries) {
+      [_entriesByName setObject:item forKey:item.name];
+    }
     _folderHiddenNames = [read objectAtIndex:1];
     _writable = [[read objectAtIndex:2] boolValue];
     _takesItems = [[read objectAtIndex:3] boolValue];
     id stamp = [read objectAtIndex:4];
     _listedStamp = stamp == [NSNull null] ? nil : stamp;
   }
-  NSArray *sorted = GWSortedItems([self shownEntries], _sortKey, _ascending);
-  [self installItems:sorted];
+  [self install:DiffOfListing([self shownEntries], nil, [self stateForWorker:NO], nil, NO)
+      publishing:NO];
   [self noteListedThisTurn];
 }
 
@@ -631,32 +1382,93 @@ static BOOL AgeingScheduled;
 
 - (NSArray *)shownEntries
 {
-  NSMutableArray *shown = [NSMutableArray arrayWithCapacity:[_entries count]];
+  return ShownAmong([_entriesByName allValues], _policy, _folderHiddenNames);
+}
+
+/* The model of a folder nothing is known of. */
+- (void)forgetItems
+{
+  _entriesByName = [NSMutableDictionary dictionary];
+  _folderHiddenNames = [NSSet set];
+  _items = @[];
+  _itemsByName = [NSMutableDictionary dictionary];
+  _itemsByIdentity = [NSMutableDictionary dictionary];
+  _namesShared = NO;
+  _stateVersion++;
+}
+
+/* Makes the model what diff says and tells the observers.  Only what
+ * changed is touched: the tables are not built again, and the items that
+ * stay are the objects they were. */
+- (void)install:(GWModelDiff *)diff publishing:(BOOL)publishing
+{
+  if (diff->_first != nil) {
+    [self install:diff->_first publishing:publishing];
+  }
+  if ([diff isEmpty]) {
+    return;
+  }
+  NSArray *lists = @[ diff->_inserted, diff->_changed, diff->_renamedNew ];
+  if (diff->_byName != nil && [_items count] == 0) {
+    _itemsByName = diff->_byName;
+    _itemsByIdentity = diff->_byIdentity;
+    _namesShared = NO;
+  }
+  else {
+    if (_namesShared) {
+      _itemsByName = [_itemsByName mutableCopy];
+      _namesShared = NO;
+    }
+    for (NSArray *gone in @[ diff->_removed, diff->_changedOld, diff->_renamedOld ]) {
+      for (GWItem *item in gone) {
+        if ([_itemsByName objectForKey:item.name] == item) {
+          [_itemsByName removeObjectForKey:item.name];
+        }
+        if ([_itemsByIdentity objectForKey:item.identity] == item) {
+          [_itemsByIdentity removeObjectForKey:item.identity];
+        }
+      }
+    }
+    for (NSArray *come in lists) {
+      for (GWItem *item in come) {
+        [_itemsByName setObject:item forKey:item.name];
+        [_itemsByIdentity setObject:item forKey:item.identity];
+      }
+    }
+  }
+  /* Cut and busy are the model's to say, by where an item is now. */
   NSSet *cut = [[GWCutSet sharedCutSet] paths];
   BOOL allBusy = NO;
   NSSet *busyNames = [GWOperationQueue busyNamesInFolder:_path allBusy:&allBusy];
-  _mayHaveBusyItems = allBusy || [busyNames count] > 0;
-  for (GWItem *item in _entries) {
-    if ([_policy showsItem:item folderHiddenNames:_folderHiddenNames]) {
+  BOOL anyBusy = allBusy || [busyNames count] > 0;
+  _mayHaveBusyItems = _mayHaveBusyItems || anyBusy;
+  for (NSArray *come in lists) {
+    if (come == diff->_inserted && [cut count] == 0 && !anyBusy) {
+      continue;
+    }
+    for (GWItem *item in come) {
       item.cut = [cut count] > 0 && [cut containsObject:item.path];
-      item.busy = allBusy || [busyNames containsObject:item.name];
-      [shown addObject:item];
+      item.busy = allBusy || (anyBusy && [busyNames containsObject:item.name]);
     }
   }
-  return shown;
-}
-
-- (void)installItems:(NSArray *)sorted
-{
-  NSMutableDictionary *index = [NSMutableDictionary dictionaryWithCapacity:[sorted count]];
-  NSMutableDictionary *names = [NSMutableDictionary dictionaryWithCapacity:[sorted count]];
-  [sorted enumerateObjectsUsingBlock:^(GWItem *item, NSUInteger position, BOOL *stop) {
-    [index setObject:@(position) forKey:item.identity];
-    [names setObject:item forKey:item.name];
-  }];
-  _items = [sorted copy];
-  _indexByIdentity = index;
-  _itemsByName = names;
+  _items = diff->_items;
+  _stateVersion++;
+  if (!publishing) {
+    return;
+  }
+  NSMutableDictionary *renamed = [NSMutableDictionary dictionary];
+  for (NSUInteger i = 0; i < [diff->_renamedNew count]; i++) {
+    [renamed setObject:[diff->_renamedNew objectAtIndex:i]
+                forKey:[[diff->_renamedOld objectAtIndex:i] identity]];
+  }
+  [self publish:[[GWFolderChange alloc] initWithInserted:diff->_inserted
+                                                 removed:diff->_removed
+                                                 changed:diff->_changed
+                                                 renamed:renamed
+                                            orderChanged:diff->_orderChanged
+                                           previousItems:diff->_previous
+                                          removedIndexes:diff->_removedIndexes
+                                         insertedIndexes:diff->_insertedIndexes]];
 }
 
 /* Reads the folder, waiting only briefly: a folder that answers at once is
@@ -744,129 +1556,7 @@ static BOOL AgeingScheduled;
   }
 }
 
-/* entries is NSNull when the folder could not be read. */
-- (void)applyEntries:(id)entries hiddenNames:(NSSet *)hiddenNames listedAt:(NSDate *)listedAt
-{
-  NSSet *hints = [_hintsInFlight copy];
-  _hintsInFlight = nil;
-  if (entries == [NSNull null]) {
-    [self folderUnreadable];
-    return;
-  }
-  _folderHiddenNames = hiddenNames;
-  _entries = entries;
-  [self publishDifferenceWithHints:hints];
-  _listedAt = listedAt;
-}
-
-#pragma mark - Diff
-
-- (void)publishDifferenceWithHints:(NSSet *)hints
-{
-  NSMutableArray *next = [NSMutableArray array];
-  NSMutableArray *inserted = [NSMutableArray array];
-  NSMutableArray *changed = [NSMutableArray array];
-  NSMutableDictionary *nextIdentityByName = [NSMutableDictionary dictionary];
-
-  for (GWItem *fresh in [self shownEntries]) {
-    GWItem *old = [_itemsByName objectForKey:fresh.name];
-    [nextIdentityByName setObject:fresh.identity forKey:fresh.name];
-    if (old == nil || ![old.identity isEqual:fresh.identity]) {
-      [inserted addObject:fresh];
-      [next addObject:fresh];
-    }
-    else if ([hints containsObject:fresh.name] || [old isStaleComparedTo:fresh]) {
-      [old copyModelDecorationTo:fresh];
-      [changed addObject:fresh];
-      [next addObject:fresh];
-    }
-    else {
-      [next addObject:old];
-    }
-  }
-
-  NSMutableDictionary *removedByIdentity = [NSMutableDictionary dictionary];
-  for (GWItem *old in _items) {
-    if (![[nextIdentityByName objectForKey:old.name] isEqual:old.identity]) {
-      [removedByIdentity setObject:old forKey:old.identity];
-    }
-  }
-
-  /* The same identity under another name is a rename, not two events,
-   * unless the entry was written after the last listing saw the old one:
-   * then the old file went and the system gave its inode number to a new
-   * one, which must not inherit its selection, place or decoration. */
-  NSMutableDictionary *renamed = [NSMutableDictionary dictionary];
-  NSMutableArray *replaced = [NSMutableArray array];
-  for (GWItem *item in [inserted copy]) {
-    GWItem *before = [removedByIdentity objectForKey:item.identity];
-    if (before != nil && _listedAt != nil && [item wasModifiedAfter:_listedAt]) {
-      [replaced addObject:before];
-      [removedByIdentity removeObjectForKey:before.identity];
-    }
-    else if (before != nil) {
-      [before copyModelDecorationTo:item];
-      [renamed setObject:item forKey:before.identity];
-      [removedByIdentity removeObjectForKey:before.identity];
-      [inserted removeObject:item];
-    }
-  }
-
-  if ([replaced count] > 0) {
-    [self publishRemovalOf:replaced];
-  }
-
-  NSArray *sorted = GWSortedItems(next, _sortKey, _ascending);
-  GWFolderChange *change = [[GWFolderChange alloc] initWithInserted:inserted
-                                                            removed:[removedByIdentity allValues]
-                                                            changed:changed
-                                                            renamed:renamed
-                                                       orderChanged:[self order:sorted
-                                                                        differsFromCurrent:_items]];
-  if ([change isEmpty]) {
-    return;
-  }
-  [self installItems:sorted];
-  [self publish:change];
-}
-
-/* The old items of reused inode numbers go in a change of their own: the
- * observers key their selection by identity, so in one change with the new
- * items the identity would never be seen to go. */
-- (void)publishRemovalOf:(NSArray *)gone
-{
-  NSMutableArray *kept = [NSMutableArray arrayWithArray:_items];
-  [kept removeObjectsInArray:gone];
-  [self installItems:kept];
-  [self publish:[[GWFolderChange alloc] initWithInserted:@[]
-                                                 removed:gone
-                                                 changed:@[]
-                                                 renamed:@{}
-                                            orderChanged:NO]];
-}
-
-/* Whether the items both lists share are in another relative order. */
-- (BOOL)order:(NSArray *)next differsFromCurrent:(NSArray *)current
-{
-  NSMutableArray *before = [NSMutableArray array];
-  NSMutableArray *after = [NSMutableArray array];
-  NSMutableSet *nextIdentities = [NSMutableSet setWithCapacity:[next count]];
-  for (GWItem *item in next) {
-    [nextIdentities addObject:item.identity];
-  }
-  for (GWItem *item in current) {
-    if ([nextIdentities containsObject:item.identity]) {
-      [before addObject:item.identity];
-    }
-  }
-  NSSet *kept = [NSSet setWithArray:before];
-  for (GWItem *item in next) {
-    if ([kept containsObject:item.identity]) {
-      [after addObject:item.identity];
-    }
-  }
-  return ![before isEqualToArray:after];
-}
+#pragma mark - Publishing
 
 - (void)publish:(GWFolderChange *)change
 {
@@ -997,11 +1687,20 @@ static BOOL AgeingScheduled;
 
 #pragma mark - Order, policy, lookup
 
+/* The items in the order the model now has, as a change of order. */
+- (void)sortAgain
+{
+  _stateVersion++;
+  GWModelDiff *diff = [[GWModelDiff alloc] init];
+  OrderDiff(diff, [self stateForWorker:NO], YES);
+  [self install:diff publishing:YES];
+}
+
 - (void)setSortKey:(GWSortKey)sortKey
 {
   if (sortKey != _sortKey) {
     _sortKey = sortKey;
-    [self publishDifferenceWithHints:nil];
+    [self sortAgain];
   }
 }
 
@@ -1009,26 +1708,28 @@ static BOOL AgeingScheduled;
 {
   if (ascending != _ascending) {
     _ascending = ascending;
-    [self publishDifferenceWithHints:nil];
+    [self sortAgain];
   }
 }
 
 - (void)applyHiddenPolicy:(GWHiddenPolicy *)policy
 {
   _policy = policy;
-  [self publishDifferenceWithHints:nil];
+  _stateVersion++;
+  [self install:DiffOfListing([self shownEntries], nil, [self stateForWorker:NO], _entriesByName,
+                              NO)
+      publishing:YES];
 }
 
 - (NSUInteger)indexOfItemWithIdentity:(GWItemIdentity *)identity
 {
-  NSNumber *index = [_indexByIdentity objectForKey:identity];
-  return index != nil ? [index unsignedIntegerValue] : NSNotFound;
+  GWItem *item = [_itemsByIdentity objectForKey:identity];
+  return item != nil ? IndexOfItem(_items, item, _sortKey, _ascending) : NSNotFound;
 }
 
 - (GWItem *)itemWithIdentity:(GWItemIdentity *)identity
 {
-  NSUInteger index = [self indexOfItemWithIdentity:identity];
-  return index != NSNotFound ? [_items objectAtIndex:index] : nil;
+  return [_itemsByIdentity objectForKey:identity];
 }
 
 - (GWItem *)itemNamed:(NSString *)name

@@ -21,11 +21,30 @@
 @property (nonatomic, readonly, copy) NSArray *changedItems;
 @property (nonatomic, readonly, copy) NSDictionary *renamedItems; /* GWItemIdentity -> GWItem */
 @property (nonatomic, readonly) BOOL orderChanged;
+/* What a view needs to apply the batch to its own rows without reading the
+ * whole folder again (S-CORE-140).  previousItems are the model's items
+ * before the batch; removedIndexes say where removedItems were in them,
+ * insertedIndexes where insertedItems are in the model's items now, each
+ * list in the order of its indexes.  The other items, changed and renamed
+ * ones too, keep their order among themselves unless orderChanged says
+ * otherwise.  A batch that only says items look different (cut, busy) has
+ * no previousItems: the items and their order are what they were. */
+@property (nonatomic, readonly, copy) NSArray *previousItems;
+@property (nonatomic, readonly, copy) NSIndexSet *removedIndexes;
+@property (nonatomic, readonly, copy) NSIndexSet *insertedIndexes;
 - (instancetype)initWithInserted:(NSArray *)inserted
                          removed:(NSArray *)removed
                          changed:(NSArray *)changed
                          renamed:(NSDictionary *)renamed
                     orderChanged:(BOOL)orderChanged;
+- (instancetype)initWithInserted:(NSArray *)inserted
+                         removed:(NSArray *)removed
+                         changed:(NSArray *)changed
+                         renamed:(NSDictionary *)renamed
+                    orderChanged:(BOOL)orderChanged
+                   previousItems:(NSArray *)previousItems
+                  removedIndexes:(NSIndexSet *)removedIndexes
+                 insertedIndexes:(NSIndexSet *)insertedIndexes;
 @property (nonatomic, readonly, getter=isEmpty) BOOL empty;
 @end
 
@@ -89,8 +108,8 @@ typedef void (^GWChangeHandler)(NSSet *changedNames);
 @property (nonatomic) GWSortKey sortKey;
 @property (nonatomic) BOOL ascending;
 
-/* The position of an item in items, or NSNotFound; constant time
- * (S-CORE-048). */
+/* The position of an item in items, or NSNotFound; found by the order,
+ * not by a search through the items (S-CORE-048). */
 - (NSUInteger)indexOfItemWithIdentity:(GWItemIdentity *)identity;
 - (GWItem *)itemWithIdentity:(GWItemIdentity *)identity;
 - (GWItem *)itemNamed:(NSString *)name;
@@ -107,6 +126,15 @@ typedef void (^GWChangeHandler)(NSSet *changedNames);
 /* (T-036) Whether a listing the watcher asked for is still being read off
  * the main thread (S-CORE-047); test drivers wait for it. */
 + (BOOL)isLoading;
+
+/* (Tests) How often a whole folder was read, and how often only the
+ * entries a report named were looked at instead (S-CORE-140). */
++ (NSUInteger)listingCount;
++ (NSUInteger)namedUpdateCount;
+/* (Tests) Comparisons of two items made to place items and to find
+ * positions: a change of one item must not cost as many as the folder
+ * has items. */
++ (NSUInteger)placementComparisonCount;
 
 /* Applies a new hidden policy and publishes the difference as an ordinary
  * batch (S-CORE-011).  Sent to every live model when the settings change. */
