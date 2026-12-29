@@ -48,7 +48,8 @@ int main(void)
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
 
   START_SET("S-PLAT-653 the limits hold and the entry used longest ago goes first")
-  GWBoundedCache *cache = [[[GWBoundedCache alloc] initWithCountLimit:3 totalCostLimit:0] autorelease];
+  GWBoundedCache *cache = [[[GWBoundedCache alloc] initWithCountLimit:3
+                                                       totalCostLimit:0] autorelease];
   [cache setObject:@"a" forKey:@"1"];
   [cache setObject:@"b" forKey:@"2"];
   [cache setObject:@"c" forKey:@"3"];
@@ -83,12 +84,14 @@ int main(void)
   END_SET("S-PLAT-653 the limits hold and the entry used longest ago goes first")
 
   START_SET("S-PLAT-653 the cost limit")
-  GWBoundedCache *cache = [[[GWBoundedCache alloc] initWithCountLimit:100 totalCostLimit:10] autorelease];
+  GWBoundedCache *cache = [[[GWBoundedCache alloc] initWithCountLimit:100
+                                                       totalCostLimit:10] autorelease];
   [cache setObject:@"a" forKey:@"1" cost:4];
   [cache setObject:@"b" forKey:@"2" cost:4];
   PASS([cache totalCost] == 8 && [cache count] == 2, "costs add up")
   [cache setObject:@"c" forKey:@"3" cost:4];
-  PASS([cache totalCost] == 8 && [cache objectForKey:@"1"] == nil, "over the cost limit the oldest goes")
+  PASS([cache totalCost] == 8 && [cache objectForKey:@"1"] == nil,
+       "over the cost limit the oldest goes")
   [cache setObject:@"B" forKey:@"2" cost:1];
   PASS([cache totalCost] == 5, "a replaced entry gives its cost back")
   [cache setObject:@"big" forKey:@"4" cost:50];
@@ -99,7 +102,8 @@ int main(void)
   END_SET("S-PLAT-653 the cost limit")
 
   START_SET("S-PLAT-653 an insertion costs the same however full the cache is")
-  GWBoundedCache *cache = [[[GWBoundedCache alloc] initWithCountLimit:1000 totalCostLimit:0] autorelease];
+  GWBoundedCache *cache = [[[GWBoundedCache alloc] initWithCountLimit:1000
+                                                       totalCostLimit:0] autorelease];
   for (NSUInteger i = 0; i < 1000; i++) {
     [cache setObject:@"x" forKey:[CountingKey key:i]];
   }
@@ -108,7 +112,8 @@ int main(void)
     [cache setObject:@"x" forKey:[CountingKey key:i]];
   }
   PASS([cache count] == 1000, "a full cache stays full")
-  PASS(HashCalls < 1000 * 8, "1000 insertions into a full cache of 1000 ask %lu hashes, not a million",
+  PASS(HashCalls < 1000 * 8,
+       "1000 insertions into a full cache of 1000 ask %lu hashes, not a million",
        (unsigned long)HashCalls)
   PASS([cache objectForKey:[CountingKey key:999]] == nil &&
            [cache objectForKey:[CountingKey key:1000]] != nil,
