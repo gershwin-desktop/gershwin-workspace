@@ -34,26 +34,34 @@
   return [_typed length] > 0 && time - _last <= _timeout;
 }
 
-- (NSUInteger)indexAfterTyping:(NSString *)characters
-                        atTime:(NSTimeInterval)time
-                       inNames:(NSArray *)names
+- (NSString *)textAfterTyping:(NSString *)characters atTime:(NSTimeInterval)time
 {
   if ([characters length] == 0) {
-    return NSNotFound;
+    return nil;
   }
   unichar first = [characters characterAtIndex:0];
   if (first < 0x20 || first == 0x7f || (first >= 0xF700 && first <= 0xF8FF)) {
-    return NSNotFound;
+    return nil;
   }
   if (time - _last > _timeout) {
     [self reset];
   }
   /* A space opening a run is no text; Look Inside takes it (S-CORE-073). */
   if ([_typed length] == 0 && first == ' ') {
-    return NSNotFound;
+    return nil;
   }
   _last = time;
   [_typed appendString:characters];
+  return [_typed copy];
+}
+
+- (NSUInteger)indexAfterTyping:(NSString *)characters
+                        atTime:(NSTimeInterval)time
+                       inNames:(NSArray *)names
+{
+  if ([self textAfterTyping:characters atTime:time] == nil) {
+    return NSNotFound;
+  }
   if ([names count] == 0) {
     return NSNotFound;
   }

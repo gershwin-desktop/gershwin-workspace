@@ -6,9 +6,55 @@
 #import "GWSelection.h"
 #import "GWItem.h"
 
+/* An order handed over as an array (-setOrderedIdentities:).  The table of
+ * places is made when a place is first asked for. */
+@interface GWArraySelectionOrder : NSObject <GWSelectionOrder>
+- (instancetype)initWithIdentities:(NSArray *)identities;
+@property (nonatomic, readonly) NSArray *identities;
+@end
+
+@implementation GWArraySelectionOrder {
+  NSDictionary *_positions;
+}
+
+- (instancetype)initWithIdentities:(NSArray *)identities
+{
+  self = [super init];
+  if (self != nil) {
+    _identities = [identities copy];
+  }
+  return self;
+}
+
+- (NSUInteger)selectionOrderCount
+{
+  return [_identities count];
+}
+
+- (GWItemIdentity *)selectionOrderIdentityAtIndex:(NSUInteger)index
+{
+  return [_identities objectAtIndex:index];
+}
+
+- (NSUInteger)selectionOrderIndexOfIdentity:(GWItemIdentity *)identity
+{
+  if (_positions == nil) {
+    NSMutableDictionary *positions =
+        [NSMutableDictionary dictionaryWithCapacity:[_identities count]];
+    [_identities enumerateObjectsUsingBlock:^(id each, NSUInteger index, BOOL *stop) {
+      [positions setObject:@(index) forKey:each];
+    }];
+    _positions = positions;
+  }
+  NSNumber *position = [_positions objectForKey:identity];
+  return position != nil ? [position unsignedIntegerValue] : NSNotFound;
+}
+
+@end
+
 @implementation GWSelection {
-  NSArray *_ordered;        /* every identity, in model order */
-  NSDictionary *_positions; /* identity -> NSNumber index: constant time lookup */
+  /* The order as an array, when it was handed over as one. */
+  GWArraySelectionOrder *_ownOrder;
   NSMutableSet *_selected;
   /* The items the last Shift range covered, which the next one from the
    * same anchor replaces.  Kept by identity, not by position, so a range
@@ -22,8 +68,6 @@
 {
   self = [super init];
   if (self != nil) {
-    _ordered = @[];
-    _positions = @{};
     _selected = [NSMutableSet set];
   }
   return self;
@@ -31,14 +75,39 @@
 
 #pragma mark - Reading
 
-- (NSArray *)identities
+- (NSIndexSet *)indexes
 {
-  NSMutableArray *result = [NSMutableArray arrayWithCapacity:[_selected count]];
-  for (GWItemIdentity *identity in _ordered) {
-    if ([_selected containsObject:identity]) {
-      [result addObject:identity];
+  id<GWSelectionOrder> order = _order;
+  NSMutableIndexSet *indexes = [NSMutableIndexSet indexSet];
+  if ([_selected count] == 0) {
+    return indexes;
+  }
+  if ([self coversOrder]) {
+    [indexes addIndexesInRange:NSMakeRange(0, [order selectionOrderCount])];
+    return indexes;
+  }
+  for (GWItemIdentity *identity in _selected) {
+    NSUInteger index = [order selectionOrderIndexOfIdentity:identity];
+    if (index != NSNotFound) {
+      [indexes addIndex:index];
     }
   }
+  return indexes;
+}
+
+- (BOOL)coversOrder
+{
+  NSUInteger count = [_selected count];
+  return count > 0 && count == [_order selectionOrderCount];
+}
+
+- (NSArray *)identities
+{
+  id<GWSelectionOrder> order = _order;
+  NSMutableArray *result = [NSMutableArray arrayWithCapacity:[_selected count]];
+  [[self indexes] enumerateIndexesUsingBlock:^(NSUInteger index, BOOL *stop) {
+    [result addObject:[order selectionOrderIdentityAtIndex:index]];
+  }];
   return result;
 }
 
@@ -54,8 +123,8 @@
 
 - (NSInteger)positionOf:(GWItemIdentity *)identity
 {
-  NSNumber *position = identity != nil ? [_positions objectForKey:identity] : nil;
-  return position != nil ? [position integerValue] : -1;
+  NSUInteger index = identity != nil ? [_order selectionOrderIndexOfIdentity:identity] : NSNotFound;
+  return index != NSNotFound ? (NSInteger)index : -1;
 }
 
 #pragma mark - Reporting
@@ -97,33 +166,68 @@
 
 - (void)setOrderedIdentities:(NSArray *)identities
 {
-  if (identities == _ordered || [identities isEqualToArray:_ordered]) {
+  if (_ownOrder != nil && _order == _ownOrder &&
+      (identities == _ownOrder.identities || [identities isEqualToArray:_ownOrder.identities])) {
     return;
   }
-  NSMutableDictionary *positions = [NSMutableDictionary dictionaryWithCapacity:[identities count]];
-  [identities enumerateObjectsUsingBlock:^(id identity, NSUInteger index, BOOL *stop) {
-    [positions setObject:@(index) forKey:identity];
-  }];
-  _ordered = [identities copy];
-  _positions = positions;
-  /* A file added, a new sort or an opened folder moves the rows; the anchor
-   * and the cursor stay with their items, as a row index would point at
-   * another item now and a Shift range from it would take in rows the user
-   * never meant (S-CORE-053).  Without its anchor the range is forgotten. */
-  if (_anchor != nil && [positions objectForKey:_anchor] == nil) {
+  _ownOrder = [[GWArraySelectionOrder alloc] initWithIdentities:identities];
+  _order = _ownOrder;
+  [self orderDidChange];
+}
+
+- (void)setOrder:(id<GWSelectionOrder>)order
+{
+  _order = order;
+  if (order != _ownOrder) {
+    _ownOrder = nil;
+  }
+}
+
+/* A file added, a new sort or an opened folder moves the rows; the anchor
+ * and the cursor stay with their items, as a row index would point at
+ * another item now and a Shift range from it would take in rows the user
+ * never meant (S-CORE-053).  Without its anchor the range is forgotten. */
+- (void)orderDidChange
+{
+  if (_anchor != nil && [self positionOf:_anchor] < 0) {
     _anchor = nil;
     _range = nil;
   }
-  if (_cursor != nil && [positions objectForKey:_cursor] == nil) {
+  if (_cursor != nil && [self positionOf:_cursor] < 0) {
     _cursor = nil;
+  }
+  if ([_selected count] == 0) {
+    return;
   }
   NSMutableSet *kept = [NSMutableSet setWithCapacity:[_selected count]];
   for (GWItemIdentity *identity in _selected) {
-    if ([positions objectForKey:identity] != nil) {
+    if ([self positionOf:identity] >= 0) {
       [kept addObject:identity];
     }
   }
   [self replaceSelectionWith:kept];
+}
+
+- (void)orderDidChangeRemoving:(NSArray *)identities
+{
+  BOOL changed = NO;
+  for (GWItemIdentity *identity in identities) {
+    if (_anchor != nil && [identity isEqual:_anchor]) {
+      _anchor = nil;
+      _range = nil;
+    }
+    if (_cursor != nil && [identity isEqual:_cursor]) {
+      _cursor = nil;
+    }
+    if ([_selected containsObject:identity]) {
+      [_selected removeObject:identity];
+      changed = YES;
+    }
+  }
+  if (changed) {
+    _dirty = YES;
+    [self reportIfSettled];
+  }
 }
 
 #pragma mark - Gestures
@@ -168,11 +272,11 @@
   }
   if (start < 0) {
     /* No range yet: start at the first selected item, else here. */
-    NSArray *current = [self identities];
-    start = [current count] > 0 ? [self positionOf:[current objectAtIndex:0]] : end;
+    NSUInteger first = [[self indexes] firstIndex];
+    start = first != NSNotFound ? (NSInteger)first : end;
   }
   if (_anchor == nil) {
-    _anchor = [_ordered objectAtIndex:(NSUInteger)start];
+    _anchor = [_order selectionOrderIdentityAtIndex:(NSUInteger)start];
   }
   /* The new range takes the place of the last one from this anchor; what
    * was selected apart from it stays (S-CORE-058). */
@@ -189,8 +293,13 @@
 
 - (NSSet *)identitiesFrom:(NSInteger)first to:(NSInteger)last
 {
-  NSRange range = NSMakeRange((NSUInteger)MIN(first, last), (NSUInteger)labs(last - first) + 1);
-  return [NSSet setWithArray:[_ordered subarrayWithRange:range]];
+  id<GWSelectionOrder> order = _order;
+  NSUInteger low = (NSUInteger)MIN(first, last), high = (NSUInteger)MAX(first, last);
+  NSMutableSet *range = [NSMutableSet setWithCapacity:high - low + 1];
+  for (NSUInteger index = low; index <= high; index++) {
+    [range addObject:[order selectionOrderIdentityAtIndex:index]];
+  }
+  return range;
 }
 
 - (void)moveCursorTo:(GWItemIdentity *)identity
@@ -202,7 +311,9 @@
 
 - (void)selectAll
 {
-  [self replaceSelectionWith:[NSSet setWithArray:_ordered]];
+  NSUInteger count = [_order selectionOrderCount];
+  [self replaceSelectionWith:count > 0 ? [self identitiesFrom:0 to:(NSInteger)count - 1]
+                                       : [NSSet set]];
 }
 
 - (void)clear
@@ -214,16 +325,21 @@
 
 - (void)setSelectedIdentities:(NSArray *)identities
 {
-  NSMutableSet *known = [NSMutableSet setWithCapacity:[identities count]];
+  NSMutableArray *known = [NSMutableArray arrayWithCapacity:[identities count]];
   for (GWItemIdentity *identity in identities) {
     if ([self positionOf:identity] >= 0) {
       [known addObject:identity];
     }
   }
+  [self setSelectedShownIdentities:known];
+}
+
+- (void)setSelectedShownIdentities:(NSArray *)identities
+{
   /* Set from outside: the Shift range starts afresh (S-CORE-053). */
   _anchor = _cursor = nil;
   _range = nil;
-  [self replaceSelectionWith:known];
+  [self replaceSelectionWith:[NSSet setWithArray:identities]];
 }
 
 @end

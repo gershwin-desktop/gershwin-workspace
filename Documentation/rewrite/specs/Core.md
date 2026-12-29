@@ -396,6 +396,33 @@ turn quadratic.
 Cards: Q-A-0188, Q-A-0239.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`,
 `rewrite/Tests/Core/t_FolderModelIncremental.m`.
 
+**S-CORE-150** A selection costs what is selected and what changes, not what
+is shown.  The selection keeps the identities that are selected and asks the
+presentation that owns the order for the place of an identity and the identity
+at a place (`GWSelectionOrder`); it keeps no copy of the order and no table of
+places.  Setting ten thousand shown items makes no identity and no path of
+any of them.  When items leave a folder, only those are looked up in the
+selection; the items that stay are not visited.  The selected items in display
+order are worked out once per selection and kept until the selection or the
+items change; asking how many are selected never gathers them.
+Cards: none (performance).  Test: unit `rewrite/Tests/Core/t_Selection.m`,
+`rewrite/Tests/Workspace/t_SelectionCost.m`.
+
+**S-CORE-151** Looking for a name in a folder does not walk the folder.  The
+item a typed name selects (S-CORE-072, S-CORE-073) is found by halving the
+items in name order, with the names as the listing folded them; the order is
+the folder's own when the folder is listed by name and is otherwise made once
+and kept until the items change.  A key sorts nothing and reloads nothing.
+Because name order reads a run of digits as a number, names that write the
+typed number with other leading zeros ("a007" for "a7") lie apart from those
+that go on after it ("a70"); each of these stretches is found by halving too.
+The result is the item the plain walk of S-CORE-072 names, for every typed
+text.  The place of an item in a sorted array and the place a new item takes
+are found the same way.
+Cards: none (performance).  Test: unit `rewrite/Tests/Core/t_SortedSearch.m`
+(4,800 typed texts against the walk; no more than a fixed number of items
+looked at among 20,000), `rewrite/Tests/Workspace/t_SelectionCost.m`.
+
 **S-CORE-140** A change costs what changed, not what the folder holds.
 - Where the system names the entry that changed (Linux, through the events
   interface with its file events flag), the report carries the names, and the

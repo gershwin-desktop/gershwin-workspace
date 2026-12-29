@@ -34,6 +34,7 @@
 #import <GWCore/GWSelection.h>
 #import <GWCore/GWSettings.h>
 #import <GWCore/GWSort.h>
+#import <GWCore/GWSortedSearch.h>
 #import <GWCore/GWStallGuard.h>
 #import <GWCore/GWThumbnailStore.h>
 #import <GWCore/GWTrash.h>

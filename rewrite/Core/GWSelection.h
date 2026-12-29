@@ -11,6 +11,17 @@
 
 @class GWItemIdentity, GWSelection;
 
+/* The order the selected items are shown in, asked only when a gesture
+ * needs a place: a click on one item asks for one place, however many
+ * items there are (S-CORE-150).  The presentation that owns the order
+ * answers from what it has (a sorted array, the model's own lookup). */
+@protocol GWSelectionOrder <NSObject>
+- (NSUInteger)selectionOrderCount;
+- (GWItemIdentity *)selectionOrderIdentityAtIndex:(NSUInteger)index;
+/* NSNotFound for an identity that is not shown. */
+- (NSUInteger)selectionOrderIndexOfIdentity:(GWItemIdentity *)identity;
+@end
+
 @protocol GWSelectionObserver <NSObject>
 /* Once per gesture, not once per item passed over (S-CORE-052). */
 - (void)selectionDidChange:(GWSelection *)selection;
@@ -31,6 +42,19 @@
  * selection, and the range goes with its anchor (S-CORE-046, S-CORE-053). */
 - (void)setOrderedIdentities:(NSArray *)identities;
 
+/* The same, with the order asked of its owner instead of handed over: the
+ * selection keeps no table of every item.  The owner says when its order
+ * changed: -orderDidChange looks up what is selected (and nothing else),
+ * -orderDidChangeRemoving: is told what went and looks up nothing. */
+@property (nonatomic, weak) id<GWSelectionOrder> order;
+- (void)orderDidChange;
+- (void)orderDidChangeRemoving:(NSArray *)identities;
+
+/* The places of the selected items in the order, ascending. */
+- (NSIndexSet *)indexes;
+/* Every item of the order is selected. */
+- (BOOL)coversOrder;
+
 - (BOOL)containsIdentity:(GWItemIdentity *)identity;
 /* How many are selected, without walking the model's order. */
 @property (nonatomic, readonly) NSUInteger count;
@@ -47,6 +71,9 @@
 /* A selection set from outside the presentation forgets the Shift range
  * (S-CORE-053). */
 - (void)setSelectedIdentities:(NSArray *)identities;
+/* The same for identities the caller took from the order just now: none
+ * is looked up. */
+- (void)setSelectedShownIdentities:(NSArray *)identities;
 
 /* Several changes reported as one (a band drag). */
 - (void)beginGesture;
