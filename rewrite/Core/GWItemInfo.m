@@ -41,6 +41,12 @@
 #else
 #include <sys/mount.h>
 #include <sys/param.h>
+#if defined(__NetBSD__)
+/* NetBSD replaced statfs with statvfs, which has the same f_mntonname,
+ * f_mntfromname and f_fstypename. */
+#include <sys/statvfs.h>
+#define statfs statvfs
+#endif
 #endif
 #if defined(__linux__)
 #define GW_TIME(st, field) ((st).st_##field##tim)
