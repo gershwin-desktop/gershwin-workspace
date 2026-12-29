@@ -6,7 +6,8 @@ tools already in the chroot (Xvfb, xdotool, ImageMagick `import`,
 dbus-daemon, setpriv).  Run it on the host as root; it enters `/gershwin`
 itself (via the `gershwin` wrapper's bind mounts).
 
-    Tools/ab/run perf     --app old|new|both [--runs 5] [--scenarios a,b] [--scale 1.0] [--theme Eau]
+    Tools/ab/run perf     --app old|new|both [--runs 5] [--suite ab|deep] [--scenarios a,b] [--scale 1.0] [--theme Eau]
+    Tools/ab/run perf     --list            # every scenario with its suite
     Tools/ab/run shots    --app old|new|both [--scale 1.0,1.2] [--theme default,Eau]
     Tools/ab/run contract --app old|new [--suite Contract]
     Tools/ab/session.py start --app old   # prints JSON; stop with: session.py stop '<json>'
@@ -92,6 +93,62 @@ anything that talks to the app over Distributed Objects needs),
 Registry order is execution order.  A WTP-based scenario connects with the
 `WTPClient` in `Tests/Contract` from a small tool run `as_user=True`; the
 display, user and home are in `ctx.session.env()`.
+
+## The deep suite
+
+`Tools/ab/run perf --suite deep --app both --runs 3` measures what the A/B
+chain does not: launch, the cost of doing nothing, folders of 100 to 50,000
+files in every view, and what memory comes back.  It is not part of any CI
+job (a full run of both apps takes about an hour and wants a quiet host).
+Every deep scenario stands alone: it closes all viewer windows first, and
+starts the app again if the scenario before ended it.  The actions go
+through the test protocol (`wtpdrive.m`, built into `/tmp/ab-cache` on first
+use from `Tests/Contract/WTPClient.m`), which both apps answer, so the same
+action is measured in each; scrolling uses real wheel events.
+
+`wall` runs from the call of the action to the moment the app burns no CPU
+any more, `cpu` is utime+stime of the app over that span (all threads),
+`rss` is the resident size at the end (current, not the peak).  The notes
+hold: `idle` (ms until the app's own `-waitForIdle:` answers), `grow` (MB
+the action added), `kept` (MB still held after the window was closed and the
+app settled), `helpers` (CPU ms of the session's other processes, such as a
+copy helper), and per scenario:
+
+| name | measures |
+|---|---|
+| launch_cold | launch after `drop_caches` until the Desktop window is mapped; cpu until idle. Notes: `settled`, `pss` (MB, from smaps_rollup), `threads`, `xwindows` and `xpixmap_mb` (windows and pixmap memory the X server holds for the app, from `xrestop`) |
+| launch_warm | the app ended and launched again in the same session |
+| first_window | a fresh launch, then the first folder window (100 files): what is set up on first use |
+| idle | the app left alone for 60 s (`AB_IDLE_SECONDS`): cpu, and `wakeups_per_s` (context switches of all its threads) |
+| open_N_VIEW | N of 100, 1000, 10000, 50000; VIEW of icon, list, column: open the folder in that view until idle (`to_window`: ms until the open call returned), then close it (`kept`). The view is the one the folder was last shown in, which both apps keep |
+| scroll_10000_VIEW | 150 wheel clicks down and 150 up; wall is mostly the pacing, compare cpu |
+| resize_1000_icons | a window of 1,000 icons set to 20 sizes, each until idle; compare cpu |
+| sort_10000_COLUMN | View > Sort By > Name, Date Modified, Size, Kind in list view |
+| thumbnails_500 | open a folder of 500 pictures (1600x1200 JPEG, 20 distinct ones) until idle, then scroll through it (`scroll_cpu`, `scroll_wall`) |
+| select_all_10000 | Edit > Select All in 10,000 icons |
+| type_select_10000 | nine characters typed into 10,000 icons |
+| arrow_keys_10000_VIEW | the Down key 20 times, each until idle; compare cpu |
+| change_10_in_10000_VIEW | ten files created 200 ms apart in the open folder (icon, list) |
+| copy_10000 | Copy and Paste of 10,000 files of 64 bytes; `cp_a` is a plain `cp -a` of the same folder, `copied` the time until all files exist |
+| copy_huge | Copy and Paste of one file of 2048 MB (`AB_HUGE_MB`) of random bytes, compared with `cmp`; needs twice that plus 3 GB free; `cp_a`, `copied`, `mb_per_s` |
+
+Environment: `AB_OLD_APP` and `AB_NEW_APP` name the binaries (in-chroot
+paths; by default the builds of this checkout, a linked worktree included,
+and the installed Workspace when the tree has no old build; a WorkspaceNext
+built in a tree runs against that tree's frameworks).
+`AB_DEEP_MAX_FILES=10000` skips the 50,000-file rows, `AB_RSS_LIMIT_MB`
+(4096) ends an app that grows past it.  `AB_PROFILE=<dir>` records every
+measured span with `perf record` (dwarf call graphs, `AB_PROFILE_HZ`,
+default 299) into `<dir>/<app>-<scenario>.data` (`-2` for a scenario's
+second span); a launch is recorded for the whole system.  `perf report`
+has to run where the binaries are, so name a directory the chroot sees
+(such as `/gershwin/tmp/ab-cache/profile`) and read a file by its path in
+the chroot:
+
+    gershwin "perf report -i /tmp/ab-cache/profile/new-open_10000_list.data \
+        --no-children --comm WorkspaceNext | head -80"
+
+and do not take table numbers from a profiled run.
 
 ## Shots
 

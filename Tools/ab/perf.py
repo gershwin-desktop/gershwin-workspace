@@ -19,6 +19,7 @@ import os
 import shutil
 import statistics
 import sys
+import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -41,15 +42,19 @@ LARGE_FILES = 4
 LARGE_BYTES = 64 << 20
 LARGE_MIN_FREE = int(os.environ.get("AB_LARGE_MIN_FREE_MB", "2600")) << 20
 # 512 MB of data and never below 2 GB free; the override is for a tight host
+RSS_LIMIT_MB = int(os.environ.get("AB_RSS_LIMIT_MB", "4096"))
 SEARCH_TERM = "file09999"    # one name in the 10k folder
 INSPECTOR_RE = "Inspector|Info"  # title of the Get Info panel (checked below)
 
 SCENARIOS = []  # (name, description, function)
+SUITES = {}     # scenario name -> suite ("ab", or "deep" from deep.py)
+DEFAULT_SUITE = "ab"
 
 
-def scenario(name, description):
+def scenario(name, description, suite=DEFAULT_SUITE):
     def deco(fn):
         SCENARIOS.append((name, description, fn))
+        SUITES[name] = suite
         return fn
     return deco
 
@@ -82,27 +87,45 @@ def ensure_fixtures():
 # ------------------------------------------------------------------ ctx ---
 
 class Context:
-    def __init__(self, app, scale=None, theme=None, size=(800, 600)):
+    def __init__(self, app, scale=None, theme=None, size=(800, 600),
+                 fixture_roots=(FIXTURE_ROOT,)):
         self.app = app
         self.session = Session(app, size, scale, theme)
         self.started = False
         self.viewers = {}   # folder name -> window id
         self.fixture_root = None
+        self.fixture_roots = fixture_roots
         ensure_fixtures()
 
     def start_session(self, launch_app=True):
         self.session.start(launch_app=launch_app)
         self.started = True
         self.prepare_fixtures()
+        threading.Thread(target=self.guard_memory, daemon=True).start()
+
+    def guard_memory(self):
+        """End an app that grows past AB_RSS_LIMIT_MB (a runaway would take
+        the host down with it); the scenario then fails as "app died"."""
+        s = self.session
+        while self.started:
+            time.sleep(1.0)
+            pid = s.pid()
+            rss = sess_mod.status_kb(pid, "VmRSS") if pid else None
+            if rss and rss > RSS_LIMIT_MB * 1024:
+                print("  app at %d MB, over AB_RSS_LIMIT_MB: killed" % (rss >> 10))
+                try:
+                    os.kill(pid, 9)
+                except OSError:
+                    pass
 
     def prepare_fixtures(self):
         """The app writes .DS_Store into every folder it opens, so each run
         gets its own copy; the cached originals stay pristine."""
         s = self.session
         self.fixture_root = s.rundir + "/fixtures"
-        src = host_path(FIXTURE_ROOT)
         dst = host_path(self.fixture_root)
-        shutil.copytree(src, dst)
+        for root in self.fixture_roots:
+            shutil.copytree(host_path(root), dst, dirs_exist_ok=True)
         os.system("chown -R %d:%d %s" % (s.uid, s.uid, dst))
 
     # -- state builders (unmeasured) --------------------------------------
@@ -223,6 +246,7 @@ class Context:
                 "extra": extra}
 
     def close(self):
+        self.started = False
         self.session.stop()
 
 
@@ -510,19 +534,30 @@ def search_10k(ctx):
 
 # --------------------------------------------------------------- runner ---
 
-def run_app(app, names, runs, scale=None, theme=None, log=print):
-    """Run the chain `runs` times; return {scenario: {"samples": [...]}}."""
+def run_app(app, names, runs, scale=None, theme=None, log=print,
+            suite=DEFAULT_SUITE, progress=None):
+    """Run the chain `runs` times; return {scenario: {"samples": [...]}}.
+    Without names the scenarios of `suite` run."""
     ok, why = sess_mod.app_available(app)
     if not ok:
         return {"error": why}
-    chosen = [(n, d, f) for (n, d, f) in SCENARIOS if not names or n in names]
+    chosen = [(n, d, f) for (n, d, f) in SCENARIOS
+              if (n in names if names else SUITES[n] == suite)]
+    # The scenarios of the ab suite build on each other's windows, so the
+    # first failure ends the run; a deep scenario starts from a clean app.
+    independent = all(SUITES[n] != DEFAULT_SUITE for (n, d, f) in chosen)
+    roots = (FIXTURE_ROOT,)
+    if any(SUITES[n] != DEFAULT_SUITE for (n, d, f) in chosen):
+        import deep  # here, not at the top: deep imports this module
+        roots = (FIXTURE_ROOT, deep.ensure_fixtures())
     out = {n: {"description": d, "samples": [], "errors": []}
            for (n, d, f) in chosen}
     for i in range(runs):
-        ctx = Context(app, scale, theme)
+        ctx = Context(app, scale, theme, fixture_roots=roots)
         try:
             for (n, d, fn) in chosen:
                 try:
+                    ctx.scenario = n
                     res = fn(ctx)
                     out[n]["samples"].append(res)
                     log("  %s run %d: wall %.0f ms, cpu %.0f ms"
@@ -530,7 +565,12 @@ def run_app(app, names, runs, scale=None, theme=None, log=print):
                 except SessionError as e:
                     out[n]["errors"].append(str(e))
                     log("  %s run %d FAILED: %s" % (n, i + 1, e))
-                    break
+                    if not independent:
+                        break
+                if progress:
+                    # What is measured so far survives a run that hangs.
+                    out[n]["median"] = summarize(out[n]["samples"])
+                    progress(out)
         except SessionError as e:
             for (n, d, f) in chosen:
                 out[n]["errors"].append(str(e))
@@ -549,9 +589,11 @@ def summarize(samples):
            for k in ("wall_ms", "cpu_ms", "rss_mb")}
     med["n"] = len(samples)
     extra = {}
-    for key in samples[0].get("extra", {}):
-        vals = [s["extra"][key] for s in samples if key in s["extra"]]
-        extra[key] = statistics.median(vals)
+    for key in dict.fromkeys(k for s in samples for k in s.get("extra", {})):
+        vals = [s["extra"][key] for s in samples
+                if s["extra"].get(key) is not None]
+        if vals:
+            extra[key] = statistics.median(vals)
     med["extra"] = extra
     return med
 
@@ -604,19 +646,31 @@ def markdown(results, scale=None, theme=None):
 
 
 def run_perf(apps, names=None, runs=5, scale=None, theme=None, out_dir=None,
-             log=print):
+             log=print, suite=DEFAULT_SUITE):
     results = {}
-    for app in apps:
-        log("perf: %s (%d runs)" % (app, runs))
-        results[app] = run_app(app, names, runs, scale, theme, log)
-    table = markdown(results, scale, theme)
-    if out_dir:
+
+    def write(table=None):
+        if not out_dir:
+            return
         os.makedirs(out_dir, exist_ok=True)
         with open(os.path.join(out_dir, "perf.json"), "w") as f:
             json.dump({"scale": scale, "theme": theme, "runs": runs,
                        "results": results}, f, indent=1)
-        with open(os.path.join(out_dir, "perf.md"), "w") as f:
-            f.write(table + "\n")
+        if table is not None:
+            with open(os.path.join(out_dir, "perf.md"), "w") as f:
+                f.write(table + "\n")
+
+    for app in apps:
+        log("perf: %s (%d runs)" % (app, runs))
+
+        def progress(partial, app=app):
+            results[app] = partial
+            write()
+
+        results[app] = run_app(app, names, runs, scale, theme, log, suite,
+                               progress)
+    table = markdown(results, scale, theme)
+    write(table)
     return results, table
 
 

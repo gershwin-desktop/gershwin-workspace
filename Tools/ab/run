@@ -3,7 +3,7 @@
 # Copyright (c) 2026 Simon Peter
 """A/B runner for the old Workspace and the rewrite.
 
-  run perf     --app old|new|both [--runs 5] [--scenarios a,b] [--scale 1.0]
+  run perf     --app old|new|both [--runs 5] [--suite ab|deep] [--scenarios a,b] [--scale 1.0]
   run shots    --app old|new|both [--scale 1.0,1.2] [--theme default,Eau]
   run contract --app old|new [--suite Contract]
 
@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import session as sm  # noqa: E402
 import perf  # noqa: E402
+import deep  # noqa: E402,F401  (registers the deep scenarios)
 import pixeldiff  # noqa: E402
 
 
@@ -46,6 +47,10 @@ def out_dir_of(args, kind):
 
 def cmd_perf(args):
     names = args.scenarios.split(",") if args.scenarios else None
+    if args.list:
+        for (n, d, f) in perf.SCENARIOS:
+            print("%-5s %-22s %s" % (perf.SUITES[n], n, d))
+        return 0
     known = [n for (n, d, f) in perf.SCENARIOS]
     for n in names or []:
         if n not in known:
@@ -53,7 +58,7 @@ def cmd_perf(args):
             return 2
     results, table = perf.run_perf(apps_of(args.app), names, args.runs,
                                    args.scale, args.theme,
-                                   out_dir_of(args, "perf"))
+                                   out_dir_of(args, "perf"), suite=args.suite)
     print()
     print(table)
     failed = any(rec.get("errors") for r in results.values() if "error" not in r
@@ -209,7 +214,11 @@ def main():
     p = sub.add_parser("perf")
     common(p)
     p.add_argument("--runs", type=int, default=5)
-    p.add_argument("--scenarios", help="comma list; default all")
+    p.add_argument("--scenarios", help="comma list; default all of the suite")
+    p.add_argument("--suite", default=perf.DEFAULT_SUITE, choices=["ab", "deep"],
+                   help="ab: the A/B chain (default); deep: launch, idle, "
+                        "folder sizes and views, memory (see README)")
+    p.add_argument("--list", action="store_true", help="list the scenarios")
     p.add_argument("--scale")
     p.add_argument("--theme")
     p.set_defaults(fn=cmd_perf)
