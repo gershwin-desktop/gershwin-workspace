@@ -713,11 +713,13 @@ jobs:
               done
             fi
             tar -xpJf "$BASE/prebuilt/system.txz" -C /
-            # clang searches neither pkgsrc nor the native X11 by itself; the
-            # run paths are part of gnustep-make's configuration already.
+            # clang searches neither pkgsrc nor the native X11 by itself: the
+            # same flags gershwin-developer's install-system-domain.sh
+            # builds everything with on NetBSD.
             CPATH=/usr/pkg/include:/usr/X11R7/include
-            LIBRARY_PATH=/usr/pkg/lib:/usr/X11R7/lib
-            export CPATH LIBRARY_PATH
+            LDFLAGS="-L/usr/pkg/lib -Wl,-R/usr/pkg/lib -L/usr/X11R7/lib -Wl,-R/usr/X11R7/lib"
+            PKG_CONFIG_PATH=/usr/pkg/lib/pkgconfig:/usr/X11R7/lib/pkgconfig
+            export CPATH LDFLAGS PKG_CONFIG_PATH
             set +u
             . /System/Library/Makefiles/GNUstep.sh
             cd "$BASE/gershwin-workspace/rewrite"
