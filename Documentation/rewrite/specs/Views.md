@@ -85,7 +85,7 @@ them.
   count as the folder lists them), an image shows its pixel size with a
   multiplication sign and the language's thousands separator, other items
   show nothing.  The cell grows by the line when the option is on and
-  returns to its old height when it is turned off (E23).  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (folder count, image size line).  The size is read from the file head with `GWImageHeadSize` (PNG, GIF, JPEG, BMP) and cached per item and modification date.
+  returns to its old height when it is turned off (E23).  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (folder count, image size line).  The size is read from the file head with `GWImageHeadSize` (PNG, GIF, JPEG, BMP).  Both are read off the main thread, for the items near the viewport only (S-VIEW-424).
 - **S-VIEW-009** Icon preview is on by default: an image file draws its own
   thumbnail and a document draws a content preview.  With it off, every file
   draws the document type icon of its type, never a blank generic icon
@@ -234,7 +234,9 @@ them.
   on top), `t_ViewGaps.m`; contract `Viewers/t_IconLabels.m`,
   `Scale/t_ScaledIconLabels.m`.
 - **S-VIEW-026** A title is measured once and the measurement reused, since
-  icon views redraw labels many times.  Cards: Q-A-0231.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m`.
+  icon views redraw labels many times.  A title is measured when its item
+  comes near the viewport or a question needs its plate, not when the folder
+  opens (S-VIEW-421).  Cards: Q-A-0231.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m`.
 - **S-VIEW-027** Plate metrics and colours follow the theme (default theme
   and Eau) and the user-space scale factor; the plate has a descender margin
   so letters like g and y are not clipped.  A selected plate and the dimmed
@@ -1881,7 +1883,8 @@ schedule file.
   size: asking it to tile for the size it already has, with no option, item
   or stored place changed since, does nothing, and a change of the visible
   size alone keeps what does not depend on the size: the requests for the
-  items' decorations, the stored places and the measured name plates.  Every
+  items' decorations, the stored places and the name plates measured so far
+(S-VIEW-421: a layout measures none but the lowest row's).  Every
   other change of an input (icon or text size, spacing, the info line, label
   position, cell shape, grid or arrangement, the items, the stored places, the
   extension display mode) still lays out in full, and an explicit reload
@@ -1890,10 +1893,10 @@ schedule file.
   `rewrite/Tests/Workspace/t_IconLayoutScale.m` (counts of layouts and of
   plates measured).
 - **S-VIEW-371** Drawing and hit tests touch only the items near them.  The
-  icon view keeps the icon, plate and whole rectangle of every item, built
-  when it lays out and rebuilt when icon size, text size, plate width, label
-  position, cell shape, the info line, the extension display mode or the items
-  change, and an index of the items by the top of their rectangle.  A redraw
+  icon view works the icon, plate and whole rectangle of an item out when a
+  question needs them, from the place of the item and its measured plate
+  (S-VIEW-421); on a grid the rows a rect can reach follow from division, and
+  freely placed icons are indexed by the height of their centre.  A redraw
   of a dirty rect, the item under a point and the items in a rect look only at
   the items whose rows the rect or point can reach, so their cost does not
   grow with the size of the folder; freely placed icons are found as well as
@@ -1914,6 +1917,65 @@ schedule file.
   that may stall is read by the guard as before.  Cards: none (performance;
   PERF-07).  Test: unit `rewrite/Tests/Core/t_LazyIconPositions.m` (counts
   of passes, of entries looked at and of waits on the main thread).
+- **S-VIEW-421** The icon view is virtual.  Arranged on the grid with no
+  stored place in use, the place of item i of the sorted array is the centre
+  of grid cell i, worked out when asked; nothing is stored per item.  The
+  grid cell is fixed and already has room for the icon, the most lines a
+  name may take and the info line, so a place needs no measured name and
+  labels cannot overlap.  With stored places (and on the desktop's grid) one
+  point per item is kept and nothing else.  A name is measured when its item
+  comes into the viewport or one viewport above or below it, or when a hit
+  test, a selection rect or a scroll needs that plate; laying out measures
+  only the lowest row, which gives the content height, and the placed icons
+  that can reach past the known width.  Only the items in the viewport and
+  one viewport above and below are asked of the decoration queue (the
+  visible ones first), have an info line read, and have a record kept; when
+  they leave that band their pending requests are given up and their
+  records, measured plates past a cap, and text layouts are dropped.
+  Decision: the margin is one viewport each way, so a page scroll lands on
+  decorated items.  Cards: none (performance; PERF-07, PERF-11, PERF-12).
+  Test: unit `rewrite/Tests/Workspace/t_IconLayoutVirtual.m` (counts of
+  names measured, items requested and records kept for 50 000 items, and
+  after a scroll), `t_IconLayoutScale.m`.
+- **S-VIEW-422** A change repaints the items it touched.  The view remembers
+  for each item near the viewport where and how it was last painted
+  (selected, active, dimmed, drop target, decorated, info line, the item
+  object).  A selection change, a drop target change, a decoration that
+  arrived, an info line that arrived and a batch of the folder's model that
+  left the size of the content alone repaint only the items whose look or
+  place differs, each over its old and its new rectangle; the rubber band
+  repaints where it was and where it is.  The whole view is repainted when
+  it is first shown, when the content or visible size changes and when an
+  option changes.  Cards: none (performance; PERF-12).  Test: unit
+  `rewrite/Tests/Workspace/t_IconLayoutVirtual.m` (the rects asked to be
+  painted).
+- **S-VIEW-423** A line of a name is laid out once while its item stays
+  near the viewport: the text storage, layout manager and container of each
+  drawn line are kept by line text and reused by every redraw, so a redraw
+  allocates nothing per item; a change of ink (selected, active, dimmed) or
+  room lays that line out again.  The kept layout draws the same pixels as
+  the toolkit's string drawing, which it follows step by step.  The kept
+  lines are dropped on a change of text size, label position or theme, and
+  when there are more than about a thousand.  The drag picture, which is
+  drawn unflipped, uses the toolkit's string drawing.  Cards: none
+  (performance; PERF-12).  Test: unit
+  `rewrite/Tests/Workspace/t_IconLayoutVirtual.m` (count of lines laid
+  out), pixel tests `t_IconLabels.m`, `t_TitleMargin.m`,
+  `t_InactiveSelection.m`, `t_BusyItemsDimmed.m`.
+- **S-VIEW-424** The info line is never read while laying out or drawing.
+  The count of a folder's entries and the pixel size of a picture are read
+  on a worker thread for the items near the viewport and handed to the main
+  thread, which repaints those items.  A folder's plate has the line from
+  the start, so nothing moves when the count arrives; a picture's plate
+  gets the line when its size is known.  A changed item (a new object from
+  the model) is read again.  Cards: none (performance; PERF-24).  Test:
+  unit `rewrite/Tests/Workspace/t_IconLayoutVirtual.m`, `t_IconLayout.m`.
+- **S-VIEW-425** An arrow key does not sort.  On the grid the reading order
+  is the item array itself and the target is looked for among the rows
+  above, of and below the item only; with freely placed icons the reading
+  order is sorted once per layout and reused.  The target is the one the
+  plain walk over every item gives (S-VIEW-371).  Cards: none (performance;
+  PERF-11).  Test: unit `rewrite/Tests/Workspace/t_IconLayoutVirtual.m`.
 
 Design-away notes (area 4).
 

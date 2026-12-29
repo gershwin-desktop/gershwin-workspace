@@ -119,6 +119,10 @@ Support/IconLayoutStubs.m_FILE_FLAGS += -fobjc-arc
 # test that looks only at the items near it, in the icon view of a big folder.
 t_IconLayoutScale_OBJC_FILES += GWIconLayout.m Support/IconLayoutStubs.m
 
+# (S-VIEW-421 to S-VIEW-425) The icon view holds, measures, asks for and
+# paints only what is near its viewport, whatever the size of the folder.
+t_IconLayoutVirtual_OBJC_FILES += GWIconLayout.m Support/IconLayoutStubs.m
+
 # (S-VIEW-382) The icon view in a scroll view that hides its scrollers, at
 # the sizes where the vertical scroller comes and goes.
 t_ScrollerThreshold_OBJC_FILES += GWIconLayout.m Support/IconLayoutStubs.m

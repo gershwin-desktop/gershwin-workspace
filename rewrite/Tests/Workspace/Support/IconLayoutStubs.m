@@ -40,7 +40,7 @@
 
 - (BOOL)isSelected:(GWItem *)item
 {
-  return NO;
+  return GWStubShownSelection != nil && [GWStubShownSelection containsObject:item];
 }
 - (NSArray *)selectedItems
 {
@@ -89,6 +89,7 @@ BOOL GWDragStaysInFolder(NSArray *paths, NSString *folder)
 
 NSUInteger GWStubThumbnailRequests = 0;
 NSArray *GWStubSelectedItems = nil;
+NSArray *GWStubShownSelection = nil;
 
 NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
 {

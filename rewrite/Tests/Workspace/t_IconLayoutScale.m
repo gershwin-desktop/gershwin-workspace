@@ -113,17 +113,25 @@ int main(void)
   START_SET("S-VIEW-370 a width change keeps the measured plates")
   layout = LayoutOf(items);
   [layout tileForVisibleSize:NSMakeSize(800, 600)];
-  PASS(Count(layout, @"_measureCount") == 3000, "every plate is measured once at first");
+  NSUInteger atFirst = Count(layout, @"_measureCount");
+  PASS(atFirst > 0 && atFirst <= [layout.grid columns],
+       "the first layout measures the names of the last row only (S-VIEW-421)");
   NSDictionary *before = [layout shownPlaces];
   [layout tileForVisibleSize:NSMakeSize(500, 600)];
-  PASS(Count(layout, @"_measureCount") == 3000, "a new width measures none again");
+  PASS(Count(layout, @"_measureCount") <= atFirst + [layout.grid columns],
+       "a new width measures at most its new last row");
   PASS(![[layout shownPlaces] isEqual:before], "while the icons reflow");
   PASS(HitTestsAgree(layout, items, 300), "and a hit lands where the plain walk finds it");
-  /* The plain walk measures live, so the count is taken from here. */
+  /* The plain walk measures every name, so the count is taken from here. */
   NSUInteger walked = Count(layout, @"_measureCount");
+  PASS(walked == 3000, "every name is measured once however often it is asked");
+  [layout tileForVisibleSize:NSMakeSize(640, 600)];
+  PASS(Count(layout, @"_measureCount") == walked, "and a new width measures none of them again");
   [layout setTextSize:14];
-  [layout tileForVisibleSize:NSMakeSize(500, 600)];
-  PASS(Count(layout, @"_measureCount") == walked + 3000, "another text size measures them again");
+  [layout tileForVisibleSize:NSMakeSize(640, 600)];
+  PASS(Count(layout, @"_measureCount") > walked &&
+           Count(layout, @"_measureCount") <= walked + [layout.grid columns],
+       "another text size measures again what the layout needs");
   END_SET("S-VIEW-370 a width change keeps the measured plates")
 
   START_SET("S-VIEW-371 a hit test and a redraw look at the items near them")
@@ -135,7 +143,8 @@ int main(void)
   GWItem *hit = [layout itemAtPoint:centre];
   PASS(hit == [items objectAtIndex:2000], "the item under a point is found");
   PASS(Count(layout, @"_testCount") - tested < 100, "by looking at a few, not at 3000");
-  PASS(Count(layout, @"_measureCount") == measured, "and measuring none");
+  PASS(Count(layout, @"_measureCount") - measured <= 2 * [layout.grid columns],
+       "and measuring the names next to the point only");
   tested = Count(layout, @"_testCount");
   NSRect dirty = NSMakeRect(0, centre.y - 40, 800, 80);
   NSData *near = [layout indexesMeeting:dirty mode:MeetingWhole];

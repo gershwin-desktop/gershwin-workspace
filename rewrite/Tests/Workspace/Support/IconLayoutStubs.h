@@ -9,6 +9,8 @@
 
 /* What the stand-in collection reports as selected; nil for nothing. */
 extern NSArray *GWStubSelectedItems;
+/* The items the stand-in collection calls selected when a view asks about one. */
+extern NSArray *GWStubShownSelection;
 /* How many times the view asked for an item's own thumbnail. */
 extern NSUInteger GWStubThumbnailRequests;
 /* The labels set through the operations layer: {name, label number}. */

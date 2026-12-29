@@ -183,6 +183,14 @@ int main(void)
                                                         numberStyle:NSNumberFormatterDecimalStyle],
                        [NSNumberFormatter localizedStringFromNumber:@1080
                                                         numberStyle:NSNumberFormatterDecimalStyle]];
+  [layout tileForVisibleSize:NSMakeSize(600, 400)];
+  PASS([layout infoLineFor:shot] == nil, "the head of the file is not read while laying out");
+  /* The line is read on a worker thread and comes back through the run loop (S-VIEW-424). */
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:5];
+  while ([layout infoLineFor:shot] == nil && [limit timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+  }
   PASS_EQUAL([layout infoLineFor:shot], expected,
              "a PNG shows width, a multiplication sign and height, grouped by the locale");
   PASS([layout infoLineFor:file] == nil, "another file shows nothing");

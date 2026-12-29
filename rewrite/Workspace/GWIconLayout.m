@@ -303,9 +303,8 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 @implementation GWPlate
 @end
 
-/* What the placed geometry of the shown items was made from.  A layout holds
- * the rectangles of all its items so a redraw or a hit test touches only the few
- * near the point, not every item of a big folder (S-VIEW-371). */
+/* What the last layout of the shown items was made from, so a resize that changed only
+ * the visible size keeps what it need not redo (S-VIEW-370). */
 typedef struct {
   const void *items;
   const void *stored;
@@ -324,23 +323,6 @@ static BOOL SameInputs(const GWLayoutInputs *a, const GWLayoutInputs *b)
          a->wraps == b->wraps;
 }
 
-/* What the rectangles depend on; places only change in a reload, which
- * always rebuilds them. */
-static BOOL SameGeometryInputs(const GWLayoutInputs *a, const GWLayoutInputs *b)
-{
-  return a->items == b->items && a->iconSize == b->iconSize && a->textSize == b->textSize &&
-         a->plateWidth == b->plateWidth && a->mode == b->mode &&
-         a->labelOnRight == b->labelOnRight && a->wideCells == b->wideCells &&
-         a->showInfo == b->showInfo && a->wraps == b->wraps;
-}
-
-/* What the size of a name plate depends on. */
-static BOOL SameLabelInputs(const GWLayoutInputs *a, const GWLayoutInputs *b)
-{
-  return a->items == b->items && a->textSize == b->textSize && a->plateWidth == b->plateWidth &&
-         a->mode == b->mode && a->showInfo == b->showInfo && a->wraps == b->wraps;
-}
-
 typedef struct {
   NSRect icon, label, whole;
 } GWItemGeometry;
@@ -349,7 +331,7 @@ typedef struct {
  * plate meets the rect, or the whole of both meets the rect. */
 typedef NS_ENUM(NSInteger, GWMeeting) { GWMeetingPoint, GWMeetingParts, GWMeetingWhole };
 
-/* An item's index, by the top of its rectangle. */
+/* An item's index, by the height of its centre. */
 typedef struct {
   CGFloat top;
   NSUInteger index;
@@ -357,8 +339,11 @@ typedef struct {
 
 static int CompareRows(const void *a, const void *b)
 {
-  CGFloat x = ((const GWRowEntry *)a)->top, y = ((const GWRowEntry *)b)->top;
-  return x < y ? -1 : (x > y ? 1 : 0);
+  const GWRowEntry *x = a, *y = b;
+  if (x->top != y->top) {
+    return x->top < y->top ? -1 : 1;
+  }
+  return x->index < y->index ? -1 : (x->index > y->index ? 1 : 0);
 }
 
 static int CompareIndexes(const void *a, const void *b)
@@ -367,28 +352,99 @@ static int CompareIndexes(const void *a, const void *b)
   return x < y ? -1 : (x > y ? 1 : 0);
 }
 
+/* What the view keeps of an item near the viewport, by the item itself (S-VIEW-422): what
+ * was last painted of it, so that a change repaints the items it touched and no others,
+ * and its info line.  The records of items far from the viewport are let go. */
+@interface GWIconRecord : NSObject {
+@public
+  /* The rectangle the item was painted in and what it looked like then. */
+  NSRect _painted;
+  NSUInteger _look;
+  BOOL _isPainted;
+  /* The pass over the viewport that last met the item. */
+  NSUInteger _pass;
+  /* The info line: asked of a worker thread once, nil until it answers and
+   * for an item that has none (S-VIEW-008). */
+  NSString *_info;
+  BOOL _infoAsked;
+}
+@end
+
+@implementation GWIconRecord
+@end
+
+/* One line of a name laid out for drawing, kept while the item is near the viewport: the
+ * toolkit keeps the layout of the last few strings it drew only, and a window of icons
+ * draws more names than that, so each redraw would lay every one out again (S-VIEW-423). */
+@interface GWTextLine : NSObject {
+@public
+  NSTextStorage *_storage;
+  NSLayoutManager *_manager;
+  NSTextContainer *_container;
+  NSRect _used;
+  NSSize _room;
+  NSUInteger _ink;
+  BOOL _screenFonts;
+  /* The width of the text alone, measured when a pill is first drawn behind it. */
+  CGFloat _textWidth;
+}
+@end
+
+@implementation GWTextLine
+@end
+
+/* How many of each the view keeps before it lets go of those away from the viewport. */
+static const NSUInteger PlateLimit = 8192;
+static const NSUInteger LineLimit = 1024;
+/* Single lookups of an item's index walk the items; this many in one layout and an index
+ * is built, which a drag or a rename of many items then uses. */
+static const NSUInteger WalkedLookups = 8;
+
 @implementation GWIconLayout {
   GWIconGrid *_grid;
   NSArray *_items;
-  /* The place of each item of _items, as shown; plain points, so a resize step of a big
+  /* The items stand on the grid's cells in their order: the place of the item at an index is
+   * arithmetic, and nothing is kept or measured for an item until it comes near the viewport,
+   * so a folder of any size is laid out at once (S-VIEW-421). */
+  BOOL _virtual;
+  /* Else the place of each item of _items, as shown; plain points, so a resize step of a big
    * folder makes no object per item. */
   NSPoint *_placePoints;
   /* Whether each place is one the user chose rather than a grid cell: only those may lie
    * past the right edge and widen the view (S-VIEW-342). */
   BOOL *_freePlaces;
   NSUInteger _placeCount;
-  NSDictionary *_places; /* identity -> NSValue, made when first asked for */
+  /* Those items by the height of their centre (S-VIEW-371). */
+  GWRowEntry *_rows;
+  NSUInteger _rowCount;
+  /* Item -> index, built once enough single lookups walked the items. */
+  NSMapTable *_indexes;
+  NSUInteger _lookups;
+  /* The items in reading order and their indexes in that order, until the next layout. */
+  NSArray *_reading;
+  NSUInteger *_readingOrder;
   /* Shown name -> GWPlate, measured once (S-VIEW-026): measuring text is
-   * the dearest part of laying out a big folder, and every hit test and
-   * redraw asks for the plate again. */
+   * the dearest part of showing a name, and every hit test and redraw asks
+   * for the plate again.  Only the names near the viewport are ever measured. */
   NSMutableDictionary *_plates;
-  /* Identity -> @[modification date, size text or NSNull], so the file
-   * head is read once per version of a file, not at every redraw
-   * (S-VIEW-008). */
-  NSMutableDictionary *_imageSizes;
+  /* Item -> GWIconRecord, for the items near the viewport. */
+  NSMapTable *_records;
+  NSUInteger _pass;
+  /* The items the decoration queue was asked for and has not delivered. */
+  NSHashTable *_requested;
+  /* What the last look at the viewport found, so the same viewport asks nothing again. */
+  NSRange _nearSlots;
+  const void *_nearItems;
+  BOOL _nearVirtual;
+  /* Line of text -> GWTextLine, the ink a line is drawn in -> its attributes; the second
+   * table of lines holds the shadows of light names. */
+  NSMutableDictionary *_lines[2];
+  NSMutableDictionary *_inks;
   CGFloat _platesTextSize;
   CGFloat _platesWidth;
   BOOL _platesWrap;
+  BOOL _wrapsSetting;
+  BOOL _wrapsKnown;
   NSDictionary *_textAttributes;
   NSMutableDictionary *_expected; /* name -> NSValue */
   NSMutableSet *_promoted;        /* names whose stored place came from _expected */
@@ -405,23 +461,16 @@ static int CompareIndexes(const void *a, const void *b)
   BOOL _hasReloaded;
   /* The inputs name arrays by address, so these keep them alive: a freed array's address
    * may be taken by a different one. */
-  NSArray *_reloadedItems, *_geometryItems, *_labelItems;
+  NSArray *_reloadedItems;
   NSDictionary *_reloadedStored;
-  /* Per item, in the order of _items (S-VIEW-371). */
-  GWItemGeometry *_geometry;
-  NSSize *_labelSizes;
-  GWRowEntry *_rows;
-  NSUInteger _rowCount;
-  NSUInteger _geometryCount;
-  CGFloat _tallest;
-  GWLayoutInputs _geometryInputs;
-  GWLayoutInputs _labelInputs;
-  BOOL _hasGeometry;
-  BOOL _hasLabels;
-  /* Counted for the tests: relayouts, plates measured, rectangles examined. */
+  /* Counted for the tests: relayouts, plates measured, rectangles examined, items asked of
+   * the decoration queue, items painted, lines of text laid out. */
   NSUInteger _reloadCount;
   NSUInteger _measureCount;
   NSUInteger _testCount;
+  NSUInteger _requestCount;
+  NSUInteger _paintCount;
+  NSUInteger _lineCount;
   NSRect _band;
   NSPoint _pressPoint;
   BOOL _pressOnItem;
@@ -449,7 +498,14 @@ static int CompareIndexes(const void *a, const void *b)
     _showsIconPreview = YES;
     _storedPlaces = @{};
     _plates = [NSMutableDictionary dictionary];
-    _imageSizes = [NSMutableDictionary dictionary];
+    NSPointerFunctionsOptions byItem =
+        NSPointerFunctionsStrongMemory | NSPointerFunctionsObjectPointerPersonality;
+    _records = [NSMapTable mapTableWithKeyOptions:byItem
+                                     valueOptions:NSPointerFunctionsStrongMemory];
+    _requested = [NSHashTable hashTableWithOptions:byItem];
+    _lines[0] = [NSMutableDictionary dictionary];
+    _lines[1] = [NSMutableDictionary dictionary];
+    _inks = [NSMutableDictionary dictionary];
     _expected = [NSMutableDictionary dictionary];
     _promoted = [NSMutableSet set];
     _items = @[];
@@ -464,14 +520,26 @@ static int CompareIndexes(const void *a, const void *b)
                                              selector:@selector(settingDidChange:)
                                                  name:GWSettingsDidChangeNotification
                                                object:nil];
+    /* The colours of the names are the theme's. */
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(themeDidChange:)
+                                                 name:GSThemeDidActivateNotification
+                                               object:nil];
   }
   return self;
+}
+
+- (void)themeDidChange:(NSNotification *)note
+{
+  [self forgetTextLines];
+  [self setNeedsDisplay:YES];
 }
 
 /* Long names on one or two lines show at once in every shown view, the
  * desktop's included (S-PREF-104). */
 - (void)settingDidChange:(NSNotification *)note
 {
+  _wrapsKnown = NO;
   if ([[[note userInfo] objectForKey:GWSettingsKeyKey] isEqual:@"FSNWrapsIconLabels"]) {
     [self tileForVisibleSize:_offered];
     [self setNeedsDisplay:YES];
@@ -484,9 +552,8 @@ static int CompareIndexes(const void *a, const void *b)
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   free(_placePoints);
   free(_freePlaces);
-  free(_geometry);
-  free(_labelSizes);
   free(_rows);
+  free(_readingOrder);
 }
 
 /* The scroll view does not always pass a resize on to its document view,
@@ -498,13 +565,25 @@ static int CompareIndexes(const void *a, const void *b)
 {
   NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
   [center removeObserver:self name:NSViewFrameDidChangeNotification object:[self superview]];
+  [center removeObserver:self name:NSViewBoundsDidChangeNotification object:[self superview]];
   if (superview != nil) {
     [superview setPostsFrameChangedNotifications:YES];
     [center addObserver:self
                selector:@selector(holderFrameDidChange:)
                    name:NSViewFrameDidChangeNotification
                  object:superview];
+    /* Scrolling brings other items near the viewport (S-VIEW-421). */
+    [superview setPostsBoundsChangedNotifications:YES];
+    [center addObserver:self
+               selector:@selector(holderDidScroll:)
+                   name:NSViewBoundsDidChangeNotification
+                 object:superview];
   }
+}
+
+- (void)holderDidScroll:(NSNotification *)note
+{
+  [self noteViewport];
 }
 
 - (void)holderFrameDidChange:(NSNotification *)note
@@ -518,9 +597,22 @@ static int CompareIndexes(const void *a, const void *b)
   }
 }
 
+/* An item of the viewport or its margin was read: what was painted of it is out of date.
+ * Its name may show otherwise now, so its rectangle is worked out again, once for all the
+ * items of the batch (S-CORE-027). */
+- (void)decorationDidLoadForItem:(GWItem *)item
+{
+  [_requested removeObject:item];
+  GWIconRecord *record = [_records objectForKey:item];
+  if (record != nil && record->_isPainted) {
+    [self setNeedsDisplayInRect:record->_painted];
+    record->_isPainted = NO;
+  }
+}
+
 - (void)decorationDidLoad
 {
-  [self setNeedsDisplay:YES];
+  [self repaintChangedItems];
 }
 
 - (void)extensionBadgesDidChange:(NSNotification *)note
@@ -570,6 +662,16 @@ static int CompareIndexes(const void *a, const void *b)
   if (textSize != _textSize) {
     _textSize = textSize;
     _textAttributes = nil;
+    [self forgetTextLines];
+  }
+}
+
+- (void)setLabelOnRight:(BOOL)labelOnRight
+{
+  if (labelOnRight != _labelOnRight) {
+    _labelOnRight = labelOnRight;
+    /* The lines are laid out centred or from the left. */
+    [self forgetTextLines];
   }
 }
 
@@ -591,7 +693,12 @@ static int CompareIndexes(const void *a, const void *b)
  * Preferences say (S-PREF-104), always beside it. */
 - (BOOL)wrapsNames
 {
-  return _labelOnRight || [[GWSettings sharedSettings] wrapsIconLabels];
+  if (!_wrapsKnown) {
+    /* Asked for every plate; the setting is looked up once and again when it changes. */
+    _wrapsSetting = [[GWSettings sharedSettings] wrapsIconLabels];
+    _wrapsKnown = YES;
+  }
+  return _labelOnRight || _wrapsSetting;
 }
 
 /* The pitch holds the icon, a plate of as many lines as a name may take
@@ -641,6 +748,7 @@ static int CompareIndexes(const void *a, const void *b)
   NSString *name = item.displayName;
   GWPlate *plate = [_plates objectForKey:name];
   if (plate == nil) {
+    _measureCount++;
     NSDictionary *attributes = [self textAttributes];
     plate = [[GWPlate alloc] init];
     plate->_lines = PlateLines(name, attributes, width, wraps, &plate->_width);
@@ -652,41 +760,128 @@ static int CompareIndexes(const void *a, const void *b)
   return plate;
 }
 
+/* Whether the item's plate has an info line: a folder always, its count
+ * showing once it is known, a file once its head proved to be a picture's
+ * (S-VIEW-008). */
+- (BOOL)hasInfoLine:(GWItem *)item
+{
+  if (!_showItemInfo) {
+    return NO;
+  }
+  return item.kind == GWItemKindFolder || [self infoLineFor:item] != nil;
+}
+
+/* The info line as far as it is known; it is read on a worker thread for the items near
+ * the viewport, never while drawing (S-VIEW-424). */
 - (NSString *)infoLineFor:(GWItem *)item
 {
   if (!_showItemInfo) {
     return nil;
   }
-  if (item.kind == GWItemKindFolder) {
-    NSArray *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:item.path
-                                                                         error:NULL];
-    return GWItemCountText([names count]);
-  }
-  return item.kind == GWItemKindFile ? [self pixelSizeTextFor:item] : nil;
+  GWIconRecord *record = [_records objectForKey:item];
+  return record != nil ? record->_info : nil;
 }
 
-/* "1,920 x 1,080" (with a multiplication sign and the locale's grouping)
- * for a picture whose head says its size; nil for any other file. */
-- (NSString *)pixelSizeTextFor:(GWItem *)item
+- (GWIconRecord *)recordOfItem:(GWItem *)item
 {
-  NSArray *known = [_imageSizes objectForKey:item.identity];
-  if (known == nil || ![[known objectAtIndex:0] isEqual:item.modificationDate]) {
-    NSString *text = nil;
-    NSFileHandle *file = GWRegularFileHandle(item.path);
-    NSUInteger width = 0, height = 0;
-    if (GWImageHeadSize([file readDataOfLength:64 * 1024], &width, &height)) {
-      NSNumberFormatterStyle style = NSNumberFormatterDecimalStyle;
-      text = [NSString stringWithFormat:@"%@ \u00D7 %@",
-                                        [NSNumberFormatter localizedStringFromNumber:@(width)
-                                                                         numberStyle:style],
-                                        [NSNumberFormatter localizedStringFromNumber:@(height)
-                                                                         numberStyle:style]];
-    }
-    known = @[ item.modificationDate ?: [NSNull null], text ?: [NSNull null] ];
-    [_imageSizes setObject:known forKey:item.identity];
+  GWIconRecord *record = [_records objectForKey:item];
+  if (record == nil) {
+    record = [[GWIconRecord alloc] init];
+    [_records setObject:record forKey:item];
   }
-  NSString *text = [known objectAtIndex:1];
-  return [text isKindOfClass:[NSString class]] ? text : nil;
+  return record;
+}
+
+/* "1,920 x 1,080" (with a multiplication sign and the locale's grouping). */
+static NSString *PixelSizeText(NSUInteger width, NSUInteger height)
+{
+  NSNumberFormatterStyle style = NSNumberFormatterDecimalStyle;
+  return [NSString
+      stringWithFormat:@"%@ \u00D7 %@",
+                       [NSNumberFormatter localizedStringFromNumber:@(width) numberStyle:style],
+                       [NSNumberFormatter localizedStringFromNumber:@(height) numberStyle:style]];
+}
+
+/* Has the info lines of items read that were not asked for yet: the count of a folder's
+ * entries, the pixel size in the head of a picture.  The reading is a worker's; the
+ * answers come back here and repaint their items.  An item that changes is another
+ * object, so it is asked again. */
+- (void)askInfoOfItems:(NSArray *)items
+{
+  NSMutableArray *asked = [NSMutableArray array];
+  NSMutableArray *paths = [NSMutableArray array];
+  NSMutableIndexSet *folders = [NSMutableIndexSet indexSet];
+  for (GWItem *item in items) {
+    if (item.kind != GWItemKindFolder && item.kind != GWItemKindFile) {
+      continue;
+    }
+    GWIconRecord *record = [self recordOfItem:item];
+    if (!record->_infoAsked) {
+      record->_infoAsked = YES;
+      if (item.kind == GWItemKindFolder) {
+        [folders addIndex:[asked count]];
+      }
+      [asked addObject:item];
+      [paths addObject:item.path];
+    }
+  }
+  NSUInteger count = [asked count];
+  if (count == 0) {
+    return;
+  }
+  /* Per item: the count of a folder's entries, or the width and height of a picture, or
+   * nothing. */
+  NSMutableData *answers = [NSMutableData dataWithLength:count * 2 * sizeof(NSUInteger)];
+  NSMutableIndexSet *answered = [NSMutableIndexSet indexSet];
+  GWDetach(
+      ^{
+        NSUInteger *numbers = [answers mutableBytes];
+        for (NSUInteger i = 0; i < count; i++) {
+          NSString *path = [paths objectAtIndex:i];
+          if ([folders containsIndex:i]) {
+            NSArray *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:path
+                                                                                 error:NULL];
+            numbers[2 * i] = [names count];
+            [answered addIndex:i];
+          }
+          else if (GWImageHeadSize([GWRegularFileHandle(path) readDataOfLength:64 * 1024],
+                                   &numbers[2 * i], &numbers[2 * i + 1])) {
+            [answered addIndex:i];
+          }
+        }
+      },
+      ^{
+        const NSUInteger *numbers = [answers bytes];
+        BOOL any = NO;
+        for (NSUInteger i = 0; i < count; i++) {
+          GWItem *item = [asked objectAtIndex:i];
+          GWIconRecord *record = [self->_records objectForKey:item];
+          if (record == nil || ![answered containsIndex:i]) {
+            continue;
+          }
+          record->_info = item.kind == GWItemKindFolder
+                              ? GWItemCountText(numbers[2 * i])
+                              : PixelSizeText(numbers[2 * i], numbers[2 * i + 1]);
+          any = YES;
+        }
+        if (any) {
+          [self infoLinesDidArrive];
+        }
+      });
+}
+
+/* A picture's plate grew by its info line, which may be the lowest thing in the view. */
+- (void)infoLinesDidArrive
+{
+  if (!_showItemInfo) {
+    return;
+  }
+  NSSize before = [self frame].size;
+  [self showContent];
+  if (!NSEqualSizes(before, [self frame].size)) {
+    [self setNeedsDisplay:YES];
+  }
+  [self repaintChangedItems];
 }
 
 #pragma mark - Layout
@@ -783,6 +978,9 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
  * toggles no second layout, and a later pass at the same size finds nothing to change. */
 - (void)reloadKeepingRequests:(BOOL)keep
 {
+  NSSize frameBefore = [self frame].size;
+  NSSize visibleBefore = _visible;
+  BOOL shownBefore = _hasReloaded;
   NSScrollView *scroll = [self hidingScrollView];
   if (scroll != nil) {
     _offered = RoomWithoutScrollers(scroll);
@@ -808,7 +1006,16 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
   _reloadedItems = _collection.items;
   _reloadedStored = _storedPlaces;
   _hasReloaded = YES;
-  [self setNeedsDisplay:YES];
+  /* A view of another size is painted whole; in one that kept its size only the items
+   * that are not where and what they were painted are (S-VIEW-422). */
+  if (!shownBefore || !NSEqualSizes(frameBefore, [self frame].size) ||
+      !NSEqualSizes(visibleBefore, _visible)) {
+    [self setNeedsDisplay:YES];
+  }
+  else {
+    [self repaintChangedItems];
+  }
+  [self noteViewport];
 }
 
 /* Lays the items out again for another room, which only a changed number of columns
@@ -826,20 +1033,121 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
   }
 }
 
+/* How far an item can reach above and below its centre: its icon, and a plate of as many
+ * lines as a name and its info line may take.  No name is measured for it. */
+- (void)getReachUp:(CGFloat *)up down:(CGFloat *)down
+{
+  CGFloat tallest = (([self wrapsNames] ? 2 : 1) + (_showItemInfo ? 1 : 0)) * [self lineHeight];
+  if (_labelOnRight) {
+    *up = *down = MAX(_iconSize, tallest) / 2;
+  }
+  else {
+    *up = _iconSize / 2;
+    *down = _iconSize / 2 + (_wideCells ? WidePlateGap : PlateGap) + tallest;
+  }
+}
+
+/* The most an item at centre covers unless its whole name shows over its neighbours. */
+- (NSRect)reachOfCentre:(NSPoint)centre
+{
+  CGFloat up, down;
+  [self getReachUp:&up down:&down];
+  NSRect icon, label;
+  [self getIcon:&icon
+          label:&label
+      forCenter:centre
+      labelSize:NSMakeSize(ceil([self plateWidth]) + 2 * GWPlateTitleMargin + 1, 0)];
+  NSRect reach = NSUnionRect(icon, NSMakeRect(NSMinX(label), centre.y, NSWidth(label), 1));
+  reach.origin.y = centre.y - up;
+  reach.size.height = up + down;
+  return reach;
+}
+
+- (NSPoint)centreAtIndex:(NSUInteger)index
+{
+  return _virtual ? [_grid placeOfCell:index] : _placePoints[index];
+}
+
+/* The items whose centre lies between two heights, as a run of slots: slots are the items'
+ * indexes when they stand on the grid, where a row is found by division, else the entries
+ * of _rows, found by bisection (S-VIEW-371). */
+- (NSRange)slotsFrom:(CGFloat)low to:(CGFloat)high
+{
+  NSUInteger count = [_items count];
+  if (count == 0 || high < low) {
+    return NSMakeRange(0, 0);
+  }
+  if (_virtual) {
+    NSUInteger columns = [_grid columns];
+    CGFloat first = [_grid placeOfCell:0].y, pitch = _grid.cellHeight;
+    CGFloat rows = ceil((CGFloat)count / columns);
+    CGFloat from = MAX(0, ceil((low - first) / pitch - 1e-6));
+    CGFloat to = MIN(rows - 1, floor((high - first) / pitch + 1e-6));
+    if (to < from) {
+      return NSMakeRange(0, 0);
+    }
+    NSUInteger start = (NSUInteger)from * columns;
+    NSUInteger end = MIN(count, ((NSUInteger)to + 1) * columns);
+    return NSMakeRange(start, end - start);
+  }
+  NSUInteger start = 0, end = _rowCount;
+  while (start < end) {
+    NSUInteger middle = start + (end - start) / 2;
+    if (_rows[middle].top < low) {
+      start = middle + 1;
+    }
+    else {
+      end = middle;
+    }
+  }
+  NSUInteger stop = start;
+  while (stop < _rowCount && _rows[stop].top <= high) {
+    stop++;
+  }
+  return NSMakeRange(start, stop - start);
+}
+
+- (NSUInteger)indexOfSlot:(NSUInteger)slot
+{
+  return _virtual ? slot : _rows[slot].index;
+}
+
+/* The slots of the items that can reach into rect. */
+- (NSRange)slotsReaching:(NSRect)rect
+{
+  CGFloat up, down;
+  [self getReachUp:&up down:&down];
+  return [self slotsFrom:NSMinY(rect) - down to:NSMaxY(rect) + up];
+}
+
 /* The extent the items need: the grid fits the room it was laid out for, if only one
- * column wide, and only icons the user placed reach past its right edge (S-VIEW-342). */
+ * column wide, and only icons the user placed reach past its right edge (S-VIEW-342).
+ * The lowest item is among those whose centre is within a plate of the lowest centre, and
+ * the one furthest right among the placed ones that can reach past what is known so far,
+ * so only those few names are measured, whatever the size of the folder (S-VIEW-421). */
 - (NSSize)contentSize
 {
   NSSize content = NSMakeSize(_grid.cellWidth + 2 * Margin, 0);
-  for (NSUInteger i = 0; i < _geometryCount; i++) {
-    NSRect whole = _geometry[i].whole;
-    if (NSEqualRects(whole, NSZeroRect)) {
-      continue;
+  NSUInteger count = [_items count];
+  if (count == 0) {
+    return content;
+  }
+  CGFloat up, down;
+  [self getReachUp:&up down:&down];
+  CGFloat lowest = _virtual ? [self centreAtIndex:count - 1].y : _rows[_rowCount - 1].top;
+  NSRange slots = [self slotsFrom:lowest - down to:lowest];
+  for (NSUInteger slot = slots.location; slot < NSMaxRange(slots); slot++) {
+    GWItemGeometry g = [self geometryAtIndex:[self indexOfSlot:slot]];
+    content.height = MAX(content.height, NSMaxY(g.whole) + Margin);
+  }
+  /* A width that fits the room beside a scroller is the same to every caller as the one
+   * column, so a placed icon is measured only when it may reach past that. */
+  CGFloat known = MAX(content.width, _visible.width - [NSScroller scrollerWidth] - 8);
+  for (NSUInteger i = 0; !_virtual && i < count; i++) {
+    if (_freePlaces[i] && NSMaxX([self reachOfCentre:_placePoints[i]]) + Margin > known) {
+      known = MAX(known, NSMaxX([self geometryAtIndex:i].whole) + Margin);
+      content.width = known;
     }
-    if (i < _placeCount && _freePlaces[i]) {
-      content.width = MAX(content.width, NSMaxX(whole) + Margin);
-    }
-    content.height = MAX(content.height, NSMaxY(whole) + Margin);
   }
   return content;
 }
@@ -855,43 +1163,68 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
   _settingFrame = NO;
 }
 
-/* Places the items for the room in _visible and brings their rectangles up to date. */
+/* A place that was only expected for a name ends with the item that took it, so a file
+ * made later under that name is placed fresh (Q-A-0182); folder places stay.  Nothing is
+ * looked at while no place is expected or was. */
+- (void)settleExpectedPlaces
+{
+  if ([_promoted count] == 0 && [_expected count] == 0) {
+    return;
+  }
+  NSMutableDictionary *stored = [_storedPlaces mutableCopy];
+  NSMutableSet *gone = [_promoted mutableCopy];
+  for (GWItem *item in _items) {
+    [gone removeObject:item.name];
+  }
+  [stored removeObjectsForKeys:[gone allObjects]];
+  [_promoted minusSet:gone];
+  for (GWItem *item in _items) {
+    NSValue *expected = [_expected count] > 0 ? [_expected objectForKey:item.name] : nil;
+    if (expected != nil) {
+      [stored setObject:expected forKey:item.name];
+      [_expected removeObjectForKey:item.name];
+      [_promoted addObject:item.name];
+    }
+  }
+  _storedPlaces = [stored copy];
+}
+
+/* Places the items for the room in _visible.  Items with no place of their own in a view
+ * with the plain grid stand on its cells in their order: nothing is worked out per item
+ * (S-VIEW-421).  Stored places, and a grid with rules of its own, get a point per item. */
 - (void)placeItemsKeepingRequests:(BOOL)keep
 {
   _reloadCount++;
   _items = [_collection.items copy] ?: @[];
-  if (!keep) {
-    /* Requests from before the reload are stale; the folder follows in bulk (S-CORE-027). */
-    [[GWDecorationQueue sharedQueue] cancelClient:self];
-    for (GWItem *item in _items) {
-      [[GWDecorationQueue sharedQueue] requestItem:item forClient:self urgent:NO];
-    }
-  }
   [self updateGrid];
   if (!keep) {
-    NSMutableDictionary *stored = [_storedPlaces mutableCopy];
-    /* A place that was only expected for a name ends with the item that took it, so a file
-     * made later under that name is placed fresh (Q-A-0182); folder places stay. */
-    NSMutableSet *gone = [_promoted mutableCopy];
-    for (GWItem *item in _items) {
-      [gone removeObject:item.name];
-    }
-    [stored removeObjectsForKeys:[gone allObjects]];
-    [_promoted minusSet:gone];
-    for (GWItem *item in _items) {
-      NSValue *expected = [_expected objectForKey:item.name];
-      if (expected != nil) {
-        [stored setObject:expected forKey:item.name];
-        [_expected removeObjectForKey:item.name];
-        [_promoted addObject:item.name];
-      }
-    }
-    _storedPlaces = [stored copy];
+    [self settleExpectedPlaces];
   }
   NSUInteger count = [_items count];
-  /* Most folders have no stored place at all; then the grid is asked without any. */
+  /* A view kept arranged does not even look at the stored places, which are read from the
+   * folder only when first asked for (S-VIEW-420). */
+  BOOL placed = !_arranged && [_storedPlaces count] > 0;
+  _virtual = !placed && [_grid isMemberOfClass:[GWIconGrid class]];
+  free(_placePoints);
+  free(_freePlaces);
+  free(_rows);
+  _placePoints = NULL;
+  _freePlaces = NULL;
+  _rows = NULL;
+  _rowCount = 0;
+  _placeCount = count;
+  _indexes = nil;
+  _lookups = 0;
+  _reading = nil;
+  /* What is near the viewport is looked at again after every layout. */
+  _nearItems = NULL;
+  free(_readingOrder);
+  _readingOrder = NULL;
+  if (_virtual) {
+    return;
+  }
   NSPoint *wanted = NULL;
-  if ([_storedPlaces count] > 0) {
+  if (placed) {
     wanted = malloc((count + 1) * sizeof(NSPoint));
     for (NSUInteger i = 0; i < count; i++) {
       NSValue *stored = [_storedPlaces objectForKey:[[_items objectAtIndex:i] name]];
@@ -899,54 +1232,83 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
       wanted[i] = usable != nil ? [usable pointValue] : NSMakePoint(-1, -1);
     }
   }
-  free(_placePoints);
   _placePoints = malloc((count + 1) * sizeof(NSPoint));
-  _placeCount = count;
   [_grid getPlaces:_placePoints forStoredPoints:wanted count:count];
-  free(_freePlaces);
   _freePlaces = calloc(count + 1, sizeof(BOOL));
-  for (NSUInteger i = 0; wanted != NULL && !_arranged && !_snapToGrid && i < count; i++) {
+  for (NSUInteger i = 0; wanted != NULL && !_snapToGrid && i < count; i++) {
     _freePlaces[i] = wanted[i].x >= 0 && NSEqualPoints(wanted[i], _placePoints[i]);
   }
   free(wanted);
-  /* The lookup by identity is made only when something asks for one item's place: a resize
-   * step needs the places in order alone. */
-  _places = nil;
-  /* The rectangles follow the places; the plates are measured again only when what they
-   * depend on changed. */
-  _hasGeometry = NO;
-  [self refreshGeometry];
+  _rows = calloc(count + 1, sizeof(GWRowEntry));
+  _rowCount = count;
+  BOOL sorted = YES;
+  for (NSUInteger i = 0; i < count; i++) {
+    _rows[i].top = _placePoints[i].y;
+    _rows[i].index = i;
+    sorted = sorted && (i == 0 || _rows[i - 1].top <= _rows[i].top);
+  }
+  /* A grid is laid out in reading order already; only free places need the sort. */
+  if (!sorted) {
+    qsort(_rows, _rowCount, sizeof(GWRowEntry), CompareRows);
+  }
 }
 
 #pragma mark - Geometry
 
+/* Where item is among the shown items, NSNotFound when it is not one of them.  A few
+ * lookups walk the items, which costs nothing to prepare; more build an index.  An item
+ * read anew is another object for the same entry and still found, by its identity. */
+- (NSUInteger)indexOfItem:(GWItem *)item
+{
+  if (item == nil) {
+    return NSNotFound;
+  }
+  NSUInteger index = NSNotFound;
+  if (_indexes == nil && _lookups < WalkedLookups) {
+    _lookups++;
+    index = [_items indexOfObjectIdenticalTo:item];
+  }
+  else {
+    if (_indexes == nil) {
+      _indexes = [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsStrongMemory |
+                                                    NSPointerFunctionsObjectPointerPersonality
+                                       valueOptions:NSPointerFunctionsStrongMemory];
+      NSUInteger i = 0;
+      for (GWItem *each in _items) {
+        [_indexes setObject:@(i++) forKey:each];
+      }
+    }
+    NSNumber *found = [_indexes objectForKey:item];
+    index = found != nil ? [found unsignedIntegerValue] : NSNotFound;
+  }
+  if (index == NSNotFound) {
+    GWItemIdentity *identity = item.identity;
+    index = [_items indexOfObjectPassingTest:^BOOL(GWItem *each, NSUInteger i, BOOL *stop) {
+      return [each.identity isEqual:identity];
+    }];
+  }
+  return index;
+}
+
 /* Where an item is shown, nil when it is not one of the shown items. */
 - (NSValue *)placeOfItem:(GWItem *)item
 {
-  if (_places == nil) {
-    NSMutableDictionary *byIdentity = [NSMutableDictionary dictionaryWithCapacity:[_items count]];
-    for (NSUInteger i = 0; i < [_items count] && i < _placeCount; i++) {
-      [byIdentity setObject:[NSValue valueWithPoint:_placePoints[i]]
-                     forKey:[[_items objectAtIndex:i] identity]];
-    }
-    _places = byIdentity;
-  }
-  return [_places objectForKey:item.identity];
+  NSUInteger index = [self indexOfItem:item];
+  return index == NSNotFound ? nil : [NSValue valueWithPoint:[self centreAtIndex:index]];
 }
 
 /* The size of an item's name plate with its info line. */
 - (NSSize)labelSizeForItem:(GWItem *)item
 {
-  _measureCount++;
   GWPlate *plate = [self plateFor:item];
   CGFloat width = ceil(plate->_width) + 2 * GWPlateTitleMargin;
-  CGFloat height = [plate->_lines count] * [self lineHeight] +
-                   ([self infoLineFor:item] != nil ? [self lineHeight] : 0);
+  CGFloat height =
+      [plate->_lines count] * [self lineHeight] + ([self hasInfoLine:item] ? [self lineHeight] : 0);
   return NSMakeSize(width, height);
 }
 
-/* The icon and the plate of an item at a place; the one rule for the cache and for a single
- * item. */
+/* The icon and the plate of an item at a place; the one rule for every question about an
+ * item's rectangles. */
 - (void)getIcon:(NSRect *)icon label:(NSRect *)label forCenter:(NSPoint)c labelSize:(NSSize)size
 {
   *icon = NSMakeRect(c.x - _iconSize / 2, c.y - _iconSize / 2, _iconSize, _iconSize);
@@ -955,6 +1317,18 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
           ? NSMakeRect(NSMaxX(*icon) + 4, c.y - size.height / 2, size.width, size.height)
           : NSMakeRect(c.x - size.width / 2, NSMaxY(*icon) + (_wideCells ? WidePlateGap : PlateGap),
                        size.width, size.height);
+}
+
+/* The rectangles of the item at index, its name measured if it was not yet. */
+- (GWItemGeometry)geometryAtIndex:(NSUInteger)index
+{
+  GWItemGeometry g;
+  [self getIcon:&g.icon
+          label:&g.label
+      forCenter:[self centreAtIndex:index]
+      labelSize:[self labelSizeForItem:[_items objectAtIndex:index]]];
+  g.whole = NSUnionRect(g.icon, g.label);
+  return g;
 }
 
 /* The plate of an item as drawn and hit: the measured one, or for a selected name shortened
@@ -1003,112 +1377,210 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
   return [_collection isSelected:item] && [self plateFor:item]->_wholeWidth > 0;
 }
 
-/* Brings the rectangles of all items up to date with what they depend on. */
-- (void)refreshGeometry
-{
-  GWLayoutInputs now = [self currentInputsForItems:_items];
-  if (_hasGeometry && SameGeometryInputs(&now, &_geometryInputs)) {
-    return;
-  }
-  NSUInteger count = [_items count];
-  if (!_hasLabels || !SameLabelInputs(&now, &_labelInputs) || _geometryCount != count) {
-    free(_labelSizes);
-    _labelSizes = calloc(count + 1, sizeof(NSSize));
-    for (NSUInteger i = 0; i < count; i++) {
-      _labelSizes[i] = [self labelSizeForItem:[_items objectAtIndex:i]];
-    }
-    _labelInputs = now;
-    _labelItems = _items;
-    _hasLabels = YES;
-  }
-  free(_geometry);
-  free(_rows);
-  _geometry = calloc(count + 1, sizeof(GWItemGeometry));
-  _rows = calloc(count + 1, sizeof(GWRowEntry));
-  _geometryCount = count;
-  _rowCount = 0;
-  _tallest = 0;
-  BOOL sorted = YES;
-  for (NSUInteger i = 0; i < count; i++) {
-    if (i >= _placeCount) {
-      continue;
-    }
-    GWItemGeometry *g = &_geometry[i];
-    [self getIcon:&g->icon label:&g->label forCenter:_placePoints[i] labelSize:_labelSizes[i]];
-    g->whole = NSUnionRect(g->icon, g->label);
-    _tallest = MAX(_tallest, NSHeight(g->whole));
-    if (_rowCount > 0 && g->whole.origin.y < _rows[_rowCount - 1].top) {
-      sorted = NO;
-    }
-    _rows[_rowCount].top = g->whole.origin.y;
-    _rows[_rowCount].index = i;
-    _rowCount++;
-  }
-  /* A grid is laid out in reading order already; only free places need the sort. */
-  if (!sorted) {
-    qsort(_rows, _rowCount, sizeof(GWRowEntry), CompareRows);
-  }
-  _geometryInputs = now;
-  _geometryItems = _items;
-  _hasGeometry = YES;
-}
-
-/* The indexes of the items whose icon or plate meets rect, in item order; only the rows
- * the rect reaches are looked at (S-VIEW-371). */
+/* The indexes of the items whose icon or plate meets rect, in item order.  Only the items
+ * whose rows the rect reaches are looked at (S-VIEW-371), and of those only the ones whose
+ * cell it touches have their name measured: an item cannot be met outside its reach unless
+ * it is selected and shows its whole name. */
 - (NSMutableData *)indexesMeeting:(NSRect)rect mode:(GWMeeting)mode
 {
-  [self refreshGeometry];
   NSMutableData *found = [NSMutableData data];
-  CGFloat low = NSMinY(rect) - _tallest, high = NSMaxY(rect);
-  NSUInteger start = 0, end = _rowCount;
-  while (start < end) {
-    NSUInteger middle = start + (end - start) / 2;
-    if (_rows[middle].top < low) {
-      start = middle + 1;
-    }
-    else {
-      end = middle;
-    }
-  }
-  for (NSUInteger r = start; r < _rowCount && _rows[r].top <= high; r++) {
+  NSRange slots = [self slotsReaching:rect];
+  for (NSUInteger slot = slots.location; slot < NSMaxRange(slots); slot++) {
     _testCount++;
-    NSUInteger i = _rows[r].index;
-    const GWItemGeometry *g = &_geometry[i];
-    NSRect label = [self shownLabelOfItem:[_items objectAtIndex:i] measured:g->label];
+    NSUInteger i = [self indexOfSlot:slot];
+    GWItem *item = [_items objectAtIndex:i];
+    NSRect reach = [self reachOfCentre:[self centreAtIndex:i]];
+    BOOL near =
+        mode == GWMeetingPoint ? NSPointInRect(rect.origin, reach) : NSIntersectsRect(rect, reach);
+    if (!near && ![_collection isSelected:item]) {
+      continue;
+    }
+    GWItemGeometry g = [self geometryAtIndex:i];
+    NSRect label = [self shownLabelOfItem:item measured:g.label];
     BOOL hit;
     switch (mode) {
       case GWMeetingPoint:
-        hit = NSPointInRect(rect.origin, g->icon) || NSPointInRect(rect.origin, label);
+        hit = NSPointInRect(rect.origin, g.icon) || NSPointInRect(rect.origin, label);
         break;
       case GWMeetingWhole:
-        hit = NSIntersectsRect(rect, NSUnionRect(g->whole, label));
+        hit = NSIntersectsRect(rect, NSUnionRect(g.whole, label));
         break;
       default:
-        hit = NSIntersectsRect(rect, g->icon) || NSIntersectsRect(rect, label);
+        hit = NSIntersectsRect(rect, g.icon) || NSIntersectsRect(rect, label);
         break;
     }
     if (hit) {
       [found appendBytes:&i length:sizeof(i)];
     }
   }
-  qsort([found mutableBytes], [found length] / sizeof(NSUInteger), sizeof(NSUInteger),
-        CompareIndexes);
+  if (!_virtual) {
+    qsort([found mutableBytes], [found length] / sizeof(NSUInteger), sizeof(NSUInteger),
+          CompareIndexes);
+  }
   return found;
+}
+
+#pragma mark - Viewport
+
+/* What painting the item at index may touch: the icon with its selection frame and its
+ * badges, the name with its pills and its shadow. */
+- (NSRect)paintRectAtIndex:(NSUInteger)index
+{
+  GWItemGeometry g = [self geometryAtIndex:index];
+  NSRect label = [self shownLabelOfItem:[_items objectAtIndex:index] measured:g.label];
+  return NSUnionRect(NSInsetRect(g.icon, -4, -4), NSInsetRect(label, -(PillPadding + 1), -2));
+}
+
+/* Everything the painting of an item depends on besides its rectangle, as one number:
+ * two paintings with the same number in the same rectangle look the same. */
+- (NSUInteger)lookOfItem:(GWItem *)item
+{
+  BOOL selected = [_collection isSelected:item] || item == _dropTarget;
+  BOOL decorated = item.decorationLoaded;
+  NSUInteger look = 1;
+  look |= selected ? 2 : 0;
+  look |= selected && [[self window] isKeyWindow] ? 4 : 0;
+  look |= item.dimmed ? 8 : 0;
+  look |= decorated ? 16 : 0;
+  look |= item == [_collection renamedItem] ? 32 : 0;
+  look |= [_flyingPaths count] > 0 && [_flyingPaths containsObject:item.path] ? 64 : 0;
+  look |= (NSUInteger)(decorated ? item.label : GWLabelNone) << 8;
+  look ^= [item.displayName hash] << 16;
+  look ^= [[self infoLineFor:item] hash] << 12;
+  return look;
+}
+
+/* Repaints the items in view that are not where and what they were last painted, and the
+ * places of painted items that left the view; everything else keeps its pixels
+ * (S-VIEW-422).  Asked after every change that moves nothing wholesale: a selection, a
+ * batch of the folder's changes, decorations and info lines that arrived. */
+- (void)repaintChangedItems
+{
+  NSRect visible = [self visibleRect];
+  _pass++;
+  NSRange slots = [self slotsReaching:visible];
+  for (NSUInteger slot = slots.location; slot < NSMaxRange(slots); slot++) {
+    NSUInteger index = [self indexOfSlot:slot];
+    GWItem *item = [_items objectAtIndex:index];
+    GWIconRecord *record = [_records objectForKey:item];
+    NSRect paint = [self paintRectAtIndex:index];
+    if (record != nil) {
+      record->_pass = _pass;
+    }
+    if (record != nil && record->_isPainted && NSEqualRects(record->_painted, paint) &&
+        record->_look == [self lookOfItem:item]) {
+      continue;
+    }
+    if (record != nil && record->_isPainted) {
+      [self setNeedsDisplayInRect:record->_painted];
+      record->_isPainted = NO;
+    }
+    [self setNeedsDisplayInRect:paint];
+  }
+  for (GWIconRecord *record in [_records objectEnumerator]) {
+    if (record->_isPainted && record->_pass != _pass) {
+      [self setNeedsDisplayInRect:record->_painted];
+      record->_isPainted = NO;
+    }
+  }
+}
+
+/* Looks at what is in the viewport and one viewport above and below it (S-VIEW-421): those
+ * items are asked of the decoration queue, the ones in view first, and of the info reader;
+ * what was asked for items that left is given up, and what was kept for them let go.  The
+ * rest of the folder holds nothing and is asked nothing. */
+- (void)noteViewport
+{
+  NSRect visible = [self visibleRect];
+  NSRect near = NSInsetRect(visible, 0, -NSHeight(visible));
+  NSRange slots = [self slotsReaching:near];
+  if (NSEqualRanges(slots, _nearSlots) && _nearItems == (__bridge const void *)_items &&
+      _nearVirtual == _virtual) {
+    return;
+  }
+  _nearSlots = slots;
+  _nearItems = (__bridge const void *)_items;
+  _nearVirtual = _virtual;
+  NSRange seen = [self slotsReaching:visible];
+  NSHashTable *wanted =
+      [NSHashTable hashTableWithOptions:NSPointerFunctionsStrongMemory |
+                                        NSPointerFunctionsObjectPointerPersonality];
+  NSMutableArray *ask = [NSMutableArray array];
+  NSMutableArray *nearItems = [NSMutableArray arrayWithCapacity:slots.length];
+  /* The items in view come first in what is asked, then those of the margin. */
+  for (int margin = 0; margin < 2; margin++) {
+    for (NSUInteger slot = slots.location; slot < NSMaxRange(slots); slot++) {
+      if (NSLocationInRange(slot, seen) == (margin == 1)) {
+        continue;
+      }
+      GWItem *item = [_items objectAtIndex:[self indexOfSlot:slot]];
+      [wanted addObject:item];
+      [nearItems addObject:item];
+      if (!item.decorationLoaded && ![_requested containsObject:item]) {
+        [ask addObject:item];
+      }
+    }
+  }
+  NSMutableArray *left = [NSMutableArray array];
+  for (GWItem *item in _requested) {
+    if (![wanted containsObject:item]) {
+      [left addObject:item];
+    }
+  }
+  GWDecorationQueue *queue = [GWDecorationQueue sharedQueue];
+  if ([left count] > 0) {
+    [queue cancelItems:left forClient:self];
+    for (GWItem *item in left) {
+      [_requested removeObject:item];
+    }
+  }
+  if ([ask count] > 0) {
+    _requestCount += [ask count];
+    for (GWItem *item in ask) {
+      [_requested addObject:item];
+    }
+    [queue requestItems:ask forClient:self];
+  }
+  if (_showItemInfo) {
+    [self askInfoOfItems:nearItems];
+  }
+  /* Records of items away from the viewport go at once: they hold what was painted, which
+   * the next painting writes anew.  Measured names and laid out lines are kept until
+   * there are many, so scrolling back and forth measures and lays out nothing again. */
+  for (GWItem *item in [[_records keyEnumerator] allObjects]) {
+    if (![wanted containsObject:item]) {
+      [_records removeObjectForKey:item];
+    }
+  }
+  if ([_plates count] > PlateLimit) {
+    NSMutableDictionary *kept = [NSMutableDictionary dictionary];
+    for (GWItem *item in nearItems) {
+      NSString *name = item.displayName;
+      GWPlate *plate = [_plates objectForKey:name];
+      if (plate != nil) {
+        [kept setObject:plate forKey:name];
+      }
+    }
+    _plates = kept;
+  }
+  /* The lines in view are laid out again at their next drawing. */
+  if ([_lines[0] count] + [_lines[1] count] > LineLimit) {
+    [_lines[0] removeAllObjects];
+    [_lines[1] removeAllObjects];
+  }
 }
 
 - (void)refreshSelection
 {
-  [self setNeedsDisplay:YES];
+  [self repaintChangedItems];
 }
 
 - (NSDictionary *)shownPlaces
 {
-  NSMutableDictionary *shown = [NSMutableDictionary dictionary];
+  NSMutableDictionary *shown = [NSMutableDictionary dictionaryWithCapacity:[_items count]];
+  NSUInteger index = 0;
   for (GWItem *item in _items) {
-    NSValue *place = [self placeOfItem:item];
-    if (place != nil) {
-      [shown setObject:place forKey:item.name];
-    }
+    [shown setObject:[NSValue valueWithPoint:[self centreAtIndex:index++]] forKey:item.name];
   }
   return shown;
 }
@@ -1126,14 +1598,16 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
 
 - (NSRect)rectOfPart:(GWItemPart)part forItem:(GWItem *)item
 {
-  NSValue *place = [self placeOfItem:item];
-  if (place == nil) {
+  NSUInteger index = [self indexOfItem:item];
+  if (index == NSNotFound) {
     return NSZeroRect;
   }
+  /* The shown item, which is the one whose name and info line are known. */
+  item = [_items objectAtIndex:index];
   NSRect icon, label;
   [self getIcon:&icon
           label:&label
-      forCenter:[place pointValue]
+      forCenter:[self centreAtIndex:index]
       labelSize:part == GWItemPartIcon ? NSZeroSize : [self labelSizeForItem:item]];
   if (part == GWItemPartIcon) {
     return icon;
@@ -1171,37 +1645,86 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
   return items;
 }
 
-- (NSArray *)displayedItems
+/* An item's place for the reading order: the row, in which places may differ by a few
+ * points, then the place in the row. */
+typedef struct {
+  CGFloat row, x;
+  NSUInteger index;
+} GWReadingEntry;
+
+static int CompareReading(const void *a, const void *b)
 {
-  /* Reading order: top row first, left to right; places on one row may
-   * differ by a few points. */
-  return [_items sortedArrayUsingComparator:^NSComparisonResult(GWItem *a, GWItem *b) {
-    NSPoint pa = [[self placeOfItem:a] pointValue];
-    NSPoint pb = [[self placeOfItem:b] pointValue];
-    CGFloat rowA = floor(pa.y / 10), rowB = floor(pb.y / 10);
-    if (rowA != rowB) {
-      return rowA < rowB ? NSOrderedAscending : NSOrderedDescending;
-    }
-    if (pa.x != pb.x) {
-      return pa.x < pb.x ? NSOrderedAscending : NSOrderedDescending;
-    }
-    return NSOrderedSame;
-  }];
+  const GWReadingEntry *p = a, *q = b;
+  if (p->row != q->row) {
+    return p->row < q->row ? -1 : 1;
+  }
+  if (p->x != q->x) {
+    return p->x < q->x ? -1 : 1;
+  }
+  return p->index < q->index ? -1 : (p->index > q->index ? 1 : 0);
 }
 
+/* Reading order: top row first, left to right.  Items on the plain grid are in it as they
+ * are; other places are sorted once per layout, not per question (S-VIEW-425). */
+- (NSArray *)displayedItems
+{
+  if (_virtual) {
+    return _items;
+  }
+  if (_reading == nil) {
+    NSUInteger count = [_items count];
+    GWReadingEntry *entries = malloc((count + 1) * sizeof(GWReadingEntry));
+    for (NSUInteger i = 0; i < count; i++) {
+      entries[i] = (GWReadingEntry){ floor(_placePoints[i].y / 10), _placePoints[i].x, i };
+    }
+    qsort(entries, count, sizeof(GWReadingEntry), CompareReading);
+    NSMutableArray *ordered = [NSMutableArray arrayWithCapacity:count];
+    _readingOrder = malloc((count + 1) * sizeof(NSUInteger));
+    for (NSUInteger i = 0; i < count; i++) {
+      _readingOrder[i] = entries[i].index;
+      [ordered addObject:[_items objectAtIndex:entries[i].index]];
+    }
+    free(entries);
+    _reading = ordered;
+  }
+  return _reading;
+}
+
+/* The arrow key target (S-CORE-065).  On the plain grid the answer lies in the rows next
+ * to the item's own, so only those are looked at and no key costs more in a big folder
+ * (S-VIEW-425); freely placed icons are all candidates. */
 - (GWItem *)itemInDirection:(GWDirection)direction from:(GWItem *)item
 {
-  NSArray *ordered = [self displayedItems];
   if (item == nil) {
     /* The first arrow with nothing selected takes the top left (S-CORE-066). */
-    return [ordered firstObject];
+    return [[self displayedItems] firstObject];
   }
-  NSMutableArray *rects = [NSMutableArray arrayWithCapacity:[ordered count]];
-  for (GWItem *each in ordered) {
-    [rects addObject:[NSValue valueWithRect:[self rectOfPart:GWItemPartIcon forItem:each]]];
+  NSUInteger index = [self indexOfItem:item];
+  if (index == NSNotFound) {
+    return nil;
   }
-  NSUInteger index = GWNearestRectInDirection(rects, [ordered indexOfObject:item], direction);
-  return index == NSNotFound ? nil : [ordered objectAtIndex:index];
+  /* Candidates in reading order, as a tie between two of them is settled by it. */
+  NSArray *ordered = [self displayedItems];
+  NSUInteger count = [ordered count], first = 0, last = count, from = index;
+  if (_virtual) {
+    NSUInteger columns = [_grid columns], row = index / columns;
+    first = (row > 0 ? row - 1 : 0) * columns;
+    last = MIN(count, (row + 2) * columns);
+  }
+  else {
+    from = [ordered indexOfObjectIdenticalTo:[_items objectAtIndex:index]];
+  }
+  NSMutableArray *rects = [NSMutableArray arrayWithCapacity:last - first];
+  for (NSUInteger i = first; i < last; i++) {
+    NSRect icon, label;
+    [self getIcon:&icon
+            label:&label
+        forCenter:[self centreAtIndex:_virtual ? i : _readingOrder[i]]
+        labelSize:NSZeroSize];
+    [rects addObject:[NSValue valueWithRect:icon]];
+  }
+  NSUInteger found = GWNearestRectInDirection(rects, from - first, direction);
+  return found == NSNotFound ? nil : [ordered objectAtIndex:first + found];
 }
 
 - (void)scrollItemToVisible:(GWItem *)item
@@ -1225,8 +1748,15 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
 
 - (void)setBandRect:(NSRect)band
 {
+  /* The band alone changed: where it was and where it is are painted, not the view. */
+  NSRect before = _band;
   _band = band;
-  [self setNeedsDisplay:YES];
+  for (int i = 0; i < 2; i++) {
+    NSRect rect = i == 0 ? before : band;
+    if (!NSIsEmptyRect(rect)) {
+      [self setNeedsDisplayInRect:NSInsetRect(rect, -2, -2)];
+    }
+  }
 }
 
 #pragma mark - Drawing
@@ -1240,31 +1770,41 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
 - (void)drawRect:(NSRect)dirty
 {
   [self drawBackgroundInRect:dirty];
-  NSMutableParagraphStyle *centred = [[NSMutableParagraphStyle alloc] init];
-  [centred setAlignment:_labelOnRight ? NSLeftTextAlignment : NSCenterTextAlignment];
   BOOL active = [[self window] isKeyWindow];
+  NSRect visible = [self visibleRect];
   /* Only the items near the dirty rect are looked at, not all of a big folder (S-VIEW-371). */
   NSData *near = [self indexesMeeting:dirty mode:GWMeetingWhole];
   const NSUInteger *indexes = [near bytes];
   NSMutableArray *onTop = [NSMutableArray array];
   for (NSUInteger n = 0; n < [near length] / sizeof(NSUInteger); n++) {
     GWItem *item = [_items objectAtIndex:indexes[n]];
-    if ([_flyingPaths containsObject:item.path]) {
+    GWItemGeometry g = [self geometryAtIndex:indexes[n]];
+    _paintCount++;
+    /* What is painted of the item now, noted when all of it that shows is painted, so a
+     * later change repaints the item only if it looks otherwise then (S-VIEW-422). */
+    NSRect paint = [self paintRectAtIndex:indexes[n]];
+    if (NSContainsRect(dirty, NSIntersectionRect(paint, visible))) {
+      GWIconRecord *record = [self recordOfItem:item];
+      record->_painted = paint;
+      record->_look = [self lookOfItem:item];
+      record->_isPainted = YES;
+    }
+    if ([_flyingPaths count] > 0 && [_flyingPaths containsObject:item.path]) {
       continue;
     }
     /* The folder a drag would drop into looks selected (S-CORE-116). */
     BOOL selected = [_collection isSelected:item] || item == _dropTarget;
     /* A cut item, and one in a running operation, is drawn dimmed (S-CORE-031, S-OPS-007a). */
     CGFloat fraction = item.dimmed ? GWDimmedFraction : 1.0;
-    NSRect icon = _geometry[indexes[n]].icon;
     if (selected) {
       [[NSColor colorWithCalibratedWhite:0 alpha:0.15] set];
-      [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(icon, -3, -3) xRadius:4 yRadius:4] fill];
+      [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(g.icon, -3, -3) xRadius:4
+                                       yRadius:4] fill];
     }
-    GWDrawImageUpright(GWIconForItemInLayout(self, item, _iconSize, _showsIconPreview), icon,
+    GWDrawImageUpright(GWIconForItemInLayout(self, item, _iconSize, _showsIconPreview), g.icon,
                        fraction);
     [[GWExtensionsManager sharedManager] drawBadgesForPath:item.path
-                                                inIconRect:icon
+                                                inIconRect:g.icon
                                                    flipped:[self isFlipped]];
     /* A name being edited is under its field, which shows it on one line. */
     if (item == [_collection renamedItem]) {
@@ -1274,11 +1814,7 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
       [onTop addObject:item];
       continue;
     }
-    [self drawNameOfItem:item
-                 inPlate:_geometry[indexes[n]].label
-                selected:selected
-                  active:active
-               alignment:centred];
+    [self drawNameOfItem:item inPlate:g.label selected:selected active:active];
   }
   /* A whole name covers its neighbours' names, so it is drawn after all of them, over the
    * background put back under its plate: no neighbour's letters show past its pill. */
@@ -1288,9 +1824,132 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
     NSRectClip(plate);
     [self drawBackgroundInRect:plate];
     [NSGraphicsContext restoreGraphicsState];
-    [self drawNameOfItem:item inPlate:plate selected:YES active:active alignment:centred];
+    [self drawNameOfItem:item inPlate:plate selected:YES active:active];
   }
   GWDrawBand(_band);
+}
+
+#pragma mark - Names
+
+/* The inks a line is drawn in. */
+enum {
+  InkSelected = 1,
+  InkActive = 2,
+  InkDimmed = 4,
+  InkShadow = 8,
+};
+
+- (void)forgetTextLines
+{
+  [_lines[0] removeAllObjects];
+  [_lines[1] removeAllObjects];
+  [_inks removeAllObjects];
+}
+
+/* The attributes of a line in an ink, made once: font, colour and alignment. */
+- (NSDictionary *)attributesOfInk:(NSUInteger)ink
+{
+  NSNumber *key = @(ink | (_lightNames ? 16 : 0));
+  NSDictionary *attributes = [_inks objectForKey:key];
+  if (attributes == nil) {
+    NSColor *text = _lightNames ? [NSColor whiteColor] : [NSColor textColor];
+    if (ink & InkSelected) {
+      text = GWSelectionTextColor((ink & InkActive) != 0);
+    }
+    if (ink & InkDimmed) {
+      text = GWDimmedTextColor(text);
+    }
+    if (ink & InkShadow) {
+      text = [NSColor colorWithCalibratedWhite:0 alpha:(ink & InkDimmed) ? 0.2 : 0.5];
+    }
+    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
+    [style setAlignment:_labelOnRight ? NSLeftTextAlignment : NSCenterTextAlignment];
+    attributes = @{
+      NSFontAttributeName : [[self textAttributes] objectForKey:NSFontAttributeName],
+      NSForegroundColorAttributeName : text,
+      NSParagraphStyleAttributeName : style
+    };
+    [_inks setObject:attributes forKey:key];
+  }
+  return attributes;
+}
+
+/* Whether text is laid out with screen fonts in the drawing at hand: as the toolkit decides
+ * it for a string it draws, by the scale of the coordinates. */
+static BOOL UsesScreenFonts(void)
+{
+  NSAffineTransformStruct t = [[GSCurrentContext() GSCurrentCTM] transformStruct];
+  return t.m11 == 1.0 && t.m12 == 0.0 && t.m21 == 0.0 && fabs(t.m22) == 1.0;
+}
+
+/* The kept layout of line for a row and an ink, laid out when it is not the one kept. */
+- (GWTextLine *)textLine:(NSString *)line inRoom:(NSSize)room ink:(NSUInteger)ink
+{
+  NSMutableDictionary *table = _lines[(ink & InkShadow) ? 1 : 0];
+  GWTextLine *text = [table objectForKey:line];
+  BOOL screenFonts = UsesScreenFonts();
+  ink |= _lightNames ? 16 : 0;
+  if (text == nil) {
+    text = [[GWTextLine alloc] init];
+    text->_storage = [[NSTextStorage alloc] init];
+    text->_manager = [[NSLayoutManager alloc] init];
+    [text->_storage addLayoutManager:text->_manager];
+    text->_container = [[NSTextContainer alloc] initWithContainerSize:room];
+    [text->_container setLineFragmentPadding:0];
+    [text->_manager addTextContainer:text->_container];
+    text->_ink = NSNotFound;
+    [table setObject:text forKey:line];
+  }
+  if (text->_ink != ink || !NSEqualSizes(text->_room, room) || text->_screenFonts != screenFonts) {
+    _lineCount++;
+    [text->_storage beginEditing];
+    [text->_storage replaceCharactersInRange:NSMakeRange(0, [text->_storage length])
+                                  withString:line];
+    if ([line length] > 0) {
+      [text->_storage setAttributes:[self attributesOfInk:ink & ~(NSUInteger)16]
+                              range:NSMakeRange(0, [line length])];
+    }
+    [text->_storage endEditing];
+    [text->_container setContainerSize:room];
+    [text->_manager setUsesScreenFonts:screenFonts];
+    (void)[text->_manager glyphRangeForTextContainer:text->_container];
+    text->_used = [text->_manager usedRectForTextContainer:text->_container];
+    text->_ink = ink;
+    text->_room = room;
+    text->_screenFonts = screenFonts;
+    text->_textWidth = -1;
+  }
+  return text;
+}
+
+/* Draws line in row the way the toolkit draws a string in a rect, from the layout kept for
+ * it (S-VIEW-423).  A drawing that is not flipped, the drag picture's, is rare and left to
+ * the toolkit. */
+- (void)drawLine:(NSString *)line inRow:(NSRect)row ink:(NSUInteger)ink
+{
+  if (row.size.width <= 0 || row.size.height <= 0) {
+    return;
+  }
+  if (![[NSView focusView] isFlipped]) {
+    [line drawInRect:row withAttributes:[self attributesOfInk:ink]];
+    return;
+  }
+  GWTextLine *text = [self textLine:line inRoom:row.size ink:ink];
+  /* Text that fits its row needs no clipping. */
+  BOOL clip = !(text->_used.origin.x >= 0 && text->_used.origin.y <= 0 &&
+                NSMaxX(text->_used) <= row.size.width && NSMaxY(text->_used) <= row.size.height);
+  if (clip) {
+    [NSGraphicsContext saveGraphicsState];
+    NSRectClip(row);
+  }
+  NSRange glyphs =
+      [text->_manager glyphRangeForBoundingRect:NSMakeRect(0, 0, row.size.width, row.size.height)
+                                inTextContainer:text->_container];
+  [text->_manager drawBackgroundForGlyphRange:glyphs atPoint:row.origin];
+  [text->_manager drawGlyphsForGlyphRange:glyphs atPoint:row.origin];
+  if (clip) {
+    [NSGraphicsContext restoreGraphicsState];
+  }
 }
 
 /* The name of item under its icon, its lines in plate (S-VIEW-005). */
@@ -1298,47 +1957,31 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
                inPlate:(NSRect)plate
               selected:(BOOL)selected
                 active:(BOOL)active
-             alignment:(NSParagraphStyle *)centred
 {
-  NSColor *text = _lightNames ? [NSColor whiteColor] : [NSColor textColor];
-  if (selected) {
-    text = GWSelectionTextColor(active);
-  }
-  if (item.dimmed) {
-    text = GWDimmedTextColor(text);
-  }
-  NSDictionary *attributes = @{
-    NSFontAttributeName : [[self textAttributes] objectForKey:NSFontAttributeName],
-    NSForegroundColorAttributeName : text,
-    NSParagraphStyleAttributeName : centred
-  };
-  NSMutableArray *lines = [self showsWholeName:item]
-                              ? [NSMutableArray arrayWithObject:item.displayName]
-                              : [[self plateFor:item]->_lines mutableCopy];
+  NSUInteger ink = (selected ? InkSelected : 0) | (selected && active ? InkActive : 0) |
+                   (item.dimmed ? InkDimmed : 0);
+  NSArray *lines =
+      [self showsWholeName:item] ? @[ item.displayName ] : [self plateFor:item]->_lines;
   NSString *info = [self infoLineFor:item];
   if (info != nil) {
-    [lines addObject:info];
+    lines = [lines arrayByAddingObject:info];
   }
   if (selected) {
     [self drawPillsBehind:lines in:plate active:active];
   }
   /* A light name is drawn over a dark copy one point lower: the toolkit
    * draws no shadow under text (S-DESK-025). */
-  NSMutableDictionary *shadow = nil;
-  if (_lightNames && !selected) {
-    shadow = [attributes mutableCopy];
-    [shadow setObject:[NSColor colorWithCalibratedWhite:0 alpha:item.dimmed ? 0.2 : 0.5]
-               forKey:NSForegroundColorAttributeName];
-  }
+  BOOL shadow = _lightNames && !selected;
   for (NSUInteger i = 0; i < [lines count]; i++) {
     NSString *line = [lines objectAtIndex:i];
     NSRect row = GWPlateTitleRect([self rowOfLine:i inPlate:plate]);
-    if (shadow != nil) {
+    if (shadow) {
       /* One point lower on the screen, whichever way y runs. */
-      [line drawInRect:NSOffsetRect(row, 0, [[NSView focusView] isFlipped] ? 1 : -1)
-          withAttributes:shadow];
+      [self drawLine:line
+               inRow:NSOffsetRect(row, 0, [[NSView focusView] isFlipped] ? 1 : -1)
+                 ink:ink | InkShadow];
     }
-    [line drawInRect:row withAttributes:attributes];
+    [self drawLine:line inRow:row ink:ink];
   }
 }
 
@@ -1356,9 +1999,21 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
 /* The drag picture shows the names as they show selected (S-CORE-085). */
 - (void)drawDragNameOfItem:(GWItem *)item inRect:(NSRect)rect
 {
-  NSMutableParagraphStyle *centred = [[NSMutableParagraphStyle alloc] init];
-  [centred setAlignment:_labelOnRight ? NSLeftTextAlignment : NSCenterTextAlignment];
-  [self drawNameOfItem:item inPlate:rect selected:YES active:YES alignment:centred];
+  [self drawNameOfItem:item inPlate:rect selected:YES active:YES];
+}
+
+/* The width of a line's text, measured once while the line is kept. */
+- (CGFloat)widthOfLine:(NSString *)line
+{
+  GWTextLine *text = [_lines[0] objectForKey:line];
+  if (text != nil && text->_textWidth >= 0) {
+    return text->_textWidth;
+  }
+  CGFloat width = ceil([line sizeWithAttributes:[self textAttributes]].width);
+  if (text != nil) {
+    text->_textWidth = width;
+  }
+  return width;
 }
 
 /* One pill per line of the name, each as wide as its own text. */
@@ -1368,7 +2023,7 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
   CGFloat height = [self lineHeight] + 2;
   for (NSUInteger i = 0; i < [lines count]; i++) {
     NSString *line = [lines objectAtIndex:i];
-    CGFloat width = ceil([line sizeWithAttributes:[self textAttributes]].width);
+    CGFloat width = [self widthOfLine:line];
     CGFloat x = _labelOnRight ? NSMinX(GWPlateTitleRect(plate)) : NSMidX(plate) - width / 2;
     /* A point past the line's row above and below. */
     NSRect pill = NSMakeRect(x - PillPadding, NSMinY([self rowOfLine:i inPlate:plate]) - 1,
@@ -1490,7 +2145,7 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
 {
   if (item != _dropTarget) {
     _dropTarget = item;
-    [self setNeedsDisplay:YES];
+    [self repaintChangedItems];
   }
 }
 
@@ -1514,8 +2169,7 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
    * (S-CORE-087). */
   NSRect group = NSZeroRect;
   for (GWItem *item in items) {
-    NSPoint p = [[self placeOfItem:item] pointValue];
-    NSRect icon = NSMakeRect(p.x - _iconSize / 2, p.y - _iconSize / 2, _iconSize, _iconSize);
+    NSRect icon = [self rectOfPart:GWItemPartIcon forItem:item];
     group = NSIsEmptyRect(group) ? icon : NSUnionRect(group, icon);
   }
   offset = GWClampedGroupOffset(group, [self bounds], offset);
