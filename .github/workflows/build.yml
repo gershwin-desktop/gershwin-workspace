@@ -623,3 +623,119 @@ jobs:
             # with the dummy video driver, and it is not known to be installed
             # in this image.  Run Tests/run-multihead.sh once it is.
             echo "SKIP multi-monitor tests: no Xorg dummy video driver verified on OpenBSD"
+
+  build-netbsd-111-amd64:
+    name: NetBSD x86_64 (rewrite)
+    # The rewrite only: it builds on its own against an installed Gershwin,
+    # and gershwin-developer's CI already builds one for NetBSD, so nothing
+    # but WorkspaceNext is compiled here.
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: gershwin-workspace
+
+      - name: Fetch the Gershwin that gershwin-developer built for NetBSD
+        id: prebuilt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -d gershwin-workspace/rewrite ] || { echo "have=no" >>"$GITHUB_OUTPUT"; echo "No rewrite/ on this branch"; exit 0; }
+          repo=gershwin-desktop/gershwin-developer
+          mkdir -p prebuilt
+          ids=$(gh api "/repos/$repo/actions/artifacts?name=gershwin-netbsd-111-amd64&per_page=50" \
+                  --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "dev") | .id' || true)
+          # TEMPORARY, until gershwin-developer's NetBSD support (its pull
+          # request 95) is merged to dev: the branch of that pull request is
+          # the only one whose runs have a NetBSD build.
+          [ -n "$ids" ] || ids=$(gh api "/repos/$repo/actions/artifacts?name=gershwin-netbsd-111-amd64&per_page=50" \
+                  --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "claude/project-thread-d294h9") | .id' || true)
+          for id in $ids; do
+            rm -rf prebuilt.tmp && mkdir prebuilt.tmp
+            gh api "/repos/$repo/actions/artifacts/$id/zip" > prebuilt.tmp/a.zip || continue
+            unzip -q prebuilt.tmp/a.zip -d prebuilt.tmp || continue
+            if [ -s prebuilt.tmp/system.txz ] && [ ! -e prebuilt.tmp/BUILD-FAILED ]; then
+              mv prebuilt.tmp/system.txz prebuilt/system.txz
+              echo "Using gershwin-developer artifact $id"
+              break
+            fi
+          done
+          rm -rf prebuilt.tmp
+          [ -s prebuilt/system.txz ] || { echo "::error::no Gershwin built for NetBSD found in gershwin-developer's CI"; exit 1; }
+          echo "have=yes" >>"$GITHUB_OUTPUT"
+
+      - name: Build and test the rewrite inside NetBSD VM
+        if: steps.prebuilt.outputs.have == 'yes'
+        uses: vmactions/netbsd-vm@v1
+        with:
+          release: "11.1"
+          usesh: true
+          sync: rsync
+          copyback: false
+          cpu: 4
+          mem: 8192
+          prepare: |
+            PATH=$PATH:/usr/sbin:/usr/pkg/sbin:/usr/pkg/bin
+            export PATH
+            # The pkgsrc branch gershwin-developer's NetBSD build links against.
+            PKG_REPO=https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/x86_64/11.0_2026Q4/All
+            command -v pkgin >/dev/null 2>&1 || PKG_PATH=$PKG_REPO /usr/sbin/pkg_add pkgin
+            echo "$PKG_REPO" > /usr/pkg/etc/pkgin/repositories.conf
+            echo "PKG_PATH=$PKG_REPO" > /etc/pkg_install.conf
+            pkgin -y update
+            # bash: gnustep-tests is a bash script.
+            pkgin -y install git-base bash
+          run: |
+            set -e
+            PATH=$PATH:/sbin:/usr/sbin:/usr/pkg/sbin:/usr/pkg/bin:/usr/X11R7/bin
+            export PATH
+            BASE="$(pwd)"
+            # The packages and X11 sets a build of Gershwin needs, as
+            # gershwin-developer lists them.
+            git clone --depth 1 --branch dev https://github.com/gershwin-desktop/gershwin-developer.git
+            # TEMPORARY, until its pull request 95 is merged to dev (see above).
+            [ -f gershwin-developer/Library/OSSupport/netbsd.txt ] ||
+              ( cd gershwin-developer &&
+                git fetch --depth 1 origin claude/project-thread-d294h9 &&
+                git checkout -q FETCH_HEAD )
+            ( cd gershwin-developer && ./Library/Scripts/bootstrap.sh )
+            # Xvfb and its fonts, for starting WorkspaceNext.
+            if ! command -v Xvfb >/dev/null 2>&1; then
+              sets_url="https://cdn.NetBSD.org/pub/NetBSD/NetBSD-$(uname -r | cut -d_ -f1)/$(uname -m)/binary/sets"
+              for set in xserver xfont; do
+                ftp -V -o "/tmp/$set.tar.xz" "$sets_url/$set.tar.xz"
+                tar -xpJf "/tmp/$set.tar.xz" -C /
+                rm -f "/tmp/$set.tar.xz"
+              done
+            fi
+            tar -xpJf "$BASE/prebuilt/system.txz" -C /
+            # clang searches neither pkgsrc nor the native X11 by itself; the
+            # run paths are part of gnustep-make's configuration already.
+            CPATH=/usr/pkg/include:/usr/X11R7/include
+            LIBRARY_PATH=/usr/pkg/lib:/usr/X11R7/lib
+            export CPATH LIBRARY_PATH
+            set +u
+            . /System/Library/Makefiles/GNUstep.sh
+            cd "$BASE/gershwin-workspace/rewrite"
+            # -k first, so that one run lists everything that does not
+            # compile; the second call decides.
+            gmake -k -j4 || true
+            gmake
+            gmake install
+            cd Tests
+            bash "$(command -v gnustep-tests)" CoreServices Core Platform Workspace Extensions Tools ||
+              { sh ../../Tests/print-failed-tests.sh; exit 1; }
+            # WorkspaceNext starts and stays up with a window on screen.
+            Xvfb :7 -screen 0 1280x800x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
+            sleep 3
+            DISPLAY=:7; export DISPLAY
+            openapp WorkspaceNext >/tmp/workspacenext.log 2>&1 &
+            sleep 25
+            pgrep -lf WorkspaceNext || { echo "FATAL: WorkspaceNext is not running"; cat /tmp/workspacenext.log; exit 1; }
+            xwininfo -root -tree | grep -i workspace || { echo "FATAL: no WorkspaceNext window"; xwininfo -root -tree; cat /tmp/workspacenext.log; exit 1; }
+            tail -n 30 /tmp/workspacenext.log
+            pkill WorkspaceNext || true
