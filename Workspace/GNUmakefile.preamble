@@ -59,6 +59,12 @@ ifneq ($(findstring mingw,$(GNUSTEP_TARGET_OS)),mingw)
   # libXrandr for the primary monitor (Desktop/PrimaryMonitor.m)
   ADDITIONAL_LDFLAGS += -lX11 -lXext -lXrandr
 endif
+
+# NextBSD keeps X in /usr/X11, which is not on the compiler's search path.
+ifneq ($(wildcard /usr/X11/include/X11/Xlib.h),)
+  ADDITIONAL_INCLUDE_DIRS += -I/usr/X11/include
+  ADDITIONAL_LIB_DIRS += -L/usr/X11/lib
+endif
 ADDITIONAL_LIB_DIRS += -L../GWMetadata/MDKit/MDKit.framework/Versions/Current
 
 # Conditional DBus support
