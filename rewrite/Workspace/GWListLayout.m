@@ -177,13 +177,14 @@ enum { LigatureCount = 5 };
 typedef struct {
   BOOL usable;
   NSGlyph glyphs[PlainCount];
-  CGFloat advances[PlainCount];
+  NSSize advances[PlainCount];
   /* The ligatures the toolkit's glyph generator makes where the font has
    * them, in the order it tries them: ffl, ffi, ff, fi, fl. */
   BOOL hasLigature[LigatureCount];
   NSGlyph ligatureGlyphs[LigatureCount];
-  CGFloat ligatureAdvances[LigatureCount];
-  CGFloat baseline; /* below the top of the line */
+  NSSize ligatureAdvances[LigatureCount];
+  NSPoint first;   /* where the layout puts the first glyph in its line */
+  CGFloat lineTop; /* where it puts the line in a cell */
   CGFloat lineHeight;
 } GWPlainText;
 
@@ -193,7 +194,7 @@ BOOL GWListDrawsPlainText = YES;
  * of plain text, and the width they add up to; the number of glyphs, or -1
  * when text is not plain.  glyphs and advances have room for PlainLongest. */
 static NSInteger PlainGlyphs(const GWPlainText *plain, NSString *text, NSGlyph *glyphs,
-                             CGFloat *advances, CGFloat *width)
+                             NSSize *advances, CGFloat *width)
 {
   NSUInteger length = [text length];
   if (!plain->usable || length > PlainLongest) {
@@ -236,7 +237,7 @@ static NSInteger PlainGlyphs(const GWPlainText *plain, NSString *text, NSGlyph *
       glyphs[count] = plain->glyphs[character - PlainFirst];
       advances[count] = plain->advances[character - PlainFirst];
     }
-    *width += advances[count++];
+    *width += advances[count++].width;
   }
   return count;
 }
@@ -664,11 +665,14 @@ static BOOL ItemsAreSorted(NSArray *items, GWSortKey key, BOOL natural)
     return;
   }
   for (NSUInteger i = 0; i < PlainCount; i++) {
+    /* The advance the layout itself asks the font for, to the last bit:
+     * the backend puts a glyph on the pixel its point falls in, so a sum
+     * that is off by a rounding error can move a letter by a pixel. */
     _plain.glyphs[i] = [layout glyphAtIndex:i];
-    _plain.advances[i] =
-        [layout locationForGlyphAtIndex:i + 1].x - [layout locationForGlyphAtIndex:i].x;
+    _plain.advances[i] = [glyphFont advancementForGlyph:_plain.glyphs[i]];
   }
-  _plain.baseline = NSMinY(fragment) + [layout locationForGlyphAtIndex:0].y;
+  _plain.first = [layout locationForGlyphAtIndex:0];
+  _plain.lineTop = NSMinY(fragment);
   _plain.lineHeight = NSHeight(fragment);
   NSArray *ligatures = @[ @"fflx", @"ffix", @"ffx", @"fix", @"flx" ];
   for (NSUInteger i = 0; i < LigatureCount; i++) {
@@ -678,8 +682,7 @@ static BOOL ItemsAreSorted(NSArray *items, GWSortKey key, BOOL natural)
     _plain.hasLigature[i] = [layout glyphRangeForTextContainer:container].length == 2;
     if (_plain.hasLigature[i]) {
       _plain.ligatureGlyphs[i] = [layout glyphAtIndex:0];
-      _plain.ligatureAdvances[i] =
-          [layout locationForGlyphAtIndex:1].x - [layout locationForGlyphAtIndex:0].x;
+      _plain.ligatureAdvances[i] = [glyphFont advancementForGlyph:_plain.ligatureGlyphs[i]];
     }
   }
   _plainGlyphFont = glyphFont;
@@ -691,7 +694,8 @@ static BOOL ItemsAreSorted(NSArray *items, GWSortKey key, BOOL natural)
 - (CGFloat)plainWidthOf:(NSString *)text
 {
   NSGlyph glyphs[PlainLongest];
-  CGFloat advances[PlainLongest], width = 0;
+  NSSize advances[PlainLongest];
+  CGFloat width = 0;
   [self learnPlainText];
   return GWListDrawsPlainText && PlainGlyphs(&_plain, text, glyphs, advances, &width) >= 0 ? width
                                                                                            : -1;
@@ -711,7 +715,8 @@ static BOOL ItemsAreSorted(NSArray *items, GWSortKey key, BOOL natural)
            plain:(BOOL)plain
 {
   NSGlyph glyphs[PlainLongest];
-  CGFloat advances[PlainLongest], width = 0;
+  NSSize advances[PlainLongest];
+  CGFloat width = 0;
   if (plain) {
     [self learnPlainText];
   }
@@ -724,21 +729,19 @@ static BOOL ItemsAreSorted(NSArray *items, GWSortKey key, BOOL natural)
   NSGraphicsContext *context = GSCurrentContext();
   [(NSColor *)[attributes objectForKey:NSForegroundColorAttributeName] set];
   [_plainGlyphFont set];
-  CGFloat x = NSMinX(rect), y = NSMinY(rect) + _plain.baseline;
-  /* The layout hands the context sixteen glyphs at a time, each lot from
-   * the point the advances before it add up to. */
+  /* The layout's own sums in the layout's own order, and sixteen glyphs
+   * handed to the context at a time, as the layout hands them. */
+  NSPoint point = _plain.first;
+  point.x += 0 + NSMinX(rect);
+  point.y += _plain.lineTop + NSMinY(rect);
   for (NSInteger start = 0; start < count; start += PlainRun) {
-    NSSize sizes[PlainRun];
     NSInteger run = MIN((NSInteger)PlainRun, count - start);
-    CGFloat advance = 0;
-    for (NSInteger i = 0; i < run; i++) {
-      sizes[i] = NSMakeSize(advances[start + i], 0);
-      advance += advances[start + i];
-    }
-    DPSmoveto(context, x, y);
-    GSShowGlyphsWithAdvances(context, glyphs + start, sizes, (size_t)run);
+    DPSmoveto(context, point.x, point.y);
+    GSShowGlyphsWithAdvances(context, glyphs + start, advances + start, (size_t)run);
     DPSnewpath(context);
-    x += advance;
+    for (NSInteger i = 0; i < run; i++) {
+      point.x += advances[start + i].width;
+    }
   }
 }
 

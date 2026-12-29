@@ -438,8 +438,8 @@ int main(void)
           for (NSString *name in names) {
             CGFloat fast = [list plainWidthOf:name];
             if (fast >= 0 && fast != [name sizeWithAttributes:face].width) {
-              NSLog(@"size %g: '%@' is %g wide the short way, %g the toolkit's", textSize, name,
-                    fast, [name sizeWithAttributes:face].width);
+              NSLog(@"size %g: '%@' is %.17g wide the short way, %.17g the toolkit's", textSize,
+                    name, fast, [name sizeWithAttributes:face].width);
               widths = NO;
             }
           }
@@ -452,15 +452,22 @@ int main(void)
                    memcmp([pictures[0] bitmapData], [pictures[1] bitmapData],
                           [pictures[0] bytesPerRow] * [pictures[0] pixelsHigh]) == 0;
       if (!equal) {
-        NSLog(@"text size %g, pass %lu: the pictures differ", textSize, (unsigned long)pass);
-        [[pictures[0] TIFFRepresentation]
-            writeToFile:[NSString stringWithFormat:@"/tmp/gwlist-plain-%g-%lu.tiff", textSize,
-                                                   (unsigned long)pass]
-             atomically:NO];
-        [[pictures[1] TIFFRepresentation]
-            writeToFile:[NSString stringWithFormat:@"/tmp/gwlist-toolkit-%g-%lu.tiff", textSize,
-                                                   (unsigned long)pass]
-             atomically:NO];
+        /* Where they differ first tells a letter moved from a letter missing. */
+        NSUInteger size = [pictures[0] bytesPerRow] * [pictures[0] pixelsHigh], at = 0, count = 0;
+        if ([pictures[1] bytesPerRow] * [pictures[1] pixelsHigh] == size) {
+          const unsigned char *one = [pictures[0] bitmapData], *other = [pictures[1] bitmapData];
+          for (NSUInteger i = size; i-- > 0;) {
+            if (one[i] != other[i]) {
+              at = i;
+              count++;
+            }
+          }
+        }
+        NSLog(@"text size %g, pass %lu: the pictures differ in %lu bytes, first in row %lu at "
+              @"byte %lu",
+              textSize, (unsigned long)pass, (unsigned long)count,
+              (unsigned long)(at / [pictures[0] bytesPerRow]),
+              (unsigned long)(at % [pictures[0] bytesPerRow]));
       }
       same = same && equal;
     }
