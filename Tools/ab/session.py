@@ -34,14 +34,53 @@ USER_PREFIX = "abrun"
 SYSTEM_PATH = ("/System/Library/Tools:/usr/local/sbin:/usr/local/bin:"
                "/usr/sbin:/usr/bin:/sbin:/bin")
 
+def _tree_in_chroot():
+    """This checkout as the chroot sees it.  The main checkout is bind
+    mounted at REPO_IN_CHROOT; a linked worktree lives below its .git."""
+    marker = os.sep + ".git" + os.sep
+    if marker in REPO_ON_HOST:
+        return REPO_IN_CHROOT + "/.git/" + REPO_ON_HOST.split(marker, 1)[1]
+    return REPO_IN_CHROOT
+
+
+TREE_IN_CHROOT = _tree_in_chroot()
+INSTALLED_OLD = "/System/Applications/Workspace.app/Workspace"
+
+
+def _old_app():
+    """AB_OLD_APP, else the build of this tree, else the installed one."""
+    built = TREE_IN_CHROOT + "/Workspace/Workspace.app/Workspace"
+    return os.environ.get(
+        "AB_OLD_APP", built if os.path.exists(CHROOT + built) else INSTALLED_OLD)
+
+
 APPS = {
-    "old": REPO_IN_CHROOT + "/Workspace/Workspace.app/Workspace",
+    "old": _old_app(),
     # AB_NEW_APP points the "new" slot at another build (a clean worktree of
     # a commit), so a measurement does not depend on the working tree.
     "new": os.environ.get(
         "AB_NEW_APP",
-        REPO_IN_CHROOT + "/rewrite/Workspace/WorkspaceNext.app/WorkspaceNext"),
+        TREE_IN_CHROOT + "/rewrite/Workspace/WorkspaceNext.app/WorkspaceNext"),
 }
+NEW_SUFFIX = "/Workspace/WorkspaceNext.app/WorkspaceNext"
+TREE_LIBRARIES = ("CoreServices/GWCoreServices.framework/Versions/1/libGWCoreServices.so.0",
+                  "Core/GWCore.framework/Versions/1/libGWCore.so.0",
+                  "Platform/GWPlatform.framework/Versions/1/libGWPlatform.so.0")
+
+
+def tree_preload(binary):
+    """A WorkspaceNext built in a tree must run against that tree's
+    frameworks, not the ones another tree installed: GNUstep.sh puts the
+    system library directory first, so the tree's are preloaded."""
+    if not binary.endswith(NEW_SUFFIX) or binary.startswith("/System/"):
+        return ""
+    root = binary[:-len(NEW_SUFFIX)]
+    libs = [root + "/" + l for l in TREE_LIBRARIES]
+    if not all(os.path.exists(CHROOT + l) for l in libs):
+        return ""
+    return "env LD_PRELOAD=%s " % ":".join(libs)
+
+
 WINDOW_MANAGER = "/System/Library/Tools/WindowManager"
 
 
@@ -181,6 +220,45 @@ def peak_rss_kb(pid):
     except OSError:
         pass
     return None
+
+
+def status_kb(pid, key):
+    """One "Key:  N kB" value of /proc/<pid>/status or smaps_rollup."""
+    for name in ("status", "smaps_rollup"):
+        try:
+            with open("/proc/%d/%s" % (pid, name)) as f:
+                for line in f:
+                    if line.startswith(key + ":"):
+                        return int(line.split()[1])
+        except OSError:
+            pass
+    return None
+
+
+def thread_count(pid):
+    try:
+        return len(os.listdir("/proc/%d/task" % pid))
+    except OSError:
+        return None
+
+
+def context_switches(pid):
+    """Voluntary plus involuntary context switches of all threads: every
+    time a thread of an idle process runs, it was woken up."""
+    total = 0
+    try:
+        tasks = os.listdir("/proc/%d/task" % pid)
+    except OSError:
+        return None
+    for task in tasks:
+        try:
+            with open("/proc/%d/task/%s/status" % (pid, task)) as f:
+                for line in f:
+                    if "ctxt_switches" in line:
+                        total += int(line.split()[1])
+        except OSError:
+            continue
+    return total
 
 
 # --------------------------------------------------------------- session ---
@@ -382,10 +460,27 @@ class Session:
     def launch_app(self, wait=True):
         """Start the app under test; returns the monotonic launch time."""
         t0 = time.monotonic()
-        self._spawn("app", "%s -d" % self.binary)
+        self._spawn("app", "%s%s -d" % (tree_preload(self.binary), self.binary))
         if wait:
             self.wait_ready(t0)
         return t0
+
+    def stop_app(self, grace=10.0):
+        """End the app alone (the session stays) so it can be launched again."""
+        p = self.procs.pop("app", None)
+        if p is None:
+            return
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.kill(p.pid, sig)
+            except OSError:
+                break
+            try:
+                p.wait(timeout=grace)
+                break
+            except subprocess.TimeoutExpired:
+                continue
+        self._clean_name_server()
 
     def wait_ready(self, t0=None):
         """Block until the app's Desktop window (or any window) is mapped.
@@ -531,6 +626,48 @@ class Session:
 
     def peak_rss_kb(self):
         return peak_rss_kb(self.pid())
+
+    def helper_pids(self):
+        """The session user's processes other than the app and the
+        session's own servers: what the app started to do its work."""
+        own = set(p.pid for p in self.procs.values())
+        return [pid for pid in pids_of_uid(self.uid) if pid not in own]
+
+    def helper_ticks(self):
+        """CPU of the helpers alive now plus that of the app's children
+        that have ended (cutime and cstime of the app)."""
+        total = 0
+        for pid in self.helper_pids():
+            total += cpu_ticks(pid) or 0
+        try:
+            with open("/proc/%d/stat" % self.pid()) as f:
+                data = f.read()
+            fields = data[data.rindex(")") + 2:].split()
+            total += int(fields[13]) + int(fields[14])
+        except OSError:
+            pass
+        return total
+
+    def _x_resource(self, pattern):
+        """A number from `xrestop -b`, summed over the app's connections
+        to the X server (it has several); None when it has none."""
+        p = self.tool("xrestop -b -m 1")
+        found = []
+        for part in re.split(rb"\n(?=\d+ - )", p.stdout):
+            if re.search(rb"PID\s*:\s*%d\b" % self.pid(), part):
+                m = re.search(pattern, part)
+                found.append(int(m.group(1)) if m else 0)
+        return sum(found) if found else None
+
+    def x_windows(self):
+        """Number of X windows the app's connection owns."""
+        return self._x_resource(rb"windows\s*:\s*(\d+)")
+
+    def x_pixmap_mb(self):
+        """Pixmap memory the X server holds for the app (window backing
+        stores, cached images), in MB."""
+        n = self._x_resource(rb"pixmap bytes\s*:\s*(\d+)")
+        return round(n / 1048576.0, 1) if n is not None else None
 
 
 # -------------------------------------------------------------------- CLI ---
