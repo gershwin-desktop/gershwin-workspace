@@ -8,6 +8,7 @@
 #import "GWAlias.h"
 #import "GWClassicFile.h"
 #import "GWDestination.h"
+#import "GWExtendedAttributes.h"
 #import "GWFileCopier.h"
 #import "GWItem.h"
 #import "GWItemInfo.h"
@@ -16,6 +17,7 @@
 #import "GWThumbnailStore.h"
 #import "GWTrash.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -196,6 +198,92 @@ static NSArray *DirectoryNames(NSString *path)
 {
   NSArray *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:path error:NULL];
   return [names sortedArrayUsingSelector:@selector(compare:)];
+}
+
+/* What a copy found beside the items of a folder when it first looked
+ * there: the "._" sidecars and whether the folder has classic helper
+ * folders.  A folder of ten thousand plain files then costs one listing,
+ * not half a dozen questions about files that are not there for each
+ * item.  The facts are those of one operation and of the folder as that
+ * operation met it, as its list of items is; what the operation itself
+ * adds there, it notes. */
+@interface GWFolderFacts : NSObject {
+@public
+  NSMutableSet *_sidecars; /* the names that start with "._" */
+  BOOL _helpers;           /* a classic helper folder is there */
+}
+@end
+
+@implementation GWFolderFacts
+@end
+
+static GWFolderFacts *ReadFolderFacts(NSString *folder)
+{
+  DIR *directory = opendir([folder fileSystemRepresentation]);
+  if (directory == NULL) {
+    return nil;
+  }
+  GWFolderFacts *facts = [[GWFolderFacts alloc] init];
+  facts->_sidecars = [NSMutableSet set];
+  struct dirent *entry;
+  while ((entry = readdir(directory)) != NULL) {
+    const char *raw = entry->d_name;
+    if (raw[0] != '.') {
+      continue;
+    }
+    if (raw[1] == '_') {
+      NSString *name = [[NSString alloc] initWithBytes:raw
+                                                length:strlen(raw)
+                                              encoding:NSUTF8StringEncoding];
+      if (name == nil) {
+        /* A name that cannot be compared: nothing is known of this folder. */
+        closedir(directory);
+        return nil;
+      }
+      [facts->_sidecars addObject:name];
+    }
+    else if (strcmp(raw, ".finf") == 0 || strcmp(raw, ".rsrc") == 0) {
+      facts->_helpers = YES;
+    }
+  }
+  closedir(directory);
+  return facts;
+}
+
+static NSUInteger CompanionProbes;
+
+/* Whether path is folder, a slash and one name: told without making the
+ * strings the path methods make, which a copy would do for every item. */
+static BOOL IsEntryOf(NSString *path, NSString *folder)
+{
+  enum { Longest = 300 };
+  unichar tail[Longest];
+  NSUInteger f = [folder length], p = [path length];
+  if (f <= 1 || p <= f + 1 || p - f > Longest || ![path hasPrefix:folder]) {
+    return NO;
+  }
+  [path getCharacters:tail range:NSMakeRange(f, p - f)];
+  if (tail[0] != '/') {
+    return NO;
+  }
+  for (NSUInteger i = 1; i < p - f; i++) {
+    if (tail[i] == '/') {
+      return NO;
+    }
+  }
+  return YES;
+}
+
+/* folder, a slash and name, for a folder and a name that need no
+ * tidying: what the path method makes, at a fraction of its cost. */
+static NSString *EntryPath(NSString *folder, NSString *name)
+{
+  NSUInteger f = [folder length], n = [name length];
+  if (f <= 1 || n == 0 || [folder characterAtIndex:f - 1] == '/' ||
+      [name characterAtIndex:0] == '/' || [name characterAtIndex:n - 1] == '/') {
+    return [folder stringByAppendingPathComponent:name];
+  }
+  return [[folder stringByAppendingString:@"/"] stringByAppendingString:name];
 }
 
 /* Helpers in a merged folder that belong to no item go along, unless the
@@ -425,6 +513,14 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   NSMutableDictionary *_linkedCopies;
   NSString *_sidecarFolder;
   BOOL _sidecarFolderAnswer;
+  /* The facts of the folders a copy read from and wrote to last. */
+  NSMutableDictionary *_folderFacts;
+  GWFolderFacts *_factsFrom, *_factsTo;
+  NSString *_factsFromFolder, *_factsToFolder;
+  /* What -transfer: just read of the source it hands on, so the copy does
+   * not ask again. */
+  struct stat _handedStat;
+  NSString *_handedSource;
   /* Destination folder to {name: comment} of copied items, written into
    * the folder's store once its items are all there (S-OPS-320). */
   NSMutableDictionary *_commentRecords;
@@ -659,7 +755,12 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
 
 - (void)recordFrom:(NSString *)from to:(NSString *)to
 {
-  GWOperationItem *item = [[GWOperationItem alloc] initWithFrom:from to:to identity:IdentityOf(to)];
+  [self recordFrom:from to:to identity:IdentityOf(to)];
+}
+
+- (void)recordFrom:(NSString *)from to:(NSString *)to identity:(GWItemIdentity *)identity
+{
+  GWOperationItem *item = [[GWOperationItem alloc] initWithFrom:from to:to identity:identity];
   [_condition lock];
   [_completed addObject:item];
   [_condition unlock];
@@ -759,7 +860,7 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   NSArray *names = _kind == GWOperationKindEmptyTrash ? [_trash visibleNames] : _request.names;
   NSString *folder = _kind == GWOperationKindEmptyTrash ? _trash.path : _request.source;
   for (NSString *name in names) {
-    [paths addObject:[folder stringByAppendingPathComponent:name]];
+    [paths addObject:EntryPath(folder, name)];
   }
   return paths;
 }
@@ -1046,7 +1147,11 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   const char *src = [source fileSystemRepresentation];
   const char *dst = [destination fileSystemRepresentation];
   struct stat st;
-  if (lstat(src, &st) != 0) {
+  if (source == _handedSource) {
+    st = _handedStat;
+    _handedSource = nil;
+  }
+  else if (lstat(src, &st) != 0) {
     *complete = NO;
     return [self posixError:errno path:source];
   }
@@ -1059,8 +1164,8 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
       return [self posixError:errno path:destination];
     }
     for (NSString *name in DirectoryNames(source)) {
-      GWStep inner = [self copyTree:[source stringByAppendingPathComponent:name]
-                                 to:[destination stringByAppendingPathComponent:name]
+      GWStep inner = [self copyTree:EntryPath(source, name)
+                                 to:EntryPath(destination, name)
                            complete:complete];
       if (inner == GWStepStop) {
         return GWStepStop;
@@ -1186,8 +1291,81 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
 
 #pragma mark Comment records (S-OPS-320)
 
++ (NSUInteger)companionProbeCount
+{
+  return CompanionProbes;
+}
+
+/* The facts of folder for this copy, or nil when each item has to be
+ * asked about: an operation that takes items away or writes where it
+ * reads changes the folder as it goes. */
+- (GWFolderFacts *)factsOfFolder:(NSString *)folder
+{
+  if (_kind != GWOperationKindCopy || folder == nil) {
+    return nil;
+  }
+  id facts = [_folderFacts objectForKey:folder];
+  if (facts == nil) {
+    if (_folderFacts == nil || [_folderFacts count] >= 8) {
+      /* A deep tree passes through many folders and comes back to few. */
+      _folderFacts = [NSMutableDictionary dictionary];
+      _factsFrom = _factsTo = nil;
+    }
+    facts = ReadFolderFacts(folder) ?: (id)[NSNull null];
+    [_folderFacts setObject:facts forKey:folder];
+  }
+  return facts == [NSNull null] ? nil : facts;
+}
+
+/* The facts of the folders of source and destination, when both are known
+ * and the two are not one folder. */
+- (BOOL)getFactsFrom:(GWFolderFacts **)from
+                  to:(GWFolderFacts **)to
+              source:(NSString *)source
+         destination:(NSString *)destination
+{
+  /* Item after item comes from one folder and goes to one. */
+  if (_factsFrom != nil && IsEntryOf(source, _factsFromFolder) &&
+      IsEntryOf(destination, _factsToFolder)) {
+    *from = _factsFrom;
+    *to = _factsTo;
+    return YES;
+  }
+  NSString *sourceFolder = [source stringByDeletingLastPathComponent];
+  NSString *destinationFolder = [destination stringByDeletingLastPathComponent];
+  if ([sourceFolder isEqualToString:destinationFolder]) {
+    return NO;
+  }
+  *from = [self factsOfFolder:sourceFolder];
+  *to = *from != nil ? [self factsOfFolder:destinationFolder] : nil;
+  if (*to == nil) {
+    return NO;
+  }
+  _factsFrom = *from;
+  _factsTo = *to;
+  _factsFromFolder = sourceFolder;
+  _factsToFolder = destinationFolder;
+  return YES;
+}
+
+/* Whether the folder of source has a "._" sidecar for it. */
+static BOOL HasSidecar(GWFolderFacts *facts, NSString *source)
+{
+  return
+      [facts->_sidecars count] > 0 &&
+      [facts->_sidecars containsObject:[@"._" stringByAppendingString:[source lastPathComponent]]];
+}
+
 - (void)noteCommentOf:(NSString *)source at:(NSString *)destination
 {
+  /* A comment is kept in an attribute or in the sidecar: an item that has
+   * neither has none, which one question tells. */
+  GWFolderFacts *from = nil, *to = nil;
+  if ([self getFactsFrom:&from to:&to source:source destination:destination] &&
+      !HasSidecar(from, source) && GWXattrList([source fileSystemRepresentation], NULL, 0) <= 0) {
+    return;
+  }
+  CompanionProbes++;
   NSString *comment = [GWItemInfo commentForPath:source];
   if ([comment length] == 0) {
     return;
@@ -1509,18 +1687,35 @@ static int OpenFolderNoFollow(NSString *path)
   if (step == GWStepStop) {
     return step;
   }
-  if (!PathExists(destination)) {
+  GWItemIdentity *made = IdentityOf(destination);
+  if (made == nil) {
     return GWStepFailed;
   }
-  [self carrySidecarFrom:source to:destination move:NO];
-  if (!GWCarryClassicHelpers(source, destination, NO)) {
-    complete = NO;
-    if ([self posixError:errno path:source] == GWStepStop) {
-      return GWStepStop;
+  /* The sidecar and the classic helpers of the item, unless the folders
+   * are known to hold none for it. */
+  GWFolderFacts *from = nil, *to = nil;
+  BOOL known = [self getFactsFrom:&from to:&to source:source destination:destination];
+  if (!known || HasSidecar(from, source)) {
+    CompanionProbes++;
+    [self carrySidecarFrom:source to:destination move:NO];
+  }
+  if (!known || from->_helpers || to->_helpers) {
+    CompanionProbes++;
+    if (known) {
+      /* The helper folders this item brings are there from now on. */
+      to->_helpers = YES;
+    }
+    if (!GWCarryClassicHelpers(source, destination, NO)) {
+      complete = NO;
+      if ([self posixError:errno path:source] == GWStepStop) {
+        return GWStepStop;
+      }
     }
   }
-  [self writeCommentRecordsIn:[destination stringByDeletingLastPathComponent]];
-  [self recordFrom:source to:destination];
+  if ([_commentRecords count] > 0) {
+    [self writeCommentRecordsIn:[destination stringByDeletingLastPathComponent]];
+  }
+  [self recordFrom:source to:destination identity:made];
   if ([self isMoveKind]) {
     /* A source that lost anything stays: it would exist nowhere else
      * (S-OPS-110). */
@@ -1659,9 +1854,13 @@ static int OpenFolderNoFollow(NSString *path)
   if (lstat([source fileSystemRepresentation], &sst) != 0) {
     return [self posixError:errno path:source];
   }
-  NSString *destination = [folder stringByAppendingPathComponent:name];
+  NSString *destination = EntryPath(folder, name);
   if (lstat([destination fileSystemRepresentation], &dst) != 0) {
-    return [self place:source at:destination];
+    _handedStat = sst;
+    _handedSource = source;
+    GWStep step = [self place:source at:destination];
+    _handedSource = nil;
+    return step;
   }
   /* The same item reached two ways is never merged or replaced
    * (S-OPS-107). */
@@ -1714,7 +1913,7 @@ static int OpenFolderNoFollow(NSString *path)
   for (NSUInteger i = 0; i < [names count]; i++) {
     NSString *name = [names objectAtIndex:i];
     NSString *target = i < [targets count] ? [targets objectAtIndex:i] : name;
-    NSString *source = [_request.source stringByAppendingPathComponent:name];
+    NSString *source = EntryPath(_request.source, name);
     if ([self transfer:source toFolder:_request.destination name:target
             insideMerge:NO] == GWStepStop) {
       return;

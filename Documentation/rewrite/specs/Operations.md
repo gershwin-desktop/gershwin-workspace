@@ -643,6 +643,21 @@ history.
   application.  Cards: none.  Test: unit
   `rewrite/Tests/Core/t_OpsCommentRecord.m`, contract
   `Items/t_CommentRecord.m`.
+- **S-OPS-321** A copy looks for what travels beside an item (its `._`
+  sidecar, its classic helper files in `.rsrc` and `.finf`, its comment)
+  only where there is any.  The folder it reads from and the folder it
+  writes to are each listed once for sidecars and helper folders; an item
+  of a folder that has none, and that has no extended attribute, is copied
+  without a further question.  Nothing that S-OPS-302, S-OPS-320 and the
+  classic rules carry is dropped: a folder that holds a sidecar or a helper
+  for an item still has it copied, and a helper left in the destination
+  under the name of a new item is still removed.  What the copy learned of
+  an item when it looked for a conflict is not asked again, and the names
+  of the items an operation makes busy are kept by folder, without a path
+  per item.  Ten thousand small files are copied in about twice the time
+  of the system's `cp -a` on one thread (they took four times).  Cards:
+  none (performance finding PERF-25).  Test: unit
+  `rewrite/Tests/Core/t_OpsCopyCompanions.m`.
 
 ## 1.5 Trash (4xx)
 

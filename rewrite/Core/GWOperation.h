@@ -307,4 +307,9 @@ extern NSString *const GWOperationDidFinishNotification;
  * Stop (S-OPS-108). */
 - (void)stop;
 
+/* (Tests) How often a copy asked the file system for the sidecar, the
+ * classic helpers or the comment of one item.  Plain items in a folder
+ * that has none of these cost no such question (S-OPS-321). */
++ (NSUInteger)companionProbeCount;
+
 @end

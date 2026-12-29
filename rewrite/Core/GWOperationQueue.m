@@ -76,69 +76,91 @@ static NSMutableArray *BusyOperations;
 
 /* What those operations make busy, kept as hash tables so that a question
  * about one path costs the same whether ten items are busy or ten
- * thousand: a folder asks about every item it shows.  Counted, as two
+ * thousand: a folder asks about every item it shows.  The names are kept
+ * by folder, as an operation has them, so ten thousand items are put in
+ * and taken out without making a path for each.  Counted, as two
  * operations may share an item. */
-static NSCountedSet *BusyItemPaths;            /* busy with all they hold */
-static NSCountedSet *BusyFolderPaths;          /* busy themselves only */
-static NSMutableDictionary *BusyNamesByParent; /* folder -> NSCountedSet of names */
+static NSMutableDictionary *BusyItemNames;   /* folder -> names busy with all they hold */
+static NSMutableDictionary *BusyFolderNames; /* folder -> names of folders busy themselves only */
 static NSUInteger BusyLookups;
 
-static void CountBusyPath(NSString *path, NSCountedSet *paths, BOOL add)
+static void CountBusyNames(NSMutableDictionary *table, NSString *folder, NSArray *names, BOOL add)
 {
-  NSString *parent = [path stringByDeletingLastPathComponent];
-  NSString *name = [path lastPathComponent];
-  NSCountedSet *names = [BusyNamesByParent objectForKey:parent];
-  if (add) {
-    [paths addObject:path];
-    if (names == nil) {
-      names = [NSCountedSet set];
-      [BusyNamesByParent setObject:names forKey:parent];
+  NSCountedSet *counted = [table objectForKey:folder];
+  if (add && counted == nil) {
+    counted = [NSCountedSet set];
+    [table setObject:counted forKey:folder];
+  }
+  for (NSString *name in names) {
+    if (add) {
+      [counted addObject:name];
     }
-    [names addObject:name];
-    return;
+    else {
+      [counted removeObject:name];
+    }
   }
-  [paths removeObject:path];
-  [names removeObject:name];
-  if (names != nil && [names count] == 0) {
-    [BusyNamesByParent removeObjectForKey:parent];
+  if (!add && counted != nil && [counted count] == 0) {
+    [table removeObjectForKey:folder];
   }
+}
+
+/* The folder and the name of a standardized path; NO for the root. */
+static BOOL SplitPath(NSString *path, NSString **folder, NSString **name)
+{
+  NSUInteger length = [path length];
+  if (length > 1 && [path hasSuffix:@"/"]) {
+    path = [path stringByStandardizingPath];
+    length = [path length];
+  }
+  NSUInteger slash = [path rangeOfString:@"/" options:NSBackwardsSearch].location;
+  if (slash == NSNotFound || slash + 1 >= length) {
+    return NO;
+  }
+  *folder = slash == 0 ? @"/" : [path substringToIndex:slash];
+  *name = [path substringFromIndex:slash + 1];
+  return YES;
 }
 
 static void CountBusyOperation(GWOperation *op, BOOL add)
 {
-  if (BusyItemPaths == nil) {
-    BusyItemPaths = [NSCountedSet set];
-    BusyFolderPaths = [NSCountedSet set];
-    BusyNamesByParent = [NSMutableDictionary dictionary];
+  if (BusyItemNames == nil) {
+    BusyItemNames = [NSMutableDictionary dictionary];
+    BusyFolderNames = [NSMutableDictionary dictionary];
   }
+  NSDictionary *groups = op.busyNames;
+  for (NSString *folder in groups) {
+    CountBusyNames(BusyItemNames, folder, [groups objectForKey:folder], add);
+  }
+  NSString *folder = nil, *name = nil;
   for (NSString *item in op.busyItems) {
-    /* "/a/" and "/a" are one item. */
-    CountBusyPath([item length] > 1 && [item hasSuffix:@"/"] ? [item stringByStandardizingPath]
-                                                             : item,
-                  BusyItemPaths, add);
+    if (SplitPath(item, &folder, &name)) {
+      CountBusyNames(BusyItemNames, folder, @[ name ], add);
+    }
   }
-  if (op.busyFolder != nil) {
-    CountBusyPath(op.busyFolder, BusyFolderPaths, add);
+  if (op.busyFolder != nil && SplitPath(op.busyFolder, &folder, &name)) {
+    CountBusyNames(BusyFolderNames, folder, @[ name ], add);
   }
+}
+
+static BOOL IsBusyName(NSMutableDictionary *table, NSString *path)
+{
+  NSString *folder = nil, *name = nil;
+  BusyLookups++;
+  return SplitPath(path, &folder, &name) && [[table objectForKey:folder] containsObject:name];
 }
 
 /* Whether path is one of the busy items or inside one. */
 static BOOL IsInBusyItem(NSString *path)
 {
-  if ([BusyItemPaths count] == 0) {
-    return NO;
-  }
-  for (;;) {
+  NSString *folder = nil, *name = nil;
+  while ([BusyItemNames count] > 0 && SplitPath(path, &folder, &name)) {
     BusyLookups++;
-    if ([BusyItemPaths containsObject:path]) {
+    if ([[BusyItemNames objectForKey:folder] containsObject:name]) {
       return YES;
     }
-    NSString *parent = [path stringByDeletingLastPathComponent];
-    if ([parent length] == 0 || [parent isEqualToString:path]) {
-      return NO;
-    }
-    path = parent;
+    path = folder;
   }
+  return NO;
 }
 
 static BOOL AnyOverlap(NSArray *these, NSArray *those)
@@ -190,8 +212,7 @@ static NSString *ConfirmKey(GWOperationKind kind)
     return NO;
   }
   path = [path stringByStandardizingPath];
-  BusyLookups++;
-  return [BusyFolderPaths containsObject:path] || IsInBusyItem(path);
+  return IsBusyName(BusyFolderNames, path) || IsInBusyItem(path);
 }
 
 + (NSSet *)busyNamesInFolder:(NSString *)folder allBusy:(BOOL *)allBusy
@@ -200,7 +221,16 @@ static NSString *ConfirmKey(GWOperationKind kind)
   if (allBusy != NULL) {
     *allBusy = all;
   }
-  return all ? nil : [BusyNamesByParent objectForKey:folder];
+  if (all || [BusyOperations count] == 0) {
+    return nil;
+  }
+  BusyLookups++;
+  NSSet *items = [BusyItemNames objectForKey:folder];
+  NSSet *folders = [BusyFolderNames objectForKey:folder];
+  if ([folders count] == 0) {
+    return items;
+  }
+  return items != nil ? [items setByAddingObjectsFromSet:folders] : folders;
 }
 
 + (NSUInteger)busyLookupCount
@@ -578,7 +608,14 @@ static BOOL IsFolder(NSString *path)
   GWOperationRequest *request = op.request;
   NSString *source = [request.source stringByStandardizingPath];
   NSString *destination = [request.destination stringByStandardizingPath];
-  NSMutableArray *busy = [items mutableCopy];
+  /* The items by their folder, as the request names them; what is busy
+   * elsewhere as paths. */
+  NSMutableDictionary *names = [NSMutableDictionary dictionary];
+  NSArray *sourceNames = request.kind == GWOperationKindEmptyTrash ? @[] : request.names;
+  if (source != nil && [sourceNames count] > 0) {
+    [names setObject:sourceNames forKey:source];
+  }
+  NSMutableArray *busy = [NSMutableArray array];
   NSString *folder = nil;
   switch (request.kind) {
     case GWOperationKindCopy:
@@ -587,9 +624,7 @@ static BOOL IsFolder(NSString *path)
     case GWOperationKindAlias:
       if (destination != nil && ![destination isEqual:source]) {
         folder = destination;
-        for (NSString *name in request.targetNames ?: request.names) {
-          [busy addObject:[destination stringByAppendingPathComponent:name]];
-        }
+        [names setObject:request.targetNames ?: request.names ?: @[] forKey:destination];
       }
       break;
     case GWOperationKindTrash:
@@ -608,6 +643,7 @@ static BOOL IsFolder(NSString *path)
     default:
       break;
   }
+  op.busyNames = names;
   op.busyItems = busy;
   op.busyFolder = folder;
 }

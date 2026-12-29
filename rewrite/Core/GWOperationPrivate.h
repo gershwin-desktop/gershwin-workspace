@@ -39,7 +39,8 @@ NSArray *GWMainModes(void);
 /* What the operation's items are while it runs (S-OPS-007a): the paths it
  * reads, takes away or creates, with everything inside them, and the
  * folder it puts them in, alone. */
-@property (nonatomic, copy) NSArray *busyItems;
+@property (nonatomic, copy) NSDictionary *busyNames; /* folder -> names of busy items */
+@property (nonatomic, copy) NSArray *busyItems;      /* the busy items elsewhere, as paths */
 @property (nonatomic, copy) NSString *busyFolder;
 /* Operations of one undo or redo never lock each other out. */
 @property (nonatomic) NSUInteger group;
