@@ -6,12 +6,16 @@
 #import "GWFolderViewState.h"
 #import "GSFileMetadata.h"
 #import "GWAlias.h"
+#import "GWAskWithin.h"
 #import "GWDSStore.h"
 #import "GWExtendedAttributes.h"
 #import "GWHiddenPolicy.h"
 #import "GWItemInfo.h"
 #import "GWStallGuard.h"
 
+#include <dirent.h>
+#include <limits.h>
+#include <string.h>
 #include <sys/mount.h>
 #include <sys/param.h>
 #include <sys/stat.h>
@@ -106,6 +110,202 @@ static BOOL DirectoryIsWritable(NSString *path)
   return access([path fileSystemRepresentation], W_OK | X_OK) == 0;
 }
 
+GWPositionReadCounts GWPositionReads;
+
+/* The stored icon positions of one folder, by name (S-VIEW-031): read once,
+ * when first asked or ahead of that on a worker thread, never when the state
+ * is made.  It is a dictionary, so whoever is handed the positions and never
+ * looks at them (a view kept arranged, a list) reads nothing at all. */
+@interface GWStoredPositions : NSDictionary
+- (instancetype)initWithFolder:(NSString *)path;
+/* Starts the read on a worker thread; asking then waits for that read. */
+- (void)readAhead;
+@end
+
+@implementation GWStoredPositions {
+  NSString *_path;
+  NSCondition *_condition;
+  NSDictionary *_read;
+  BOOL _reading;
+}
+
+- (instancetype)initWithFolder:(NSString *)path
+{
+  self = [super init];
+  if (self != nil) {
+    _path = [path copy];
+    _condition = [[NSCondition alloc] init];
+  }
+  return self;
+}
+
+/* The abstract class sends this from -init; the positions are not objects
+ * handed in but read later. */
+- (instancetype)initWithObjects:(const id[])objects
+                        forKeys:(const id<NSCopying>[])keys
+                          count:(NSUInteger)count
+{
+  return self;
+}
+
+/* The position the entry itself carries: its information attribute, or the
+ * "._" sidecar where the listing saw one. */
+static BOOL OwnLocation(const char *path, const char *attribute, BOOL sidecar, NSPoint *point)
+{
+  unsigned char info[32];
+  ssize_t got = GWXattrGet(path, attribute, info, sizeof(info));
+  if (got >= (ssize_t)sizeof(info)) {
+    return GWFinderInfoLocation(
+        [NSData dataWithBytesNoCopy:info length:sizeof(info) freeWhenDone:NO], point);
+  }
+  if (sidecar || (got < 0 && errno == ERANGE)) {
+    NSString *file =
+        [[NSFileManager defaultManager] stringWithFileSystemRepresentation:path
+                                                                    length:strlen(path)];
+    return GWFinderInfoLocation(GWReadFinderInfo(file), point);
+  }
+  return NO;
+}
+
+/* The file's own position first, then the folder store, then the per-volume
+ * cache (S-VIEW-031).  One pass over the folder's entries asks each for its
+ * own position, with no object made for an entry that has none; the stores
+ * are walked by their own entries, and an entry whose name is no child is a
+ * ghost (S-VIEW-034). */
+static NSDictionary *ReadPositions(NSString *folder)
+{
+  NSMutableDictionary *positions = [NSMutableDictionary dictionary];
+  GWDSStore *store = [GWDSStore storeAtPath:[folder stringByAppendingPathComponent:StoreName]];
+  GWDSStore *cache = [GWDSStore storeAtPath:[GWFolderViewState cacheFileForPath:folder]];
+  NSString *prefix = [folder hasSuffix:@"/"] ? folder : [folder stringByAppendingString:@"/"];
+  NSPoint point;
+  for (NSString *key in [cache names]) {
+    /* The cache serves the whole volume; its keys are full paths. */
+    if ([key hasPrefix:prefix] && [cache getIconLocation:&point forName:key]) {
+      NSString *name = [key substringFromIndex:[prefix length]];
+      if ([name length] > 0 && [name rangeOfString:@"/"].location == NSNotFound) {
+        [positions setObject:[NSValue valueWithPoint:point] forKey:name];
+      }
+    }
+  }
+  for (NSString *name in [store names]) {
+    if ([store getIconLocation:&point forName:name]) {
+      [positions setObject:[NSValue valueWithPoint:point] forKey:name];
+    }
+  }
+  for (NSString *name in [positions allKeys]) {
+    struct stat st;
+    if (lstat([[prefix stringByAppendingString:name] fileSystemRepresentation], &st) != 0) {
+      [positions removeObjectForKey:name];
+    }
+  }
+  const char *attribute = [GSXATTR_FINDERINFO UTF8String];
+  char path[PATH_MAX];
+  const char *base = [prefix fileSystemRepresentation];
+  size_t length = strlen(base);
+  DIR *directory = length < sizeof(path) ? opendir(base) : NULL;
+  if (directory == NULL) {
+    return positions;
+  }
+  memcpy(path, base, length);
+  GWPositionReads.scans++;
+  BOOL asker = [NSThread isMainThread];
+  NSFileManager *manager = [NSFileManager defaultManager];
+  NSMutableArray *sidecars = nil;
+  struct dirent *entry;
+  while ((entry = readdir(directory)) != NULL) {
+    const char *raw = entry->d_name;
+    size_t rawLength = strlen(raw);
+    if (strcmp(raw, ".") == 0 || strcmp(raw, "..") == 0 || length + rawLength >= sizeof(path)) {
+      continue;
+    }
+    GWPositionReads.entries++;
+    GWPositionReads.waited += asker ? 1 : 0;
+    if (rawLength > 2 && raw[0] == '.' && raw[1] == '_') {
+      sidecars = sidecars ?: [NSMutableArray array];
+      [sidecars addObject:[manager stringWithFileSystemRepresentation:raw + 2
+                                                               length:rawLength - 2]];
+    }
+    memcpy(path + length, raw, rawLength + 1);
+    if (OwnLocation(path, attribute, NO, &point)) {
+      NSString *name = [manager stringWithFileSystemRepresentation:raw length:rawLength];
+      if (name != nil) {
+        [positions setObject:[NSValue valueWithPoint:point] forKey:name];
+      }
+    }
+  }
+  closedir(directory);
+  /* An entry with a sidecar may carry its position there. */
+  for (NSString *name in sidecars) {
+    const char *file = [[prefix stringByAppendingString:name] fileSystemRepresentation];
+    struct stat st;
+    if (lstat(file, &st) == 0 && OwnLocation(file, attribute, YES, &point)) {
+      [positions setObject:[NSValue valueWithPoint:point] forKey:name];
+    }
+  }
+  return positions;
+}
+
+- (void)readAhead
+{
+  [_condition lock];
+  BOOL start = _read == nil && !_reading;
+  _reading = _reading || start;
+  [_condition unlock];
+  if (!start) {
+    return;
+  }
+  GWDetach(
+      ^{
+        NSDictionary *read = ReadPositions(self->_path);
+        [self->_condition lock];
+        self->_read = read;
+        self->_reading = NO;
+        [self->_condition broadcast];
+        [self->_condition unlock];
+      },
+      nil);
+}
+
+/* The positions, read now unless a read is under way, which is waited for:
+ * it reads one local folder and was started when the state was made. */
+- (NSDictionary *)read
+{
+  [_condition lock];
+  while (_reading) {
+    [_condition wait];
+  }
+  if (_read == nil) {
+    _read = ReadPositions(_path);
+  }
+  NSDictionary *read = _read;
+  [_condition unlock];
+  return read;
+}
+
+- (NSUInteger)count
+{
+  return [[self read] count];
+}
+
+- (id)objectForKey:(id)key
+{
+  return [[self read] objectForKey:key];
+}
+
+- (NSEnumerator *)keyEnumerator
+{
+  return [[self read] keyEnumerator];
+}
+
+/* It never changes, so a copy is the object itself, still unread. */
+- (id)copyWithZone:(NSZone *)zone
+{
+  return self;
+}
+
+@end
+
 @implementation GWFolderViewState {
   NSUserDefaults *_defaults;
   /* Per record code: the values as read (defaults below them) and the keys
@@ -122,6 +322,9 @@ static BOOL DirectoryIsWritable(NSString *path)
   BOOL _viewStyleChanged;
   /* "Always open in" was unticked: the style goes from the record. */
   BOOL _dropViewStyle;
+  /* The positions as stored, unread until asked for, and the positions set
+   * over them, nil while none were. */
+  GWStoredPositions *_storedPositions;
   NSMutableDictionary *_positions;
   BOOL _positionsChanged;
   /* Names whose position changed since the last save (S-VIEW-035 a). */
@@ -309,7 +512,6 @@ static NSString *FileSystemTypeOfPath(NSString *path)
     [_changedKeys setObject:[NSMutableSet set] forKey:code];
     [_storedKeys setObject:[NSMutableSet set] forKey:code];
   }
-  _positions = [NSMutableDictionary dictionary];
   return self;
 }
 
@@ -326,10 +528,18 @@ static NSString *FileSystemTypeOfPath(NSString *path)
     return nil;
   }
   [self readRecords];
-  [self readPositions];
+  _storedPositions = [[GWStoredPositions alloc] initWithFolder:_path];
   _recordsHadState = _hasStoredState;
   [self readRemainder];
   [self migrateLegacySettings];
+  if ([GWStallGuard mayStallAtPath:_path]) {
+    /* This is the stall guard's thread: the positions are read here, where
+     * a share that does not answer holds nothing up. */
+    (void)[_storedPositions count];
+  }
+  else if ([self showsFreeIcons]) {
+    [_storedPositions readAhead];
+  }
   return self;
 }
 
@@ -461,24 +671,28 @@ static NSString *FileSystemTypeOfPath(NSString *path)
   return [_path stringByAppendingPathComponent:name];
 }
 
-/* The file's own position first, then the folder store, then the per-volume
- * cache (S-VIEW-031). */
-- (void)readPositions
+/* Whether a window of the folder is likely to lay icons out where they were
+ * put: an icon view that no order arranges.  Only then are the positions
+ * read ahead; any other window reads them when it first asks. */
+- (BOOL)showsFreeIcons
 {
-  _positions = [NSMutableDictionary dictionary];
-  GWDSStore *store = [GWDSStore storeAtPath:[_path stringByAppendingPathComponent:StoreName]];
-  GWDSStore *cache = [GWDSStore storeAtPath:[GWFolderViewState cacheFileForPath:_path]];
-  /* Only children count; entries of other names are ghosts (S-VIEW-034). */
-  for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:_path
-                                                                             error:NULL]) {
-    NSPoint point;
-    if (GWFinderInfoLocation(GWReadFinderInfo([_path stringByAppendingPathComponent:name]),
-                             &point) ||
-        [store getIconLocation:&point forName:name] ||
-        [cache getIconLocation:&point forName:[self cacheKeyForName:name]]) {
-      [_positions setObject:[NSValue valueWithPoint:point] forKey:name];
-    }
+  NSString *type = [self storedViewStyle] ?: _viewType;
+  if (type != nil && ![type isEqualToString:@"icon"]) {
+    return NO;
   }
+  NSString *arrange = [[_values objectForKey:GWViewRecordIcons] objectForKey:@"arrangeBy"];
+  return ![arrange isKindOfClass:[NSString class]] || [arrange length] == 0 ||
+         [arrange isEqualToString:@"none"] || [arrange isEqualToString:@"grid"];
+}
+
+/* The positions for changing: the stored ones until others are set. */
+- (NSMutableDictionary *)positions
+{
+  if (_positions == nil) {
+    _positions =
+        _storedPositions != nil ? [_storedPositions mutableCopy] : [NSMutableDictionary dictionary];
+  }
+  return _positions;
 }
 
 /* A settings file of old Workspace versions fills what the records left
@@ -682,17 +896,21 @@ static NSString *FileSystemTypeOfPath(NSString *path)
 
 - (NSDictionary *)iconPositions
 {
-  return [_positions copy];
+  if (_positions == nil && _storedPositions != nil) {
+    return _storedPositions;
+  }
+  return [[self positions] copy];
 }
 
 - (void)setIconPositions:(NSDictionary *)positions
 {
-  if ([positions isEqualToDictionary:_positions]) {
+  NSDictionary *before = [self positions];
+  if ([positions isEqualToDictionary:before]) {
     return;
   }
   _movedNames = _movedNames ?: [NSMutableSet set];
   for (NSString *name in positions) {
-    if (![[positions objectForKey:name] isEqual:[_positions objectForKey:name]]) {
+    if (![[positions objectForKey:name] isEqual:[before objectForKey:name]]) {
       [_movedNames addObject:name];
     }
   }
@@ -829,6 +1047,7 @@ static NSString *FileSystemTypeOfPath(NSString *path)
 
 - (void)savePositions
 {
+  NSDictionary *positions = [self positions];
   NSString *storePath = [_path stringByAppendingPathComponent:StoreName];
   BOOL ownStore = [self mayWriteStoreIn:_path];
   NSString *target = ownStore ? storePath : [GWFolderViewState cacheFileForPath:_path];
@@ -843,14 +1062,14 @@ static NSString *FileSystemTypeOfPath(NSString *path)
      * names that are gone are removed (S-VIEW-034, S-VIEW-035). */
     for (NSString *name in [store names]) {
       if ([store recordForName:name code:@"Iloc"] != nil &&
-          (![children containsObject:name] || [_positions objectForKey:name] == nil)) {
+          (![children containsObject:name] || [positions objectForKey:name] == nil)) {
         [store removeRecordsForName:name codes:[NSSet setWithObject:@"Iloc"]];
       }
     }
   }
-  for (NSString *name in _positions) {
+  for (NSString *name in positions) {
     if ([children containsObject:name] && ![GWHiddenPolicy isAlwaysHiddenName:name]) {
-      [store setIconLocation:[[_positions objectForKey:name] pointValue]
+      [store setIconLocation:[[positions objectForKey:name] pointValue]
                      forName:ownStore ? name : [self cacheKeyForName:name]];
     }
   }
@@ -865,9 +1084,8 @@ static NSString *FileSystemTypeOfPath(NSString *path)
   for (NSString *name in _movedNames) {
     NSString *path = [_path stringByAppendingPathComponent:name];
     if ([children containsObject:name] && ![GWHiddenPolicy isAlwaysHiddenName:name]) {
-      GWWriteFinderInfo(path,
-                        GWFinderInfoWithLocation(GWReadFinderInfo(path),
-                                                 [[_positions objectForKey:name] pointValue]));
+      GWWriteFinderInfo(path, GWFinderInfoWithLocation(GWReadFinderInfo(path),
+                                                       [[positions objectForKey:name] pointValue]));
     }
   }
   [_movedNames removeAllObjects];

@@ -20,6 +20,15 @@ extern NSString *const GWViewRecordWindow; /* bwsp */
 extern NSString *const GWViewRecordIcons;  /* icvp */
 extern NSString *const GWViewRecordList;   /* lsvp */
 
+/* How often stored positions went to the file system, for the tests that
+ * pin what making a state may read (S-VIEW-420). */
+typedef struct {
+  unsigned long scans;   /* passes over a folder's entries */
+  unsigned long entries; /* entries asked for their own position */
+  unsigned long waited;  /* of those, on the main thread */
+} GWPositionReadCounts;
+extern GWPositionReadCounts GWPositionReads;
+
 @interface GWFolderViewState : NSObject
 
 /* Reads the state of the folder at path for a spatial or a browsing
@@ -134,7 +143,11 @@ extern NSString *const GWViewRecordList;   /* lsvp */
 @property (nonatomic, copy) NSString *backgroundPicture;
 
 /* Icon positions: name -> NSValue of the icon centre in store
- * coordinates (origin top left, y down). */
+ * coordinates (origin top left, y down).  Making the state reads none: the
+ * dictionary handed out reads them when it is first asked anything (its
+ * count, a name), so a window that never looks at the positions reads
+ * nothing, and for a folder likely to show freely placed icons they are read
+ * ahead on a worker thread (S-VIEW-420). */
 @property (nonatomic, readonly, copy) NSDictionary *iconPositions;
 - (void)setIconPositions:(NSDictionary *)positions;
 
