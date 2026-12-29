@@ -749,6 +749,9 @@ t_ListVirtual_OBJC_FILES += GWListLayout.m GWColumnLayout.m \
 t_SelectionCost_OBJC_FILES += GWItemCollectionController.m GWDragEscape.m \
   GWInteractionRules.m Support/ItemCollectionStubs.m
 
+# (S-VIEW-430, S-VIEW-434) What a column of the column view costs.
+t_ColumnCost_OBJC_FILES += GWColumnLayout.m GWIconLayout.m Support/IconLayoutStubs.m
+
 # (S-PREF-004) Every control of the preferences window takes effect at once.
 t_PrefsImmediate_OBJC_FILES += GWPreferencesWindow.m GWDesktopBackground.m
 

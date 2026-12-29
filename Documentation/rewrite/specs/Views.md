@@ -876,6 +876,19 @@ global, not per folder (E30).
   columns, because one browser shows many folders; the Trash flight uses this
   when other code passes paths.  Cards: Q-A-0216.  Test:
   Items/t_NeedsWTP.m.
+- **S-VIEW-430** A column costs what it shows.  A column is the folder's
+  items in the view's order and nothing else: the place of a row is its
+  index times the row height, the item at a point is found by dividing, and
+  the row of an item by halving the rows.  No path, identity or table is
+  made per row.  A folder whose model keeps the view's order shows the
+  model's own array, unsorted and uncopied.  Only rows in sight, and a
+  screen of them each way, are read for their looks, and a row that was
+  read repaints alone.  A selection change (an arrow key, a typed name)
+  rebuilds only the column after the window's folder; the columns before it
+  are not read, sorted or measured again.  A change in a folder is applied
+  to its column: rows that went are taken out and new ones put at their
+  place, without sorting the column again.  Cards: none (performance).
+  Test: unit `rewrite/Tests/Workspace/t_ColumnCost.m`.
 
 ### 3.2 Options
 

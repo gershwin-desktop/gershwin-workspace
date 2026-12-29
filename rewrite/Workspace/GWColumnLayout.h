@@ -44,4 +44,7 @@
 /* The items of the rightmost listing column, which the test protocol
  * reports; -rectOfPart:forItem: finds them too. */
 - (NSArray *)lastListingItems;
+/* Lets go of every column, its rows and its folder: for a window that
+ * closes (S-VIEW-434). */
+- (void)releaseColumns;
 @end
