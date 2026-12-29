@@ -56,8 +56,15 @@ ADDITIONAL_INCLUDE_DIRS += -I../Tools/gw-unmount
 # Additional LDFLAGS to pass to the linker
 ifneq ($(findstring mingw,$(GNUSTEP_TARGET_OS)),mingw)
   # libXext for the Dock window's input shape (XShapeCombineRectangles),
-  # libXrandr for the primary monitor (Desktop/PrimaryMonitor.m)
-  ADDITIONAL_LDFLAGS += -lX11 -lXext -lXrandr
+  # libXrandr for the primary monitor (Desktop/PrimaryMonitor.m).
+  # pkg-config gives the headers' and libraries' place, which is not always
+  # on the compiler's search path (NextBSD keeps X in /usr/X11).
+  X11_LIBS := $(shell pkg-config --libs x11 xext xrandr 2>/dev/null)
+  ifeq ($(X11_LIBS),)
+    $(error libX11, libXext and libXrandr (pkg-config x11 xext xrandr) are required)
+  endif
+  ADDITIONAL_CPPFLAGS += $(shell pkg-config --cflags x11 xext xrandr)
+  ADDITIONAL_LDFLAGS += $(X11_LIBS)
 endif
 ADDITIONAL_LIB_DIRS += -L../GWMetadata/MDKit/MDKit.framework/Versions/Current
 
