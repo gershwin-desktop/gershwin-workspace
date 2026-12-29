@@ -200,6 +200,35 @@ int main(void)
     PASS([other.arrived count] == 40, "the other view is served in full");
     END_SET("S-CORE-027 a view asks for what it shows and hears of each item")
 
+    START_SET("S-CORE-027 a view hears of a folder queued in bulk a few times, not per batch")
+    Client *plain = [[Client new] autorelease];
+    NSMutableArray *bulk = [NSMutableArray array];
+    for (int i = 0; i < 2000; i++) {
+      WatchedItem *item =
+          [[WatchedItem alloc] initWithFolder:folder
+                                         name:[NSString stringWithFormat:@"bulk%04d", i]
+                                         kind:GWItemKindFile
+                                     identity:[GWItemIdentity identityWithDevice:9 inode:5000 + i]];
+      [bulk addObject:item];
+      [item release];
+      [queue requestItem:item forClient:plain urgent:NO];
+    }
+    SpinUntilIdle(queue);
+    PASS([[bulk lastObject] decorationLoaded] && [queue pendingCountForClient:plain] == 0,
+         "two thousand items queued without urgency are all read");
+    PASS(plain.redraws >= 1 && plain.redraws <= 20,
+         "and the view is told a few times, the last time at the end (%d)", plain.redraws);
+    plain.redraws = 0;
+    WatchedItem *seen = [[[WatchedItem alloc]
+        initWithFolder:folder
+                  name:@"seen"
+                  kind:GWItemKindFile
+              identity:[GWItemIdentity identityWithDevice:9 inode:9000]] autorelease];
+    [queue requestItem:seen forClient:plain urgent:YES];
+    SpinUntilIdle(queue);
+    PASS(plain.redraws == 1, "an urgent item is told at once");
+    END_SET("S-CORE-027 a view hears of a folder queued in bulk a few times, not per batch")
+
     [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
   }
   return 0;

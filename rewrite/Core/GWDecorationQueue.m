@@ -5,12 +5,15 @@
 
 #import "GWDecorationQueue.h"
 #import "GWAskWithin.h"
+#import "GWFileCopier.h"
 #import "GWItem.h"
 
 /* Items read in one go on the worker: few enough that a newer request (the
  * view scrolled on) waits only briefly behind them, enough that the main
  * thread is woken a few times for a screen of items, not once per item. */
 static const NSUInteger BatchSize = 32;
+/* How often, in seconds, a client hears of requests that were not urgent. */
+static const double BulkWordInterval = 0.1;
 
 @interface GWDecorationRequest : NSObject {
 @public
@@ -36,6 +39,10 @@ static const NSUInteger BatchSize = 32;
   NSMapTable *_queued;
   BOOL _scheduled;
   BOOL _reading;
+  /* Clients whose bulk requests were read and that have not heard of it
+   * yet, and when the last of them heard. */
+  NSHashTable *_owed;
+  double _lastTold;
 }
 
 + (instancetype)sharedQueue
@@ -53,6 +60,7 @@ static const NSUInteger BatchSize = 32;
   _ahead = [NSMutableArray array];
   _behind = [NSMutableArray array];
   _queued = [NSMapTable weakToStrongObjectsMapTable];
+  _owed = [NSHashTable weakObjectsHashTable];
   return self;
 }
 
@@ -195,6 +203,17 @@ static const NSUInteger BatchSize = 32;
 
 /* Tells the clients of the requests of batch, whose items are decorated
  * now: each of its items, then once that some arrived. */
+/* Tells the clients that are owed word of their bulk requests. */
+- (void)tellOwed
+{
+  NSArray *clients = [_owed allObjects];
+  [_owed removeAllObjects];
+  _lastTold = GWMonotonicNow();
+  for (id<GWDecorationClient> client in clients) {
+    [client decorationDidLoad];
+  }
+}
+
 - (void)deliver:(NSArray *)batch
 {
   NSMutableArray *told = [NSMutableArray array];
@@ -210,12 +229,22 @@ static const NSUInteger BatchSize = 32;
     if ([client respondsToSelector:@selector(decorationDidLoadForItem:)]) {
       [client decorationDidLoadForItem:request->_item];
     }
-    if ([told indexOfObjectIdenticalTo:client] == NSNotFound) {
+    if (!request->_urgent) {
+      /* What nobody waits to see: a view that redraws all it shows at
+       * every word would draw a folder of ten thousand three hundred
+       * times, so it hears a few times a second and at the end. */
+      [_owed addObject:client];
+    }
+    else if ([told indexOfObjectIdenticalTo:client] == NSNotFound) {
       [told addObject:client];
     }
   }
   for (id<GWDecorationClient> client in told) {
+    [_owed removeObject:client];
     [client decorationDidLoad];
+  }
+  if ([_owed count] > 0 && GWMonotonicNow() - _lastTold >= BulkWordInterval) {
+    [self tellOwed];
   }
 }
 
@@ -226,6 +255,9 @@ static const NSUInteger BatchSize = 32;
     [request->_item loadDecoration];
   }
   [self deliver:batch];
+  if ([_owed count] > 0) {
+    [self tellOwed];
+  }
   return [batch count];
 }
 
@@ -239,6 +271,9 @@ static const NSUInteger BatchSize = 32;
   }
   NSArray *batch = [self takeBatch:BatchSize];
   if ([batch count] == 0) {
+    if ([_owed count] > 0) {
+      [self tellOwed];
+    }
     return;
   }
   NSMutableArray *items = [NSMutableArray arrayWithCapacity:[batch count]];

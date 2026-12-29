@@ -17,7 +17,9 @@
 
 @protocol GWDecorationClient <NSObject>
 /* Some items of this client were decorated: sent once after the calls
- * below for the items that arrived together. */
+ * below for the items that arrived together.  For items asked for without
+ * urgency it comes at most ten times a second and once when the last of
+ * them is read, as a client may draw all it shows on every call. */
 - (void)decorationDidLoad;
 @optional
 /* item is decorated now: its rectangle is all there is to draw again. */
