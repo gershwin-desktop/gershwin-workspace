@@ -201,8 +201,6 @@ static const double BulkWordInterval = 0.1;
   return batch;
 }
 
-/* Tells the clients of the requests of batch, whose items are decorated
- * now: each of its items, then once that some arrived. */
 /* Tells the clients that are owed word of their bulk requests. */
 - (void)tellOwed
 {
@@ -214,6 +212,8 @@ static const double BulkWordInterval = 0.1;
   }
 }
 
+/* Tells the clients of the requests of batch, whose items are decorated
+ * now: each of its items, then once that some arrived. */
 - (void)deliver:(NSArray *)batch
 {
   NSMutableArray *told = [NSMutableArray array];
