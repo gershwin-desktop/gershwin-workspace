@@ -47,6 +47,12 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
  * getmntinfo() enumerates the mount table. */
 #import <sys/param.h>
 #import <sys/mount.h>
+#if defined(__NetBSD__)
+/* NetBSD replaced statfs with statvfs: getmntinfo() fills struct statvfs,
+ * which has the same f_mntonname, f_mntfromname and f_fstypename. */
+#include <sys/statvfs.h>
+#define statfs statvfs
+#endif
 #endif
 #import <sys/stat.h>
 #import <dirent.h>
@@ -56,6 +62,9 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
 /* Portable statfs f_fsid access: Linux uses __val[], BSD uses val[] */
 #ifdef __linux__
 #  define FSID_VAL(buf, i) ((buf).f_fsid.__val[(i)])
+#elif defined(__NetBSD__)
+/* statvfs: f_fsid is a plain number there, f_fsidx the pair. */
+#  define FSID_VAL(buf, i) ((buf).f_fsidx.__fsid_val[(i)])
 #else
 #  define FSID_VAL(buf, i) ((buf).f_fsid.val[(i)])
 #endif

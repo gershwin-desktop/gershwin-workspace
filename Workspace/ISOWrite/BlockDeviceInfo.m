@@ -15,6 +15,12 @@
 #import <sys/param.h>
 #if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
 #import <sys/mount.h>
+#if defined(__NetBSD__)
+/* NetBSD replaced statfs with statvfs: getmntinfo() fills struct statvfs,
+ * which has the same f_mntonname, f_mntfromname and f_fstypename. */
+#include <sys/statvfs.h>
+#define statfs statvfs
+#endif
 #endif
 #if defined(__has_include)
 # if __has_include(<sys/sysmacros.h>)

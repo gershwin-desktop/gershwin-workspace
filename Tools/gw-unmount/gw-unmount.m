@@ -30,6 +30,12 @@
 #if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
 #  include <sys/param.h>
 #  include <sys/mount.h>
+#if defined(__NetBSD__)
+/* NetBSD replaced statfs with statvfs: getmntinfo() fills struct statvfs,
+ * which has the same f_mntonname, f_mntfromname and f_fstypename. */
+#include <sys/statvfs.h>
+#define statfs statvfs
+#endif
 #endif
 
 #include "GWUmountFlag.h"
