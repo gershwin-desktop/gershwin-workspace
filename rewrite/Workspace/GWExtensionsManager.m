@@ -27,10 +27,32 @@ static const NSUInteger FailureLimit = 3;
 @implementation GWLoadedExtension
 @end
 
+/* What the extensions said of one path, as far as it was asked. */
+@interface GWBadgeRecord : NSObject {
+@public
+  BOOL _stalls;
+  BOOL _askedImage, _askedCount;
+  NSImage *_image;
+  NSInteger _count;
+  /* Side in points -> the emblem, or NSNull for none. */
+  NSMutableDictionary *_emblems;
+}
+@end
+
+@implementation GWBadgeRecord
+@end
+
+const NSTimeInterval GWExtensionBadgeLifetime = 2.0;
+
 @implementation GWExtensionsManager {
   NSMutableArray *_extensions;
   BOOL _loaded;
   BOOL _badgeNoticePending;
+  /* The extensions still called, nil when it must be gathered again. */
+  NSArray *_active;
+  /* Path -> GWBadgeRecord, and when the oldest of them was asked. */
+  NSMutableDictionary *_badges;
+  NSTimeInterval _badgesBorn;
 }
 
 + (GWExtensionsManager *)sharedManager
@@ -47,6 +69,7 @@ static const NSUInteger FailureLimit = 3;
   self = [super init];
   if (self != nil) {
     _extensions = [NSMutableArray array];
+    _badges = [NSMutableDictionary dictionary];
   }
   return self;
 }
@@ -104,6 +127,8 @@ static const NSUInteger FailureLimit = 3;
     loaded.name = name;
     loaded.instance = instance;
     [_extensions addObject:loaded];
+    _active = nil;
+    [_badges removeAllObjects];
   }
   @catch (NSException *exception) {
     NSLog(@"WorkspaceNext: the extension %@ raised while loading: %@", path, [exception reason]);
@@ -122,6 +147,7 @@ static const NSUInteger FailureLimit = 3;
 - (void)noteFailureOf:(GWLoadedExtension *)loaded reason:(NSString *)reason
 {
   loaded.failures++;
+  _active = nil;
   NSLog(@"WorkspaceNext: the extension %@ raised: %@", loaded.name, reason);
   if (loaded.failures == FailureLimit) {
     NSLog(@"WorkspaceNext: the extension %@ is turned off until the next start", loaded.name);
@@ -130,13 +156,16 @@ static const NSUInteger FailureLimit = 3;
 
 - (NSArray *)activeExtensions
 {
-  NSMutableArray *active = [NSMutableArray array];
-  for (GWLoadedExtension *loaded in _extensions) {
-    if (loaded.failures < FailureLimit) {
-      [active addObject:loaded];
+  if (_active == nil) {
+    NSMutableArray *active = [NSMutableArray array];
+    for (GWLoadedExtension *loaded in _extensions) {
+      if (loaded.failures < FailureLimit) {
+        [active addObject:loaded];
+      }
     }
+    _active = [active copy];
   }
-  return active;
+  return _active;
 }
 
 - (void)appendItemsToMenu:(NSMenu *)menu forPaths:(NSArray *)paths
@@ -202,35 +231,68 @@ static const NSUInteger FailureLimit = 3;
  * right (S-EXT-026). */
 - (void)drawBadgesForPath:(NSString *)path inIconRect:(NSRect)icon flipped:(BOOL)flipped
 {
-  /* An extension answers on the main thread and reads the file system to
-   * do so (a repository's state, say).  On a share that can stop answering
-   * that read would freeze the application, so items there wear no
-   * extension badges. */
-  if ([_extensions count] == 0 || path == nil || [GWStallGuard mayStallAtPath:path]) {
+  if ([_extensions count] == 0 || path == nil) {
+    return;
+  }
+  /* Icons are drawn again and again, on every step of a scroll: the
+   * extensions are asked once per path and their answers kept until one
+   * of them says its badges changed, and for GWExtensionBadgeLifetime at
+   * most, since an extension may also learn of a change only by being
+   * asked (S-EXT-025). */
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  if (now - _badgesBorn > GWExtensionBadgeLifetime || now < _badgesBorn) {
+    [_badges removeAllObjects];
+    _badgesBorn = now;
+  }
+  GWBadgeRecord *record = [_badges objectForKey:path];
+  if (record == nil) {
+    record = [[GWBadgeRecord alloc] init];
+    /* An extension answers on the main thread and reads the file system to
+     * do so (a repository's state, say).  On a share that can stop answering
+     * that read would freeze the application, so items there wear no
+     * extension badges. */
+    record->_stalls = [GWStallGuard mayStallAtPath:path];
+    [_badges setObject:record forKey:path];
+  }
+  if (record->_stalls) {
     return;
   }
   NSRect emblemRect = GWExtensionEmblemRect(icon, flipped);
-  NSImage *emblem = [self emblemForPath:path side:NSWidth(emblemRect)];
-  if (emblem != nil) {
+  NSNumber *side = @(NSWidth(emblemRect));
+  id emblem = [record->_emblems objectForKey:side];
+  if (emblem == nil) {
+    emblem = [self emblemForPath:path side:NSWidth(emblemRect)] ?: [NSNull null];
+    if (record->_emblems == nil) {
+      record->_emblems = [NSMutableDictionary dictionary];
+    }
+    [record->_emblems setObject:emblem forKey:side];
+  }
+  if (emblem != [NSNull null]) {
     GWDrawImageUpright(emblem, emblemRect, 1.0);
   }
-  NSImage *image = [self badgeImageForPath:path];
-  if (image != nil) {
-    CGFloat side = MAX(10, floor(NSWidth(icon) * 0.4));
-    CGFloat y = flipped ? NSMaxY(icon) - side : NSMinY(icon);
+  if (!record->_askedImage) {
+    record->_image = [self badgeImageForPath:path];
+    record->_askedImage = YES;
+  }
+  if (record->_image != nil) {
+    CGFloat width = MAX(10, floor(NSWidth(icon) * 0.4));
+    CGFloat y = flipped ? NSMaxY(icon) - width : NSMinY(icon);
     /* Upright in a flipped icon view too. */
-    GWDrawImageUpright(image, NSMakeRect(NSMaxX(icon) - side, y, side, side), 1.0);
+    GWDrawImageUpright(record->_image, NSMakeRect(NSMaxX(icon) - width, y, width, width), 1.0);
   }
   /* A count is only legible on a large icon; the small icons of the list
    * and column views, and small icon sizes, show none (S-EXT-026). */
   if (NSWidth(icon) < GWExtensionCountSmallestIcon) {
     return;
   }
-  NSInteger count = [self badgeCountForPath:path];
-  if (count <= 0) {
+  if (!record->_askedCount) {
+    record->_count = [self badgeCountForPath:path];
+    record->_askedCount = YES;
+  }
+  if (record->_count <= 0) {
     return;
   }
-  GWExtensionDrawCount(count, icon, flipped);
+  GWExtensionDrawCount(record->_count, icon, flipped);
 }
 
 #pragma mark - GWExtensionHost
@@ -275,6 +337,8 @@ static const NSUInteger FailureLimit = 3;
 /* Many badge changes in one pass draw the icons once. */
 - (void)extensionBadgesDidChange
 {
+  /* What was kept of the badges no longer holds. */
+  [_badges removeAllObjects];
   if (_badgeNoticePending) {
     return;
   }

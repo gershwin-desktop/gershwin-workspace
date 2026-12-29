@@ -12,6 +12,8 @@
 /* Posted on the local center when an extension's badges changed; icon
  * views draw again. */
 extern NSString *const GWExtensionBadgesDidChangeNotification;
+/* How long an extension's answer for a path is drawn without asking again. */
+extern const NSTimeInterval GWExtensionBadgeLifetime;
 
 @interface GWExtensionsManager : NSObject <GWExtensionHost>
 
@@ -36,7 +38,10 @@ extern NSString *const GWExtensionBadgesDidChangeNotification;
 - (NSImage *)emblemForPath:(NSString *)path side:(CGFloat)side;
 
 /* Draws the badges of path over an icon drawn in iconRect of a flipped
- * or unflipped view (S-EXT-026). */
+ * or unflipped view (S-EXT-026).  The extensions are asked once per path:
+ * their answers are kept until an extension says its badges changed
+ * (-extensionBadgesDidChange), and for GWExtensionBadgeLifetime seconds at
+ * most (S-EXT-025). */
 - (void)drawBadgesForPath:(NSString *)path inIconRect:(NSRect)iconRect flipped:(BOOL)flipped;
 
 @end

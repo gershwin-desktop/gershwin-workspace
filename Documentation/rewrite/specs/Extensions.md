@@ -107,12 +107,19 @@ it finds the bundles, starts each once, and hands them the selection.
   Shell/t_Extensions.m (the Git and Cloud submenus come last).
 - **S-EXT-025** A badge is an emblem, a picture, a count or any of them,
   asked of each extension in load order; the first emblem, the first
-  picture and the first count above zero are drawn.  Both are asked each time an icon is drawn, so an
-  extension answers from what it already knows; what needs the disk is read
+  picture and the first count above zero are drawn.  An extension is asked on the main thread while an
+  icon is drawn, so it answers from what it already knows; what needs the disk is read
   off the main thread and the icons are drawn again, so a disk that stopped
-  answering leaves the window usable.  Cards: none.  Test: white-box
+  answering leaves the window usable.  The answers for a path are kept and
+  drawn again without asking (icons are drawn on every step of a scroll)
+  until an extension says its badges changed (S-EXT-027), and for two
+  seconds at most, since an extension may also learn of a change only by
+  being asked: an extension whose answer changes tells its host.  The Git
+  extension forgets what it learned of paths that are no tree's top once it
+  holds more than 4096 and the answer is too old to use.  Cards: none.  Test: white-box
   `rewrite/Tests/Workspace/t_Extensions.m`, unit
-  `rewrite/Tests/Extensions/t_GitBadge.m`.
+  `rewrite/Tests/Extensions/t_GitBadge.m`, `rewrite/Tests/Workspace/t_ExtensionBadges.m`
+  (twenty more drawings ask nothing; asked again after a change and after the lifetime).
 - **S-EXT-026** The picture is drawn over the lower right of the icon at
   four tenths of its side (at least 10 points), where the alias arrow
   (lower left) leaves room.  The count is a pure red pill with a white

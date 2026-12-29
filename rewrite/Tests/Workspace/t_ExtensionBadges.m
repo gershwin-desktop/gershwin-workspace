@@ -38,17 +38,43 @@
 }
 @end
 
-/* Answers a solid blue picture, a solid blue emblem and a count. */
-@interface BadgeExtension : NSObject <GWWorkspaceExtension>
+/* Answers a solid blue picture, a solid blue emblem and a count, and tells
+ * its host when one of them changed, as an extension has to: the answers
+ * are kept between drawings (S-EXT-025). */
+@interface BadgeExtension : NSObject <GWWorkspaceExtension> {
+@public
+  NSInteger _count;
+  BOOL _picture, _emblem;
+}
+@property (nonatomic, assign) id<GWExtensionHost> host;
 @property (nonatomic) NSInteger count;
 @property (nonatomic) BOOL picture;
 @property (nonatomic) BOOL emblem;
 @property (nonatomic) CGFloat emblemSide;
+/* How often each question was asked. */
+@property (nonatomic) NSUInteger pictureAsks, countAsks, emblemAsks;
 @end
 
 @implementation BadgeExtension
+@synthesize count = _count, picture = _picture, emblem = _emblem;
+- (void)setCount:(NSInteger)count
+{
+  _count = count;
+  [self.host extensionBadgesDidChange];
+}
+- (void)setPicture:(BOOL)picture
+{
+  _picture = picture;
+  [self.host extensionBadgesDidChange];
+}
+- (void)setEmblem:(BOOL)emblem
+{
+  _emblem = emblem;
+  [self.host extensionBadgesDidChange];
+}
 - (NSImage *)extensionBadgeImageForPath:(NSString *)path
 {
+  self.pictureAsks++;
   if (!self.picture) {
     return nil;
   }
@@ -61,11 +87,13 @@
 }
 - (NSInteger)extensionBadgeCountForPath:(NSString *)path
 {
+  self.countAsks++;
   return self.count;
 }
 - (NSImage *)extensionEmblemForPath:(NSString *)path side:(CGFloat)side
 {
   self.emblemSide = side;
+  self.emblemAsks++;
   if (!self.emblem) {
     return nil;
   }
@@ -252,6 +280,7 @@ int main(void)
   [loaded setValue:@"Badge" forKey:@"name"];
   [loaded setValue:extension forKey:@"instance"];
   [[manager valueForKey:@"_extensions"] addObject:loaded];
+  extension.host = manager;
 
   NSRect icon = NSMakeRect(40, 40, 64, 64);
   extension.picture = YES;
@@ -346,6 +375,39 @@ int main(void)
   PASS(NSEqualRects(blue, NSMakeRect(40 + 5, 40 + 5, 8, 8)),
        "and on a list row's 16 point icon 8 at 5, 5");
   extension.emblem = NO;
+
+  /* S-EXT-025: drawing an icon again asks nothing; an extension is asked
+   * again after it said its badges changed, and after the answers' lifetime. */
+  extension.picture = YES;
+  extension.emblem = YES;
+  extension.count = 7;
+  Capture(manager, icon);
+  NSUInteger pictures = extension.pictureAsks, counts = extension.countAsks,
+             emblems = extension.emblemAsks;
+  for (int i = 0; i < 20; i++) {
+    rep = Capture(manager, icon);
+  }
+  PASS(extension.pictureAsks == pictures && extension.countAsks == counts &&
+           extension.emblemAsks == emblems,
+       "twenty more drawings of an icon ask its extension nothing");
+  PASS(Is(rep, 100, 100, 'b') && Is(rep, 96, 48, 'r'), "and draw the badges all the same");
+  Capture(manager, NSMakeRect(40, 40, 16, 16));
+  PASS(extension.emblemAsks == emblems + 1 && extension.pictureAsks == pictures,
+       "an emblem of another size is asked for once more, the picture is not");
+  extension->_count = 12;
+  NSInteger kept = PillWidth(Capture(manager, icon), 50);
+  [manager extensionBadgesDidChange];
+  NSInteger fresh = PillWidth(Capture(manager, icon), 50);
+  PASS(extension.countAsks == counts + 1 && fresh > kept,
+       "after the extension said its badges changed it is asked again, once (%lu asks, %ld > %ld)",
+       (unsigned long)(extension.countAsks - counts), (long)fresh, (long)kept);
+  extension->_count = 7;
+  Capture(manager, icon);
+  PASS(extension.countAsks == counts + 1, "an extension that says nothing is not asked at once");
+  [manager setValue:@([NSDate timeIntervalSinceReferenceDate] - GWExtensionBadgeLifetime - 1)
+             forKey:@"_badgesBorn"];
+  PASS(PillWidth(Capture(manager, icon), 50) == kept && extension.countAsks == counts + 2,
+       "but again once its answers are older than their lifetime");
   END_SET("S-EXT-026 the picture and the count over an icon")
   [pool release];
   return 0;

@@ -120,7 +120,9 @@ NSInteger GWExtensionBadgeCount(id extension, NSString *path, BOOL *failed)
     return 0;
   }
   @try {
-    return MAX(0, [extension extensionBadgeCountForPath:path]);
+    /* Asked once: MAX would ask for each of its uses. */
+    NSInteger count = [extension extensionBadgeCountForPath:path];
+    return MAX(0, count);
   }
   @catch (NSException *exception) {
     if (failed != NULL) {
