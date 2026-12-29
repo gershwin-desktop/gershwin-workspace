@@ -70,6 +70,13 @@ static const NSSize SpatialContentSize = { 516, 300 };
 /* Moves the window manager makes right after mapping are no user change. */
 static const NSTimeInterval SettleTime = 1.0;
 
+/* The run loop modes in which what was put off for the end of the turn is
+ * done: also while a menu or a drag tracks and under a panel. */
+static NSArray *LaterModes(void)
+{
+  return @[ NSDefaultRunLoopMode, NSEventTrackingRunLoopMode, NSModalPanelRunLoopMode ];
+}
+
 static BOOL GlobalFlag(NSString *key)
 {
   id value = [[NSUserDefaults standardUserDefaults] objectForKey:key];
@@ -136,8 +143,23 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   BOOL _listChanged;
   NSPoint _restoredScroll;
   NSString *_storeStamp;
-  NSTimer *_pollTimer;
+  /* The watch that tells when the folder's store was written (S-VIEW-332). */
+  id _storeWatch;
+  NSString *_storeWatchPath;
   BOOL _polling;
+  BOOL _pollAgain;
+  /* The window is being put on screen: what the folder reports meanwhile
+   * waits until it is (S-VIEW-431). */
+  BOOL _mapping;
+  BOOL _changeDeferred;
+  /* The bars follow at the end of the run loop's turn, once for all that
+   * happened in it (S-VIEW-432). */
+  BOOL _chromePending;
+  /* The model's items the collection was last given, in whatever order. */
+  NSArray *_shownModelItems;
+  /* The window's own order of them, when it keeps one (S-VIEW-016). */
+  NSArray *_arrangedItems;
+  NSInteger _arrangedKey;
   BOOL _closing;
   /* A search shown in this window, and the view it replaced (S-SRCH-002). */
   GWSearchController *_search;
@@ -232,18 +254,15 @@ static NSString *MainThreadStoreStamp(NSString *folder)
                                            selector:@selector(followAppIconSize:)
                                                name:NSUserDefaultsDidChangeNotification
                                              object:nil];
-  _pollTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
-                                                target:self
-                                              selector:@selector(pollStore:)
-                                              userInfo:nil
-                                               repeats:YES];
   return self;
 }
 
 - (void)dealloc
 {
+  [NSObject cancelPreviousPerformRequestsWithTarget:self];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   [_model removeObserver:self];
+  [self stopWatchingStore];
 }
 
 - (void)showWindow:(id)sender
@@ -251,8 +270,19 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   /* Grown from the icon the user opened, asked before the window maps
    * (S-VIEW-339); a window already shown is reused and takes none. */
   BOOL animated = [GWViewerEffects prepareBirthOfWindow:[self window]];
+  /* The window comes up with what is known; a big folder that answers
+   * while the window manager places the window fills it right after, not
+   * before the window is there (S-VIEW-431). */
+  _mapping = YES;
   [[self window] makeKeyAndOrderFront:sender];
   [self waitForWindowManagerFrame];
+  _mapping = NO;
+  if (_changeDeferred) {
+    [self performSelector:@selector(applyDeferredChange)
+               withObject:nil
+               afterDelay:0
+                  inModes:LaterModes()];
+  }
   if (animated) {
     [[self window] display];
   }
@@ -580,27 +610,60 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   [self tile];
 }
 
+/* The bars say what the window shows.  Asked for wherever something they
+ * show may have changed; done once, when the run loop's turn ends, however
+ * often it was asked for in it (S-VIEW-432). */
 - (void)updateChrome
 {
-  NSArray *selected = [_collection selectedItems];
+  if (_chromePending || _closing) {
+    return;
+  }
+  _chromePending = YES;
+  [self performSelector:@selector(updateChromeNow)
+             withObject:nil
+             afterDelay:0
+                inModes:LaterModes()];
+}
+
+- (void)updateChromeNow
+{
+  if (!_chromePending) {
+    return;
+  }
+  _chromePending = NO;
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(updateChromeNow)
+                                             object:nil];
+  if (_closing) {
+    return;
+  }
+  /* Only the count is asked where only the count shows: the selected
+   * items of a big selection are not gathered for the bars. */
+  NSUInteger count = [_collection selectedCount];
+  GWItem *only = count == 1 ? [[_collection selectedItems] firstObject] : nil;
   if ([_search isActive]) {
-    [_statusBar showResultCount:[_collection.items count] selected:[selected count]];
+    [_statusBar showResultCount:[_collection.items count] selected:count];
   }
   else if (_model.listing && [_collection.items count] == 0) {
     [_statusBar showLoading];
   }
   else {
-    [_statusBar showCount:[_collection.items count] selected:[selected count] folder:_path];
+    [_statusBar showCount:[_collection.items count] selected:count folder:_path];
   }
-  [_pathBar setPath:_path selectedItem:[selected count] == 1 ? [selected firstObject] : nil];
+  [_pathBar setPath:_path selectedItem:only];
   if ([self showsTrashFolder]) {
     [_trashHeader setEmptyEnabled:[[GWOperations sharedOperations] trashHasItems]];
   }
   /* Results highlight no place (S-SRCH-005). */
   [_sidebar setHighlightedPath:[_search isActive] ? nil : _path];
-  [_preview setItems:selected]; /* (T-035) a count for several (S-LOOK-200) */
-  /* The first of the selection is in front, as in the earlier Workspace. */
-  [_flowPane setItems:[[self layout] displayedItems] frontItem:[selected firstObject]];
+  if (_preview != nil && ![_preview isHidden]) {
+    [_preview setItems:[_collection selectedItems]]; /* (T-035) a count for several (S-LOOK-200) */
+  }
+  if (_flowPane != nil) {
+    /* The first of the selection is in front, as in the earlier Workspace. */
+    [_flowPane setItems:[[self layout] displayedItems]
+              frontItem:[[_collection selectedItemsUpTo:1] firstObject]];
+  }
   [_toolbar validateItems];
   [_toolbar selectViewAction:[self actionOfViewType:_viewType]];
 }
@@ -669,17 +732,56 @@ static NSDictionary *SortKeyNames(void)
 
 - (NSArray *)filteredItems
 {
+  return [self filteredItemsAfterChange:nil];
+}
+
+/* What the window shows of the folder; change is what the folder just
+ * reported, nil for anything else. */
+- (NSArray *)filteredItemsAfterChange:(GWFolderChange *)change
+{
   if ([_search isActive]) {
+    _arrangedItems = nil;
     return [_search resultItems] ?: @[];
   }
   NSArray *items = _model.items ?: @[];
   /* A kept arrangement is this window's order, whatever order other
-   * windows of the folder keep; new and changed items fall into place. */
+   * windows of the folder keep; new and changed items fall into place.
+   * The folder's own order is taken as it is when it is that order, and
+   * what came or went is put into the order kept, which is not made
+   * again for it. */
   NSInteger arrangement = [self arrangementKey];
-  if (arrangement >= 0) {
-    items = GWSortedItems(items, (GWSortKey)arrangement, YES);
+  if (arrangement < 0 || (_model.sortKey == (GWSortKey)arrangement && _model.ascending)) {
+    _arrangedItems = nil;
+    return items;
   }
-  return items;
+  NSArray *arranged = nil;
+  if (_arrangedItems != nil && _arrangedKey == arrangement) {
+    if (_shownModelItems == items) {
+      return _arrangedItems;
+    }
+    if (change.previousItems == _shownModelItems) {
+      arranged = GWSortedItemsAfterChange(_arrangedItems, change, (GWSortKey)arrangement, YES);
+    }
+  }
+  _arrangedItems = arranged ?: GWSortedItems(items, (GWSortKey)arrangement, YES);
+  _arrangedKey = arrangement;
+  return _arrangedItems;
+}
+
+/* Gives the collection the folder's items as the window shows them. */
+- (void)showModelItemsAfterChange:(GWFolderChange *)change
+{
+  NSArray *known = _shownModelItems;
+  NSArray *items = [self filteredItemsAfterChange:change];
+  BOOL search = [_search isActive];
+  _shownModelItems = search ? nil : (_model.items ?: @[]);
+  if (search) {
+    _collection.items = items;
+    return;
+  }
+  /* The change says what differs only from the items it started from. */
+  BOOL follows = change != nil && known != nil && change.previousItems == known;
+  [_collection setItems:items ofModel:_model change:follows ? change : nil];
 }
 
 - (void)loadFolder:(NSString *)path selecting:(NSArray *)names
@@ -693,7 +795,10 @@ static NSDictionary *SortKeyNames(void)
   [_listLayout collapseAll];
   [_listLayout forgetSortDirections];
   [self forgetFolderSizes];
-  _collection.items = [self filteredItems];
+  _shownModelItems = nil;
+  _arrangedItems = nil;
+  _changeDeferred = NO;
+  [self showModelItemsAfterChange:nil];
   [self applyIconOptions];
   [self applyListOptions];
   _columnLayout.folderPath = path;
@@ -701,6 +806,7 @@ static NSDictionary *SortKeyNames(void)
   /* S-NET-112: a server's window lists its shares. */
   [GWNetworkCommands folderShown:path];
   _storeStamp = MainThreadStoreStamp(_path);
+  [self watchStore];
   _wantedNames = _model.listing && [_model.items count] == 0 ? [names copy] : nil;
   NSMutableArray *chosen = [NSMutableArray array];
   for (NSString *name in names) {
@@ -758,9 +864,44 @@ static NSDictionary *SortKeyNames(void)
   if (model != _model) {
     return;
   }
-  _collection.items = [self filteredItems];
-  [[self layout] reloadItems];
-  if (_wantedNames != nil && !model.listing) {
+  if (_mapping) {
+    _changeDeferred = YES;
+    [self touch];
+    return;
+  }
+  if (_changeDeferred) {
+    /* What waited is not what this change started from. */
+    change = nil;
+  }
+  [self applyModelChange:change];
+}
+
+- (void)applyDeferredChange
+{
+  if (_changeDeferred && !_closing) {
+    [self applyModelChange:nil];
+  }
+}
+
+/* The folder changed as change says; nil for all of it. */
+- (void)applyModelChange:(GWFolderChange *)change
+{
+  _changeDeferred = NO;
+  BOOL follows = change != nil && _shownModelItems != nil &&
+                 (change.previousItems == _shownModelItems ||
+                  (change.previousItems == nil && _model.items == _shownModelItems));
+  BOOL looksOnly = follows && change.previousItems == nil;
+  if (!looksOnly) {
+    [self showModelItemsAfterChange:change];
+  }
+  id<GWLayoutView> layout = [self layout];
+  if (follows && ![_search isActive] && [layout respondsToSelector:@selector(itemsDidChange:)]) {
+    [layout itemsDidChange:change];
+  }
+  else {
+    [layout reloadItems];
+  }
+  if (_wantedNames != nil && !_model.listing) {
     /* Before selecting, which scrolls on from there to the item. */
     [self restoreScroll];
     /* A listing begun before the file was written lacks it; the next one
@@ -769,7 +910,10 @@ static NSDictionary *SortKeyNames(void)
       _wantedNames = nil;
     }
   }
-  [self refreshFolderSizes];
+  if (!looksOnly) {
+    [self refreshFolderSizes];
+  }
+  [self watchStore];
   [self updateChrome];
   [self touch];
 }
@@ -791,6 +935,7 @@ static NSDictionary *SortKeyNames(void)
   _path = [model.path copy];
   [[self window] setTitle:[self titleForPath:_path]];
   [self publishPath];
+  [self watchStore];
   [self updateChrome];
   [self touch];
 }
@@ -891,7 +1036,7 @@ static NSDictionary *SortKeyNames(void)
   if ([code isEqualToString:GWViewRecordIcons]) {
     [self applyIconOptions];
     if ([key isEqualToString:@"arrangeBy"]) {
-      _collection.items = [self filteredItems];
+      [self showModelItemsAfterChange:nil];
     }
   }
   else {
@@ -909,8 +1054,12 @@ static NSDictionary *SortKeyNames(void)
  * Calculate All Sizes (S-VIEW-122).  Only a list shows sizes. */
 - (void)refreshFolderSizes
 {
-  NSMutableArray *paths = [NSMutableArray array];
   BOOL list = [self layout] == (id<GWLayoutView>)_listLayout && ![_search isActive];
+  if (!list && _sizedPaths == nil && _sizer == nil) {
+    /* No list, no sizes: nothing to look through. */
+    return;
+  }
+  NSMutableArray *paths = [NSMutableArray array];
   BOOL all = [[_state option:@"calculateAllSizes" ofRecord:GWViewRecordList] boolValue];
   if (list) {
     for (GWItem *item in [_listLayout displayedItems]) {
@@ -984,10 +1133,11 @@ static NSDictionary *SortKeyNames(void)
 
 @synthesize lastActivity = _lastActivity;
 
-/* A walk still running is no idle window, as a folder still loading. */
+/* A walk still running is no idle window, as a folder still loading or
+ * bars that have yet to follow. */
 - (NSDate *)lastActivity
 {
-  return _sizer.running ? [NSDate date] : _lastActivity;
+  return _sizer.running || _chromePending || _changeDeferred ? [NSDate date] : _lastActivity;
 }
 
 - (void)setListSortColumn:(NSString *)column
@@ -1172,28 +1322,77 @@ static NSDictionary *SortKeyNames(void)
 }
 
 /* Another program replaced the folder's store: its positions show
- * (S-VIEW-332).  Looked at off the main thread, so a disk that stops
- * answering leaves the window usable. */
-- (void)pollStore:(NSTimer *)timer
+ * (S-VIEW-332).  The folder is watched for it, so a window that nothing
+ * happens to does nothing (S-VIEW-433); the store is looked at off the
+ * main thread, so a disk that stops answering leaves the window usable. */
+- (void)watchStore
 {
+  if ([_storeWatchPath isEqualToString:_path] || _closing) {
+    return;
+  }
+  [self stopWatchingStore];
+  /* Asking for a watch looks the folder up: only one that has answered
+   * is asked about. */
+  if (_model.listing) {
+    return;
+  }
+  __weak GWViewerWindowController *weakSelf = self;
+  _storeWatchPath = [_path copy];
+  _storeWatch = [[GWFolderModel changeSource] watchPath:_path
+                                                handler:^(NSSet *names) {
+                                                  [weakSelf storeFolderChanged:names];
+                                                }];
+  /* What was written since the store was read, before the watch began. */
+  [self pollStore];
+}
+
+- (void)stopWatchingStore
+{
+  if (_storeWatch != nil) {
+    [[GWFolderModel changeSource] unwatch:_storeWatch];
+  }
+  _storeWatch = nil;
+  _storeWatchPath = nil;
+}
+
+- (void)storeFolderChanged:(NSSet *)names
+{
+  /* No names means anything may have changed. */
+  if ([names count] == 0 || [names containsObject:@".DS_Store"]) {
+    [self pollStore];
+  }
+}
+
+- (void)pollStore
+{
+  if (_closing) {
+    return;
+  }
   if (_polling) {
+    _pollAgain = YES;
     return;
   }
   _polling = YES;
   NSArray *asked = @[ _path, _storeStamp ?: @"" ];
   NSMutableArray *read = [asked mutableCopy];
+  __weak GWViewerWindowController *weakSelf = self;
   GWDetach(
       ^{
         [read addObject:StoreStamp([asked firstObject])];
       },
       ^{
-        [self storeStampRead:read];
+        [weakSelf storeStampRead:read];
       });
 }
 
 - (void)storeStampRead:(NSArray *)result
 {
   _polling = NO;
+  if (_pollAgain) {
+    /* Written again while it was looked at. */
+    _pollAgain = NO;
+    [self performSelector:@selector(pollStore) withObject:nil afterDelay:0];
+  }
   NSString *stamp = [result objectAtIndex:2];
   /* The window may meanwhile show another folder or have saved its own. */
   if (_closing || ![[result objectAtIndex:0] isEqualToString:_path] ||
@@ -1383,7 +1582,7 @@ static BOOL ItemFlowBuiltIn(void)
 - (void)selectResultNames:(NSArray *)names
 {
   [_model reload];
-  _collection.items = [self filteredItems];
+  [self showModelItemsAfterChange:nil];
   [[self layout] reloadItems];
   [self selectItemsNamed:names];
 }
@@ -2068,7 +2267,7 @@ static BOOL ItemFlowBuiltIn(void)
     return;
   }
   [_model reload];
-  _collection.items = [self filteredItems];
+  [self showModelItemsAfterChange:nil];
   [[self layout] reloadItems];
   GWItem *item = [_collection itemNamed:[created lastPathComponent]];
   if (item != nil) {
@@ -2206,7 +2405,7 @@ static BOOL ItemFlowBuiltIn(void)
   if (_iconLayout.arranged) {
     [self setStateOption:@"none" forKey:@"arrangeBy" ofRecord:GWViewRecordIcons];
     [self applyIconOptions];
-    _collection.items = [self filteredItems];
+    [self showModelItemsAfterChange:nil];
   }
 }
 
@@ -2531,7 +2730,7 @@ static BOOL ItemFlowBuiltIn(void)
     return;
   }
   [[self window] setTitle:[_search windowTitle]];
-  _collection.items = [self filteredItems];
+  [self showModelItemsAfterChange:nil];
   [self tile];
   [self updateChrome];
   [self touch];
@@ -2561,7 +2760,7 @@ static BOOL ItemFlowBuiltIn(void)
   [[_toolbar searchField] setStringValue:@""];
   [[self window] setTitle:[self titleForPath:_path]];
   [self applyListOptions];
-  _collection.items = [self filteredItems];
+  [self showModelItemsAfterChange:nil];
   [_collection selectItems:@[]];
   [self applyViewType:_viewTypeBeforeSearch ?: _viewType store:NO];
   if (refocus && !_closing) {
@@ -2629,14 +2828,36 @@ static BOOL ItemFlowBuiltIn(void)
   [_collection endRename:YES];
   [self leaveSearch];
   [self saveState];
-  [_pollTimer invalidate];
-  _pollTimer = nil;
+  [NSObject cancelPreviousPerformRequestsWithTarget:self];
+  _chromePending = NO;
+  _changeDeferred = NO;
+  [self stopWatchingStore];
   [_model removeObserver:self];
   [_viewerOwner viewerWillClose:self];
+  [self releaseItems];
   /* The folder's items are freed with the window; glibc keeps that memory
    * unless asked, so it goes back to the system once the application is
    * idle (S-PLAT-650). */
   [[GWIdleHeapTrim sharedTrimmer] requestTrim];
+}
+
+/* A closed window holds nothing of its folder: the items, the layouts'
+ * rows and what was asked of the decoration queue for them go now, not
+ * when the last reference to the window does (S-VIEW-434). */
+- (void)releaseItems
+{
+  [_collection forgetItems];
+  GWDecorationQueue *queue = [GWDecorationQueue sharedQueue];
+  [_columnLayout releaseColumns];
+  for (id<GWLayoutView> layout in @[ _iconLayout, _listLayout ]) {
+    [layout reloadItems];
+    [queue cancelClient:layout];
+  }
+  _wantedNames = nil;
+  _shownModelItems = nil;
+  _arrangedItems = nil;
+  _sizedPaths = nil;
+  _model = nil;
 }
 
 @end

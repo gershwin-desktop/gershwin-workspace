@@ -1524,6 +1524,37 @@ is persisted; everything else is shared.
 
 ### 4.6a What a window costs
 
+- **S-VIEW-431** A window is on screen before its folder is shown in it.
+  While a new window is being put on screen (ordered front and placed by
+  the window manager) what its folder reports is noted and applied right
+  after, so the time until the window is there does not grow with the
+  folder.  Cards: none (performance).  Test: the performance harness
+  (`Tools/ab/run perf --suite deep`, `to_window` of `open_10000_*` and
+  `open_50000_column`); no unit test builds a viewer window.
+- **S-VIEW-432** The bars (status bar, path bar, sidebar highlight, preview
+  pane, Item Flow pane, toolbar) follow once per turn of the run loop,
+  however many changes of the selection or the folder the turn saw, and a
+  window with bars still to follow counts as busy.  Where a bar shows only
+  how many items are selected, the selected items are not gathered.  The
+  free space in the status bar is read again when the folder's item count
+  changes and otherwise at most every two seconds.  A bar that is hidden
+  is not updated.  Cards: none (performance).  Test: the performance
+  harness (`arrow_keys_10000_column`, `select_all_10000`); Contract
+  Viewers and Shell read the bars after every step.
+- **S-VIEW-433** A window that nothing happens to does nothing: no timer
+  runs for it.  The folder's store (S-VIEW-332) is looked at when the
+  change service reports the store's name, or a change without names, in
+  the folder; the watch starts once the folder has answered.  Cards: none
+  (performance).  Test: Viewers/t_ViewStateStore.m (the store written by
+  another program shows); the performance harness (`idle`: wakeups per
+  second).
+- **S-VIEW-434** A closed window holds nothing of its folder.  On close the
+  window gives up its items, the rows of its layouts, its columns' folders
+  and what it asked of the decoration queue, whoever still refers to the
+  window object; the folder's model goes when no other window shows it.
+  Cards: none (performance).  Test: unit
+  `rewrite/Tests/Workspace/t_SelectionCost.m` (the collection),
+  `rewrite/Tests/Workspace/t_ColumnCost.m` (the columns).
 - **S-VIEW-435** The pictures of places (sidebar rows, the folders of the
   path bar) are shared by all windows: a place has one picture per size,
   made when first asked for, so a new window draws pictures that were drawn
