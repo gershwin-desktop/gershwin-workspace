@@ -14,6 +14,7 @@
 #import "GWHiddenPolicy.h"
 #import "GWItemPrivate.h"
 #import "GWSort.h"
+#import "GWStallGuard.h"
 #import "Testing.h"
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
@@ -395,6 +396,34 @@ int main(void)
     PASS(AllReads() == reads, "a decorated item answers from memory")
     RemoveFolder(many);
     END_SET("decoration from several threads")
+
+    START_SET("a share is asked about once per listing")
+    NSString *share = MakeTempFolder();
+    for (int i = 0; i < 20; i++) {
+      WriteFile(share, [NSString stringWithFormat:@"blob%02d", i], 64);
+    }
+    __block int asked = 0;
+    __block BOOL stalls = NO;
+    [GWStallGuard setVolumeResolver:^NSString *(NSString *path) {
+      asked++;
+      return stalls ? share : nil;
+    }];
+    GWItemReads = (GWItemReadCounts){ 0 };
+    for (GWItem *item in [GWFolderListing itemsInFolder:share]) {
+      [item loadDecoration];
+    }
+    PASS(asked == 1 && GWItemReads.headers == 20,
+         "twenty files of one listing ask once (%d) and are read", asked)
+    stalls = YES;
+    GWItemReads = (GWItemReadCounts){ 0 };
+    for (GWItem *item in [GWFolderListing itemsInFolder:share]) {
+      [item loadDecoration];
+    }
+    PASS(GWItemReads.headers == 0 && GWItemReads.classic == 0,
+         "the files of a share that can stall are not opened")
+    [GWStallGuard setVolumeResolver:nil];
+    RemoveFolder(share);
+    END_SET("a share is asked about once per listing")
 
     START_SET("the names never listed")
     NSString *never = MakeTempFolder();

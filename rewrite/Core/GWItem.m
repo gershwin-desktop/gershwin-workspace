@@ -15,6 +15,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <pwd.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -103,6 +104,20 @@ GWItemReadCounts GWItemReads;
   char *_systemPrefix;
   size_t _systemPrefixLength;
   unsigned long long _device;
+  int _stalls; /* 0 not asked, 1 no, 2 yes */
+}
+
+/* Whether reading a file of this folder may stall (a share), asked once
+ * per listing and not once per file: the files a listing names are on the
+ * folder's volume. */
+- (BOOL)mayStall
+{
+  int stalls = __atomic_load_n(&_stalls, __ATOMIC_SEQ_CST);
+  if (stalls == 0) {
+    stalls = [GWStallGuard mayStallAtPath:_path] ? 2 : 1;
+    __atomic_store_n(&_stalls, stalls, __ATOMIC_SEQ_CST);
+  }
+  return stalls == 2;
 }
 
 - (instancetype)initWithPath:(NSString *)path device:(unsigned long long)device
@@ -431,7 +446,9 @@ enum {
   StateDecoration = 1 << 5,
   StateLazy = 1 << 6,
   StatePath = 1 << 7,
-  StateIdentity = 1 << 8
+  StateIdentity = 1 << 8,
+  /* The launcher gave a name or a picture: only then are they looked up. */
+  StateLauncher = 1 << 9
 };
 
 /* What the listing saw of the entry. */
@@ -937,6 +954,12 @@ NSUInteger GWExtensionStart(NSString *name)
   [lock unlock];
 }
 
+/* Whether reading the file may stall. */
+- (BOOL)mayStall
+{
+  return (_hints & HintListed) != 0 ? [_folder mayStall] : [GWStallGuard mayStallAtPath:self.path];
+}
+
 - (GWClassicRole)classicRole
 {
   if ((StateOf(self) & StateClassic) != 0) {
@@ -951,7 +974,7 @@ NSUInteger GWExtensionStart(NSString *name)
     [self loadFlags];
     BOOL none = (_hints & (HintListed | HintSidecar)) == HintListed && !_folder.hasClassicHelpers &&
                 (_finderBits & BitAttributeFound) == 0;
-    if (!none && ![GWStallGuard mayStallAtPath:self.path]) {
+    if (!none && ![self mayStall]) {
       GWItemReads.classic++;
       role = GWClassicRoleOfFile(self.path);
     }
@@ -978,7 +1001,7 @@ NSUInteger GWExtensionStart(NSString *name)
      * stall is not read at all. */
     if (_kindOfEntry == GWItemKindFile && KindOfName(_name) == 0) {
       GWItemLazy *lazy = [self loadAttributes];
-      if (S_ISREG(lazy->mode) && lazy->size >= 52 && ![GWStallGuard mayStallAtPath:self.path]) {
+      if (S_ISREG(lazy->mode) && lazy->size >= 52 && ![self mayStall]) {
         GWItemReads.headers++;
         role = GWExecutableRoleOfFile(self.path);
       }
@@ -1164,27 +1187,27 @@ NSUInteger GWExtensionStart(NSString *name)
 
 - (NSString *)launcherName
 {
-  GWItemLazy *lazy = LazyOf(self);
-  return lazy != nil ? [self lazyString:&lazy->launcherName] : nil;
+  return (StateOf(self) & StateLauncher) != 0 ? [self lazyString:&_lazy->launcherName] : nil;
 }
 
 - (void)setLauncherName:(NSString *)launcherName
 {
-  if (launcherName != nil || LazyOf(self) != nil) {
+  if (launcherName != nil || (StateOf(self) & StateLauncher) != 0) {
     [self setLazyString:&[self lazy]->launcherName to:launcherName];
+    Mark(self, StateLauncher);
   }
 }
 
 - (NSString *)launcherIcon
 {
-  GWItemLazy *lazy = LazyOf(self);
-  return lazy != nil ? [self lazyString:&lazy->launcherIcon] : nil;
+  return (StateOf(self) & StateLauncher) != 0 ? [self lazyString:&_lazy->launcherIcon] : nil;
 }
 
 - (void)setLauncherIcon:(NSString *)launcherIcon
 {
-  if (launcherIcon != nil || LazyOf(self) != nil) {
+  if (launcherIcon != nil || (StateOf(self) & StateLauncher) != 0) {
     [self setLazyString:&[self lazy]->launcherIcon to:launcherIcon];
+    Mark(self, StateLauncher);
   }
 }
 
