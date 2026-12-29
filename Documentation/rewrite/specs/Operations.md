@@ -652,7 +652,9 @@ history.
   classic rules carry is dropped: a folder that holds a sidecar or a helper
   for an item still has it copied, and a helper left in the destination
   under the name of a new item is still removed.  What the copy learned of
-  an item when it looked for a conflict is not asked again, and the names
+  an item when it looked for a conflict is not asked again, nor is what the
+  copy of a file learned through its open files (whether the source has
+  extended attributes, and which file the copy is), and the names
   of the items an operation makes busy are kept by folder, without a path
   per item.  Ten thousand small files are copied in about twice the time
   of the system's `cp -a` on one thread (they took four times).  Cards:

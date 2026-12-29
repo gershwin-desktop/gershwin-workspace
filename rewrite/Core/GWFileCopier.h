@@ -50,6 +50,21 @@ BOOL GWCopyFileDataThrough(NSString *source, NSString *destination, GWStopCheck 
                            GWBytesProgress progress, GWWriteThrough *writeThrough,
                            BOOL *attributesFailed, NSError **error);
 
+/* What a copy learned of its two files on the way, so the caller need not
+ * ask their paths again. */
+typedef struct {
+  BOOL identityKnown; /* device and inode are those of the copy */
+  unsigned long long device;
+  unsigned long long inode;
+  BOOL attributesKnown; /* sourceHasAttributes was asked of the source */
+  BOOL sourceHasAttributes;
+} GWCopyFacts;
+
+/* The same, and fills facts (which may be NULL) when the copy succeeds. */
+BOOL GWCopyFileDataNoting(NSString *source, NSString *destination, GWStopCheck stop,
+                          GWBytesProgress progress, GWWriteThrough *writeThrough,
+                          BOOL *attributesFailed, GWCopyFacts *facts, NSError **error);
+
 /* Copies every user extended attribute of one open file to another (none
  * on systems without extended attributes). */
 BOOL GWCopyExtendedAttributes(int fromFD, int toFD);
