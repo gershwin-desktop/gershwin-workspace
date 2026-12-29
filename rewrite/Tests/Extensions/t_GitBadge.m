@@ -75,6 +75,18 @@ int main(void)
   PASS(![git respondsToSelector:@selector(extensionBadgeImageForPath:)] ||
            [git extensionBadgeImageForPath:repo] == nil,
        "and no picture in the lower right corner, which the old application never drew");
+
+  /* What was learned of paths is not kept without end. */
+  NSMutableDictionary *tops = [git valueForKey:@"_tops"];
+  for (int i = 0; i < 5000; i++) {
+    [tops setObject:@[ @NO, [NSDate distantPast] ]
+             forKey:[NSString stringWithFormat:@"/nowhere/file%d", i]];
+  }
+  [git performSelector:@selector(lookedAt:) withObject:@{@"/nowhere/last" : @NO}];
+  PASS([tops count] < 100 && [tops objectForKey:repo] != nil &&
+           [tops objectForKey:@"/nowhere/last"] != nil,
+       "beyond 4096 paths the answers too old to use are forgotten, a tree's never (%lu kept)",
+       (unsigned long)[tops count]);
   END_SET("S-EXT-025 a badge never waits for the disk")
 
   START_SET("S-EXT-029 the emblem's pixels")

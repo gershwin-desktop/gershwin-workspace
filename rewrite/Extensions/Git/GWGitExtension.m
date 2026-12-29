@@ -20,6 +20,9 @@ static const NSUInteger MostCountRuns = 4;
 /* Trees watched for changes made outside Workspace (S-EXT-107); the
  * least recently counted goes first. */
 static const NSUInteger MostWatchedTrees = 16;
+/* Beyond this many paths looked at, the ones whose answer is too old to be
+ * used are forgotten: a session draws icons without end. */
+static const NSUInteger MostTops = 4096;
 
 #pragma mark - Threads of the extension
 
@@ -980,6 +983,17 @@ static NSTextField *PanelLabel(NSString *text, NSRect frame)
 - (void)lookedAt:(NSDictionary *)found
 {
   BOOL changed = NO;
+  if ([_tops count] >= MostTops) {
+    NSMutableArray *old = [NSMutableArray array];
+    for (NSString *path in _tops) {
+      NSArray *entry = [_tops objectForKey:path];
+      if (![[entry objectAtIndex:0] boolValue] &&
+          -[[entry objectAtIndex:1] timeIntervalSinceNow] > CountLifetime) {
+        [old addObject:path];
+      }
+    }
+    [_tops removeObjectsForKeys:old];
+  }
   for (NSString *path in found) {
     NSNumber *top = [found objectForKey:path];
     changed = changed || [top boolValue] != [[[_tops objectForKey:path] firstObject] boolValue];
