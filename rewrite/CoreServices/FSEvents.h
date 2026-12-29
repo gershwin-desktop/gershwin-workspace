@@ -31,7 +31,11 @@ enum {
   kFSEventStreamCreateFlagUseCFTypes = 0x00000001,
   kFSEventStreamCreateFlagNoDefer = 0x00000002,
   kFSEventStreamCreateFlagWatchRoot = 0x00000004,
-  kFSEventStreamCreateFlagIgnoreSelf = 0x00000008
+  kFSEventStreamCreateFlagIgnoreSelf = 0x00000008,
+  /* Events name the entry that changed, with one of the item flags below,
+   * where the system's service tells (inotify does); elsewhere they name
+   * the folder as without the flag. */
+  kFSEventStreamCreateFlagFileEvents = 0x00000010
 };
 
 enum {
@@ -43,7 +47,12 @@ enum {
   kFSEventStreamEventFlagHistoryDone = 0x00000010,
   kFSEventStreamEventFlagRootChanged = 0x00000020,
   kFSEventStreamEventFlagMount = 0x00000040,
-  kFSEventStreamEventFlagUnmount = 0x00000080
+  kFSEventStreamEventFlagUnmount = 0x00000080,
+  kFSEventStreamEventFlagItemCreated = 0x00000100,
+  kFSEventStreamEventFlagItemRemoved = 0x00000200,
+  kFSEventStreamEventFlagItemInodeMetaMod = 0x00000400,
+  kFSEventStreamEventFlagItemRenamed = 0x00000800,
+  kFSEventStreamEventFlagItemModified = 0x00001000
 };
 
 /* eventPaths is a CFArrayRef of strings when the stream was created with

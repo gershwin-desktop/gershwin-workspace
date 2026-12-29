@@ -22,6 +22,7 @@
   int _fd;
   BOOL _recursive;
   BOOL _watchRoot;
+  BOOL _namesEntries;
   NSArray *_roots;
   NSMutableDictionary *_paths;    /* watch descriptor -> directory path */
   NSMutableDictionary *_parents;  /* watch descriptor -> roots it is the parent of */
@@ -145,6 +146,47 @@
   }
 }
 
+- (void)setNamesEntries:(BOOL)namesEntries
+{
+  _namesEntries = namesEntries;
+}
+
+/* The event as one about the entry it names; NO when it names none, or a
+ * name that is no text, and the folder is reported instead. */
+- (BOOL)emitEntryOf:(struct inotify_event *)event in:(NSString *)directory emit:(GWEventEmit)emit
+{
+  if (!_namesEntries || event->len == 0) {
+    return NO;
+  }
+  NSString *name = [[NSString alloc] initWithBytes:event->name
+                                            length:strlen(event->name)
+                                          encoding:NSUTF8StringEncoding];
+  if ([name length] == 0) {
+    return NO;
+  }
+  FSEventStreamEventFlags flags = 0;
+  if (event->mask & IN_CREATE) {
+    flags |= kFSEventStreamEventFlagItemCreated;
+  }
+  if (event->mask & IN_DELETE) {
+    flags |= kFSEventStreamEventFlagItemRemoved;
+  }
+  if (event->mask & (IN_MOVED_FROM | IN_MOVED_TO)) {
+    flags |= kFSEventStreamEventFlagItemRenamed;
+  }
+  if (event->mask & IN_ATTRIB) {
+    flags |= kFSEventStreamEventFlagItemInodeMetaMod;
+  }
+  if (event->mask & IN_MODIFY) {
+    flags |= kFSEventStreamEventFlagItemModified;
+  }
+  if (flags == 0) {
+    return NO;
+  }
+  emit([directory stringByAppendingPathComponent:name], flags);
+  return YES;
+}
+
 - (void)drain:(GWEventEmit)emit
 {
   for (NSString *lost in _startupLosses) {
@@ -206,7 +248,9 @@
     }
     return;
   }
-  emit(directory, kFSEventStreamEventFlagNone);
+  if (![self emitEntryOf:event in:directory emit:emit]) {
+    emit(directory, kFSEventStreamEventFlagNone);
+  }
   if (_recursive && event->len > 0 && (event->mask & IN_ISDIR)) {
     NSString *child = [directory stringByAppendingPathComponent:@(event->name)];
     if (event->mask & (IN_CREATE | IN_MOVED_TO)) {

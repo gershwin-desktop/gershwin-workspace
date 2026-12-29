@@ -79,11 +79,18 @@ static const NSTimeInterval GWQuietPeriod = 0.05;
     _firstHeld = now;
     _heldNames = names;
   }
-  /* The stream names no entries: a report is nil, a comparison, or the
-   * folder itself (an empty set), which the model reads anew whole and so
-   * covers a comparison too (S-CORE-038). */
-  else if (names != nil) {
+  /* A report is nil, a comparison, or the folder itself (an empty set),
+   * which the model reads anew whole and so covers a comparison too
+   * (S-CORE-038), or the names of the entries that changed, which add up
+   * and give way to either of the others. */
+  else if (names != nil && [names count] == 0) {
     _heldNames = names;
+  }
+  else if (names == nil) {
+    _heldNames = [_heldNames count] > 0 ? nil : _heldNames;
+  }
+  else if ([_heldNames count] > 0) {
+    _heldNames = [_heldNames setByAddingObjectsFromSet:names];
   }
   NSDate *due = [NSDate
       dateWithTimeIntervalSinceReferenceDate:MIN(now + GWQuietPeriod, _firstHeld + _latency)];
@@ -131,12 +138,38 @@ static void GWEventsCallback(ConstFSEventStreamRef stream, void *info, size_t co
   }
   /* Lost events outrank everything: only a full comparison is safe.  The
    * folder itself changing carries no name (S-CORE-038).  Otherwise the
-   * stream names a folder, not an entry, so the model compares listings
-   * (S-CORE-040). */
+   * stream names the entries that changed where the system tells them
+   * (S-CORE-140), or a folder, not an entry, so the model compares
+   * listings (S-CORE-040). */
+  static const FSEventStreamEventFlags item =
+      kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemRemoved |
+      kFSEventStreamEventFlagItemInodeMetaMod | kFSEventStreamEventFlagItemRenamed |
+      kFSEventStreamEventFlagItemModified;
   NSSet *names = nil;
-  if (!(all & (kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagKernelDropped)) &&
-      (all & kFSEventStreamEventFlagRootChanged)) {
+  if (all & (kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagKernelDropped)) {
+    names = nil;
+  }
+  else if (all & kFSEventStreamEventFlagRootChanged) {
     names = [NSSet set];
+  }
+  else {
+    NSMutableSet *entries = [NSMutableSet set];
+    for (size_t i = 0; i < count && entries != nil; i++) {
+      const char *path = ((const char **)paths)[i];
+      const char *slash = strrchr(path, '/');
+      NSString *name = (flags[i] & item) && slash != NULL && slash[1] != '\0'
+                           ? [[NSFileManager defaultManager]
+                                 stringWithFileSystemRepresentation:slash + 1
+                                                             length:strlen(slash + 1)]
+                           : nil;
+      if (name == nil) {
+        /* An event that names no entry: only a comparison tells. */
+        entries = nil;
+        break;
+      }
+      [entries addObject:name];
+    }
+    names = [entries count] > 0 ? entries : nil;
   }
   [watch changed:names];
 }
@@ -181,7 +214,8 @@ static void GWEventsCallback(ConstFSEventStreamRef stream, void *info, size_t co
   FSEventStreamRef stream =
       FSEventStreamCreate(GW_ALLOCATOR_DEFAULT, GWEventsCallback, &context, GW_CF_ARRAY(@[ path ]),
                           kFSEventStreamEventIdSinceNow, GWQuietPeriod / 2,
-                          kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot);
+                          kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot |
+                              kFSEventStreamCreateFlagFileEvents);
   if (stream != NULL) {
     GWEventStreamSetRecursive(stream, 0);
     FSEventStreamScheduleWithRunLoop(stream, GW_CF_RUNLOOP([NSRunLoop mainRunLoop]),

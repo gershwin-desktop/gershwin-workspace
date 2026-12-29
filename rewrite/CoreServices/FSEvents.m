@@ -193,6 +193,10 @@ Boolean GWEventStreamHasNativeBackend(void)
   if (_backend == nil) {
     return NO;
   }
+  if ((_flags & kFSEventStreamCreateFlagFileEvents) &&
+      [_backend respondsToSelector:@selector(setNamesEntries:)]) {
+    [_backend setNamesEntries:YES];
+  }
   _started = YES;
   for (NSArray *pair in _loops) {
     [self attach:[pair objectAtIndex:0] mode:[pair objectAtIndex:1]];

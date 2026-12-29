@@ -17,6 +17,11 @@ typedef void (^GWEventEmit)(NSString *path, FSEventStreamEventFlags flags);
 /* Reads everything pending without blocking and reports it. */
 - (void)drain:(GWEventEmit)emit;
 - (void)close;
+@optional
+/* Asks for the path of the entry an event is about, with an item flag,
+ * instead of the path of its folder (kFSEventStreamCreateFlagFileEvents).
+ * A backend whose service does not name entries leaves this out. */
+- (void)setNamesEntries:(BOOL)namesEntries;
 @end
 
 /* One backend object for the paths, or nil when a root cannot be watched.

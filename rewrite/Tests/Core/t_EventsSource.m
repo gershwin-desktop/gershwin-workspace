@@ -50,8 +50,40 @@ int main(void)
     SpinUntil(3, ^BOOL {
       return [reports count] > 0;
     });
+#if defined(__linux__)
+    /* S-CORE-140: where the system names the entry, so does the report,
+     * and the model looks at that entry alone. */
+    PASS([reports count] == 1 && [[reports firstObject] isEqual:[NSSet setWithObject:@"one"]],
+         "a new file is reported by its name")
+    [reports removeAllObjects];
+    SpinUntil(0.4, ^BOOL {
+      return NO;
+    });
+    [reports removeAllObjects];
+    [fm moveItemAtPath:[folder stringByAppendingPathComponent:@"one"]
+                toPath:[folder stringByAppendingPathComponent:@"two"]
+                 error:NULL];
+    SpinUntil(3, ^BOOL {
+      return [reports count] > 0;
+    });
+    NSSet *both = [NSSet setWithObjects:@"one", @"two", nil];
+    PASS([reports count] == 1 && [[reports firstObject] isEqual:both],
+         "a rename is reported with both names at once")
+    [reports removeAllObjects];
+    SpinUntil(0.4, ^BOOL {
+      return NO;
+    });
+    [reports removeAllObjects];
+    [fm removeItemAtPath:[folder stringByAppendingPathComponent:@"two"] error:NULL];
+    SpinUntil(3, ^BOOL {
+      return [reports count] > 0;
+    });
+    PASS([reports count] == 1 && [[reports firstObject] isEqual:[NSSet setWithObject:@"two"]],
+         "a removed file is reported by its name")
+#else
     PASS([reports count] == 1 && [reports firstObject] == [NSNull null],
          "a new file is reported as nil: compare the listing")
+#endif
 
     [reports removeAllObjects];
     MakeFolder(folder, @"sub");
