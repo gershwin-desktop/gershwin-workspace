@@ -5,6 +5,10 @@
  * Linux:   uses <sys/xattr.h> (getxattr, setxattr, listxattr, removexattr)
  * FreeBSD:       uses <sys/extattr.h> (extattr_get_file, extattr_set_file,
  *                extattr_list_file, extattr_delete_file) with EXTATTR_NAMESPACE_USER.
+ * NetBSD:  uses the same <sys/xattr.h> calls as Linux, which its libc
+ *          provides on top of extattr; a file system without extended
+ *          attributes (tmpfs, FFS unless enabled) answers EOPNOTSUPP and
+ *          metadata falls back to the sidecar files.
  * OpenBSD:       does not support extended attributes — all operations
  *                return ENOTSUP.  Metadata falls back to .DS_Store and
  *                AppleDouble sidecar files.
@@ -26,7 +30,7 @@
  * Platform-specific includes and helpers
  * =================================================================== */
 
-#if defined(__linux__)
+#if defined(__linux__) || defined(__NetBSD__)
 # include <sys/xattr.h>
 
 /*
@@ -252,7 +256,7 @@ _gs_remove(const char *path, const char *name)
 }
 
 #else
-# error "Unsupported platform: only Linux, FreeBSD, OpenBSD and Windows (MinGW) are supported."
+# error "Unsupported platform: only Linux, FreeBSD, NetBSD, OpenBSD and Windows (MinGW) are supported."
 #endif /* platform */
 
 /* ===================================================================
@@ -657,6 +661,31 @@ gs_fs_type_name(const char *path, char *buf, size_t size)
       return -1;
     }
   if (statfs(path, &sf) != 0)
+    return -1;
+  if (strlen(sf.f_fstypename) >= size)
+    {
+      errno = ENAMETOOLONG;
+      return -1;
+    }
+  strcpy(buf, sf.f_fstypename);
+  return 0;
+}
+
+#elif defined(__NetBSD__)
+# include <sys/statvfs.h>
+
+/* NetBSD replaced statfs with statvfs, which carries the type name too. */
+int
+gs_fs_type_name(const char *path, char *buf, size_t size)
+{
+  struct statvfs sf;
+
+  if (!path || !buf || size == 0)
+    {
+      errno = EINVAL;
+      return -1;
+    }
+  if (statvfs(path, &sf) != 0)
     return -1;
   if (strlen(sf.f_fstypename) >= size)
     {
