@@ -488,7 +488,9 @@ NSDictionary *GWFilePanelPreparedRequest(id request)
   NSMutableDictionary *_pending;
   /* Set by a new serving thread once it listens, under _lock. */
   NSCondition *_listening;
-  BOOL _stopped;
+  /* The thread that listens now, under _listening's lock. */
+  NSThread *_listener;
+  volatile BOOL _stopped;
 }
 
 - (instancetype)initWithPresenter:(id<GWFilePanelPresenter>)presenter
@@ -551,11 +553,14 @@ NSDictionary *GWFilePanelPreparedRequest(id request)
 
     [connection addRunLoop:loop];
     [_listening lock];
+    _listener = [NSThread currentThread];
     [_listening signal];
     [_listening unlock];
+    /* Waits for a request without a time limit: -stop wakes the thread
+     * with a message, so a server nobody asks wakes nothing (S-DOCK-072). */
     while (!_stopped && [connection isValid] && [state objectForKey:GWFilePanelHandedOn] == nil) {
       @autoreleasepool {
-        [loop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:1]];
+        [loop runMode:NSDefaultRunLoopMode beforeDate:[NSDate distantFuture]];
       }
     }
   }
@@ -577,6 +582,11 @@ NSDictionary *GWFilePanelPreparedRequest(id request)
   [[[NSThread currentThread] threadDictionary] setObject:@YES forKey:GWFilePanelHandedOn];
 }
 
+/* Only to end the listening thread's wait. */
+- (void)wakeListener
+{
+}
+
 - (void)stop
 {
   NSArray *waiting;
@@ -587,6 +597,16 @@ NSDictionary *GWFilePanelPreparedRequest(id request)
     return;
   }
   _stopped = YES;
+  [_listening lock];
+  NSThread *listener = _listener;
+  _listener = nil;
+  [_listening unlock];
+  if (listener != nil && ![listener isFinished]) {
+    [self performSelector:@selector(wakeListener)
+                 onThread:listener
+               withObject:nil
+            waitUntilDone:NO];
+  }
   [_connection registerName:nil];
   [_lock lock];
   waiting = [_pending allValues];

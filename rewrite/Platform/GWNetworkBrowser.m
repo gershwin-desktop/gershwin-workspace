@@ -223,7 +223,9 @@ static NSDictionary *ProtocolsByType(void)
                                     repeats:NO];
     while (!_stopped) {
       @autoreleasepool {
-        [loop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:5]];
+        /* -stop wakes the loop with a message to this thread: no need to
+         * look at the flag every few seconds (S-DOCK-072). */
+        [loop runMode:NSDefaultRunLoopMode beforeDate:[NSDate distantFuture]];
       }
     }
     [self stopOnThread];
