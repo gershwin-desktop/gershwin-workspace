@@ -494,6 +494,13 @@ static volatile int EnabledSetting = -1;
       [_arrived addObject:[result objectAtIndex:2]];
     }
   }
+  /* The last of the pictures asked for is not kept waiting for the
+   * burst's time. */
+  if (_refresh != nil && [_wanted count] == 0) {
+    [_refresh invalidate];
+    _refresh = nil;
+    _refreshed = 0;
+  }
   if (_refresh == nil) {
     NSTimeInterval quiet = [NSDate timeIntervalSinceReferenceDate] - _refreshed;
     _refresh = [NSTimer

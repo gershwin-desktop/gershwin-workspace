@@ -924,8 +924,8 @@ about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
   a picture held as pixels into a new offscreen window each time it is
   drawn.  Scrolling over pictures already made asks for nothing and writes
   nothing.  When pictures have come, `GWThumbnailsDidArriveNotification`
-  names their paths, once per burst, the first burst after 20 ms and later
-  ones every 100 ms; every visible window is drawn again, but for the
+  names their paths, once per burst, the first burst after 20 ms, later
+  ones every 100 ms, and the last picture asked for without that wait; every visible window is drawn again, but for the
   windows of views that said they draw the arrived pictures themselves
   (`+viewDrawsArrivedPicturesItself:`).
   A burst of finished loads (a folder of 120 pictures) refreshes the windows

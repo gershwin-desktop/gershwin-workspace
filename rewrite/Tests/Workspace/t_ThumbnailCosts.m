@@ -267,6 +267,24 @@ int main(void)
   [thumbnails refreshWindows:nil];
   PASS(Announced == 1, "and nothing is announced when none came")
 
+  /* The last picture of a burst is not kept waiting. */
+  GWItem *one = EmptyPicture(root, @"one.png"), *two = EmptyPicture(root, @"two.png");
+  [GWThumbnails cancelRequestsForItems:@[ left ]];
+  [thumbnails refreshWindows:nil];
+  [thumbnails imageForItem:one size:48];
+  [thumbnails imageForItem:two size:48];
+  [thumbnails deliver:@[ @[ [thumbnails keyOfItem:one], picture, one.path ] ]];
+  NSTimeInterval between =
+      [[(NSTimer *)[thumbnails valueForKey:@"_refresh"] fireDate] timeIntervalSinceNow];
+  [thumbnails deliver:@[ @[ [thumbnails keyOfItem:two], picture, two.path ] ]];
+  NSTimeInterval last =
+      [[(NSTimer *)[thumbnails valueForKey:@"_refresh"] fireDate] timeIntervalSinceNow];
+  PASS(between > 0.05 && last < 0.05,
+       "pictures that come while others wait are shown with the burst, the last one at once "
+       "(%.3f, %.3f)",
+       between, last)
+  [thumbnails refreshWindows:nil];
+
   /* Who draws the arrived pictures. */
   NSWindow *plain = [[[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 80, 80)
                                                  styleMask:NSBorderlessWindowMask
