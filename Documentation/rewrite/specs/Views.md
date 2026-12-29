@@ -1964,15 +1964,22 @@ schedule file.
   examined, and the same answers as the plain walk).
 - **S-VIEW-420** The stored icon positions of a folder cost nothing until
   they are asked for.  Opening a folder's view state does not read them; the
-  first question does, once, in one pass: the entries of the settings file
-  and of the folder's metadata store that still name a file, and the
-  position each file carries itself (S-VIEW-031), found by one read of the
-  folder that makes no object for a file without a position.  When the folder
-  is likely to show freely placed icons (icon view, no arrangement but the
-  grid) the pass starts on a worker thread as the state is made, so the view
-  that asks finds it done or waits for the rest of it only; a folder shown
-  as a list, in columns or arranged never pays for it.  A folder on a mount
-  that may stall is read by the guard as before.  Cards: none (performance;
+  first question does, once: the entries of the settings file and of the
+  folder's metadata store that still name a file, and the position each file
+  carries itself (S-VIEW-031).  Which files carry one the folder's listing
+  already knows, from the one read of each entry's information attribute
+  that its hidden test makes, so no entry is asked a second time; a folder
+  nobody listed, or whose listing tested nothing (dot files are shown), is
+  gone through in one pass that makes no object for a file without a
+  position.  When the folder is likely to show freely placed icons (icon
+  view, no arrangement but the grid) the stores are read on a worker thread
+  as the state is made (with the pass over the entries, where the listing
+  will not know them), so the view that asks finds it done or waits for the
+  rest of it only; a folder shown as a list, in columns or arranged never
+  pays for it.  How many positions the stores hold is known without the
+  entries (`countInStores`), which is what a view asks while the folder is
+  still being listed.  A folder on a mount that may stall is read by the
+  guard as before.  Cards: none (performance;
   PERF-07).  Test: unit `rewrite/Tests/Core/t_LazyIconPositions.m` (counts
   of passes, of entries looked at and of waits on the main thread).
 - **S-VIEW-421** The icon view is virtual.  Arranged on the grid with no

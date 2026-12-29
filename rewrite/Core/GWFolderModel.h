@@ -123,6 +123,27 @@ typedef void (^GWChangeHandler)(NSSet *changedNames);
 - (void)reload;
 @property (nonatomic, readonly, getter=isListing) BOOL listing;
 
+/* The items are the first of a listing that is still being read: the
+ * start of the folder in its final order, enough for any window, shown
+ * before the rest is there (S-CORE-141).  listing is YES meanwhile; the
+ * rest arrives as one batch of insertions. */
+@property (nonatomic, readonly, getter=isPartial) BOOL partial;
+
+/* What a model says of the array it handed out as its items, for a view
+ * that holds the array and not the model (S-CORE-141).  Ordered: the array
+ * is in the order of key and direction, by the model's own sort, so nobody
+ * needs to compare its items to find out.  Partial: it is the first screen
+ * of a listing still being read.  NO for any other array, a copy changed
+ * or sorted anew included. */
++ (BOOL)items:(NSArray *)items areOrderedByKey:(GWSortKey)key ascending:(BOOL)ascending;
++ (BOOL)itemsArePartial:(NSArray *)items;
+
+/* The names of the entries of the folder at path that carry a place for
+ * their icon in their own information, from what the folder's listing read
+ * (S-VIEW-420); nil when no model has the folder listed or it cannot tell
+ * without reading the folder through.  Main thread. */
++ (NSArray *)namesWithOwnPositionInFolder:(NSString *)path;
+
 /* (T-036) Whether a listing the watcher asked for is still being read off
  * the main thread (S-CORE-047); test drivers wait for it. */
 + (BOOL)isLoading;
@@ -135,6 +156,11 @@ typedef void (^GWChangeHandler)(NSSet *changedNames);
  * positions: a change of one item must not cost as many as the folder
  * has items. */
 + (NSUInteger)placementComparisonCount;
+
+/* (Tests) How long the main thread waits for a listing before it goes on
+ * without it (0.05 s), and how long a listing rests after it handed over
+ * its first screen (0), so a test sees both batches of a big folder. */
++ (void)setListingWait:(NSTimeInterval)wait firstScreenPause:(NSTimeInterval)pause;
 
 /* Applies a new hidden policy and publishes the difference as an ordinary
  * batch (S-CORE-011).  Sent to every live model when the settings change. */

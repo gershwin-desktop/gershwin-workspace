@@ -162,8 +162,12 @@ static const CGFloat DragThreshold = 3;
   }
   BOOL ordered = model != nil && model.items == items && model.sortKey == (GWSortKey)_sortKey &&
                  model.ascending;
-  column.rows = ordered ? items : GWSortedItems(items, (GWSortKey)_sortKey, YES);
-  column.source = items;
+  /* The first screen of a listing still being read is the start of the
+   * order by name (S-CORE-141): in another order the rows wait for the
+   * whole folder, and are made from it when it comes. */
+  BOOL held = !ordered && [GWFolderModel itemsArePartial:items];
+  column.rows = ordered ? items : (held ? @[] : GWSortedItems(items, (GWSortKey)_sortKey, YES));
+  column.source = held ? nil : items;
   column.rowsKey = _sortKey;
 }
 

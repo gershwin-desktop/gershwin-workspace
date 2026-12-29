@@ -378,7 +378,8 @@ thumbnails are still being read.  An asynchronous load carries a generation
 number, and a result from an older generation (for example after a quick
 re-open or a reload) is discarded.  A window never waits for a slow or hung
 folder: after 50 ms it is shown without items, its status bar says
-"Loading...", and the items come as one batch when the folder answers.  The
+"Loading...", and the items come as one batch when the folder answers (a
+big folder's first screen comes ahead of it, S-CORE-141).  The
 menus' and drags' questions to the file system (Rewind, Recent Folders, Put
 Back, spring loading) are likewise asked off the main thread and waited for
 at most 50 ms.
@@ -450,15 +451,48 @@ looked at among 20,000), `rewrite/Tests/Workspace/t_SelectionCost.m`.
   at the rest.  A batch that changes only how items look (cut, busy) has no
   previous items.
 - A listing no longer reads the decoration of every item; views ask for what
-  they show (S-CORE-027).  It does read the attributes (one `lstat`) of the
-  items that are new or changed, on its worker thread: a view that measures
-  every row then reads nothing on the main thread, and what the items keep
-  lies together in memory instead of among what the view allocates while it
-  is built (which kept some hundred megabytes of a closed folder of fifty
-  thousand from going back to the system).
+  they show (S-CORE-027).  The first listing of a folder reads no attributes
+  either: the views ask them of the rows near their viewport.  They are read
+  with the listing, on its worker thread, only where every item is known to
+  be asked: the items that came or changed in a folder already shown, a
+  folder that some view orders by a date, the size or the owner (its stored
+  view state says so when it is opened, and a sort by such a key notes the
+  folder for the listings that follow), and a volume that may stall, which
+  the main thread must never ask.
 Cards: none (performance findings PERF-04, PERF-16).  Test: unit
 `rewrite/Tests/Core/t_FolderModelIncremental.m`,
-`rewrite/Tests/Core/t_EventsSource.m`.
+`rewrite/Tests/Core/t_EventsSource.m`, `rewrite/Tests/Core/t_FirstScreen.m`.
+
+**S-CORE-141** A big folder shows its first screen before it is listed whole.
+- The model of a folder a window shows (`modelShownForPath:`) waits 50 ms
+  for the listing, as every model does.  A listing of 4096 entries or more
+  that is not done by then hands over its first 1024 items or so, in the
+  order by name, and the window goes on with them; the rest follows as one
+  batch that only inserts.  The model is `partial` in between and still
+  `listing`.  A folder listed within the wait comes in one batch, as before.
+- The first items are exact: they are the start of the order the whole
+  folder sorts into, so no row moves and no hidden item shows when the rest
+  arrives.  They are found without testing or sorting the folder: an item is
+  shown under its name or under its name without the extension, which never
+  sorts after the name itself, so the items whose shorter form sorts no
+  later than the 1024th smallest whole name are the only ones that can be
+  among the first; those alone are tested for being hidden and sorted, and
+  the ones up to that bound are kept.
+- Only the order by name, A to Z, has a first screen.  A folder kept in
+  another order, and an icon view whose stores hold free positions, show
+  nothing until the folder is whole: their first screen depends on every
+  item.  The status bar shows that the folder is still being read.
+- The items array of a model says which order it is in and whether it is
+  only a start (`+items:areOrderedByKey:ascending:`, `+itemsArePartial:`).
+  A view that wants that order takes the array as its rows, with no item
+  compared; a view that wants another order holds its rows back while the
+  array is a start.
+- The hidden test of a folder of 8192 entries or more runs on two threads,
+  and it asks an item for its path only when a hidden path bears its name.
+  Once a folder's file system said that it keeps no extended attributes,
+  the other entries of the folder are not asked for theirs.
+Cards: none (performance; first screen).  Test: unit
+`rewrite/Tests/Core/t_FirstScreen.m`, `rewrite/Tests/Workspace/t_ListVirtual.m`.
 
 **S-CORE-049** Option-click expansion of a list tree expands at most 1000 rows,
 so a huge tree cannot freeze the list (detail in S-VIEW-124).

@@ -480,6 +480,65 @@ int main(void)
   [window release];
   END_SET("S-VIEW-128 plain text drawn the short way looks as the toolkit draws it")
 
+  START_SET("S-CORE-141 the rows are the model's items where the model says their order")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  [[GWSettings sharedSettings] setDefaultSortKey:GWSortByName];
+  /* Slow enough that the first screen is seen before the rest. */
+  [GWFolderModel setListingWait:0 firstScreenPause:0.5];
+  GWFolderModel *model = [GWFolderModel modelShownForPath:root];
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:10];
+  while ([model.items count] == 0 && [limit timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+  }
+  NSArray *first = [[model.items retain] autorelease];
+  PASS(model.partial && [first count] > 0 && [first count] < Rows,
+       "(the first screen of the folder is there before the rest)");
+  GWListLayout *list =
+      [[[GWListLayout alloc] initWithFrame:NSMakeRect(0, 0, 700, ViewHeight)] autorelease];
+  GWItemCollectionController *collection = [[[GWItemCollectionController alloc] init] autorelease];
+  list.collection = collection;
+  GWListRowComparisons = 0;
+  collection.items = first;
+  [list reloadItems];
+  PASS([list displayedItems] == first && GWListRowComparisons == 0,
+       "a list by name shows it as it comes, with no item compared");
+  GWListLayout *bySize =
+      [[[GWListLayout alloc] initWithFrame:NSMakeRect(0, 0, 700, ViewHeight)] autorelease];
+  GWItemCollectionController *other = [[[GWItemCollectionController alloc] init] autorelease];
+  bySize.collection = other;
+  bySize.sortColumn = @"size";
+  other.items = first;
+  [bySize reloadItems];
+  PASS([[bySize displayedItems] count] == 0,
+       "a list in another order shows no row of it: its first rows are not known yet");
+  limit = [NSDate dateWithTimeIntervalSinceNow:20];
+  while ((model.partial || model.listing) && [limit timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+  }
+  NSArray *all = model.items;
+  GWListRowComparisons = 0;
+  collection.items = all;
+  [list reloadItems];
+  PASS([list displayedItems] == all && [all count] >= Rows && GWListRowComparisons == 0,
+       "the whole folder becomes the rows the same way: nothing is sorted or checked");
+  other.items = all;
+  [bySize reloadItems];
+  PASS([[bySize displayedItems] isEqualToArray:GWSortedItems(all, GWSortBySize, YES)],
+       "and the other list sorts it once it is whole");
+  /* An array of unknown order is looked at, as before. */
+  GWListLayout *plain =
+      [[[GWListLayout alloc] initWithFrame:NSMakeRect(0, 0, 700, ViewHeight)] autorelease];
+  GWItemCollectionController *third = [[[GWItemCollectionController alloc] init] autorelease];
+  plain.collection = third;
+  GWListRowComparisons = 0;
+  third.items = [NSArray arrayWithArray:[[all mutableCopy] autorelease]];
+  [plain reloadItems];
+  PASS(GWListRowComparisons >= [all count] - 1, "(items of unknown order are compared)");
+  [GWFolderModel setListingWait:0.05 firstScreenPause:0];
+  END_SET("S-CORE-141 the rows are the model's items where the model says their order")
+
   [files removeItemAtPath:root error:NULL];
   [pool release];
   return 0;

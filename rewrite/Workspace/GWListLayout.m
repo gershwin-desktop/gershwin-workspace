@@ -403,6 +403,7 @@ static BOOL ItemsAreSorted(NSArray *items, GWSortKey key, BOOL natural)
   [items getObjects:all range:NSMakeRange(0, count)];
   BOOL sorted = YES;
   for (NSUInteger i = 1; i < count && sorted; i++) {
+    GWListRowComparisons++;
     sorted = GWCompareItems(all[i - 1], all[i], key, natural) != NSOrderedDescending;
   }
   free(all);
@@ -1208,7 +1209,10 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
     [levels appendBytes:&depth length:1];
     if (item.kind == GWItemKindFolder && [_expanded containsObject:item.path] &&
         [self canExpand:item]) {
-      [self addRows:[self sorted:[self modelOfFolder:item.path].items ?: @[]]
+      /* An expanded folder still being listed shows its rows when it has
+       * them all (S-CORE-141). */
+      GWFolderModel *model = [self modelOfFolder:item.path];
+      [self addRows:[self sorted:(model.partial ? nil : model.items) ?: @[]]
               level:level + 1
                  to:rows
              levels:levels];
@@ -1232,14 +1236,27 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
   BOOL kept = OrderIsKeptPerItem(_sortColumn) && !bySize;
   if (items != _rootItems || !sameOrder || !kept) {
     GWSortKey key = (GWSortKey)SortKeyOfColumn(_sortColumn);
-    NSArray *rows =
-        sameOrder && kept ? RowsAfterChange(_rootItems, _rootRows, items, key, natural) : nil;
+    /* A folder's items come in the model's order, and the model says which
+     * that is (S-CORE-141): in the order of this column they are their own
+     * rows, with no item compared.  The first screen of a listing still
+     * being read is the start of the order by name only: in another order
+     * the rows wait for the whole folder. */
+    BOOL ordered = kept && [GWFolderModel items:items areOrderedByKey:key ascending:natural];
+    BOOL held = !ordered && [GWFolderModel itemsArePartial:items];
+    NSArray *rows = ordered ? items : nil;
+    if (held) {
+      rows = @[];
+    }
+    if (rows == nil && sameOrder && kept) {
+      rows = RowsAfterChange(_rootItems, _rootRows, items, key, natural);
+    }
     if (rows == nil) {
       rows = kept && ItemsAreSorted(items, key, natural) ? items : [self sorted:items];
     }
     _childrenChanged = _childrenChanged || rows != _rootRows;
     _rootRows = rows;
-    _rootItems = items;
+    /* Rows held back are made when the same items are offered again. */
+    _rootItems = held ? nil : items;
     _sortedBy = [_sortColumn copy];
     _sortedNatural = natural;
     _sortedSizes = sizes;

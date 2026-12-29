@@ -159,6 +159,8 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   NSArray *_shownModelItems;
   /* The window's own order of them, when it keeps one (S-VIEW-016). */
   NSArray *_arrangedItems;
+  /* The first screen of a folder was held back for the whole folder. */
+  BOOL _heldBack;
   NSInteger _arrangedKey;
   BOOL _closing;
   /* A search shown in this window, and the view it replaced (S-SRCH-002). */
@@ -644,7 +646,7 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   if ([_search isActive]) {
     [_statusBar showResultCount:[_collection.items count] selected:count];
   }
-  else if (_model.listing && [_collection.items count] == 0) {
+  else if (_model.listing && ([_collection.items count] == 0 || _model.partial)) {
     [_statusBar showLoading];
   }
   else {
@@ -750,9 +752,17 @@ static NSDictionary *SortKeyNames(void)
    * what came or went is put into the order kept, which is not made
    * again for it. */
   NSInteger arrangement = [self arrangementKey];
+  _heldBack = NO;
   if (arrangement < 0 || (_model.sortKey == (GWSortKey)arrangement && _model.ascending)) {
     _arrangedItems = nil;
     return items;
+  }
+  if (_model.partial) {
+    /* The first screen of a listing still being read is the start of the
+     * order by name (S-CORE-141): another order waits for the whole folder. */
+    _arrangedItems = nil;
+    _heldBack = YES;
+    return @[];
   }
   NSArray *arranged = nil;
   if (_arrangedItems != nil && _arrangedKey == arrangement) {
@@ -774,7 +784,8 @@ static NSDictionary *SortKeyNames(void)
   NSArray *known = _shownModelItems;
   NSArray *items = [self filteredItemsAfterChange:change];
   BOOL search = [_search isActive];
-  _shownModelItems = search ? nil : (_model.items ?: @[]);
+  /* Items held back are not what the next change starts from. */
+  _shownModelItems = search || _heldBack ? nil : (_model.items ?: @[]);
   if (search) {
     _collection.items = items;
     return;
@@ -807,7 +818,8 @@ static NSDictionary *SortKeyNames(void)
   [GWNetworkCommands folderShown:path];
   _storeStamp = MainThreadStoreStamp(_path);
   [self watchStore];
-  _wantedNames = _model.listing && [_model.items count] == 0 ? [names copy] : nil;
+  _wantedNames =
+      _model.listing && ([_model.items count] == 0 || _model.partial) ? [names copy] : nil;
   NSMutableArray *chosen = [NSMutableArray array];
   for (NSString *name in names) {
     GWItem *item = [_collection itemNamed:name];

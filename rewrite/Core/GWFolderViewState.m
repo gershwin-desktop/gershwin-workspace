@@ -9,8 +9,11 @@
 #import "GWAskWithin.h"
 #import "GWDSStore.h"
 #import "GWExtendedAttributes.h"
+#import "GWFolderModel.h"
 #import "GWHiddenPolicy.h"
 #import "GWItemInfo.h"
+#import "GWSettings.h"
+#import "GWSort.h"
 #import "GWStallGuard.h"
 
 #include <dirent.h>
@@ -115,25 +118,45 @@ GWPositionReadCounts GWPositionReads;
 /* The stored icon positions of one folder, by name (S-VIEW-031): read once,
  * when first asked or ahead of that on a worker thread, never when the state
  * is made.  It is a dictionary, so whoever is handed the positions and never
- * looks at them (a view kept arranged, a list) reads nothing at all. */
+ * looks at them (a view kept arranged, a list) reads nothing at all.
+ *
+ * The positions the stores hold are read ahead.  The ones the entries carry
+ * themselves are added when the dictionary is first asked: the folder's
+ * listing has read every entry's information by then and knows the few
+ * that carry one, so the folder is not read through a second time
+ * (S-VIEW-420); only where no listing can tell is every entry asked. */
 @interface GWStoredPositions : NSDictionary
-- (instancetype)initWithFolder:(NSString *)path;
+/* shownPath is the folder as the window names it, where that differs from
+ * path with its links resolved. */
+- (instancetype)initWithFolder:(NSString *)path shownPath:(NSString *)shownPath;
 /* Starts the read on a worker thread; asking then waits for that read. */
 - (void)readAhead;
 @end
 
+@implementation NSDictionary (GWStoredPositions)
+
+- (NSUInteger)countInStores
+{
+  return [self count];
+}
+
+@end
+
 @implementation GWStoredPositions {
   NSString *_path;
+  NSString *_shownPath;
   NSCondition *_condition;
-  NSDictionary *_read;
+  NSDictionary *_stores; /* what the stores hold, read ahead */
+  NSDictionary *_read;   /* with what the entries carry themselves */
   BOOL _reading;
 }
 
-- (instancetype)initWithFolder:(NSString *)path
+- (instancetype)initWithFolder:(NSString *)path shownPath:(NSString *)shownPath
 {
   self = [super init];
   if (self != nil) {
     _path = [path copy];
+    _shownPath = [shownPath copy];
     _condition = [[NSCondition alloc] init];
   }
   return self;
@@ -167,12 +190,10 @@ static BOOL OwnLocation(const char *path, const char *attribute, BOOL sidecar, N
   return NO;
 }
 
-/* The file's own position first, then the folder store, then the per-volume
- * cache (S-VIEW-031).  One pass over the folder's entries asks each for its
- * own position, with no object made for an entry that has none; the stores
- * are walked by their own entries, and an entry whose name is no child is a
- * ghost (S-VIEW-034). */
-static NSDictionary *ReadPositions(NSString *folder)
+/* The positions of the folder store and, below it, the per-volume cache
+ * (S-VIEW-031).  The stores are walked by their own entries, and an entry
+ * whose name is no child is a ghost (S-VIEW-034). */
+static NSMutableDictionary *ReadStorePositions(NSString *folder)
 {
   NSMutableDictionary *positions = [NSMutableDictionary dictionary];
   GWDSStore *store = [GWDSStore storeAtPath:[folder stringByAppendingPathComponent:StoreName]];
@@ -199,13 +220,33 @@ static NSDictionary *ReadPositions(NSString *folder)
       [positions removeObjectForKey:name];
     }
   }
+  return positions;
+}
+
+/* Puts the positions the entries carry themselves over those of the stores:
+ * the file's own position comes first (S-VIEW-031).  carriers are the names
+ * a listing found to carry one; without them one pass over the folder's
+ * entries asks each, with no object made for an entry that has none. */
+static void AddOwnPositions(NSMutableDictionary *positions, NSString *folder, NSArray *carriers)
+{
+  NSString *prefix = [folder hasSuffix:@"/"] ? folder : [folder stringByAppendingString:@"/"];
+  NSPoint point;
   const char *attribute = [GSXATTR_FINDERINFO UTF8String];
+  if (carriers != nil) {
+    for (NSString *name in carriers) {
+      const char *file = [[prefix stringByAppendingString:name] fileSystemRepresentation];
+      if (OwnLocation(file, attribute, YES, &point)) {
+        [positions setObject:[NSValue valueWithPoint:point] forKey:name];
+      }
+    }
+    return;
+  }
   char path[PATH_MAX];
   const char *base = [prefix fileSystemRepresentation];
   size_t length = strlen(base);
   DIR *directory = length < sizeof(path) ? opendir(base) : NULL;
   if (directory == NULL) {
-    return positions;
+    return;
   }
   memcpy(path, base, length);
   GWPositionReads.scans++;
@@ -243,23 +284,33 @@ static NSDictionary *ReadPositions(NSString *folder)
       [positions setObject:[NSValue valueWithPoint:point] forKey:name];
     }
   }
-  return positions;
 }
 
 - (void)readAhead
 {
   [_condition lock];
-  BOOL start = _read == nil && !_reading;
+  BOOL start = _read == nil && _stores == nil && !_reading;
   _reading = _reading || start;
   [_condition unlock];
   if (!start) {
     return;
   }
+  /* A folder whose listing will not read every entry's information (dot
+   * files are shown, so nothing is tested) is read through here, ahead. */
+  BOOL whole = ![[GWSettings sharedSettings] hideDotFiles];
   GWDetach(
       ^{
-        NSDictionary *read = ReadPositions(self->_path);
+        NSMutableDictionary *read = ReadStorePositions(self->_path);
+        if (whole) {
+          AddOwnPositions(read, self->_path, nil);
+        }
         [self->_condition lock];
-        self->_read = read;
+        if (whole) {
+          self->_read = read;
+        }
+        else {
+          self->_stores = read;
+        }
         self->_reading = NO;
         [self->_condition broadcast];
         [self->_condition unlock];
@@ -276,11 +327,35 @@ static NSDictionary *ReadPositions(NSString *folder)
     [_condition wait];
   }
   if (_read == nil) {
-    _read = ReadPositions(_path);
+    NSMutableDictionary *positions =
+        _stores != nil ? [_stores mutableCopy] : ReadStorePositions(_path);
+    NSArray *carriers = [GWFolderModel namesWithOwnPositionInFolder:_shownPath ?: _path];
+    if (carriers == nil && _shownPath != nil) {
+      carriers = [GWFolderModel namesWithOwnPositionInFolder:_path];
+    }
+    AddOwnPositions(positions, _path, carriers);
+    _read = positions;
+    _stores = nil;
   }
   NSDictionary *read = _read;
   [_condition unlock];
   return read;
+}
+
+/* How many positions the stores hold, without asking any entry: what a
+ * view goes by while the folder's listing is still being read. */
+- (NSUInteger)countInStores
+{
+  [_condition lock];
+  while (_reading) {
+    [_condition wait];
+  }
+  if (_read == nil && _stores == nil) {
+    _stores = ReadStorePositions(_path);
+  }
+  NSUInteger count = [_read ?: _stores count];
+  [_condition unlock];
+  return count;
 }
 
 - (NSUInteger)count
@@ -520,7 +595,8 @@ static NSString *FileSystemTypeOfPath(NSString *path)
                      uniqueNumber:(NSUInteger)number
                          defaults:(NSUserDefaults *)defaults
 {
-  self = [self initFolder:[[path stringByStandardizingPath] stringByResolvingSymlinksInPath]
+  NSString *shownPath = [path stringByStandardizingPath];
+  self = [self initFolder:[shownPath stringByResolvingSymlinksInPath]
                   spatial:spatial
              uniqueNumber:number
                  defaults:defaults];
@@ -528,10 +604,23 @@ static NSString *FileSystemTypeOfPath(NSString *path)
     return nil;
   }
   [self readRecords];
-  _storedPositions = [[GWStoredPositions alloc] initWithFolder:_path];
+  _storedPositions = [[GWStoredPositions alloc]
+      initWithFolder:_path
+           shownPath:[shownPath isEqualToString:_path] ? nil : shownPath];
   _recordsHadState = _hasStoredState;
   [self readRemainder];
   [self migrateLegacySettings];
+  /* A folder kept in an order that needs every entry's attributes: its
+   * listing reads them on its worker (S-CORE-140). */
+  for (NSString *order in @[
+         [self option:@"sortColumn" ofRecord:GWViewRecordList] ?: @"",
+         [self option:@"arrangeBy" ofRecord:GWViewRecordIcons] ?: @""
+       ]) {
+    if ([@[ @"dateModified", @"dateCreated", @"size", @"owner" ] containsObject:order]) {
+      GWNoteAttributeOrderInFolder(shownPath);
+      GWNoteAttributeOrderInFolder(_path);
+    }
+  }
   if ([GWStallGuard mayStallAtPath:_path]) {
     /* This is the stall guard's thread: the positions are read here, where
      * a share that does not answer holds nothing up. */

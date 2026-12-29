@@ -14,6 +14,8 @@
 #import "GWLabelDot.h"
 #import "GWThumbnails.h"
 #import <GNUstepGUI/GSTheme.h>
+#import <GWCore/GWFolderModel.h>
+#import <GWCore/GWFolderViewState.h>
 #import <GWCore/GWItemInfo.h>
 #import <GWCore/GWSettings.h>
 #import <GWCore/GWStallGuard.h>
@@ -1245,14 +1247,23 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
 {
   _reloadCount++;
   _items = [_collection.items copy] ?: @[];
+  /* The first screen of a listing still being read (S-CORE-141) stands on the plain grid,
+   * where the items that follow move none of it.  A place of its own can only be given to
+   * an item once all are there: a folder whose stores hold places shows nothing until
+   * then, and the places the entries carry themselves are asked for then. */
+  BOOL partial = [GWFolderModel itemsArePartial:_items];
+  if (partial && !_arranged && [_storedPlaces countInStores] > 0) {
+    _items = @[];
+  }
   [self updateGrid];
   if (!keep) {
     [self settleExpectedPlaces];
   }
   NSUInteger count = [_items count];
   /* A view kept arranged does not even look at the stored places, which are read from the
-   * folder only when first asked for (S-VIEW-420). */
-  BOOL placed = !_arranged && [_storedPlaces count] > 0;
+   * folder only when first asked for (S-VIEW-420); nor does a view with no item to place,
+   * as a window is until its folder is listed. */
+  BOOL placed = !_arranged && !partial && count > 0 && [_storedPlaces count] > 0;
   _virtual = !placed && [_grid isMemberOfClass:[GWIconGrid class]];
   free(_placePoints);
   free(_freePlaces);
