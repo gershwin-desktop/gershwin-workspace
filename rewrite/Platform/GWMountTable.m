@@ -275,13 +275,17 @@ GWMountEntry *GWMountEntryOwningPath(NSString *path, NSArray *entries)
  * was asked, where the system can say so without reading the table: the
  * kernel marks its mount table when it changes, and asking takes the mark
  * off.  Called with the table's lock held. */
+#if defined(__linux__)
+static int MountTableMark = -2;
+#endif
+
 static BOOL MountTableChanged(void)
 {
 #if defined(__linux__)
-  static int table = -2;
-  if (table == -2) {
-    table = open("/proc/self/mounts", O_RDONLY | O_CLOEXEC);
+  if (MountTableMark == -2) {
+    MountTableMark = open("/proc/self/mounts", O_RDONLY | O_CLOEXEC);
   }
+  int table = MountTableMark;
   if (table < 0) {
     return NO;
   }
@@ -292,33 +296,127 @@ static BOOL MountTableChanged(void)
 #endif
 }
 
-NSString *GWStallingMountPointOfPath(NSString *path)
+/* Whether MountTableChanged can tell; asked after it. */
+static BOOL MountTableTellsChanges(void)
 {
-  static NSArray *entries;
-  static NSDate *readAt;
-  NSArray *table;
+#if defined(__linux__)
+  return MountTableMark >= 0;
+#else
+  return NO;
+#endif
+}
 
-  /* Asked before many file system calls, so the table is read at most once
-   * a second, unless the system says it changed: a folder window opened
-   * right after a share was mounted must know at once that it shows a
-   * share.  Elsewhere a share mounted within that second is guarded a
-   * moment later. */
-  @synchronized([GWMountEntry class]) {
-    BOOL changed = MountTableChanged();
-    if (entries == nil || readAt == nil || changed || [readAt timeIntervalSinceNow] < -1.0) {
-      entries = [GWMountEntry currentEntries];
-      readAt = [NSDate date];
+/* Any FUSE program can stop answering, whatever it serves; so can a
+ * network file system the kernel speaks itself. */
+static BOOL EntryCanStall(GWMountEntry *entry)
+{
+  return entry != nil && ![[entry mountPoint] isEqual:@"/"] &&
+         ([entry fuseProgram] != nil || IsNetworkFileSystemType([entry fileSystemType]));
+}
+
+@implementation GWStallingMountIndex {
+  NSArray *_entries;
+  BOOL _anyStalls;
+  NSSet *_mountPoints;
+  NSMutableDictionary *_byFolder; /* folder -> mount point or NSNull */
+  NSLock *_lock;
+  NSUInteger _walks;
+}
+
+/* The folders remembered at most; past it the oldest answers are let go
+ * all at once, which costs one walk for each folder asked again. */
+static const NSUInteger FolderAnswerLimit = 4096;
+
+- (instancetype)initWithEntries:(NSArray *)entries
+{
+  self = [super init];
+  if (self != nil) {
+    _entries = [entries copy];
+    NSMutableSet *points = [NSMutableSet set];
+    for (GWMountEntry *entry in _entries) {
+      _anyStalls = _anyStalls || EntryCanStall(entry);
+      if ([entry mountPoint] != nil) {
+        [points addObject:[entry mountPoint]];
+      }
     }
-    table = entries;
+    _mountPoints = [points copy];
+    _byFolder = [[NSMutableDictionary alloc] init];
+    _lock = [[NSLock alloc] init];
   }
-  GWMountEntry *entry = GWMountEntryOwningPath(path, table);
-  /* Any FUSE program can stop answering, whatever it serves; so can a
-   * network file system the kernel speaks itself. */
-  if (entry == nil || [[entry mountPoint] isEqual:@"/"] ||
-      ([entry fuseProgram] == nil && !IsNetworkFileSystemType([entry fileSystemType]))) {
+  return self;
+}
+
+- (NSUInteger)walks
+{
+  [_lock lock];
+  NSUInteger walks = _walks;
+  [_lock unlock];
+  return walks;
+}
+
+- (NSString *)walkForPath:(NSString *)path
+{
+  _walks++;
+  GWMountEntry *entry = GWMountEntryOwningPath(path, _entries);
+  return EntryCanStall(entry) ? [entry mountPoint] : nil;
+}
+
+- (NSString *)mountPointOfPath:(NSString *)path
+{
+  if (!_anyStalls) {
     return nil;
   }
-  return [entry mountPoint];
+  [_lock lock];
+  id answer;
+  /* A mount point is on its own volume, not on its folder's; so is a path
+   * written with a slash at its end, which names no folder to share. */
+  NSString *folder = [path stringByDeletingLastPathComponent];
+  if ([_mountPoints containsObject:path] || [path hasSuffix:@"/"] || [folder length] == 0) {
+    answer = [self walkForPath:path];
+  }
+  else {
+    answer = [_byFolder objectForKey:folder];
+    if (answer == nil) {
+      /* Every item in a folder that is no mount point is on the volume a
+       * name in that folder would be on. */
+      answer = [self walkForPath:path] ?: (id)[NSNull null];
+      if ([_byFolder count] >= FolderAnswerLimit) {
+        [_byFolder removeAllObjects];
+      }
+      [_byFolder setObject:answer forKey:folder];
+    }
+    if (answer == [NSNull null]) {
+      answer = nil;
+    }
+  }
+  [_lock unlock];
+  return answer;
+}
+
+@end
+
+NSString *GWStallingMountPointOfPath(NSString *path)
+{
+  static GWStallingMountIndex *index;
+  static NSTimeInterval readAt;
+  GWStallingMountIndex *current;
+
+  /* Asked before many file system calls, so the table is read only when
+   * the system says it changed: a folder window opened right after a share
+   * was mounted must know at once that it shows a share.  Where the system
+   * cannot say, the table is read at most once a second and a share
+   * mounted within that second is guarded a moment later.  A table read
+   * anew gets a new index, so no answer outlives its table (S-PLAT-614). */
+  @synchronized([GWMountEntry class]) {
+    BOOL changed = MountTableChanged();
+    if (index == nil || changed ||
+        (!MountTableTellsChanges() && [NSDate timeIntervalSinceReferenceDate] - readAt > 1.0)) {
+      index = [[GWStallingMountIndex alloc] initWithEntries:[GWMountEntry currentEntries]];
+      readAt = [NSDate timeIntervalSinceReferenceDate];
+    }
+    current = index;
+  }
+  return [current mountPointOfPath:path];
 }
 
 NSString *GWFileSystemTypeOfPath(NSString *path)

@@ -2019,6 +2019,24 @@ shape.
   never with the output of the tools.  Dismissing the password question says
   nothing: the user already knows.  Test: unit
   `rewrite/Tests/Platform/t_Volumes.m`.
+- **S-PLAT-614** The question "is this path on a volume that can stall"
+  (asked by the stall guard for every guarded call, so for every item of a
+  listing) is answered from one read of the mount table.
+  `GWStallingMountIndex` is made of the table's entries: when none of them
+  can stall (no network or FUSE volume is mounted, the usual case) it
+  answers at once without looking at the path; otherwise the table is
+  walked once per folder and the answer kept for the files in it (at most
+  4096 folders, then all are dropped), while a mount point itself and a
+  path that names a folder are walked directly, since their answer is not
+  their parent's.  The answers are those of the plain rule (the longest
+  mount point that owns the path, S-PLAT-601), also for a local volume
+  mounted inside a share.  Invalidation: the index is replaced whenever
+  the system says the mount table changed (the table file's change mark on
+  Linux), and where the system cannot tell it is at most a second old, so
+  no answer outlives its table.  Cards: none.  Test: unit
+  `rewrite/Tests/Platform/t_StallingMountIndex.m` (no walk when nothing
+  can stall; the same answers as the plain rule; one walk for 1000 files
+  of a folder; a new table gives new answers).
 - **S-PLAT-612** Volume checks that may touch a hung mount run off the main
   thread; what they find is handed back to the main thread.  Cards:
   Q-B-0212.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.

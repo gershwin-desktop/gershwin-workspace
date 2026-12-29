@@ -69,6 +69,21 @@ BOOL GWMountPointIsHidden(NSString *mountPoint);
  * of path, from one read of the table. */
 GWMountEntry *GWMountEntryOwningPath(NSString *path, NSArray *entries);
 
+/* S-PLAT-614: one read of the mount table, prepared for the question the
+ * stall guard asks before every file system call.  With no volume that
+ * can stop answering in the table, which is the usual case, the answer is
+ * nil without looking at the path; else the table is walked once for each
+ * folder and the answer kept for the folder's other items.  An index is
+ * never changed: a new table gets a new index. */
+@interface GWStallingMountIndex : NSObject
+- (instancetype)initWithEntries:(NSArray *)entries;
+/* The mount point of the volume holding path when it can stall, else nil;
+ * the same answer as judging GWMountEntryOwningPath's entry.  Any thread. */
+- (NSString *)mountPointOfPath:(NSString *)path;
+/* How many times the table was walked; tests count. */
+@property (readonly) NSUInteger walks;
+@end
+
 /* The mount point of the volume holding path when that volume can stop
  * answering (a FUSE mount, a network file system), else nil; for
  * GWStallGuard.  Judged from the mount table alone, read at most once a
