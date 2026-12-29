@@ -23,8 +23,9 @@ vpath %.m ../../Workspace
 
 # Menus need the application, and so a display: the tests start a private
 # Xvfb with the Platform tests' helper.
-ADDITIONAL_TOOL_LIBS += $(shell pkg-config --libs x11 2>/dev/null)
-ADDITIONAL_OBJCFLAGS += $(shell pkg-config --cflags x11 2>/dev/null)
+include ../../X11.make
+ADDITIONAL_TOOL_LIBS += $(GW_X11_LIBS)
+ADDITIONAL_OBJCFLAGS += $(GW_X11_CFLAGS)
 
 # (T-036) The Trash flight names items and shapes its window, so its test
 # links the tree's Core and Platform.

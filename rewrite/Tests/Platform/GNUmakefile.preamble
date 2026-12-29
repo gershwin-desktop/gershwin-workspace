@@ -18,10 +18,9 @@ ADDITIONAL_LDFLAGS += -Wl,-rpath,$(EVENTS_DIR) -L$(EVENTS_DIR)
 
 # The window server tests act as the window manager themselves, writing
 # root properties and reading the client messages the framework sends.
-X11_FLAGS := $(shell pkg-config --cflags x11 xext 2>/dev/null)
-X11_LIBS := $(shell pkg-config --libs x11 xext 2>/dev/null)
-ADDITIONAL_OBJCFLAGS += $(X11_FLAGS)
-ADDITIONAL_TOOL_LIBS += $(X11_LIBS)
+include ../../X11.make
+ADDITIONAL_OBJCFLAGS += $(GW_X11_CFLAGS)
+ADDITIONAL_TOOL_LIBS += $(GW_X11_LIBS)
 
 # The services test sends a signal dbus-send cannot express through the
 # bus library itself.

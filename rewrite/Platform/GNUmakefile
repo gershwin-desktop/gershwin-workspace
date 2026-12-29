@@ -85,22 +85,21 @@ GWPlatform_OBJC_FILES += GWShortcuts.m
 GWPlatform_HEADER_FILES += GWURLOpener.h
 GWPlatform_OBJC_FILES += GWURLOpener.m
 
-# X11 and the session bus are found with pkg-config where it knows them
-# (the BSDs keep X11 outside the default search paths).  Without X11 the
-# window server answers "none" everywhere (S-PLAT-801), and without the bus
-# library the FileManager1 service reports that it cannot register.
-X11_PKG := $(shell pkg-config --exists x11 xrandr xext 2>/dev/null && echo yes)
+# X11 is found by ../X11.make and the session bus with pkg-config.  Without
+# X11 the window server answers "none" everywhere (S-PLAT-801), and without
+# the bus library the FileManager1 service reports that it cannot register.
+include ../X11.make
 DBUS_PKG := $(shell pkg-config --exists dbus-1 2>/dev/null && echo yes)
 
 ifeq ($(GNUSTEP_TARGET_OS),mingw32)
-  X11_PKG :=
+  GW_X11 :=
   DBUS_PKG :=
 endif
 
-ifeq ($(X11_PKG),yes)
+ifeq ($(GW_X11),yes)
   ADDITIONAL_CPPFLAGS += -DGW_HAVE_X11=1
-  ADDITIONAL_OBJCFLAGS += $(shell pkg-config --cflags x11 xrandr xext)
-  GWPlatform_LIBRARIES_DEPEND_UPON += $(shell pkg-config --libs x11 xrandr xext)
+  ADDITIONAL_OBJCFLAGS += $(GW_X11_CFLAGS)
+  GWPlatform_LIBRARIES_DEPEND_UPON += $(GW_X11_LIBS)
 endif
 
 ifeq ($(DBUS_PKG),yes)
