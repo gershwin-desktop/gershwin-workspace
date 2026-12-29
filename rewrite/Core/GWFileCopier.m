@@ -33,6 +33,16 @@
 #include <sys/extattr.h>
 #endif
 
+#if defined(__NetBSD__)
+/* NetBSD has no chflagsat.  Every call here names a path from the working
+ * directory and does not follow a link, which is lchflags. */
+static int GWChflagsNoFollow(const char *path, unsigned long flags)
+{
+  return lchflags(path, flags);
+}
+#define chflagsat(fd, path, flags, atflag) GWChflagsNoFollow((path), (flags))
+#endif
+
 #if defined(__linux__)
 #define GW_ATIME(st) ((st).st_atim)
 #define GW_MTIME(st) ((st).st_mtim)
