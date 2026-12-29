@@ -266,6 +266,9 @@ static NSInteger PlainGlyphs(const GWPlainText *plain, NSString *text, NSGlyph *
 NSUInteger GWListRowComparisons = 0;
 NSUInteger GWListRecordsMade = 0;
 NSUInteger GWListRowsDrawn = 0;
+/* (Tests) Rows looked at to find the row of an item that is not a row's
+ * own object. */
+NSUInteger GWListRowsLookedAt = 0;
 
 /* The sort orders in which an item object never changes its place among
  * the others while it lives: a change to the file makes the model publish
@@ -423,6 +426,9 @@ static BOOL ItemsAreSorted(NSArray *items, GWSortKey key, BOOL natural)
   NSDictionary *_sortedSizes;
   BOOL _childrenChanged;  /* an expanded folder's rows are to be made again */
   NSMapTable *_rowOfItem; /* item -> row + 1, made when first asked for */
+  /* name -> row, or the rows of that name where several rows bear it: for
+   * an item that is another object than the row's, made when first needed. */
+  NSMutableDictionary *_rowsOfName;
   NSUInteger _lastRow;    /* the row last asked for: keys walk from it */
   NSArray *_paintedRows;  /* the rows and levels the view was last painted for */
   NSData *_paintedLevels;
@@ -1278,6 +1284,7 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
   if (rows != _rows) {
     _rows = rows;
     _rowOfItem = nil;
+    _rowsOfName = nil;
   }
   _levels = levels;
 }
@@ -1315,12 +1322,37 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
   }
   NSUInteger row = (NSUInteger)(uintptr_t)NSMapGet(_rowOfItem, (__bridge void *)item);
   if (row == 0) {
-    /* Another object for a file that is shown, as a caller may hold one. */
-    NSString *name = item.name;
-    for (GWItem *shown in _rows) {
-      row++;
-      if ([shown.name isEqualToString:name] && [shown.identity isEqual:item.identity]) {
-        return _lastRow = row - 1;
+    /* Another object for a file that is shown, as a caller may hold one,
+     * or an item that is shown no more: the rows of its name answer, with
+     * no walk over all rows per question. */
+    if (_rowsOfName == nil) {
+      _rowsOfName = [[NSMutableDictionary alloc] initWithCapacity:count];
+      NSUInteger at = 0;
+      for (GWItem *shown in _rows) {
+        NSString *name = shown.name;
+        id known = [_rowsOfName objectForKey:name];
+        if (known == nil) {
+          [_rowsOfName setObject:@(at) forKey:name];
+        }
+        else if ([known isKindOfClass:[NSMutableArray class]]) {
+          [known addObject:@(at)];
+        }
+        else {
+          [_rowsOfName setObject:[NSMutableArray arrayWithObjects:known, @(at), nil] forKey:name];
+        }
+        at++;
+      }
+      GWListRowsLookedAt += at;
+    }
+    id found = [_rowsOfName objectForKey:item.name];
+    NSArray *candidates = found == nil                            ? @[]
+                          : [found isKindOfClass:[NSArray class]] ? found
+                                                                  : @[ found ];
+    for (NSNumber *candidate in candidates) {
+      GWItem *shown = [_rows objectAtIndex:[candidate unsignedIntegerValue]];
+      GWListRowsLookedAt++;
+      if ([shown.identity isEqual:item.identity]) {
+        return _lastRow = [candidate unsignedIntegerValue];
       }
     }
     return NSNotFound;

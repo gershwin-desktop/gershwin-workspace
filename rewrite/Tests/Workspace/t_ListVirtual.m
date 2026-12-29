@@ -36,6 +36,7 @@ extern GWItemReadCounts GWItemReads;
 
 extern NSUInteger GWListRowComparisons;
 extern NSUInteger GWListRecordsMade;
+extern NSUInteger GWListRowsLookedAt;
 extern NSUInteger GWListRowsDrawn;
 extern BOOL GWListDrawsPlainText;
 
@@ -479,6 +480,35 @@ int main(void)
              "for pixel, at every text size, with cells that fit and cells that cut their text");
   [window release];
   END_SET("S-VIEW-128 plain text drawn the short way looks as the toolkit draws it")
+
+  START_SET("S-VIEW-128 the row of an item that is another object costs no walk of the rows")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  GWListLayout *list =
+      [[[GWListLayout alloc] initWithFrame:NSMakeRect(0, 0, 700, ViewHeight)] autorelease];
+  GWItemCollectionController *collection = [[[GWItemCollectionController alloc] init] autorelease];
+  list.collection = collection;
+  collection.items = items;
+  [list reloadItems];
+  GWItem *row = [items objectAtIndex:Rows - 7];
+  GWItem *same = [GWItem itemAtPath:row.path];
+  GWItem *gone =
+      [[[GWItem alloc] initWithFolder:root
+                                 name:@"gone.txt"
+                                 kind:GWItemKindFile
+                             identity:[GWItemIdentity identityWithName:@"gone.txt"]] autorelease];
+  GWListRowsLookedAt = 0;
+  BOOL right = YES;
+  for (int i = 0; i < 200; i++) {
+    right = right && [list rowOfItem:same] == Rows - 7 && [list rowOfItem:gone] == NSNotFound &&
+            [list rowOfItem:row] == Rows - 7;
+  }
+  PASS(right, "another object for a shown file finds its row, an item not shown finds none");
+  PASS(GWListRowsLookedAt <= Rows + 400,
+       "asked two hundred times, the rows are gone through once (%lu looked at)",
+       (unsigned long)GWListRowsLookedAt);
+  END_SET("S-VIEW-128 the row of an item that is another object costs no walk of the rows")
 
   START_SET("S-CORE-141 the rows are the model's items where the model says their order")
   if (!StartApplicationServer()) {

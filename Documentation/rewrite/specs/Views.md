@@ -728,7 +728,10 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   table of the glyphs and advances the toolkit's layout gives the font,
   with no layout made per string; it comes out pixel for pixel as the
   toolkit's string drawing draws it, and all other text is drawn by the
-  toolkit.  Cards: none (performance, PERF-04 to PERF-06, PERF-23).  Test:
+  toolkit.  The row of an item is found in a table of the rows; an item
+  that is another object than the row's (or is shown no more) is found by
+  its name in a second table, never by a walk over all rows per question.
+  Cards: none (performance, PERF-04 to PERF-06, PERF-23).  Test:
   unit `rewrite/Tests/Workspace/t_ListVirtual.m` (counts of reads, requests,
   texts made, rows drawn and comparisons; a pixel comparison of both ways
   of drawing text).
