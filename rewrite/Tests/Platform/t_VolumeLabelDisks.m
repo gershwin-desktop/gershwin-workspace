@@ -18,9 +18,14 @@
 #import <GWPlatform/GWVolumes.h>
 #include <unistd.h>
 
+/* The helper's main gets another name here.  GNUstep itself renames main
+ * on systems where it cannot read the arguments any other way (NetBSD),
+ * and that name is put back for the main of this test. */
+#pragma push_macro("main")
+#undef main
 #define main gwvolumelabel_main
 #include "../../Workspace/GWVolumeLabelHelper.c"
-#undef main
+#pragma pop_macro("main")
 
 /* Runs a shell command line built here from fixed words and paths of this
  * test; answers its output, trimmed, and its status. */
