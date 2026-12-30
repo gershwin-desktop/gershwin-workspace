@@ -40,6 +40,20 @@ static BOOL listsPID(NSArray *holders, pid_t pid)
   return NO;
 }
 
+/* The entry of pid alone.  The BSDs' fstat answers for the whole file
+ * system a path is on, and the scratch directory is no volume of its own:
+ * ending every holder listed there would end the session that runs the
+ * tests. */
+static NSArray *holderWithPID(NSArray *holders, pid_t pid)
+{
+  for (NSDictionary *holder in holders) {
+    if ([[holder objectForKey:@"pid"] intValue] == (int)pid) {
+      return [NSArray arrayWithObject:holder];
+    }
+  }
+  return [NSArray array];
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -55,15 +69,20 @@ int main(void)
   holders = [GWVolumeHolders processesUsingPath:dir];
   PASS(listsPID(holders, getpid()), "this process, which holds the file, is listed");
   close(fd);
+#if defined(__linux__)
+  /* Only /proc tells a directory from the file system it is on. */
   holders = [GWVolumeHolders processesUsingPath:dir];
   PASS(!listsPID(holders, getpid()), "once the file is closed, it is no longer listed");
+#endif
   END_SET("a process with a file open on the volume is listed")
 
   START_SET("paths outside the volume are not listed")
   holders = [GWVolumeHolders processesUsingPath:@"/nonexistent-gwvolumeholders-path"];
   PASS([holders count] == 0, "a path nothing uses has no holders");
+#if defined(__linux__)
   holders = [GWVolumeHolders processesUsingPath:dir];
   PASS(!listsPID(holders, 1), "init is never listed for a scratch directory");
+#endif
   END_SET("paths outside the volume are not listed")
 
   START_SET("a child with its working directory on the volume is listed and can be ended")
@@ -79,7 +98,7 @@ int main(void)
   sleep(1);
   holders = [GWVolumeHolders processesUsingPath:dir];
   PASS(listsPID(holders, child), "the child with its working directory there is listed");
-  PASS([GWVolumeHolders quitProcesses:holders], "the holders are ended");
+  PASS([GWVolumeHolders quitProcesses:holderWithPID(holders, child)], "the holder is ended");
   int status = 0;
   pid_t reaped = waitpid(child, &status, 0);
   PASS(reaped == child && WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL,
