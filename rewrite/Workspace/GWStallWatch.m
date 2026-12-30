@@ -28,6 +28,16 @@
 #include <signal.h>
 #include <unistd.h>
 #include <unwind.h>
+#if defined(__NetBSD__) && (defined(__x86_64__) || defined(__aarch64__))
+/* The unwinder stops at the system calls of NetBSD's C library, which
+ * carry no unwind tables, and a stalled main thread is most often in one.
+ * The words of its stack are kept as well and those that are return
+ * addresses are listed after what the unwinder found. */
+#include <stdint.h>
+#include <string.h>
+#include <ucontext.h>
+#define GW_STALL_STACK_SCAN 1
+#endif
 #endif
 
 NSString *const GWStallWatchDefaultsKey = @"GWStallWatch";
@@ -53,6 +63,14 @@ static void *StackFrames[MaxFrames];
 static volatile int StackFrameCount;
 static volatile int StackDoneFD = -1;
 static pthread_mutex_t StackLock = PTHREAD_MUTEX_INITIALIZER;
+
+#if GW_STALL_STACK_SCAN
+enum { MaxScanWords = 4096 };
+static uintptr_t ScanWords[MaxScanWords];
+static volatile int ScanWordCount;
+/* Where the main thread's stack ends; nothing is read without it. */
+static uintptr_t StackEnd;
+#endif
 
 struct StackWalk {
   void **frames;
@@ -80,12 +98,27 @@ static _Unwind_Reason_Code CollectFrame(struct _Unwind_Context *context, void *a
 
 /* The unwinder reads only the stack and the tables loaded with each
  * library, and write is async-signal-safe. */
+#if GW_STALL_STACK_SCAN
+static void TakeStack(int number, siginfo_t *information, void *context)
+#else
 static void TakeStack(int number)
+#endif
 {
   int saved = errno;
   struct StackWalk walk = { StackFrames, 0, 1 };
   _Unwind_Backtrace(CollectFrame, &walk);
   StackFrameCount = walk.count;
+#if GW_STALL_STACK_SCAN
+  int words = 0;
+  if (context != NULL && StackEnd != 0) {
+    uintptr_t at = (uintptr_t)_UC_MACHINE_SP((ucontext_t *)context);
+    at &= ~(uintptr_t)(sizeof(uintptr_t) - 1);
+    for (; at < StackEnd && words < MaxScanWords; at += sizeof(uintptr_t)) {
+      ScanWords[words++] = *(const uintptr_t *)at;
+    }
+  }
+  ScanWordCount = words;
+#endif
   if (StackDoneFD >= 0) {
     ssize_t written = write(StackDoneFD, "s", 1);
     (void)written;
@@ -152,6 +185,73 @@ static NSArray *DescribeFrames(void **frames, int count)
   return lines;
 }
 
+#if GW_STALL_STACK_SCAN
+/* Whether the code before an address is a call, which makes the address
+ * one that a call returns to. */
+static BOOL FollowsCall(uintptr_t address, const void *base)
+{
+  if (address < (uintptr_t)base + 8) {
+    return NO;
+  }
+#if defined(__x86_64__)
+  const unsigned char *b = (const unsigned char *)address;
+  if (b[-5] == 0xE8) {
+    return YES;
+  }
+  /* An indirect call: FF with /2, in its lengths with and without a
+   * displacement. */
+  static const int lengths[] = { 2, 3, 6, 7 };
+  for (unsigned i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++) {
+    if (b[-lengths[i]] == 0xFF && (b[-lengths[i] + 1] & 0x38) == 0x10) {
+      return YES;
+    }
+  }
+  return NO;
+#else
+  uint32_t code;
+  if ((address & 3) != 0) {
+    return NO;
+  }
+  memcpy(&code, (const void *)(address - 4), sizeof(code));
+  /* BL, or BLR. */
+  return (code & 0xFC000000u) == 0x94000000u || (code & 0xFFFFFC1Fu) == 0xD63F0000u;
+#endif
+}
+
+/* The return addresses among the words taken from the stack that the
+ * unwinder did not give: the callers it could not reach, in their order,
+ * and now and then a call that returned long ago. */
+static NSArray *DescribeScannedWords(void **frames, int count)
+{
+  void *found[MaxFrames];
+  int foundCount = 0;
+  int words = ScanWordCount;
+  for (int w = 0; w < words && foundCount < MaxFrames; w++) {
+    uintptr_t word = ScanWords[w];
+    Dl_info info;
+    BOOL known = NO;
+    for (int i = 0; i < count && !known; i++) {
+      known = frames[i] == (void *)word;
+    }
+    for (int i = 0; i < foundCount && !known; i++) {
+      known = found[i] == (void *)word;
+    }
+    if (known || word < 4096 || dladdr((void *)word, &info) == 0 || info.dli_fbase == NULL ||
+        !FollowsCall(word, info.dli_fbase)) {
+      continue;
+    }
+    found[foundCount++] = (void *)word;
+  }
+  if (foundCount == 0) {
+    return @[];
+  }
+  NSMutableArray *lines =
+      [NSMutableArray arrayWithObject:@"   return addresses further up the stack:"];
+  [lines addObjectsFromArray:DescribeFrames(found, foundCount)];
+  return lines;
+}
+#endif
+
 /* Asks the main thread for its stack and waits a moment for it. */
 static NSArray *MainThreadStack(pthread_t main)
 {
@@ -168,6 +268,10 @@ static NSArray *MainThreadStack(pthread_t main)
     struct pollfd done = { fds[0], POLLIN, 0 };
     if (poll(&done, 1, StackWaitMilliseconds) == 1) {
       stack = DescribeFrames(StackFrames, StackFrameCount);
+#if GW_STALL_STACK_SCAN
+      stack = [stack arrayByAddingObjectsFromArray:DescribeScannedWords(StackFrames,
+                                                                        StackFrameCount)];
+#endif
     }
   }
   StackDoneFD = -1;
@@ -212,9 +316,23 @@ static NSArray *MainThreadStack(pthread_t main)
 #if GW_STALL_STACKS
   _main = pthread_self();
   struct sigaction handler;
-  handler.sa_handler = TakeStack;
   sigemptyset(&handler.sa_mask);
+#if GW_STALL_STACK_SCAN
+  handler.sa_sigaction = TakeStack;
+  handler.sa_flags = SA_RESTART | SA_SIGINFO;
+  pthread_attr_t attributes;
+  if (pthread_getattr_np(_main, &attributes) == 0) {
+    void *lowest = NULL;
+    size_t size = 0;
+    if (pthread_attr_getstack(&attributes, &lowest, &size) == 0 && lowest != NULL) {
+      StackEnd = (uintptr_t)lowest + size;
+    }
+    pthread_attr_destroy(&attributes);
+  }
+#else
+  handler.sa_handler = TakeStack;
   handler.sa_flags = SA_RESTART;
+#endif
   sigaction(SIGPROF, &handler, NULL);
   /* The unwinder loads what it needs on its first walk, which must not
    * happen inside the handler. */
