@@ -555,6 +555,22 @@ listing took for another kind than its header says moves when it is first
 read.  Test: unit `rewrite/Tests/Core/t_KindOrder.m`,
 `rewrite/Tests/Core/t_LazyItems.m`.
 
+- **S-CORE-133** A folder that is only listed holds no identities.  An
+  item's identity object (device and file number) is made when it is asked
+  for, and the model's table of its items by identity is made when an item
+  is first looked up by identity: when something is selected, or when a
+  report names an entry the folder did not show.  From then on the table is
+  kept up with every change like the table by name.  A model that takes
+  the tables of a whole new listing drops the identity table again, since
+  the items are new objects.  Before, every listing made an identity
+  object and a table entry for each of its items, about 85 bytes per item
+  that a window which is only looked at never used.  What an unseen item
+  costs is then its object (75 bytes), its name (about 45 bytes for a
+  short name) and its entries in the two tables by name (about 40 bytes
+  each).  Cards: none (performance).  Test: unit
+  `rewrite/Tests/Core/t_IdentityTable.m` (no identity and no table after a
+  listing or a change of order; the table holds every item once asked;
+  items that come and go are found or not as the folder has them).
 - **S-CORE-134** What arrives is shown while the mouse is held.  While the
   knob of a scroller is dragged, a menu is open or a drag is under way,
   the toolkit turns the run loop in its tracking mode, and under a panel

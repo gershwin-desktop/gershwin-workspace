@@ -163,7 +163,6 @@ static NSHashTable *PointerSet(NSArray *objects)
   /* When the folder had no items before, the lookup tables of the new
    * state, so the main thread does not build them. */
   NSMutableDictionary *_byName;
-  NSMutableDictionary *_byIdentity;
 }
 @end
 
@@ -460,10 +459,8 @@ static void MakeTables(GWModelDiff *diff)
 {
   NSUInteger count = [diff->_items count];
   diff->_byName = [NSMutableDictionary dictionaryWithCapacity:count];
-  diff->_byIdentity = [NSMutableDictionary dictionaryWithCapacity:count];
   for (GWItem *item in diff->_items) {
     [diff->_byName setObject:item forKey:item.name];
-    [diff->_byIdentity setObject:item forKey:item.identity];
   }
 }
 
@@ -549,18 +546,18 @@ static GWModelDiff *DiffFromNothing(GWModelDiff *diff, GWModelState *state)
   whole->_insertedIndexes =
       [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, [diff->_items count])];
   whole->_byName = diff->_byName;
-  whole->_byIdentity = diff->_byIdentity;
   return whole;
 }
 
 /* Compares only the entries a report named with state.  named maps each
  * name to the fresh item the folder shows under it now, or to NSNull when
- * it shows none.  byIdentity is the model's table of the items it has.
+ * it shows none.  byIdentity gives the model's table of the items it has,
+ * asked for only when an item came.
  * nil when the names alone do not tell what happened: an item came whose
  * identity the folder already has under a name the report left out (the
  * other half of a rename, or a second name of one file). */
 static GWModelDiff *DiffOfNamedEntries(NSDictionary *named, GWModelState *state,
-                                       NSDictionary *byIdentity)
+                                       NSDictionary * (^byIdentity)(void))
 {
   GWModelDiff *diff = [[GWModelDiff alloc] init];
   for (NSString *name in named) {
@@ -577,7 +574,7 @@ static GWModelDiff *DiffOfNamedEntries(NSDictionary *named, GWModelState *state,
       [diff->_changedOld addObject:old];
     }
     else {
-      GWItem *holder = [byIdentity objectForKey:[fresh identity]];
+      GWItem *holder = [byIdentity() objectForKey:[fresh identity]];
       if (holder != nil && [named objectForKey:holder.name] == nil) {
         return nil;
       }
@@ -1547,7 +1544,9 @@ static BOOL AgeingScheduled;
     return NO;
   }
   GWModelDiff *diff =
-      DiffOfNamedEntries(job->_namedShown, [self stateForWorker:NO], _itemsByIdentity);
+      DiffOfNamedEntries(job->_namedShown, [self stateForWorker:NO], ^NSDictionary * {
+        return [self itemsByIdentity];
+      });
   if (diff == nil) {
     return NO;
   }
@@ -1643,7 +1642,7 @@ static BOOL AgeingScheduled;
   _folderHiddenNames = [NSSet set];
   _items = @[];
   _itemsByName = [NSMutableDictionary dictionary];
-  _itemsByIdentity = [NSMutableDictionary dictionary];
+  _itemsByIdentity = nil;
   _namesShared = NO;
   _stateVersion++;
 }
@@ -1662,7 +1661,7 @@ static BOOL AgeingScheduled;
   NSArray *lists = @[ diff->_inserted, diff->_changed, diff->_renamedNew ];
   if (diff->_byName != nil && ([_items count] == 0 || _items == diff->_previous)) {
     _itemsByName = diff->_byName;
-    _itemsByIdentity = diff->_byIdentity;
+    _itemsByIdentity = nil;
     _namesShared = NO;
   }
   else {
@@ -1675,7 +1674,7 @@ static BOOL AgeingScheduled;
         if ([_itemsByName objectForKey:item.name] == item) {
           [_itemsByName removeObjectForKey:item.name];
         }
-        if ([_itemsByIdentity objectForKey:item.identity] == item) {
+        if (_itemsByIdentity != nil && [_itemsByIdentity objectForKey:item.identity] == item) {
           [_itemsByIdentity removeObjectForKey:item.identity];
         }
       }
@@ -1683,7 +1682,9 @@ static BOOL AgeingScheduled;
     for (NSArray *come in lists) {
       for (GWItem *item in come) {
         [_itemsByName setObject:item forKey:item.name];
-        [_itemsByIdentity setObject:item forKey:item.identity];
+        if (_itemsByIdentity != nil) {
+          [_itemsByIdentity setObject:item forKey:item.identity];
+        }
       }
     }
   }
@@ -2060,15 +2061,30 @@ static BOOL AgeingScheduled;
       publishing:YES];
 }
 
+/* The shown items by identity.  Made when an item is first asked for by
+ * its identity (a selection, a change to the folder) and kept up from
+ * then on: a folder that is only listed and looked at holds neither the
+ * table nor an identity object for each of its items (S-CORE-133). */
+- (NSMutableDictionary *)itemsByIdentity
+{
+  if (_itemsByIdentity == nil) {
+    _itemsByIdentity = [NSMutableDictionary dictionaryWithCapacity:[_items count]];
+    for (GWItem *item in _items) {
+      [_itemsByIdentity setObject:item forKey:item.identity];
+    }
+  }
+  return _itemsByIdentity;
+}
+
 - (NSUInteger)indexOfItemWithIdentity:(GWItemIdentity *)identity
 {
-  GWItem *item = [_itemsByIdentity objectForKey:identity];
+  GWItem *item = [[self itemsByIdentity] objectForKey:identity];
   return item != nil ? IndexOfItem(_items, item, _sortKey, _ascending) : NSNotFound;
 }
 
 - (GWItem *)itemWithIdentity:(GWItemIdentity *)identity
 {
-  return [_itemsByIdentity objectForKey:identity];
+  return [[self itemsByIdentity] objectForKey:identity];
 }
 
 - (GWItem *)itemNamed:(NSString *)name
