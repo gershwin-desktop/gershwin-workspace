@@ -8,6 +8,7 @@
  * and the pixels of a section title, an entry and the bar's lines. */
 
 #import "../Platform/ApplicationTestSupport.h"
+#import "GWImageDrawing.h"
 #import "GWRecentFolders.h"
 #import "GWSidebar.h"
 #import "Testing.h"
@@ -269,6 +270,40 @@ int main(void)
   NSImage *shared = GWPlaceImage(@"/", 16);
   PASS(shared != nil && GWPlaceImage(@"/", 16) == shared,
        "a place asked for twice has one picture");
+  /* (S-VIEW-437) Drawn once at rest, a place's picture is ready: the
+   * toolkit has made what it draws it through, and a window that shows
+   * the picture makes nothing more. */
+  NSUInteger (^made)(NSImage *) = ^NSUInteger(NSImage *image) {
+    NSUInteger count = 0;
+    for (NSImageRep *rep in [image representations]) {
+      count += [rep isKindOfClass:[NSCachedImageRep class]] ? 1 : 0;
+    }
+    return count;
+  };
+  PASS(made(shared) == 0, "a picture nothing drew is not ready");
+  GWDrawImagesOnce(@[ shared ]);
+  NSUInteger ready = made(shared);
+  PASS(ready == 1, "drawn once it is");
+  NSImage *canvas = [[[NSImage alloc] initWithSize:NSMakeSize(32, 32)] autorelease];
+  [canvas lockFocus];
+  [shared drawInRect:NSMakeRect(0, 0, 16, 16)
+            fromRect:NSZeroRect
+           operation:NSCompositeSourceOver
+            fraction:1.0];
+  [canvas unlockFocus];
+  PASS(made(shared) == ready, "and showing it makes nothing more");
+  GWWarmPlaceImages();
+  NSUInteger unready = 0, places = 0;
+  for (NSDictionary *section in GWSidebarSections()) {
+    for (NSDictionary *row in [section objectForKey:@"rows"]) {
+      NSString *path = [row objectForKey:@"path"];
+      if (path != nil && [row objectForKey:@"saved"] == nil && GWPlaceImage(path, 16) != nil) {
+        places++;
+        unready += made(GWPlaceImage(path, 16)) == 0 ? 1 : 0;
+      }
+    }
+  }
+  PASS(places > 0 && unready == 0, "the places of a sidebar are all made ready at once");
   GWSidebar *one = [[[GWSidebar alloc] initWithFrame:NSMakeRect(0, 0, 166, 200)] autorelease];
   GWSidebar *two = [[[GWSidebar alloc] initWithFrame:NSMakeRect(0, 0, 166, 200)] autorelease];
   NSArray *picturesOfOne = [[one valueForKey:@"_rows"] valueForKey:@"image"];

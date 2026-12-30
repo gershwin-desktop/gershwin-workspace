@@ -18,6 +18,8 @@
 @property (nonatomic, readonly) NSArray *viewers;
 @property (nonatomic, readonly) GWDesktopWindowController *desktop;
 @property (nonatomic, readonly) GWDockWindowController *dock;
+/* YES until what the start left for its rest is done (S-VIEW-437). */
+@property (nonatomic, readonly) BOOL warmPending;
 /* Who performs window commands: the desktop while it has the focus, else
  * the active viewer (S-DESK-033). */
 - (id)commandTarget;

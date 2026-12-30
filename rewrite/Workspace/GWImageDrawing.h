@@ -95,6 +95,27 @@ static inline NSBitmapImageRep *GWBitmapByDrawing(NSSize size, void (^draw)(void
   return rep;
 }
 
+/* Draws each image once, into nothing that is shown.  The toolkit draws an image through a copy
+ * it keeps in a window of the window server, made (with questions to the window manager) when
+ * the image is first drawn: drawn once here, the image is ready when a window first shows it
+ * (S-VIEW-437). */
+static inline void GWDrawImagesOnce(NSArray *images)
+{
+  NSImage *canvas = [[NSImage alloc] initWithSize:NSMakeSize(64, 64)];
+  [canvas lockFocus];
+  for (NSImage *image in images) {
+    NSSize size = [image size];
+    [image drawInRect:NSMakeRect(0, 0, size.width, size.height)
+             fromRect:NSZeroRect
+            operation:NSCompositeSourceOver
+             fraction:1.0];
+  }
+  [canvas unlockFocus];
+#if !__has_feature(objc_arc)
+  [canvas release];
+#endif
+}
+
 /* An image of size holding the pixels draw puts into it.  GNUstep keeps every image it draws, and
  * every image drawn into, in an unmapped X window for as long as the image lives; this one keeps
  * its pixels and is drawn from them, so a cache that holds one for each item holds no X windows

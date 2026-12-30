@@ -4,6 +4,7 @@
  */
 
 #import "GWViewerChrome.h"
+#import "GWImageDrawing.h"
 #import "GWInspector.h"
 #import "GWLayoutHost.h"
 #import "GWLocalization.h"
@@ -194,6 +195,26 @@ NSArray *GWToolbarAllowedIdentifiers(void)
 /* The delegate of its search field, for Escape. */
 @interface GWToolbar () <NSTextFieldDelegate>
 @end
+
+void GWWarmToolbarImages(void)
+{
+  NSMutableArray *images = [NSMutableArray array];
+  for (NSArray *spec in [GWToolbarButtonSpecs() allValues]) {
+    NSImage *image = ToolbarImage([spec objectAtIndex:1]);
+    if (image != nil) {
+      [images addObject:image];
+    }
+  }
+  for (NSString *identifier in @[ BackForwardItem, ViewModeItem ]) {
+    for (NSArray *segment in SegmentSpecs(identifier)) {
+      NSImage *image = ToolbarImage([segment objectAtIndex:1]);
+      if (image != nil) {
+        [images addObject:image];
+      }
+    }
+  }
+  GWDrawImagesOnce(images);
+}
 
 @implementation GWToolbar {
   NSToolbar *_toolbar;

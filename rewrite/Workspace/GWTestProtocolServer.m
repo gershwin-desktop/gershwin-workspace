@@ -171,7 +171,8 @@ static NSNumber *NumberOf(NSWindow *window)
     /* A file operation still running is no idle application. */
     BOOL settled = ![self needsDisplay] && [[GWOperations sharedOperations] isIdle] &&
                    ![GWFolderModel isLoading] /* (T-036) a listing off the main thread */ &&
-                   ![[GWOpenWith sharedOpenWith] refreshPending] /* (S-VIEW-436) */;
+                   ![[GWOpenWith sharedOpenWith] refreshPending] /* (S-VIEW-436) */ &&
+                   ![_delegate warmPending] /* (S-VIEW-437) */;
     /* Nothing else is awaited, which no timer would announce. */
     BOOL clear = settled;
     step = shortest;

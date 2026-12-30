@@ -53,7 +53,12 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 @interface GWAppDelegate () <GWDesktopOwner, GWDockOwner, GWClassicArchiveExpander>
 @end
 
+/* How long after the start its leftovers wait, so they fall into no part
+ * of the start that somebody waits for. */
+static const NSTimeInterval FirstWindowWarmDelay = 0.5;
+
 @implementation GWAppDelegate {
+  BOOL _warmPending;
   /* The desktop had the focus last, not a viewer. */
   BOOL _desktopActive;
   NSMutableArray *_viewers;
@@ -163,6 +168,18 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   [[GWSettings sharedSettings] observeExternalChanges];
 }
 
+- (void)warmFirstWindow
+{
+  GWWarmPlaceImages();
+  GWWarmToolbarImages();
+  _warmPending = NO;
+}
+
+- (BOOL)warmPending
+{
+  return _warmPending;
+}
+
 /* What the first picture on the screen does not need comes after it
  * (S-SHELL-360); still before the first event is handled. */
 - (void)finishStartAfterFirstFrame
@@ -241,6 +258,10 @@ static void CreateStandardFolders(void)
     [_stallWatch start];
   }
   [[GWOperations sharedOperations] watchStartupDisk];
+  /* What the first folder window would make on its way to the screen is
+   * made once the start has come to rest (S-VIEW-437). */
+  _warmPending = YES;
+  [self performSelector:@selector(warmFirstWindow) withObject:nil afterDelay:FirstWindowWarmDelay];
   [[NSNotificationCenter defaultCenter] addObserver:self
                                            selector:@selector(volumesChanged:)
                                                name:GWSidebarVolumesDidChangeNotification

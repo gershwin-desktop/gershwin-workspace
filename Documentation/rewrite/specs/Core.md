@@ -571,6 +571,7 @@ read.  Test: unit `rewrite/Tests/Core/t_KindOrder.m`,
   `rewrite/Tests/Core/t_IdentityTable.m` (no identity and no table after a
   listing or a change of order; the table holds every item once asked;
   items that come and go are found or not as the folder has them).
+
 - **S-CORE-134** What arrives is shown while the mouse is held.  While the
   knob of a scroller is dragged, a menu is open or a drag is under way,
   the toolkit turns the run loop in its tracking mode, and under a panel

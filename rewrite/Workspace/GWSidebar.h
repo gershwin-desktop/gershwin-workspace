@@ -61,6 +61,11 @@ BOOL GWIsTrashFolder(NSString *path);
  * their role, everything else the picture of its item. */
 NSImage *GWPlaceImage(NSString *path, CGFloat size);
 
+/* Makes the pictures of the places a sidebar lists and draws them once, so
+ * the first folder window finds them ready; asked for once the start has
+ * come to rest (S-VIEW-437). */
+void GWWarmPlaceImages(void);
+
 /* The sections, top to bottom (S-VIEW-345): dictionaries with "title" and
  * "rows", each row a dictionary with "title" and either "path" (a place)
  * or "search" (a built-in search title).  Searches saved by the user carry

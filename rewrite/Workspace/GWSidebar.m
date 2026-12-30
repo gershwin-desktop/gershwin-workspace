@@ -5,6 +5,7 @@
 
 #import "GWSidebar.h"
 #import "GWExtensionsManager.h"
+#import "GWImageDrawing.h"
 #import "GWLayoutHost.h"
 #import "GWLocalization.h"
 #import "GWPlaceCounterpart.h"
@@ -239,6 +240,22 @@ static NSImage *MakePlaceImage(NSString *path, CGFloat size)
   /* A copy: a named image is shared, and its size is everybody's. */
   [image setSize:NSMakeSize(size, size)];
   return image;
+}
+
+void GWWarmPlaceImages(void)
+{
+  NSMutableArray *images = [NSMutableArray array];
+  for (NSDictionary *section in GWSidebarSections()) {
+    for (NSDictionary *row in [section objectForKey:@"rows"]) {
+      NSString *path = [row objectForKey:@"path"];
+      NSImage *image =
+          path != nil && [row objectForKey:@"saved"] == nil ? GWPlaceImage(path, RowIconSize) : nil;
+      if (image != nil) {
+        [images addObject:image];
+      }
+    }
+  }
+  GWDrawImagesOnce(images);
 }
 
 static NSDictionary *PlaceRow(NSString *path)

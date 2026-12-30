@@ -1595,6 +1595,25 @@ is persisted; everything else is shared.
   next key may enter them.  Cards: none (performance).  Test: unit
   `rewrite/Tests/Workspace/t_ToolbarSearchField.m` (validating the same
   state marks nothing for display; a changed state marks its control).
+- **S-VIEW-437** What every folder window shows is ready before the first
+  one opens.  The toolkit draws an image through a copy it keeps in a
+  window of the window server, which it makes, with questions to the
+  window manager, when the image is first drawn; an image set never to be
+  kept that way gets such a window for every single drawing.  The first
+  folder window made about 25 of them on its way to the screen: for the
+  pictures of the sidebar's places, of the path bar and of the toolbar's
+  controls.  Half a second after the start has finished, the application
+  makes the pictures of the places a sidebar lists and draws them and the
+  toolbar's pictures once into nothing that is shown.  Until that is done
+  the application does not count as idle to the test protocol.  The
+  pictures are shared by all windows (S-VIEW-435), so no window makes
+  them again while they are valid.  Measured: the first folder window
+  showed after 124 to 151 ms before and after 94 ms now, with 80 instead
+  of 110 ms of processor time; the 40 ms the preparation takes pass after
+  the desktop is shown.  Cards: none (performance).  Test: unit
+  `rewrite/Tests/Workspace/t_SidebarLook.m` (a picture drawn once is
+  ready and showing it makes nothing more; all places of a sidebar are
+  made ready at once).
 
 ### 4.7 Item Flow
 
