@@ -1275,13 +1275,15 @@ enum {
   NSMutableString *sqlstr = [NSMutableString string];
 
   if (operatorType == MDKEqualToOperatorType) {
+    /* CROSS JOIN keeps sqlite from reordering the tables: the index has no
+     * statistics, so for a LIKE the planner would scan every posting. */
     [sqlstr appendFormat: @"INSERT INTO %@ (id, path, words_count, score) "
         @"SELECT "
         @"%@.id, "
         @"%@.path, "
         @"%@.words_count, "
         @"wordScore('%@', words.word, postings.word_count, %@.words_count) "
-        @"FROM words, %@, postings ",        
+        @"FROM words CROSS JOIN postings CROSS JOIN %@ ",
         destTable, srcTable, srcTable, srcTable, 
         searchValue, srcTable, srcTable];
 

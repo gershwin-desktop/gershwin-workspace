@@ -20,6 +20,8 @@
 #import "ISOWrite/DeviceEraseConfirmation.h"
 #import "Network/NetworkVolumeManager.h"
 
+NSString *const GWVolumeEjectStateChangedNotification = @"GWVolumeEjectStateChangedNotification";
+
 @implementation Workspace (Volumes)
 
 /* The desktop keeps which volumes the user is unmounting, so it does not
@@ -187,15 +189,68 @@
     }
   }
   
-  // Use standard system unmount+eject for regular volumes (drag to trash)
-  NSString *error = nil;
-  BOOL result = [GWUnmountHelper unmountPath:path devicePath:nil eject:YES error:&error];
+  /* The system's eject can take a long time for a slow stick, so it runs on
+   * a worker thread while the sidebar shows a spinner on the volume. The
+   * result is known only later, so this reports that the eject started. */
+  [self startEjectOfVolumeAtPath: path force: NO];
+  return YES;
+}
 
-  /* A volume in use is forced only once the person agreed: what the open
-     files still hold is lost. */
-  if (!result) {
-    NSString *title = NSLocalizedString(@"The volume could not be ejected.", @"");
-    NSString *name = [[NSFileManager defaultManager] displayNameAtPath:path];
+- (void)startEjectOfVolumeAtPath:(NSString *)path force:(BOOL)force
+{
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName: GWVolumeEjectStateChangedNotification
+                  object: self
+                userInfo: [NSDictionary dictionaryWithObjectsAndKeys:
+                  path, @"path",
+                  [NSNumber numberWithBool: YES], @"ejecting",
+                  nil]];
+
+  NSDictionary *info = [NSDictionary dictionaryWithObjectsAndKeys:
+    path, @"path",
+    [NSNumber numberWithBool: force], @"force",
+    nil];
+  [NSThread detachNewThreadSelector: @selector(runEjectWorker:)
+                           toTarget: self
+                         withObject: info];
+}
+
+/* Runs on a worker thread: only the blocking unmount happens here, and the
+ * outcome goes back to the main thread, where the alerts and the sidebar
+ * are handled. */
+- (void)runEjectWorker:(NSDictionary *)info
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSString *error = nil;
+  BOOL ok = [GWUnmountHelper unmountPath: [info objectForKey: @"path"]
+                              devicePath: nil
+                                   eject: YES
+                                   force: [[info objectForKey: @"force"] boolValue]
+                                   error: &error];
+  NSMutableDictionary *result = [NSMutableDictionary dictionaryWithDictionary: info];
+
+  [result setObject: [NSNumber numberWithBool: ok] forKey: @"ok"];
+  if (error) {
+    [result setObject: error forKey: @"error"];
+  }
+  [self performSelectorOnMainThread: @selector(finishEject:)
+                         withObject: result
+                      waitUntilDone: NO];
+  [pool release];
+}
+
+- (void)finishEject:(NSDictionary *)result
+{
+  NSString *path = [result objectForKey: @"path"];
+  BOOL force = [[result objectForKey: @"force"] boolValue];
+  BOOL ok = [[result objectForKey: @"ok"] boolValue];
+  NSString *error = [result objectForKey: @"error"];
+  NSString *title = NSLocalizedString(@"The volume could not be ejected.", @"");
+
+  if (!ok && !force) {
+    /* A volume in use is forced only once the person agreed: what the open
+     * files still hold is lost. */
+    NSString *name = [[NSFileManager defaultManager] displayNameAtPath: path];
 
     if (NSRunAlertPanel(title,
                         NSLocalizedString(@"\"%@\" may be in use: %@\n\nForce Eject closes what is "
@@ -206,15 +261,22 @@
                         name,
                         error)
         == NSAlertAlternateReturn) {
-      result = [GWUnmountHelper unmountPath:path devicePath:nil eject:YES force:YES error:&error];
-      if (!result) {
-        NSRunAlertPanel(title, @"%@", NSLocalizedString(@"OK", @""), nil, nil, error);
-      }
+      /* The spinner stays on: the forced eject is the same operation. */
+      [self startEjectOfVolumeAtPath: path force: YES];
+      return;
     }
+  } else if (!ok) {
+    NSRunAlertPanel(title, @"%@", NSLocalizedString(@"OK", @""), nil, nil, error);
   }
-  
+
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName: GWVolumeEjectStateChangedNotification
+                  object: self
+                userInfo: [NSDictionary dictionaryWithObjectsAndKeys:
+                  path, @"path",
+                  [NSNumber numberWithBool: NO], @"ejecting",
+                  nil]];
   [dtopManager unlockVolumeAtPath: path];
-  return result;
 }
 
 - (void)formatSelectedMountPoints:(id)sender

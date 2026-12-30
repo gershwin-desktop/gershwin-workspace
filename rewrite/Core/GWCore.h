@@ -30,6 +30,7 @@
 #import <GWCore/GWPreferencesDescriptions.h>
 #import <GWCore/GWSavedSearch.h>
 #import <GWCore/GWSearchCriteria.h>
+#import <GWCore/GWSearchIndex.h>
 #import <GWCore/GWSearchMatcher.h>
 #import <GWCore/GWSelection.h>
 #import <GWCore/GWSettings.h>

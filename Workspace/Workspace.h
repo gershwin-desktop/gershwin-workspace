@@ -602,9 +602,16 @@
 
 /* Mounting, unmounting, ejecting, formatting and renaming volumes
  * (WorkspaceVolumes.m). */
+/* Posted on the main thread when an eject starts and when it ends. userInfo
+ * has "path" (NSString) and "ejecting" (NSNumber BOOL). */
+extern NSString *const GWVolumeEjectStateChangedNotification;
+
 @interface Workspace (Volumes)
 
 - (BOOL)unmountVolumeAtPath:(NSString *)path;
+- (void)startEjectOfVolumeAtPath:(NSString *)path force:(BOOL)force;
+- (void)runEjectWorker:(NSDictionary *)info;
+- (void)finishEject:(NSDictionary *)result;
 
 /* Ejects the volumes among nodes (desktop, viewer windows, their toolbar);
  * the root file system is refused with an alert, other items are left

@@ -55,6 +55,9 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
    * made when first asked for and kept until it no longer holds. */
   NSArray *_selectedItems;
   NSArray *_nameOrder;
+  /* The names shown differ in order from the names kept (the Desktop's
+   * disks): _nameOrder is then in the order of the names shown. */
+  BOOL _nameOrderIsShown;
   GWItem *_pressItem;
   NSInteger _pressClicks;
   NSUInteger _pressModifiers;
@@ -758,16 +761,64 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
     BOOL listed = _itemsModel != nil && _itemsModel.items == _items &&
                   _itemsModel.sortKey == GWSortByName && _itemsModel.ascending;
     _nameOrder = listed ? _items : GWSortedItems(_items, GWSortByName, YES);
+    _nameOrderIsShown = NO;
+    if (!listed) {
+      /* Items that are no folder's listing may show another name than
+       * they keep, a disk on the Desktop for one: where that changes the
+       * order, the order is that of the names shown (S-CORE-068). */
+      NSString *last = nil;
+      for (GWItem *item in _nameOrder) {
+        NSString *shown = item.displayName;
+        if (last != nil && GWCompareNames(last, shown) == NSOrderedDescending) {
+          _nameOrderIsShown = YES;
+          break;
+        }
+        last = shown;
+      }
+      if (_nameOrderIsShown) {
+        _nameOrder = [_items sortedArrayUsingComparator:^NSComparisonResult(GWItem *a, GWItem *b) {
+          return GWCompareNames(a.displayName, b.displayName);
+        }];
+      }
+    }
   }
   return _nameOrder;
+}
+
+/* The first name shown that starts with typed, else the first that sorts
+ * after it, else the last (S-CORE-072); for the few items whose shown
+ * names are not in the order of their own. */
+- (NSUInteger)indexOfTypedName:(NSString *)typed inShownOrder:(NSArray *)ordered
+{
+  NSUInteger after = NSNotFound;
+  NSUInteger index = 0;
+  for (GWItem *item in ordered) {
+    NSString *name = item.displayName;
+    if ([name length] >= [typed length] &&
+        [name compare:typed options:NSCaseInsensitiveSearch
+                range:NSMakeRange(0, [typed length])] == NSOrderedSame) {
+      return index;
+    }
+    if (after == NSNotFound && GWCompareNames(name, typed) == NSOrderedDescending) {
+      after = index;
+    }
+    index++;
+  }
+  if ([ordered count] == 0) {
+    return NSNotFound;
+  }
+  return after != NSNotFound ? after : [ordered count] - 1;
 }
 
 - (void)stepInNameOrder:(NSInteger)step
 {
   NSArray *ordered = [self itemsInNameOrder];
   GWItem *from = [self cursorItem];
-  NSUInteger place =
-      from != nil ? GWIndexOfItemInSortedItems(ordered, from, GWSortByName, YES) : NSNotFound;
+  NSUInteger place = NSNotFound;
+  if (from != nil) {
+    place = _nameOrderIsShown ? [ordered indexOfObjectIdenticalTo:from]
+                              : GWIndexOfItemInSortedItems(ordered, from, GWSortByName, YES);
+  }
   /* A row of an expanded folder is no item of the folder's own: from it
    * the step forward reaches the first item. */
   NSInteger before = place != NSNotFound ? (NSInteger)place : -1;
@@ -967,7 +1018,8 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
     return NO;
   }
   NSArray *ordered = [self itemsInNameOrder];
-  NSUInteger index = GWIndexOfTypedNameInItems(ordered, typed);
+  NSUInteger index = _nameOrderIsShown ? [self indexOfTypedName:typed inShownOrder:ordered]
+                                       : GWIndexOfTypedNameInItems(ordered, typed);
   if (index == NSNotFound) {
     return NO;
   }
