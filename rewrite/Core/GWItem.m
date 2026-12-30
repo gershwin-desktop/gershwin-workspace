@@ -303,7 +303,7 @@ static void BuildKinds(void)
     /* "*." and the suffix. */
     const char *suffix = [[pattern substringFromIndex:2] UTF8String];
     NSCAssert(strlen(suffix) <= MaxKindSuffix, @"kind pattern too long");
-    strcpy(Patterns[PatternCount].suffix, suffix);
+    memcpy(Patterns[PatternCount].suffix, suffix, strlen(suffix) + 1);
     Patterns[PatternCount].code = KindCode([kinds objectForKey:pattern]);
     PatternCount++;
     LongestSuffix = MAX(LongestSuffix, strlen(suffix) + 1);
@@ -389,7 +389,7 @@ static unsigned char KindOfTail(const unichar *characters, NSUInteger window, NS
       continue;
     }
     KindPattern key;
-    strcpy(key.suffix, tail + i + 1);
+    memcpy(key.suffix, tail + i + 1, strlen(tail + i + 1) + 1);
     KindPattern *found =
         bsearch(&key, Patterns, PatternCount, sizeof(KindPattern), ComparePatterns);
     if (found != NULL) {

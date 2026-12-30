@@ -188,7 +188,7 @@ void GWKeepRendering(NSBitmapImageRep *pixels, NSString *key, NSArray *sources)
   if (header.stamp == 0 || strlen(space) >= sizeof header.colorSpace) {
     return;
   }
-  strcpy(header.colorSpace, space);
+  memcpy(header.colorSpace, space, strlen(space) + 1);
   NSMutableData *data = [NSMutableData dataWithBytes:&header length:sizeof header];
   [data appendBytes:[pixels bitmapData] length:(NSUInteger)header.bytesPerRow * header.pixelsHigh];
   NSString *file = FileOfKey(key);

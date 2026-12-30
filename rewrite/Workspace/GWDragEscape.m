@@ -18,8 +18,8 @@ static NSMutableArray *TypedKeys;
 /* Whether Space was typed during the drag since spring-loading last looked. */
 static BOOL SpaceTapped;
 /* The drag pasteboard, held so that it is one object for the life of the
- * application (S-CORE-117). */
-static NSPasteboard *HeldDragPasteboard;
+ * application (S-CORE-117).  Nothing reads it, hence the attribute. */
+static NSPasteboard *HeldDragPasteboard __attribute__((unused));
 
 static BOOL IsEscapeDown(NSEvent *event)
 {
