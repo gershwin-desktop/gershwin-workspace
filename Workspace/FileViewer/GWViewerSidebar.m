@@ -99,6 +99,12 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
 - (void)setEjectHoverRow:(NSInteger)row;
 @end
 
+/* The sidebar items answer isVolume, but their class is declared further
+ * down this file, so the call is declared here for the compiler. */
+@interface NSObject (GWSidebarVolumeItem)
+- (BOOL)isVolume;
+@end
+
 @implementation GWSidebarOutlineView
 
 - (id)initWithFrame:(NSRect)frameRect
