@@ -31,15 +31,22 @@ void GWXattrSetRefusedForTesting(BOOL refused)
 }
 
 #if defined(__FreeBSD__) || defined(__NetBSD__)
-/* FreeBSD and NetBSD, which has the same calls, name the namespace apart;
- * only the user namespace is used. */
+/* FreeBSD and NetBSD name the namespace apart; only the user namespace is
+ * used.  FreeBSD keeps a name there without "user.".  NetBSD keeps it
+ * whole, as its setxattr and getxattr do, which other programs and its
+ * own tools use for the same attributes. */
+#if defined(__NetBSD__)
+#define GW_STORED_PREFIX 0
+#else
+#define GW_STORED_PREFIX 5
+#endif
 static const char *UserName(const char *name)
 {
   if (strncmp(name, "user.", 5) != 0) {
     errno = EOPNOTSUPP;
     return NULL;
   }
-  return name + 5;
+  return name + GW_STORED_PREFIX;
 }
 #endif
 
@@ -116,8 +123,7 @@ ssize_t GWXattrList(const char *path, char *list, size_t size)
 #if defined(__linux__)
   return llistxattr(path, list, size);
 #elif defined(__FreeBSD__) || defined(__NetBSD__)
-  /* The kernel gives each name after a length byte and without "user.";
-   * the Linux form is five bytes longer per name, so the needed length is
+  /* The kernel gives each name after a length byte; the needed length is
    * worked out from the kernel's list first. */
   ssize_t raw = extattr_list_link(path, EXTATTR_NAMESPACE_USER, NULL, 0);
   if (raw <= 0) {
@@ -128,10 +134,17 @@ ssize_t GWXattrList(const char *path, char *list, size_t size)
   if (raw < 0) {
     return -1;
   }
+  /* A name is passed on as "user." and what FreeBSD keeps, or as NetBSD
+   * keeps it; there a name without "user." is not one of these and is
+   * left out. */
   const unsigned char *b = [buffer bytes];
+  const size_t added = GW_STORED_PREFIX;
   size_t needed = 0;
-  for (ssize_t at = 0; at < raw; at += 1 + b[at]) {
-    needed += 5 + b[at] + 1;
+  for (ssize_t at = 0; at < raw && at + 1 + b[at] <= raw; at += 1 + b[at]) {
+    if (added == 0 && (b[at] < 5 || memcmp(b + at + 1, "user.", 5) != 0)) {
+      continue;
+    }
+    needed += added + b[at] + 1;
   }
   if (list == NULL) {
     return (ssize_t)needed;
@@ -142,9 +155,12 @@ ssize_t GWXattrList(const char *path, char *list, size_t size)
   }
   size_t out = 0;
   for (ssize_t at = 0; at < raw && at + 1 + b[at] <= raw; at += 1 + b[at]) {
-    memcpy(list + out, "user.", 5);
-    memcpy(list + out + 5, b + at + 1, b[at]);
-    out += 5 + b[at];
+    if (added == 0 && (b[at] < 5 || memcmp(b + at + 1, "user.", 5) != 0)) {
+      continue;
+    }
+    memcpy(list + out, "user.", added);
+    memcpy(list + out + added, b + at + 1, b[at]);
+    out += added + b[at];
     list[out++] = '\0';
   }
   return (ssize_t)out;

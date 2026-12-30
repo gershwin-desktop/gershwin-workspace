@@ -726,67 +726,9 @@ jobs:
             mount /dev/vnd0a /tmp || mount /dev/vnd0d /tmp
             chmod 1777 /tmp
             mount | grep ' /tmp '
-            # File names are UTF-8: the C locale's character set here is
-            # "646", which GNUstep does not take for that.
-            export LC_CTYPE=en_US.UTF-8
-            # TEMPORARY: what this file system answers, for the tests that
-            # still fail on it.
-            cat > /var/tmp/probe.c <<'PROBE'
-            #include <sys/types.h>
-            #include <sys/extattr.h>
-            #include <sys/xattr.h>
-            #include <sys/stat.h>
-            #include <fcntl.h>
-            #include <stdio.h>
-            #include <string.h>
-            #include <unistd.h>
-            #include <errno.h>
-            static void dump(const char *what, const char *b, long n)
-            {
-              printf("%s: %ld:", what, n);
-              if (n < 0) printf(" %s", strerror(errno));
-              for (long i = 0; i < n; i++) printf(" %02x", (unsigned char)b[i]);
-              printf("\n");
-            }
-            int main(void)
-            {
-              char b[512];
-              struct stat st;
-              int fd = open("/tmp/probe-a", O_CREAT | O_RDWR, 0644);
-              close(fd);
-              printf("setxattr %d\n", setxattr("/tmp/probe-a", "user.one", "1", 1, 0));
-              printf("extattr_set_link %ld\n",
-                     (long)extattr_set_link("/tmp/probe-a", EXTATTR_NAMESPACE_USER, "two", "22", 2));
-              dump("extattr_list_link size", b, 0 * extattr_list_link("/tmp/probe-a", EXTATTR_NAMESPACE_USER, NULL, 0));
-              printf("extattr_list_link(NULL) %ld\n",
-                     (long)extattr_list_link("/tmp/probe-a", EXTATTR_NAMESPACE_USER, NULL, 0));
-              dump("extattr_list_link", b, extattr_list_link("/tmp/probe-a", EXTATTR_NAMESPACE_USER, b, sizeof b));
-              dump("llistxattr", b, llistxattr("/tmp/probe-a", b, sizeof b));
-              dump("extattr_get_link two", b, extattr_get_link("/tmp/probe-a", EXTATTR_NAMESPACE_USER, "two", b, sizeof b));
-              dump("lgetxattr user.one", b, lgetxattr("/tmp/probe-a", "user.one", b, sizeof b));
-              return 0;
-            }
-            PROBE
-            sed -i 's/^            //' /var/tmp/probe.c
-            cc -o /var/tmp/probe /var/tmp/probe.c && /var/tmp/probe || true
-            grep -rn 'SEEK_HOLE' /usr/include | head -3 || true
-            cat > /var/tmp/enc.m <<'PROBE'
-            #import <Foundation/Foundation.h>
-            int main(void)
-            {
-              @autoreleasepool {
-                const unsigned char *b = (const unsigned char *)[@"caf\u00e9" fileSystemRepresentation];
-                printf("default encoding %d, bytes:", (int)[NSString defaultCStringEncoding]);
-                for (; *b; b++) printf(" %02x", *b);
-                printf("\n");
-              }
-              return 0;
-            }
-            PROBE
-            if clang $(gnustep-config --objc-flags) -o /var/tmp/enc /var/tmp/enc.m $(gnustep-config --base-libs); then
-              /var/tmp/enc; LC_CTYPE=C /var/tmp/enc
-              GNUSTEP_STRING_ENCODING=NSUTF8StringEncoding /var/tmp/enc
-            fi
+            # File names are UTF-8.  GNUstep takes Latin-1 here whatever the
+            # locale says, unless it is told so.
+            export GNUSTEP_STRING_ENCODING=NSUTF8StringEncoding
             # The desktop's fonts, as the Linux jobs set them up.
             . "$BASE/gershwin-workspace/Tests/ci-font-env.sh"
             # WorkspaceNext starts and stays up with a window on screen.

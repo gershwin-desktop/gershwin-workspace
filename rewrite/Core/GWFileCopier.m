@@ -31,6 +31,8 @@
 #elif defined(__FreeBSD__)
 #include <sys/acl.h>
 #include <sys/extattr.h>
+#elif defined(__NetBSD__)
+#include <sys/extattr.h>
 #endif
 
 /* Where the next data or the next hole of a file begins.  A system
@@ -182,7 +184,7 @@ static BOOL CopyAttributes(int fromFD, int toFD, long *listed)
     }
   }
   return ok;
-#elif defined(__FreeBSD__)
+#elif defined(__FreeBSD__) || defined(__NetBSD__)
   ssize_t size = extattr_list_fd(fromFD, EXTATTR_NAMESPACE_USER, NULL, 0);
   if (size < 0) {
     return errno == EOPNOTSUPP;
@@ -214,7 +216,15 @@ static BOOL CopyAttributes(int fromFD, int toFD, long *listed)
     valueLength = extattr_get_fd(fromFD, EXTATTR_NAMESPACE_USER, name, [value mutableBytes],
                                  (size_t)valueLength);
     char key[262];
+#if defined(__NetBSD__)
+    /* NetBSD keeps the whole name; one without "user." is not ours. */
+    if (strncmp(name, "user.", 5) != 0) {
+      continue;
+    }
+    snprintf(key, sizeof(key), "%s", name);
+#else
     snprintf(key, sizeof(key), "user.%s", name);
+#endif
     if (valueLength < 0 ||
         GWXattrSetOnDescriptor(toFD, key, [value bytes], (size_t)valueLength) != 0) {
       ok = NO;
