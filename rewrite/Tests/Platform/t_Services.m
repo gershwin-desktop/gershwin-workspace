@@ -13,6 +13,22 @@
 #import <AppKit/NSApplication.h>
 #include <dbus/dbus.h>
 
+/* A program of the system: in /usr/bin, or where the BSDs keep the ones
+ * from packages. */
+static NSString *SystemTool(NSString *name)
+{
+  NSString *directory;
+
+  for (directory in @[ @"/usr/bin", @"/usr/local/bin", @"/usr/pkg/bin" ]) {
+    NSString *path = [directory stringByAppendingPathComponent:name];
+
+    if ([[NSFileManager defaultManager] isExecutableFileAtPath:path]) {
+      return path;
+    }
+  }
+  return [@"/usr/bin" stringByAppendingPathComponent:name];
+}
+
 @interface Recorder : NSObject <GWFileManagerDelegate>
 @property (nonatomic, retain) NSMutableArray *calls;
 @end
@@ -160,12 +176,12 @@ static NSString *StartBus(void)
   NSData *line;
   NSString *address;
 
-  if (![[NSFileManager defaultManager] isExecutableFileAtPath:@"/usr/bin/dbus-daemon"]) {
+  if (![[NSFileManager defaultManager] isExecutableFileAtPath:SystemTool(@"dbus-daemon")]) {
     return nil;
   }
   bus = [[NSTask alloc] init];
   [bus setEnvironment:SystemToolEnvironment()];
-  [bus setLaunchPath:@"/usr/bin/dbus-daemon"];
+  [bus setLaunchPath:SystemTool(@"dbus-daemon")];
   [bus setArguments:@[ @"--session", @"--nofork", @"--print-address=1" ]];
   [bus setStandardOutput:pipe];
   [bus launch];
@@ -275,7 +291,7 @@ int main(void)
         PASS(YES, "the service registers its name on the bus");
         [[recorder calls] removeAllObjects];
         output =
-            Call(address, @"/usr/bin/dbus-send", [call arrayByAddingObjectsFromArray:@[
+            Call(address, SystemTool(@"dbus-send"), [call arrayByAddingObjectsFromArray:@[
                    @"org.freedesktop.FileManager1.ShowFolders",
                    [NSString stringWithFormat:@"array:string:file://%@,/nonexistent-gw", folder],
                    @"string:startup-id"
@@ -290,7 +306,7 @@ int main(void)
              "after the reply, the existing directories are shown");
 
         [[recorder calls] removeAllObjects];
-        Call(address, @"/usr/bin/dbus-send", [call arrayByAddingObjectsFromArray:@[
+        Call(address, SystemTool(@"dbus-send"), [call arrayByAddingObjectsFromArray:@[
                @"org.freedesktop.FileManager1.ShowItems",
                [@"array:string:" stringByAppendingString:uri], @"string:"
              ]],
@@ -304,7 +320,7 @@ int main(void)
              "ShowItems groups the items by their folder");
 
         [[recorder calls] removeAllObjects];
-        Call(address, @"/usr/bin/dbus-send", [call arrayByAddingObjectsFromArray:@[
+        Call(address, SystemTool(@"dbus-send"), [call arrayByAddingObjectsFromArray:@[
                @"org.freedesktop.FileManager1.ShowItemProperties",
                [@"array:string:" stringByAppendingString:file], @"string:"
              ]],
@@ -316,7 +332,7 @@ int main(void)
                  ([[[recorder calls] lastObject] isEqual:(@[ @"properties", @[ file ] ])]),
              "ShowItemProperties opens the Info of existing items");
 
-        output = Call(address, @"/usr/bin/dbus-send", [call arrayByAddingObjectsFromArray:@[
+        output = Call(address, SystemTool(@"dbus-send"), [call arrayByAddingObjectsFromArray:@[
                         @"org.freedesktop.FileManager1.ShowFolders", @"string:wrong"
                       ]],
                       &status);
@@ -324,7 +340,7 @@ int main(void)
                  [output rangeOfString:@"org.freedesktop.DBus.Error.InvalidArgs"].location !=
                      NSNotFound,
              "wrong arguments get the standard invalid-arguments error");
-        output = Call(address, @"/usr/bin/dbus-send", [call arrayByAddingObjectsFromArray:@[
+        output = Call(address, SystemTool(@"dbus-send"), [call arrayByAddingObjectsFromArray:@[
                         @"org.freedesktop.FileManager1.Frobnicate", @"string:x"
                       ]],
                       &status);

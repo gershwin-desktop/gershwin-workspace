@@ -354,7 +354,7 @@ int main(void)
     NSString *unmarked = [dir stringByAppendingPathComponent:@"unmarked"];
     /* A program that fails at once: its early failure alert shows that it
      * ran, and only then. */
-    [[NSFileManager defaultManager] copyItemAtPath:@"/bin/false" toPath:unmarked error:NULL];
+    [[NSFileManager defaultManager] copyItemAtPath:@"/usr/bin/false" toPath:unmarked error:NULL];
     chmod([unmarked fileSystemRepresentation], 0644);
     [Alerts removeAllObjects];
     PASS(![GWLauncher isProgramFile:unmarked], "a program without its bit is not run as it is");

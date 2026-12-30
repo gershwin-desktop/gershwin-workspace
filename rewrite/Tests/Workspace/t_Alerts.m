@@ -354,7 +354,7 @@ int main(void)
   [RecordedAlerts removeAllObjects];
   NSString *bare = [NSTemporaryDirectory()
       stringByAppendingPathComponent:[NSString stringWithFormat:@"t_Alerts-%d", (int)getpid()]];
-  [[NSFileManager defaultManager] copyItemAtPath:@"/bin/false" toPath:bare error:NULL];
+  [[NSFileManager defaultManager] copyItemAtPath:@"/usr/bin/false" toPath:bare error:NULL];
   chmod([bare fileSystemRepresentation], 0644);
   [GWLauncher openFile:bare];
   WaitForAlert(5);

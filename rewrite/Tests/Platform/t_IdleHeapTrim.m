@@ -77,7 +77,11 @@ int main(void)
       [blocks addObject:[NSMutableData dataWithLength:20000]];
     }
     [blocks removeAllObjects];
+#if defined(__GLIBC__)
     PASS(GWHeapTrimNow() == YES, "glibc has the call");
+#else
+    PASS(GWHeapTrimNow() == NO, "no other C library has the call, and the trim says so");
+#endif
     PASS([GWIdleHeapTrim sharedTrimmer] == [GWIdleHeapTrim sharedTrimmer], "one shared trimmer");
     END_SET("the system call")
 
