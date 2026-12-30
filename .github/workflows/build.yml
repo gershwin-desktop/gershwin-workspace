@@ -728,16 +728,30 @@ jobs:
             gmake -k -j4 || true
             gmake
             gmake install
-            cd Tests
-            bash "$(command -v gnustep-tests)" CoreServices Core Platform Workspace Extensions Tools ||
-              { sh ../../Tests/print-failed-tests.sh; exit 1; }
+            # The desktop's fonts, as the Linux jobs set them up.
+            . "$BASE/gershwin-workspace/Tests/ci-font-env.sh"
             # WorkspaceNext starts and stays up with a window on screen.
+            # Checked before the suites, and both are reported: the job
+            # fails at the end when either did.
+            started=yes
             Xvfb :7 -screen 0 1280x800x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
-            sleep 3
-            DISPLAY=:7; export DISPLAY
-            openapp WorkspaceNext >/tmp/workspacenext.log 2>&1 &
-            sleep 25
-            pgrep -lf WorkspaceNext || { echo "FATAL: WorkspaceNext is not running"; cat /tmp/workspacenext.log; exit 1; }
-            xwininfo -root -tree | grep -i workspace || { echo "FATAL: no WorkspaceNext window"; xwininfo -root -tree; cat /tmp/workspacenext.log; exit 1; }
-            tail -n 30 /tmp/workspacenext.log
+            sleep 5
+            DISPLAY=:7 xdpyinfo >/dev/null 2>&1 ||
+              { echo "FAIL: Xvfb did not start"; cat /tmp/xvfb.log; started=no; }
+            DISPLAY=:7 openapp WorkspaceNext >/tmp/workspacenext.log 2>&1 &
+            sleep 30
+            pgrep -lf WorkspaceNext ||
+              { echo "FAIL: WorkspaceNext is not running"; started=no; }
+            DISPLAY=:7 xwininfo -root -tree | grep -i workspace ||
+              { echo "FAIL: no WorkspaceNext window"; DISPLAY=:7 xwininfo -root -tree || true; started=no; }
+            echo "--- WorkspaceNext log ---"
+            tail -n 60 /tmp/workspacenext.log || true
             pkill WorkspaceNext || true
+            pkill Xvfb || true
+            sleep 2
+            cd Tests
+            suites=passed
+            bash "$(command -v gnustep-tests)" CoreServices Core Platform Workspace Extensions Tools ||
+              { sh ../../Tests/print-failed-tests.sh; suites=failed; }
+            echo "WorkspaceNext started: $started; suites: $suites"
+            [ "$started" = yes ] && [ "$suites" = passed ]
