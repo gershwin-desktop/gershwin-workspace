@@ -82,7 +82,16 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   /* The row whose eject button is under the pointer, or -1. */
   NSInteger ejectHoverRow;
   NSTrackingRectTag hoverTag;
+  /* Paths of volumes being ejected right now; their eject glyph becomes a
+   * spinner until the eject ends. */
+  NSMutableSet *ejectingPaths;
+  NSTimer *spinnerTimer;
+  CGFloat spinnerAngle;
 }
+- (BOOL)isEjectingRow:(NSInteger)row;
+- (void)drawSpinnerInRect:(NSRect)r;
+- (void)ejectStateChanged:(NSNotification *)note;
+- (void)spinnerTick:(NSTimer *)timer;
 - (NSRect)ejectRectForRow:(NSInteger)row;
 - (NSRect)ejectButtonRectForRow:(NSInteger)row;
 - (BOOL)rowHasEjectButton:(NSInteger)row;
@@ -99,8 +108,84 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     dragHighlightRow = -1;
     springRow = -1;
     ejectHoverRow = -1;
+    ejectingPaths = [[NSMutableSet alloc] init];
+    [[NSNotificationCenter defaultCenter]
+      addObserver: self
+         selector: @selector(ejectStateChanged:)
+             name: GWVolumeEjectStateChangedNotification
+           object: nil];
   }
   return self;
+}
+
+- (void)dealloc
+{
+  [[NSNotificationCenter defaultCenter] removeObserver: self];
+  [spinnerTimer invalidate];
+  RELEASE (ejectingPaths);
+  [super dealloc];
+}
+
+/* The ejecting volume's path is taken from its row, the same way an eject
+ * click finds it. */
+- (BOOL)isEjectingRow:(NSInteger)row
+{
+  id item = [self itemAtRow: row];
+
+  if (![item respondsToSelector: @selector(isVolume)] || ![item isVolume]) {
+    return NO;
+  }
+  return [ejectingPaths containsObject: [item path]];
+}
+
+- (void)ejectStateChanged:(NSNotification *)note
+{
+  NSDictionary *info = [note userInfo];
+  NSString *path = [info objectForKey: @"path"];
+
+  if ([[info objectForKey: @"ejecting"] boolValue]) {
+    [ejectingPaths addObject: path];
+  } else {
+    [ejectingPaths removeObject: path];
+  }
+
+  if ([ejectingPaths count] > 0 && spinnerTimer == nil) {
+    spinnerTimer = [NSTimer scheduledTimerWithTimeInterval: 0.1
+                                                    target: self
+                                                  selector: @selector(spinnerTick:)
+                                                  userInfo: nil
+                                                   repeats: YES];
+  } else if ([ejectingPaths count] == 0) {
+    [spinnerTimer invalidate];
+    spinnerTimer = nil;
+  }
+  [self setNeedsDisplay: YES];
+}
+
+- (void)spinnerTick:(NSTimer *)timer
+{
+  spinnerAngle += 30.0;
+  if (spinnerAngle >= 360.0) {
+    spinnerAngle -= 360.0;
+  }
+  [self setNeedsDisplay: YES];
+}
+
+- (void)drawSpinnerInRect:(NSRect)r
+{
+  NSRect box = NSInsetRect(r, 1.0, 1.0);
+  NSPoint center = NSMakePoint(NSMidX(box), NSMidY(box));
+  CGFloat radius = MIN(NSWidth(box), NSHeight(box)) / 2.0;
+  NSBezierPath *arc = [NSBezierPath bezierPath];
+
+  /* An open arc that turns, so it reads as work in progress. */
+  [arc appendBezierPathWithArcWithCenter: center
+                                  radius: radius
+                              startAngle: spinnerAngle
+                                endAngle: spinnerAngle + 270.0];
+  [arc setLineWidth: 1.5];
+  [[NSColor darkGrayColor] set];
+  [arc stroke];
 }
 
 /* Viewer windows take no mouse moves; the sidebar asks for them while the
@@ -297,8 +382,12 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   NSUInteger i;
   for (i = visible.location; i < end; i++) {
     if ([self rowHasEjectButton: (NSInteger)i]) {
-      [self drawEjectGlyphInRect: [self ejectRectForRow: (NSInteger)i]
-                         hovered: ((NSInteger)i == ejectHoverRow)];
+      if ([self isEjectingRow: (NSInteger)i]) {
+        [self drawSpinnerInRect: [self ejectRectForRow: (NSInteger)i]];
+      } else {
+        [self drawEjectGlyphInRect: [self ejectRectForRow: (NSInteger)i]
+                           hovered: ((NSInteger)i == ejectHoverRow)];
+      }
     }
   }
 }
@@ -316,6 +405,10 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
                               withObject: [NSNumber numberWithInteger: row]];
     if ([isVol boolValue]
         && NSPointInRect(p, [self ejectButtonRectForRow: row])) {
+      /* A volume already being ejected is not ejected again. */
+      if ([self isEjectingRow: row]) {
+        return;
+      }
       [ds performSelector: @selector(ejectVolumeAtRow:)
               withObject: [NSNumber numberWithInteger: row]];
       return;
