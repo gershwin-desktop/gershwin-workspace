@@ -764,20 +764,29 @@ jobs:
               dump("llistxattr", b, llistxattr("/tmp/probe-a", b, sizeof b));
               dump("extattr_get_link two", b, extattr_get_link("/tmp/probe-a", EXTATTR_NAMESPACE_USER, "two", b, sizeof b));
               dump("lgetxattr user.one", b, lgetxattr("/tmp/probe-a", "user.one", b, sizeof b));
-              fd = open("/tmp/probe-s", O_CREAT | O_RDWR, 0644);
-              pwrite(fd, "data", 4, 16 << 20);
-              ftruncate(fd, 32 << 20);
-              fsync(fd);
-              fstat(fd, &st);
-              printf("sparse blocks %lld hole at %lld data at %lld\n", (long long)st.st_blocks,
-                     (long long)lseek(fd, 0, SEEK_HOLE), (long long)lseek(fd, 0, SEEK_DATA));
-              close(fd);
               return 0;
             }
             PROBE
             sed -i 's/^            //' /var/tmp/probe.c
             cc -o /var/tmp/probe /var/tmp/probe.c && /var/tmp/probe || true
-            locale charmap || true
+            grep -rn 'SEEK_HOLE' /usr/include | head -3 || true
+            cat > /var/tmp/enc.m <<'PROBE'
+            #import <Foundation/Foundation.h>
+            int main(void)
+            {
+              @autoreleasepool {
+                const unsigned char *b = (const unsigned char *)[@"caf\u00e9" fileSystemRepresentation];
+                printf("default encoding %d, bytes:", (int)[NSString defaultCStringEncoding]);
+                for (; *b; b++) printf(" %02x", *b);
+                printf("\n");
+              }
+              return 0;
+            }
+            PROBE
+            if clang $(gnustep-config --objc-flags) -o /var/tmp/enc /var/tmp/enc.m $(gnustep-config --base-libs); then
+              /var/tmp/enc; LC_CTYPE=C /var/tmp/enc
+              GNUSTEP_STRING_ENCODING=NSUTF8StringEncoding /var/tmp/enc
+            fi
             # The desktop's fonts, as the Linux jobs set them up.
             . "$BASE/gershwin-workspace/Tests/ci-font-env.sh"
             # WorkspaceNext starts and stays up with a window on screen.

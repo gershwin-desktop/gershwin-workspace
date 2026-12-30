@@ -33,6 +33,49 @@
 #include <sys/extattr.h>
 #endif
 
+/* Where the next data or the next hole of a file begins.  A system
+ * without SEEK_DATA and SEEK_HOLE (NetBSD) is asked for the bytes instead:
+ * a stretch of zeros counts as a hole, which the copy then leaves out. */
+#if defined(SEEK_HOLE)
+#define GWSeekData(fd, offset) lseek((fd), (offset), SEEK_DATA)
+#define GWSeekHole(fd, offset) lseek((fd), (offset), SEEK_HOLE)
+#else
+static off_t SeekByContent(int fd, off_t offset, BOOL data)
+{
+  enum { Unit = 4096, Units = 16 };
+  static const char zeros[Unit];
+  char block[Unit * Units];
+  off_t at = offset - offset % Unit;
+  for (;;) {
+    ssize_t got = pread(fd, block, sizeof(block), at);
+    if (got < 0) {
+      if (errno == EINTR) {
+        continue;
+      }
+      return -1;
+    }
+    if (got == 0) {
+      /* The end: no data from here on, and a hole that the size makes. */
+      if (data) {
+        errno = ENXIO;
+        return -1;
+      }
+      return MAX(at, offset);
+    }
+    for (ssize_t unit = 0; unit < got; unit += Unit) {
+      size_t length = (size_t)MIN((ssize_t)Unit, got - unit);
+      BOOL isData = memcmp(block + unit, zeros, length) != 0;
+      if (isData == data && at + unit + (off_t)length > offset) {
+        return MAX(at + unit, offset);
+      }
+    }
+    at += got;
+  }
+}
+#define GWSeekData(fd, offset) SeekByContent((fd), (offset), YES)
+#define GWSeekHole(fd, offset) SeekByContent((fd), (offset), NO)
+#endif
+
 #if defined(__NetBSD__)
 /* NetBSD has no chflagsat.  Every call here names a path from the working
  * directory and does not follow a link, which is lchflags. */
@@ -619,19 +662,15 @@ BOOL GWCopyFileDataNoting(NSString *source, NSString *destination, GWStopCheck s
   /* Fewer blocks than the size needs: the file has holes, and only its
    * data is copied so the holes stay holes (S-OPS-317).  Any other file is
    * copied up to its end, wherever that is by then. */
-  BOOL sparse = NO;
-#if defined(SEEK_HOLE)
-  sparse = (unsigned long long)st.st_blocks * 512 < (unsigned long long)st.st_size;
-#endif
+  BOOL sparse = (unsigned long long)st.st_blocks * 512 < (unsigned long long)st.st_size;
   unsigned long long size = (unsigned long long)st.st_size;
   unsigned long long offset = 0;
   char *buffer = NULL;
   int result = 0;
   for (;;) {
     unsigned long long length = ULLONG_MAX;
-#if defined(SEEK_HOLE)
     if (sparse) {
-      off_t data = lseek(in, (off_t)offset, SEEK_DATA);
+      off_t data = GWSeekData(in, (off_t)offset);
       if (data < 0 && errno != ENXIO) {
         result = errno;
         break;
@@ -645,14 +684,13 @@ BOOL GWCopyFileDataNoting(NSString *source, NSString *destination, GWStopCheck s
       if (offset >= size) {
         break;
       }
-      off_t hole = lseek(in, (off_t)offset, SEEK_HOLE);
+      off_t hole = GWSeekHole(in, (off_t)offset);
       length = (hole < 0 ? size : MIN(size, (unsigned long long)hole)) - offset;
       if (lseek(in, (off_t)offset, SEEK_SET) < 0 || lseek(out, (off_t)offset, SEEK_SET) < 0) {
         result = errno;
         break;
       }
     }
-#endif
     result = -1;
 #if defined(__linux__)
     unsigned long long writtenBefore = written;

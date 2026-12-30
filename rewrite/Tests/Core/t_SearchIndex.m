@@ -76,11 +76,14 @@ static NSString *RunSearchTool(NSString *tool, GWSearchSpec *spec, NSString *fol
   NSString *tree = [[[NSFileManager defaultManager] currentDirectoryPath]
       stringByAppendingPathComponent:@"../.."];
   NSMutableDictionary *environment = [[[NSProcessInfo processInfo] environment] mutableCopy];
-  /* The libraries of the tree, not installed ones. */
+  /* The libraries of the tree, not installed ones, ahead of where this
+   * system finds its other libraries. */
+  NSString *others = [environment objectForKey:@"LD_LIBRARY_PATH"];
   [environment setObject:[NSString stringWithFormat:@"%@/Core/GWCore.framework/Versions/1:"
                                                     @"%@/CoreServices/GWCoreServices.framework/"
-                                                    @"Versions/1",
-                                                    tree, tree]
+                                                    @"Versions/1%@%@",
+                                                    tree, tree, [others length] > 0 ? @":" : @"",
+                                                    [others length] > 0 ? others : @""]
                   forKey:@"LD_LIBRARY_PATH"];
   [task setEnvironment:environment];
   [task setLaunchPath:tool];
