@@ -786,8 +786,11 @@ Cards: Q-A-0198, Q-A-0203.  Test: unit `rewrite/Tests/Workspace/t_RenameStart.m`
 **S-CORE-078** Return, Enter and Tab commit the new name and leave the item selected
 (Tab does not move on; the next Tab steps on from that item).  Escape cancels and keeps the old name.  Clicking elsewhere
 or moving the focus commits.  Switching to another window or application keeps the
-text typed.
-Cards: Q-A-0198.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m` (Escape, end of editing, click elsewhere; the Return key itself needs a window).
+text typed.  However a rename ends, and whatever has the keyboard then, the window's
+field editor is given back before the name field goes: it names the field it edits
+for without keeping it, and the next rename asks it.  A rename that the selection
+ends while its field is still taking the keyboard leaves the keyboard with the items.
+Cards: Q-A-0198.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m` (Escape, end of editing, click elsewhere), `rewrite/Tests/Workspace/t_RenameFieldEditor.m` (in a window: the field editor after the name field went, a rename ended while it starts).
 
 **S-CORE-079** An item can be renamed only if it is not name-locked and the user may
 rename it.  A disk is renamed through its label, with no extension logic.  An item

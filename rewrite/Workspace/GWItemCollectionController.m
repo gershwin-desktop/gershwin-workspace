@@ -27,6 +27,33 @@ static __weak GWItemCollectionController *RenamingCollection;
 @interface GWItemCollectionController () <NSTextFieldDelegate>
 @end
 
+/* The window's field editor names the field it edits for without keeping
+ * it, and the toolkit takes the editor back only from a field whose editor
+ * has the keyboard.  Taken back here whoever has the keyboard, the editor
+ * never names a field that is gone: the next field to edit would ask it. */
+static void GiveBackFieldEditor(NSTextField *field, NSWindow *window)
+{
+  [field abortEditing];
+  NSText *editor = [window fieldEditor:NO forObject:field];
+  if ([editor delegate] == (id)field) {
+    [editor setDelegate:nil];
+  }
+}
+
+/* The field a name is edited in gives the field editor back when it leaves
+ * its window, alone or with a view it is in. */
+@interface GWNameField : NSTextField
+@end
+@implementation GWNameField
+- (void)viewWillMoveToWindow:(NSWindow *)window
+{
+  if (window == nil) {
+    GiveBackFieldEditor(self, [self window]);
+  }
+  [super viewWillMoveToWindow:window];
+}
+@end
+
 /* The drag of our own items under way: where the dragged icons sit relative
  * to the pressed one. */
 static NSDictionary *DragOffsets;
@@ -1088,20 +1115,32 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
   }
   _renamed = item;
   RenamingCollection = self;
-  _editor = [[NSTextField alloc] initWithFrame:frame];
-  [_editor setStringValue:item.displayName];
-  [_editor setDelegate:self];
-  [_editor setFont:placed ? [_layout renameFont] : [NSFont systemFontOfSize:12]];
-  [document addSubview:_editor];
+  NSTextField *editor = [[GWNameField alloc] initWithFrame:frame];
+  _editor = editor;
+  [editor setStringValue:item.displayName];
+  [editor setDelegate:self];
+  [editor setFont:placed ? [_layout renameFont] : [NSFont systemFontOfSize:12]];
+  [document addSubview:editor];
   /* The view leaves the name undrawn under the field. */
   [_layout refreshSelection];
   /* Tab ends the edit like Return and the focus goes back to the items, so
    * the next Tab steps on from the renamed one (S-CORE-078). */
-  [_editor setNextKeyView:document];
-  [[document window] makeFirstResponder:_editor];
+  [editor setNextKeyView:document];
+  NSWindow *window = [document window];
+  [window makeFirstResponder:editor];
+  /* What gives up the keyboard may change the selection, which ends the
+   * session while the field is still taking the keyboard: the field is out
+   * of the window then, and gives back what it was handed all the same. */
+  if (_editor != editor) {
+    GiveBackFieldEditor(editor, window);
+    if ([window firstResponder] == editor) {
+      [window makeFirstResponder:document];
+    }
+    return;
+  }
   /* The base name without its extension is selected, except for folders
    * and names whose extension is hidden (S-CORE-077). */
-  NSText *text = [[document window] fieldEditor:YES forObject:_editor];
+  NSText *text = [window fieldEditor:YES forObject:editor];
   NSString *shown = item.displayName;
   BOOL whole = item.kind == GWItemKindFolder || ![shown isEqualToString:item.name] ||
                [[shown pathExtension] length] == 0;

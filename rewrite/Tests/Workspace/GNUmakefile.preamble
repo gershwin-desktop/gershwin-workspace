@@ -150,6 +150,11 @@ Support/ItemCollectionStubs.m_FILE_FLAGS += -fobjc-arc
 t_RenameSession_OBJC_FILES += GWItemCollectionController.m GWDragEscape.m \
   GWInteractionRules.m Support/ItemCollectionStubs.m
 
+# (S-CORE-052, S-CORE-078) The name field and the window's field editor, with
+# the stand-in layout's view in a window.
+t_RenameFieldEditor_OBJC_FILES += GWItemCollectionController.m GWDragEscape.m \
+  GWInteractionRules.m Support/ItemCollectionStubs.m
+
 # (S-OPS-501, S-OPS-004 to S-OPS-007) The words of the undo menu and of the
 # refusals are static helpers of the operations controller, so its source is
 # reached through a shim that includes its source as it is, with the question
