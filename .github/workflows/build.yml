@@ -718,6 +718,14 @@ jobs:
             gmake -k -j4 || true
             gmake
             gmake install
+            # The suites keep extended attributes on files in /tmp, and the
+            # image's file system has none: /tmp becomes an FFSv2 with them.
+            dd if=/dev/zero of=/var/tmp/ea.img bs=1m count=2048 2>/dev/null
+            newfs -O 2ea -F /var/tmp/ea.img >/dev/null
+            vnconfig vnd0 /var/tmp/ea.img
+            mount /dev/vnd0a /tmp || mount /dev/vnd0d /tmp
+            chmod 1777 /tmp
+            mount | grep ' /tmp '
             # The desktop's fonts, as the Linux jobs set them up.
             . "$BASE/gershwin-workspace/Tests/ci-font-env.sh"
             # WorkspaceNext starts and stays up with a window on screen.
