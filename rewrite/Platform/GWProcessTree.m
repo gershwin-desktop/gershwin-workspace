@@ -13,10 +13,19 @@
 #include <sys/param.h>
 #include <sys/sysctl.h>
 #include <sys/user.h>
-#elif defined(__OpenBSD__)
+#elif defined(__OpenBSD__) || defined(__NetBSD__)
 #include <sys/param.h>
 #include <sys/proc.h>
 #include <sys/sysctl.h>
+#endif
+#if defined(__NetBSD__)
+/* NetBSD's record of this shape is kinfo_proc2, read through KERN_PROC2;
+ * its fields have OpenBSD's names. */
+#define GW_KINFO_PROC struct kinfo_proc2
+#define GW_KERN_PROC KERN_PROC2
+#else
+#define GW_KINFO_PROC struct kinfo_proc
+#define GW_KERN_PROC KERN_PROC
 #endif
 #include <errno.h>
 #include <signal.h>
@@ -105,7 +114,7 @@ static BOOL isZombie(int pid)
   NSArray *fields = statFields(pid);
   return [fields count] >= 1 && [[fields objectAtIndex:0] isEqualToString:@"Z"];
 }
-#elif defined(__FreeBSD__) || defined(__DragonFly__) || defined(__OpenBSD__)
+#elif defined(__FreeBSD__) || defined(__DragonFly__) || defined(__OpenBSD__) || defined(__NetBSD__)
 /* Beyond this a growing table is a kernel that misreports its size. */
 static const size_t tableSizeLimit = 4 * 1024 * 1024;
 
@@ -114,9 +123,9 @@ static void *readTable(size_t *used)
 {
   size_t size = 0;
   void *buffer = NULL;
-#if defined(__OpenBSD__)
-  /* OpenBSD takes the record size and count in the name itself. */
-  int mib[6] = { CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0, sizeof(struct kinfo_proc), 0 };
+#if defined(__OpenBSD__) || defined(__NetBSD__)
+  /* OpenBSD and NetBSD take the record size and count in the name itself. */
+  int mib[6] = { CTL_KERN, GW_KERN_PROC, KERN_PROC_ALL, 0, sizeof(GW_KINFO_PROC), 0 };
   u_int mibLength = 6;
 #else
   int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0 };
@@ -137,8 +146,8 @@ static void *readTable(size_t *used)
       return NULL;
     }
     *used = size;
-#if defined(__OpenBSD__)
-    mib[5] = (int)(size / sizeof(struct kinfo_proc));
+#if defined(__OpenBSD__) || defined(__NetBSD__)
+    mib[5] = (int)(size / sizeof(GW_KINFO_PROC));
 #endif
     if (sysctl(mib, mibLength, buffer, used, NULL, 0) == 0) {
       return buffer;
@@ -156,10 +165,10 @@ static NSDictionary *readParents(void)
   size_t used = 0, i;
   void *buffer = readTable(&used);
 
-  for (i = 0; buffer != NULL && i + sizeof(struct kinfo_proc) <= used;
-       i += sizeof(struct kinfo_proc)) {
-    struct kinfo_proc *record = (struct kinfo_proc *)((char *)buffer + i);
-#if defined(__OpenBSD__)
+  for (i = 0; buffer != NULL && i + sizeof(GW_KINFO_PROC) <= used;
+       i += sizeof(GW_KINFO_PROC)) {
+    GW_KINFO_PROC *record = (GW_KINFO_PROC *)((char *)buffer + i);
+#if defined(__OpenBSD__) || defined(__NetBSD__)
     [parents setObject:@(record->p_ppid) forKey:@(record->p_pid)];
 #else
     [parents setObject:@(record->ki_ppid) forKey:@(record->ki_pid)];
@@ -175,15 +184,22 @@ static NSDictionary *readNames(int uid)
   size_t used = 0, i;
   void *buffer = readTable(&used);
 
-  for (i = 0; buffer != NULL && i + sizeof(struct kinfo_proc) <= used;
-       i += sizeof(struct kinfo_proc)) {
-    struct kinfo_proc *record = (struct kinfo_proc *)((char *)buffer + i);
-#if defined(__OpenBSD__)
+  for (i = 0; buffer != NULL && i + sizeof(GW_KINFO_PROC) <= used;
+       i += sizeof(GW_KINFO_PROC)) {
+    GW_KINFO_PROC *record = (GW_KINFO_PROC *)((char *)buffer + i);
+#if defined(__OpenBSD__) || defined(__NetBSD__)
     if (uid < 0 || record->p_uid == (uid_t)uid) {
       /* Latin-1 takes any bytes, so a name that is not UTF-8 is never nil. */
-      [names setObject:[NSString stringWithCString:record->p_comm
-                                          encoding:NSISOLatin1StringEncoding]
-                forKey:@(record->p_pid)];
+      NSString *name = [NSString stringWithCString:record->p_comm
+                                          encoding:NSISOLatin1StringEncoding];
+#if defined(__NetBSD__)
+      /* NetBSD keeps more of a name than the 15 characters the callers
+       * compare (Linux's and OpenBSD's limit). */
+      if ([name length] > 15) {
+        name = [name substringToIndex:15];
+      }
+#endif
+      [names setObject:name forKey:@(record->p_pid)];
     }
 #else
     if (uid < 0 || record->ki_uid == (uid_t)uid) {
@@ -200,9 +216,9 @@ static NSDictionary *readNames(int uid)
 
 static BOOL isZombie(int pid)
 {
-#if defined(__OpenBSD__)
-  struct kinfo_proc record;
-  int mib[6] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, pid, sizeof(record), 1 };
+#if defined(__OpenBSD__) || defined(__NetBSD__)
+  GW_KINFO_PROC record;
+  int mib[6] = { CTL_KERN, GW_KERN_PROC, KERN_PROC_PID, pid, sizeof(record), 1 };
 #else
   struct kinfo_proc record;
   int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, pid };
@@ -214,6 +230,8 @@ static BOOL isZombie(int pid)
   }
 #if defined(__OpenBSD__)
   return (record.p_psflags & PS_ZOMBIE) != 0;
+#elif defined(__NetBSD__)
+  return record.p_realstat == SZOMB;
 #else
   return record.ki_stat == SZOMB;
 #endif
@@ -269,8 +287,12 @@ static BOOL isZombie(int pid)
       pathContentOfSymbolicLinkAtPath:[NSString stringWithFormat:@"/proc/%d/exe", pid]];
   /* A program replaced on disk while it runs is named with a suffix. */
   return [link hasSuffix:@" (deleted)"] ? nil : link;
-#elif defined(__FreeBSD__) || defined(__DragonFly__)
+#elif defined(__FreeBSD__) || defined(__DragonFly__) || defined(__NetBSD__)
+#if defined(__NetBSD__)
+  int mib[4] = { CTL_KERN, KERN_PROC_ARGS, pid, KERN_PROC_PATHNAME };
+#else
   int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PATHNAME, pid };
+#endif
   char path[PATH_MAX];
   size_t size = sizeof(path);
   if (sysctl(mib, 4, path, &size, NULL, 0) != 0 || size <= 1) {

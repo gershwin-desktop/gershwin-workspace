@@ -15,6 +15,22 @@
 #import "Testing.h"
 #include <dbus/dbus.h>
 
+/* A program of the system: in /usr/bin, or where the BSDs keep the ones
+ * from packages. */
+static NSString *SystemTool(NSString *name)
+{
+  NSString *directory;
+
+  for (directory in @[ @"/usr/bin", @"/usr/local/bin", @"/usr/pkg/bin" ]) {
+    NSString *path = [directory stringByAppendingPathComponent:name];
+
+    if ([[NSFileManager defaultManager] isExecutableFileAtPath:path]) {
+      return path;
+    }
+  }
+  return [@"/usr/bin" stringByAppendingPathComponent:name];
+}
+
 @interface Presenter : NSObject <GWFilePanelPresenter>
 @property (nonatomic, retain) NSMutableArray *shown;
 @property (nonatomic, retain) NSMutableArray *dismissed;
@@ -459,8 +475,8 @@ static NSTask *StartBus(NSString **address)
       [@"--address=unix:path=" stringByAppendingString:socket], @"--nofork", @"--print-address=1"
     ]];
   }
-  else if ([fm isExecutableFileAtPath:@"/usr/bin/dbus-daemon"]) {
-    [bus setLaunchPath:@"/usr/bin/dbus-daemon"];
+  else if ([fm isExecutableFileAtPath:SystemTool(@"dbus-daemon")]) {
+    [bus setLaunchPath:SystemTool(@"dbus-daemon")];
     [bus setArguments:@[ @"--session", @"--nofork", @"--print-address=1" ]];
   }
   else {

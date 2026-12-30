@@ -17,6 +17,24 @@ static NSTask *privateServer;
  * keeps it alive until the application holds its own. */
 static Display *handoverConnection;
 
+/* Xvfb where PATH has it (NetBSD and OpenBSD keep the X programs in a
+ * directory of their own), otherwise the usual place. */
+static inline NSString *XvfbPath(void)
+{
+  NSString *path = [[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"];
+  NSString *directory;
+
+  for (directory in [path componentsSeparatedByString:@":"]) {
+    NSString *candidate = [directory stringByAppendingPathComponent:@"Xvfb"];
+
+    if ([directory length] > 0 &&
+        [[NSFileManager defaultManager] isExecutableFileAtPath:candidate]) {
+      return candidate;
+    }
+  }
+  return @"/usr/bin/Xvfb";
+}
+
 /* The display name, or nil when no Xvfb could start.  A server for an
  * application (forApplication) ends with its last client instead: the
  * application's connection cannot be closed before the process exits, and
@@ -36,7 +54,7 @@ static inline NSString *StartServer(BOOL forApplication)
       continue;
     }
     privateServer = [[NSTask alloc] init];
-    [privateServer setLaunchPath:@"/usr/bin/Xvfb"];
+    [privateServer setLaunchPath:XvfbPath()];
     NSMutableArray *arguments = [NSMutableArray
         arrayWithObjects:name, @"-screen", @"0", @"1024x768x24", @"-nolisten", @"tcp", nil];
     /* A private server would otherwise reset when the probe below, its

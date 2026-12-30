@@ -16,9 +16,14 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/* The helper's main gets another name here.  GNUstep itself renames main
+ * on systems where it cannot read the arguments any other way (NetBSD),
+ * and that name is put back for the main of this test. */
+#pragma push_macro("main")
+#undef main
 #define main gwvolumelabel_main
 #include "GWVolumeLabelHelper.c"
-#undef main
+#pragma pop_macro("main")
 
 /* Runs the helper with arguments; answers its status and what it printed
  * on standard error. */

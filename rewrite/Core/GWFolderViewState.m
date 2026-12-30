@@ -25,6 +25,12 @@
 #if defined(__linux__)
 #include <sys/vfs.h>
 #endif
+#if defined(__NetBSD__)
+/* NetBSD replaced statfs with statvfs, which has the same f_mntonname,
+ * f_mntfromname and f_fstypename. */
+#include <sys/statvfs.h>
+#define statfs statvfs
+#endif
 #include <unistd.h>
 
 NSString *const GWViewRecordWindow = @"bwsp";

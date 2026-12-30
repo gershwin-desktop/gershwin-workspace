@@ -40,10 +40,12 @@ env:
   # For main, master, or any other branch this is empty, which is identical to
   # not setting it at all -- those builds behave exactly as they did before.
   # The rewrite branch is dev plus the rewrite work, so it builds against dev.
+  # So does a pull request into it, whatever its branch is called: built
+  # against main it stops at headers only dev's libraries have.
   # The windows branch builds against gershwin-developer's windows branch
   # (which carries dev plus the Windows support), so the Unix builds there
   # also cover the developer-side changes.
-  BRANCH: ${{ (github.ref_name == 'dev' || github.ref_name == 'rewrite' || startsWith(github.ref_name, 'dev-') || github.head_ref == 'dev' || startsWith(github.head_ref, 'dev-') || github.base_ref == 'dev') && 'dev' || (github.ref_name == 'windows' && 'windows' || '') }}
+  BRANCH: ${{ (github.ref_name == 'dev' || github.ref_name == 'rewrite' || startsWith(github.ref_name, 'dev-') || github.head_ref == 'dev' || startsWith(github.head_ref, 'dev-') || github.base_ref == 'dev' || github.base_ref == 'rewrite') && 'dev' || (github.ref_name == 'windows' && 'windows' || '') }}
 
   # Repos Checkout.sh should NOT clone:
   #   - gershwin-workspace      -> provided by this repo's checkout (symlinked)
@@ -621,3 +623,136 @@ jobs:
             # with the dummy video driver, and it is not known to be installed
             # in this image.  Run Tests/run-multihead.sh once it is.
             echo "SKIP multi-monitor tests: no Xorg dummy video driver verified on OpenBSD"
+
+  build-netbsd-111-amd64:
+    name: NetBSD x86_64 (rewrite)
+    # The rewrite only: it builds on its own against an installed Gershwin,
+    # and gershwin-developer's CI already builds one for NetBSD, so nothing
+    # but WorkspaceNext is compiled here.
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: gershwin-workspace
+
+      - name: Fetch the Gershwin that gershwin-developer built for NetBSD
+        id: prebuilt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -d gershwin-workspace/rewrite ] || { echo "have=no" >>"$GITHUB_OUTPUT"; echo "No rewrite/ on this branch"; exit 0; }
+          repo=gershwin-desktop/gershwin-developer
+          mkdir -p prebuilt
+          ids=$(gh api "/repos/$repo/actions/artifacts?name=gershwin-netbsd-111-amd64&per_page=50" \
+                  --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "dev") | .id' || true)
+          for id in $ids; do
+            rm -rf prebuilt.tmp && mkdir prebuilt.tmp
+            gh api "/repos/$repo/actions/artifacts/$id/zip" > prebuilt.tmp/a.zip || continue
+            unzip -q prebuilt.tmp/a.zip -d prebuilt.tmp || continue
+            if [ -s prebuilt.tmp/system.txz ] && [ ! -e prebuilt.tmp/BUILD-FAILED ]; then
+              mv prebuilt.tmp/system.txz prebuilt/system.txz
+              echo "Using gershwin-developer artifact $id"
+              break
+            fi
+          done
+          rm -rf prebuilt.tmp
+          [ -s prebuilt/system.txz ] || { echo "::error::no Gershwin built for NetBSD found in gershwin-developer's CI"; exit 1; }
+          echo "have=yes" >>"$GITHUB_OUTPUT"
+
+      - name: Build and test the rewrite inside NetBSD VM
+        if: steps.prebuilt.outputs.have == 'yes'
+        uses: vmactions/netbsd-vm@v1
+        with:
+          release: "11.1"
+          usesh: true
+          sync: rsync
+          copyback: false
+          cpu: 4
+          mem: 8192
+          prepare: |
+            PATH=$PATH:/usr/sbin:/usr/pkg/sbin:/usr/pkg/bin
+            export PATH
+            # The pkgsrc branch gershwin-developer's NetBSD build links against.
+            PKG_REPO=https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/x86_64/11.0_2026Q4/All
+            command -v pkgin >/dev/null 2>&1 || PKG_PATH=$PKG_REPO /usr/sbin/pkg_add pkgin
+            echo "$PKG_REPO" > /usr/pkg/etc/pkgin/repositories.conf
+            echo "PKG_PATH=$PKG_REPO" > /etc/pkg_install.conf
+            pkgin -y update
+            # bash: gnustep-tests is a bash script.
+            pkgin -y install git-base bash
+          run: |
+            set -e
+            PATH=$PATH:/sbin:/usr/sbin:/usr/pkg/sbin:/usr/pkg/bin:/usr/X11R7/bin
+            export PATH
+            BASE="$(pwd)"
+            # The packages and X11 sets a build of Gershwin needs, as
+            # gershwin-developer lists them.
+            git clone --depth 1 --branch dev https://github.com/gershwin-desktop/gershwin-developer.git
+            ( cd gershwin-developer && ./Library/Scripts/bootstrap.sh )
+            # Xvfb and its fonts, for starting WorkspaceNext.
+            if ! command -v Xvfb >/dev/null 2>&1; then
+              sets_url="https://cdn.NetBSD.org/pub/NetBSD/NetBSD-$(uname -r | cut -d_ -f1)/$(uname -m)/binary/sets"
+              for set in xserver xfont; do
+                ftp -V -o "/tmp/$set.tar.xz" "$sets_url/$set.tar.xz"
+                tar -xpJf "/tmp/$set.tar.xz" -C /
+                rm -f "/tmp/$set.tar.xz"
+              done
+            fi
+            tar -xpJf "$BASE/prebuilt/system.txz" -C /
+            # clang searches neither pkgsrc nor the native X11 by itself: the
+            # same flags gershwin-developer's install-system-domain.sh
+            # builds everything with on NetBSD.
+            CPATH=/usr/pkg/include:/usr/X11R7/include
+            LDFLAGS="-L/usr/pkg/lib -Wl,-R/usr/pkg/lib -L/usr/X11R7/lib -Wl,-R/usr/X11R7/lib"
+            PKG_CONFIG_PATH=/usr/pkg/lib/pkgconfig:/usr/X11R7/lib/pkgconfig
+            export CPATH LDFLAGS PKG_CONFIG_PATH
+            set +u
+            . /System/Library/Makefiles/GNUstep.sh
+            cd "$BASE/gershwin-workspace/rewrite"
+            # -k first, so that one run lists everything that does not
+            # compile; the second call decides.
+            gmake -k -j4 || true
+            gmake
+            gmake install
+            # The suites keep extended attributes on files in /tmp, and the
+            # image's file system has none: /tmp becomes an FFSv2 with them.
+            dd if=/dev/zero of=/var/tmp/ea.img bs=1m count=2048 2>/dev/null
+            newfs -O 2ea -F /var/tmp/ea.img >/dev/null
+            vnconfig vnd0 /var/tmp/ea.img
+            mount /dev/vnd0a /tmp || mount /dev/vnd0d /tmp
+            chmod 1777 /tmp
+            mount | grep ' /tmp '
+            # File names are UTF-8.  GNUstep takes Latin-1 here whatever the
+            # locale says, unless it is told so.
+            export GNUSTEP_STRING_ENCODING=NSUTF8StringEncoding
+            # The desktop's fonts, as the Linux jobs set them up.
+            . "$BASE/gershwin-workspace/Tests/ci-font-env.sh"
+            # WorkspaceNext starts and stays up with a window on screen.
+            # Checked before the suites, and both are reported: the job
+            # fails at the end when either did.
+            started=yes
+            Xvfb :7 -screen 0 1280x800x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
+            sleep 5
+            DISPLAY=:7 xdpyinfo >/dev/null 2>&1 ||
+              { echo "FAIL: Xvfb did not start"; cat /tmp/xvfb.log; started=no; }
+            DISPLAY=:7 openapp WorkspaceNext >/tmp/workspacenext.log 2>&1 &
+            sleep 30
+            pgrep -lf WorkspaceNext ||
+              { echo "FAIL: WorkspaceNext is not running"; started=no; }
+            DISPLAY=:7 xwininfo -root -tree | grep -i workspace ||
+              { echo "FAIL: no WorkspaceNext window"; DISPLAY=:7 xwininfo -root -tree || true; started=no; }
+            echo "--- WorkspaceNext log ---"
+            tail -n 60 /tmp/workspacenext.log || true
+            pkill WorkspaceNext || true
+            pkill Xvfb || true
+            sleep 2
+            cd Tests
+            suites=passed
+            bash "$(command -v gnustep-tests)" CoreServices Core Platform Workspace Extensions Tools ||
+              { sh ../../Tests/print-failed-tests.sh; suites=failed; }
+            echo "WorkspaceNext started: $started; suites: $suites"
+            [ "$started" = yes ] && [ "$suites" = passed ]

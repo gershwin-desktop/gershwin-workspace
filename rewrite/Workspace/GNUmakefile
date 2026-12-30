@@ -134,10 +134,11 @@ ADDITIONAL_OBJCFLAGS += -Wall
 ADDITIONAL_INCLUDE_DIRS += -I.. -I../../Tests/Contract
 ADDITIONAL_LIB_DIRS += -L../Core/GWCore.framework/Versions/Current \
 	-L../CoreServices/GWCoreServices.framework/Versions/Current
-ADDITIONAL_GUI_LIBS += -lGWCore -lGWCoreServices -lpng
-# A JPEG is decoded at a reduced size for its thumbnail where libjpeg is installed.
+ADDITIONAL_GUI_LIBS += -lGWCore -lGWCoreServices
+# A JPEG is decoded at a reduced size for its thumbnail where libjpeg is
+# installed; libpng comes from the same fragment.
 include ../Jpeg.make
-ADDITIONAL_GUI_LIBS += $(GW_JPEG_LIBS)
+ADDITIONAL_GUI_LIBS += $(GW_PNG_LIBS) $(GW_JPEG_LIBS)
 # The desktop and the Dock reach the window system through GWPlatform.
 ADDITIONAL_LIB_DIRS += -L../Platform/GWPlatform.framework/Versions/Current
 ADDITIONAL_GUI_LIBS += -lGWPlatform

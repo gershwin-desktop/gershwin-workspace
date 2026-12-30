@@ -354,7 +354,10 @@ int main(void)
     NSString *unmarked = [dir stringByAppendingPathComponent:@"unmarked"];
     /* A program that fails at once: its early failure alert shows that it
      * ran, and only then. */
-    [[NSFileManager defaultManager] copyItemAtPath:@"/bin/false" toPath:unmarked error:NULL];
+    [[NSFileManager defaultManager] copyItemAtPath:([[NSFileManager defaultManager] fileExistsAtPath:@"/bin/false"]
+                                                        ? @"/bin/false"
+                                                        : @"/bin/test")
+                                            toPath:unmarked error:NULL];
     chmod([unmarked fileSystemRepresentation], 0644);
     [Alerts removeAllObjects];
     PASS(![GWLauncher isProgramFile:unmarked], "a program without its bit is not run as it is");
@@ -394,7 +397,10 @@ int main(void)
     }
     if (library != nil) {
       NSString *copy = [dir stringByAppendingPathComponent:@"libthing"];
-      [[NSFileManager defaultManager] copyItemAtPath:library toPath:copy error:NULL];
+      /* The file itself: the name is a link to it on some systems. */
+      [[NSFileManager defaultManager] copyItemAtPath:[library stringByResolvingSymlinksInPath]
+                                              toPath:copy
+                                               error:NULL];
       chmod([copy fileSystemRepresentation], 0755);
       [Alerts removeAllObjects];
       [questions removeAllObjects];

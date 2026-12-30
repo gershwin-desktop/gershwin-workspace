@@ -21,6 +21,14 @@
 #include <sys/mount.h>
 #include <sys/param.h>
 #include <sys/ucred.h>
+#if defined(__NetBSD__)
+/* NetBSD replaced statfs with statvfs, which has the same f_mntonname,
+ * f_mntfromname and f_fstypename, and getfsstat with getvfsstat, which
+ * takes the same arguments. */
+#include <sys/statvfs.h>
+#define statfs statvfs
+#define getfsstat getvfsstat
+#endif
 #endif
 
 const unsigned long long GWWriteThroughMinimumWindow = 256ULL * 1024;

@@ -544,10 +544,10 @@ t_TerminalChoice_OBJC_FILES += GWExternalTool.m
 # the test read and write PNG rows with libpng, which every test that builds
 # the reducer in links.
 t_ThumbnailPieces_OBJC_FILES += GWThumbnails.m
-ADDITIONAL_TOOL_LIBS += -lpng
-# libjpeg as the application links it, for the reduced decoding of a JPEG.
+# libpng and libjpeg as the application links them, the latter for the
+# reduced decoding of a JPEG.
 include ../../Jpeg.make
-ADDITIONAL_TOOL_LIBS += $(GW_JPEG_LIBS)
+ADDITIONAL_TOOL_LIBS += $(GW_PNG_LIBS) $(GW_JPEG_LIBS)
 
 # (S-VIEW-023, Q-A-0308) The icon view is built in as for t_IconLayout; its ARC flag is set there.
 t_TitleMargin_OBJC_FILES += GWIconLayout.m Support/IconLayoutStubs.m
