@@ -66,11 +66,13 @@
 
 + (GWProgressPanel *)sharedPanel;
 
-/* The row is shown at once in the list; the window itself comes up only
- * when the operation outlasts a moment, so quick ones do not flash it. */
+/* The row is shown at once in the list (while the window is being drawn, once
+ * that is over); the window itself comes up only when the operation outlasts
+ * a moment, so quick ones do not flash it. */
 - (GWProgressRow *)addRowWithDelegate:(id<GWProgressRowDelegate>)delegate;
 
-/* The window goes with its last row. */
+/* The window goes with its last row; a row removed while the window is being
+ * drawn leaves it once that is over. */
 - (void)removeRow:(GWProgressRow *)row;
 
 - (NSArray *)rows;
