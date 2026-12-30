@@ -83,8 +83,10 @@ int main(void)
     if (tool == nil) {
       SKIP("the walker is not built")
     }
-    /* A slow search: the contents of every file of the computer. */
+    /* A slow search: the contents of every file of a folder no index
+     * covers. */
     GWSearchSpec *spec = [[GWSearchSpec alloc] init];
+    spec.scope = @"/usr";
     spec.text = @"gw-quirk-0318-no-such-text";
     spec.match = GWSearchMatchContents;
     NSData *query = [NSPropertyListSerialization dataWithPropertyList:[spec propertyList]

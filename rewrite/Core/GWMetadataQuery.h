@@ -11,9 +11,10 @@
  * base gains a working class.
  *
  * The back end is the `searchtool` helper process (S-SRCH-202): it gets
- * the query, walks the disk and sends found paths, which arrive here in
- * batches on the main thread (S-SRCH-602).  The helper ends when the query
- * stops, when its walk ends, and when this process is gone. */
+ * the query, asks the metadata index or walks a folder the index does not
+ * cover (S-SRCH-210) and sends found paths, which arrive here in batches on
+ * the main thread (S-SRCH-602).  The helper ends when the query stops, when
+ * its search ends, and when this process is gone. */
 
 #import "GWSearchCriteria.h"
 #import <Foundation/Foundation.h>

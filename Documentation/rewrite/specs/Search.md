@@ -272,7 +272,7 @@ back end only is marked in the table.
   clears the list first.  Cards: Q-C-0171.  Test: Items/t_Search.m
   (150 ms after a key nothing is searched; each key restarts the pause; one
   search for the final text finds its matches).
-- **S-SRCH-202** The walk of the disk runs in a separate helper process named
+- **S-SRCH-202** The search runs in a separate helper process named
   `searchtool`, so a long search never stalls a window or the Dock.  The
   helper reports found paths in batches, which the application adds to the
   list on the main thread (S-SRCH-400).  The application answers events
@@ -286,15 +286,20 @@ back end only is marked in the table.
 - **S-SRCH-203** If the helper does not announce itself within a few seconds
   the search ends and the bar stops spinning; the user can search again.
   Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
-- **S-SRCH-210** Which back end runs.  The index answers a search when (a) it
-  has a contents criterion and every searched folder is covered by the user's
-  index, or (b) it has an Attribute criterion, in which case the folders the
-  index covers are searched and the walker is never used.  Every criterion in
-  such a query must mean the same to the index and to the walker, otherwise
-  the walker is used (a).  In all other cases the walker answers.  Reading
-  every file is what makes a contents search slow; the index already holds the
-  words of documents that only an extractor can read.  The result list looks
-  the same whichever answered.  Cards: Q-C-0174.  Test: unit `rewrite/Tests/Core/t_SearchRules.m` (the criteria that both back ends can answer; the index choice is absent).
+- **S-SRCH-210** Which back end runs.  The user's metadata index answers a
+  search of the whole computer, which finds what the index holds, and a
+  search of a folder the index covers: one at or inside an indexed folder,
+  not excluded and not hidden.  Only a folder the index does not cover is
+  walked.  The helper asks the index through `mdfind`.  The index alone
+  judges a contents row, word by word, since it also knows the words of
+  documents that only an extractor can read; every other criterion is tested
+  on the file of each path the index names, so it means the same as in a
+  walk.  An index that cannot answer (nothing indexed, no tool, no daemon, a
+  text without a word) ends the search with no result and the reason in the
+  log; the disk is never walked in its place.  Hidden files, files with an
+  excluded suffix and files not indexed yet are not found.  Cards: Q-C-0174.
+  Test: unit `rewrite/Tests/Core/t_SearchIndex.m`, `rewrite/Tests/Core/t_SearchRules.m`
+  (the criteria that both back ends can answer).
 - **S-SRCH-211** Within the walker, the criteria run cheapest first: those
   that need only the directory listing (name, kind, size, dates, owner,
   permissions, from one lstat), then those that consult the metadata store
