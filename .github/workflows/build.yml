@@ -649,11 +649,6 @@ jobs:
           mkdir -p prebuilt
           ids=$(gh api "/repos/$repo/actions/artifacts?name=gershwin-netbsd-111-amd64&per_page=50" \
                   --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "dev") | .id' || true)
-          # TEMPORARY, until gershwin-developer's NetBSD support (its pull
-          # request 95) is merged to dev: the branch of that pull request is
-          # the only one whose runs have a NetBSD build.
-          [ -n "$ids" ] || ids=$(gh api "/repos/$repo/actions/artifacts?name=gershwin-netbsd-111-amd64&per_page=50" \
-                  --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "claude/project-thread-d294h9") | .id' || true)
           for id in $ids; do
             rm -rf prebuilt.tmp && mkdir prebuilt.tmp
             gh api "/repos/$repo/actions/artifacts/$id/zip" > prebuilt.tmp/a.zip || continue
@@ -697,11 +692,6 @@ jobs:
             # The packages and X11 sets a build of Gershwin needs, as
             # gershwin-developer lists them.
             git clone --depth 1 --branch dev https://github.com/gershwin-desktop/gershwin-developer.git
-            # TEMPORARY, until its pull request 95 is merged to dev (see above).
-            [ -f gershwin-developer/Library/OSSupport/netbsd.txt ] ||
-              ( cd gershwin-developer &&
-                git fetch --depth 1 origin claude/project-thread-d294h9 &&
-                git checkout -q FETCH_HEAD )
             ( cd gershwin-developer && ./Library/Scripts/bootstrap.sh )
             # Xvfb and its fonts, for starting WorkspaceNext.
             if ! command -v Xvfb >/dev/null 2>&1; then
