@@ -177,6 +177,12 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Preferences
 t_GWImageFileWell_OBJC_FILES += ../../Workspace/Preferences/GWImageFileWell.m
 t_GWImageFileWell_TOOL_LIBS += -lgnustep-gui
 
+# Holders of a busy volume are found by reading /proc, or on the BSDs by
+# fstat through GWToolPath.m, which runs it through GWUnmountHelper.m.
+t_GWVolumeHolders_OBJC_FILES += ../../Workspace/GWVolumeHolders.m \
+	../../Workspace/GWUnmountHelper.m ../../Workspace/GWToolPath.m
+t_GWVolumeHolders_TOOL_LIBS += -lgnustep-gui
+
 # GWUnmountHelper.m ejects through AppKit's NSWorkspace,
 t_GWUnmountForce_TOOL_LIBS += -lgnustep-gui
 # and finds umount and sudo through GWToolPath.m.
@@ -211,6 +217,7 @@ t_BlockDeviceFormattable_TOOL_LIBS += -lgnustep-gui
 # VolumeManager.m is included whole; what it calls lives in these.
 t_VolumeManagerMountNotice_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \
                                          ../../FSNode/FSNMountTable.m \
+	../../Workspace/GWVolumeHolders.m \
 	../../Workspace/GWToolPath.m ../../Workspace/AVFSMount.m \
 	../../Workspace/GWUnmountHelper.m
 t_VolumeManagerMountNotice_TOOL_LIBS += -lFSNode -lgnustep-gui

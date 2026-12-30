@@ -248,6 +248,7 @@ AVFSMount.m \
 VolumeManager.m \
 LowDiskWarn.m \
 GWUnmountHelper.m \
+GWVolumeHolders.m \
 GWToolPath.m \
 GWTerminationSignal.m \
 GWListenerModes.m \

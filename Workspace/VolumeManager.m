@@ -13,6 +13,7 @@
 #import "FSNode.h"
 #import "FSNodeRep.h"
 #import "FSNFunctions.h"
+#import "GWVolumeHolders.h"
 #import "Desktop/GWDesktopManager.h"
 #import "Desktop/GWDesktopView.h"
 #import "GWProcessAlive.h"
@@ -138,6 +139,66 @@ static VolumeManager *sharedInstance = nil;
   [alert addButtonWithTitle:@"OK"];
   [alert runModal];
   [alert release];
+}
+
+/* Workspace never offers to end itself: its own holds are dropped from the
+ * list, so a volume it keeps open is shown as busy by the usual error. */
+- (NSArray *)otherHoldersOfPath:(NSString *)mountPath
+{
+  NSMutableArray *others = [NSMutableArray array];
+  pid_t own = getpid();
+
+  for (NSDictionary *holder in [GWVolumeHolders processesUsingPath:mountPath]) {
+    if ([[holder objectForKey:@"pid"] intValue] != (int)own) {
+      [others addObject:holder];
+    }
+  }
+  return others;
+}
+
+- (BOOL)confirmForceUnmountOfPath:(NSString *)mountPath holders:(NSArray *)holders
+{
+  if (![NSThread isMainThread]) {
+    /* An unmount can run on a background thread; the answer is needed
+     * before it goes on, so this waits for the main thread's alert. */
+    NSMutableDictionary *box = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+      mountPath, @"path", holders, @"holders", nil];
+    [self performSelectorOnMainThread:@selector(runForceUnmountAlert:)
+                           withObject:box
+                        waitUntilDone:YES];
+    return [[box objectForKey:@"answer"] boolValue];
+  }
+  NSMutableDictionary *box = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+    mountPath, @"path", holders, @"holders", nil];
+  [self runForceUnmountAlert:box];
+  return [[box objectForKey:@"answer"] boolValue];
+}
+
+- (void)runForceUnmountAlert:(NSMutableDictionary *)box
+{
+  NSMutableArray *names = [NSMutableArray array];
+
+  for (NSDictionary *holder in [box objectForKey:@"holders"]) {
+    NSString *name = [holder objectForKey:@"name"];
+    if ([name length] > 0 && ![names containsObject:name]) {
+      [names addObject:name];
+    }
+  }
+
+  NSAlert *alert = [[NSAlert alloc] init];
+  [alert setMessageText:[NSString stringWithFormat:
+    @"The volume \"%@\" is in use.", [[box objectForKey:@"path"] lastPathComponent]]];
+  [alert setInformativeText:[NSString stringWithFormat:
+    @"Used by: %@.\n\nForce quit them and unmount the volume? "
+    @"Unsaved changes in them are lost.",
+    [names componentsJoinedByString:@", "]]];
+  [alert setAlertStyle:NSWarningAlertStyle];
+  [alert addButtonWithTitle:@"Force Quit and Unmount"];
+  [alert addButtonWithTitle:@"Cancel"];
+  NSInteger choice = [alert runModal];
+  [alert release];
+  [box setObject:[NSNumber numberWithBool:(choice == NSAlertFirstButtonReturn)]
+          forKey:@"answer"];
 }
 
 - (NSString *)mountPointForImageFile:(NSString *)imagePath
@@ -706,6 +767,21 @@ static SEL mountSelectorForImageFile(NSString *path)
   }
   if (!unmountSuccess) {
     unmountSuccess = [GWUnmountHelper unmountPath:mountPath eject:NO];
+  }
+  /* A busy volume is forced only after the person agreed to end the
+   * processes that use it; anything else is left busy as before. */
+  if (!unmountSuccess) {
+    NSArray *holders = [self otherHoldersOfPath:mountPath];
+
+    if ([holders count] > 0
+        && [self confirmForceUnmountOfPath:mountPath holders:holders]) {
+      [GWVolumeHolders quitProcesses:holders];
+      unmountSuccess = [GWUnmountHelper unmountPath:mountPath
+                                         devicePath:nil
+                                              eject:NO
+                                              force:YES
+                                              error:NULL];
+    }
   }
 
   if (unmountSuccess) {
