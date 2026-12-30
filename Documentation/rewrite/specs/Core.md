@@ -790,7 +790,8 @@ text typed.  However a rename ends, and whatever has the keyboard then, the wind
 field editor is given back before the name field goes: it names the field it edits
 for without keeping it, and the next rename asks it.  A rename that the selection
 ends while its field is still taking the keyboard leaves the keyboard with the items.
-Cards: Q-A-0198.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m` (Escape, end of editing, click elsewhere), `rewrite/Tests/Workspace/t_RenameFieldEditor.m` (in a window: the field editor after the name field went, a rename ended while it starts).
+The field lives until the event that ended its editing is over.
+Cards: Q-A-0198.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m` (Escape, end of editing, click elsewhere), `rewrite/Tests/Workspace/t_RenameFieldEditor.m` (in a window: the field editor after the name field went, a rename ended while it starts, Return).
 
 **S-CORE-079** An item can be renamed only if it is not name-locked and the user may
 rename it.  A disk is renamed through its label, with no extension logic.  An item

@@ -79,6 +79,20 @@ static NSArray *MakeItems(NSString *folder, NSArray *names)
   return items;
 }
 
+static NSEvent *KeyEvent(NSString *characters)
+{
+  return [NSEvent keyEventWithType:NSKeyDown
+                          location:NSZeroPoint
+                     modifierFlags:0
+                         timestamp:0
+                      windowNumber:0
+                           context:nil
+                        characters:characters
+       charactersIgnoringModifiers:characters
+                         isARepeat:NO
+                           keyCode:0];
+}
+
 static GWItemCollectionController *Collection(NSArray *items, GWFakeLayout **layoutOut,
                                               RecordingOwner *owner)
 {
@@ -103,6 +117,7 @@ static NSTextField *EditorOf(GWFakeLayout *layout)
   return nil;
 }
 
+#import <objc/runtime.h>
 
 static GWItemCollectionController *Driven;
 
@@ -150,6 +165,18 @@ static GWItemCollectionController *Driven;
     return NO;
   }
   return [super makeFirstResponder:responder];
+}
+@end
+
+/* Tells when the object it is tied to is freed. */
+static BOOL FieldFreed;
+@interface FreeMark : NSObject
+@end
+@implementation FreeMark
+- (void)dealloc
+{
+  FieldFreed = YES;
+  [super dealloc];
 }
 @end
 
@@ -241,6 +268,32 @@ int main(void)
        "the next rename starts");
   [collection endRename:NO];
   END_SET("S-CORE-052 a rename ended while its field takes the keyboard")
+
+  START_SET("S-CORE-078 the name field outlives the event that ends its editing")
+  if (!haveApplication) {
+    SKIP("no Xvfb could start")
+  }
+  /* The rename starts in one event and Return ends it in another: nothing
+   * of the first still holds the field.  A freed field shows by what was
+   * tied to it going, or under the test runner by its class, which the
+   * runner changes instead of freeing. */
+  NSAutoreleasePool *first = [NSAutoreleasePool new];
+  [window makeFirstResponder:view];
+  [collection selectItems:@[ [items objectAtIndex:1] ]];
+  [collection beginRenameOfItem:[items objectAtIndex:1]];
+  NSTextField *field = EditorOf(layout);
+  Class fieldClass = object_getClass(field);
+  objc_setAssociatedObject(field, &FieldFreed, [[[FreeMark alloc] init] autorelease],
+                           OBJC_ASSOCIATION_RETAIN);
+  [first release];
+  FieldFreed = NO;
+  NSAutoreleasePool *second = [NSAutoreleasePool new];
+  [[window firstResponder] keyDown:KeyEvent(@"\r")];
+  PASS(![collection isRenaming], "Return ends the rename");
+  PASS(!FieldFreed && object_getClass(field) == fieldClass,
+       "the field, which reported the end from its own method, is still there");
+  [second release];
+  END_SET("S-CORE-078 the name field outlives the event that ends its editing")
 
   [pool release];
   return 0;

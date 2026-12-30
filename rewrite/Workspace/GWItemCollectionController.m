@@ -1160,6 +1160,10 @@ BOOL GWOpenAnimated(GWItemCollectionController *collection, NSArray *paths, BOOL
    * change (S-CORE-083). */
   _renamed = nil;
   RenamingCollection = nil;
+  /* The field may report the end of its editing from inside its own
+   * method, which goes on after this one: the pending call keeps it until
+   * the event is over. */
+  [_editor performSelector:@selector(self) withObject:nil afterDelay:0];
   [_editor removeFromSuperview];
   _editor = nil;
   [_layout refreshSelection];
