@@ -39,6 +39,36 @@ static NSUInteger pathsAsked, identitiesAsked, itemsGone;
 }
 @end
 
+/* An item shown under another name than it keeps, as a disk is on the
+ * Desktop. */
+@interface ShownItem : GWItem
+@property (nonatomic, copy) NSString *shown;
+@end
+
+@implementation ShownItem
+- (NSString *)displayName
+{
+  return _shown ?: [super displayName];
+}
+
+- (void)dealloc
+{
+  [_shown release];
+  [super dealloc];
+}
+@end
+
+static GWItem *Shown(NSString *name, NSString *shown, NSUInteger inode)
+{
+  ShownItem *item = [[[ShownItem alloc]
+      initWithFolder:@"/nonexistent-gw-shown"
+                name:name
+                kind:GWItemKindFile
+            identity:[GWItemIdentity identityWithDevice:2 inode:inode]] autorelease];
+  item.shown = shown;
+  return item;
+}
+
 static const NSUInteger Count = 20000;
 
 static NSArray *MakeItems(NSString *folder)
@@ -125,6 +155,40 @@ int main(void)
   PASS([collection selectedItems] == selected,
        "the selected items are worked out once per selection");
   END_SET("S-CORE-151 a typed name is found by halving the names")
+
+  START_SET("S-CORE-068 items shown under other names are walked by the names shown")
+  NSArray *desk = @[
+    Shown(@"gamma.txt", nil, 1), Shown(@"aaa-disk", @"System Disk", 2), Shown(@"alpha.txt", nil, 3),
+    Shown(@"beta.txt", nil, 4)
+  ];
+  layout.items = desk;
+  collection.items = desk;
+  PASS_EQUAL([[collection itemsInNameOrder] valueForKey:@"displayName"],
+             (@[ @"alpha", @"beta", @"gamma", @"System Disk" ]),
+             "the name order is that of the names shown");
+  [collection handleKeyDown:KeyEvent(@"\t")];
+  PASS_EQUAL([[collection selectedItems] valueForKey:@"displayName"], (@[ @"alpha" ]),
+             "Tab with nothing selected selects the first name shown");
+  [collection handleKeyDown:KeyEvent(@"\t")];
+  [collection handleKeyDown:KeyEvent(@"\t")];
+  [collection handleKeyDown:KeyEvent(@"\t")];
+  PASS_EQUAL([[collection selectedItems] valueForKey:@"displayName"], (@[ @"System Disk" ]),
+             "Tab steps on to the last name shown");
+  [collection.selection clear];
+  /* What the set before typed is over by now. */
+  [NSThread sleepForTimeInterval:1.3];
+  [collection handleKeyDown:KeyEvent(@"s")];
+  PASS_EQUAL([[collection selectedItems] valueForKey:@"displayName"], (@[ @"System Disk" ]),
+             "a typed letter finds the name shown");
+  [collection.selection clear];
+  [NSThread sleepForTimeInterval:1.3];
+  [collection handleKeyDown:KeyEvent(@"a")];
+  [collection handleKeyDown:KeyEvent(@"l")];
+  PASS_EQUAL([[collection selectedItems] valueForKey:@"displayName"], (@[ @"alpha" ]),
+             "and not the name kept");
+  layout.items = nil;
+  collection.items = @[];
+  END_SET("S-CORE-068 items shown under other names are walked by the names shown")
 
   START_SET("S-VIEW-434 a collection that gives up its items holds none of them")
   NSAutoreleasePool *inner = [NSAutoreleasePool new];

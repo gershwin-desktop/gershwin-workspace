@@ -422,7 +422,10 @@ typed number with other leading zeros ("a007" for "a7") lie apart from those
 that go on after it ("a70"); each of these stretches is found by halving too.
 The result is the item the plain walk of S-CORE-072 names, for every typed
 text.  The place of an item in a sorted array and the place a new item takes
-are found the same way.
+are found the same way.  Items that are no folder's listing may show another
+name than they keep (a disk on the Desktop): where that puts the names shown
+in another order than the names kept, Tab and typing go by the names shown
+(S-CORE-068, S-CORE-072), walked as before, since there are few of them.
 Cards: none (performance).  Test: unit `rewrite/Tests/Core/t_SortedSearch.m`
 (4,800 typed texts against the walk; no more than a fixed number of items
 looked at among 20,000), `rewrite/Tests/Workspace/t_SelectionCost.m`.
