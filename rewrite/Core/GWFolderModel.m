@@ -652,6 +652,10 @@ static NSTimeInterval FirstScreenPause;
 @end
 
 static NSMutableDictionary *LiveModels; /* path -> GWModelBox */
+/* Items whose file says another kind than their order went by, until the
+ * main thread replaces them (S-CORE-132). */
+static NSLock *OutdatedLock;
+static NSMutableArray *Outdated;
 static id<GWChangeSource> ChangeSource;
 
 static GWFolderModel *RegisteredModel(NSString *path)
@@ -1029,6 +1033,21 @@ static BOOL AgeingScheduled;
     return;
   }
   LiveModels = [NSMutableDictionary dictionary];
+  OutdatedLock = [[NSLock alloc] init];
+  [GWItem setOutdatedKindHandler:^(GWItem *item) {
+    [OutdatedLock lock];
+    BOOL first = Outdated == nil;
+    if (first) {
+      Outdated = [NSMutableArray array];
+    }
+    [Outdated addObject:item];
+    [OutdatedLock unlock];
+    if (first) {
+      [GWFolderModel performSelectorOnMainThread:@selector(settleOutdatedKinds)
+                                      withObject:nil
+                                   waitUntilDone:NO];
+    }
+  }];
   NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
   [center addObserver:self
              selector:@selector(settingsChanged:)
@@ -1968,6 +1987,53 @@ static BOOL AgeingScheduled;
   _stateVersion++;
   GWModelDiff *diff = [[GWModelDiff alloc] init];
   OrderDiff(diff, [self stateForWorker:NO], YES);
+  [self install:diff publishing:YES];
+}
+
+/* The items a file was read of and says another kind than the order of
+ * its folder went by: each model replaces its own by one that goes by the
+ * kind read, as a change, so every view places it anew (S-CORE-132). */
++ (void)settleOutdatedKinds
+{
+  [OutdatedLock lock];
+  NSArray *items = Outdated;
+  Outdated = nil;
+  [OutdatedLock unlock];
+  NSMutableDictionary *byFolder = [NSMutableDictionary dictionary];
+  for (GWItem *item in items) {
+    NSString *folder = [item folderPath];
+    NSMutableArray *list = [byFolder objectForKey:folder];
+    if (list == nil) {
+      list = [NSMutableArray array];
+      [byFolder setObject:list forKey:folder];
+    }
+    [list addObject:item];
+  }
+  for (NSString *folder in byFolder) {
+    [RegisteredModel(folder) replaceOutdated:[byFolder objectForKey:folder]];
+  }
+}
+
+- (void)replaceOutdated:(NSArray *)items
+{
+  GWModelDiff *diff = [[GWModelDiff alloc] init];
+  for (GWItem *item in items) {
+    BOOL shown = [_itemsByName objectForKey:item.name] == item;
+    if (!shown && [_entriesByName objectForKey:item.name] != item) {
+      continue;
+    }
+    GWItem *settled = [item copyWithSettledKind];
+    [_entriesByName setObject:settled forKey:settled.name];
+    if (shown) {
+      [diff->_changedOld addObject:item];
+      [diff->_changed addObject:settled];
+    }
+  }
+  if ([diff->_changed count] == 0) {
+    return;
+  }
+  _stateVersion++;
+  OrderDiff(diff, [self stateForWorker:NO], NO);
   [self install:diff publishing:YES];
 }
 

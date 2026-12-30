@@ -84,6 +84,14 @@ extern GWItemReadCounts GWItemReads;
 
 /* Sort keys as numbers, each from its tier (S-CORE-050). */
 - (unsigned char)kindCode;
+/* The file says another kind than the one its orders went by (S-CORE-132). */
+- (BOOL)kindIsOutdated;
+/* The same entry with everything this item has read, whose orders go by
+ * the kind the file says.  Main thread. */
+- (GWItem *)copyWithSettledKind;
+/* Called, on whatever thread found it, with an item whose kind turned
+ * out to be outdated; once per item. */
++ (void)setOutdatedKindHandler:(void (^)(GWItem *item))handler;
 - (long long)modificationSeconds;
 - (long long)creationSeconds;
 - (unsigned)ownerNumber;

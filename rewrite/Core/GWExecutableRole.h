@@ -36,6 +36,11 @@ GWExecutableRole GWExecutableRoleOfImage(GWExecutableReader read);
  * else (a folder, a device, a FIFO, a file that cannot be read). */
 GWExecutableRole GWExecutableRoleOfFile(NSString *path);
 
+/* What a file of this name is by convention, without a look at it: a
+ * library ("libz.so", "libz.so.1.2"), an object file ("a.o"), a core dump
+ * ("core", "core.1234").  Only a first word: the header decides. */
+GWExecutableRole GWExecutableRoleLikelyOfName(NSString *name);
+
 /* The kind shown for a role (S-SHELL-116): "Executable", "Shared Library",
  * "Object File", "Core Dump"; nil for GWExecutableRoleNone. */
 NSString *GWExecutableRoleKind(GWExecutableRole role);

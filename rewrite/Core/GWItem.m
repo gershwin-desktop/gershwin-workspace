@@ -453,7 +453,11 @@ enum {
   StatePath = 1 << 7,
   StateIdentity = 1 << 8,
   /* The launcher gave a name or a picture: only then are they looked up. */
-  StateLauncher = 1 << 9
+  StateLauncher = 1 << 9,
+  /* The kind is what the listing knows, not yet what the file says. */
+  StateKindGuessed = 1 << 10,
+  /* The file says another kind than the one kept for the orders. */
+  StateKindOutdated = 1 << 11
 };
 
 /* What the listing saw of the entry. */
@@ -769,12 +773,59 @@ static inline GWItemLazy *LazyOf(GWItem *item)
 
 #pragma mark - Kind
 
-- (unsigned char)kindCode
+/* How far the kind of an item may go to learn it. */
+typedef enum { KindReadsNothing, KindReadsAttributes, KindReadsFile } KindReads;
+
+/* The kind of a file whose name gives none, by what is in memory: its
+ * roles where they were read, else what the listing knows of it (S-CORE-132).
+ * A versioned library and a core file are named as such by convention;
+ * every other file is taken for what its permissions say, which is what
+ * it is unless its header says otherwise. */
+- (unsigned char)kindOfFileReading:(KindReads)depth guessed:(BOOL *)guessed
 {
-  if ((StateOf(self) & StateKind) != 0) {
-    return _kindCode;
+  unsigned state = StateOf(self);
+  BOOL reads = depth == KindReadsFile;
+  *guessed = NO;
+  if (reads || (state & StateRole) != 0) {
+    /* An ELF file is what its header says, whatever its permissions
+     * (S-SHELL-116). */
+    unsigned char code = KindOfRole[self.executableRole];
+    if (code != 0) {
+      return code;
+    }
   }
+  else {
+    *guessed = YES;
+    GWExecutableRole role = GWExecutableRoleLikelyOfName(_name);
+    if (role != GWExecutableRoleNone) {
+      return KindOfRole[role];
+    }
+  }
+  if (reads || (state & StateClassic) != 0) {
+    if (self.classicRole != GWClassicRoleNone) {
+      return _classicRole == GWClassicRoleApplication ? KindClassicApplication
+                                                      : KindClassicDocument;
+    }
+  }
+  else {
+    *guessed = YES;
+  }
+  if (depth == KindReadsNothing && (state & StateAttributes) == 0) {
+    *guessed = YES;
+    return KindDocument;
+  }
+  /* Any other program is what its permissions say, not what its name
+   * says. */
+  return ([self loadAttributes]->mode & (S_IXUSR | S_IXGRP | S_IXOTH)) != 0 ? KindExecutable
+                                                                            : KindDocument;
+}
+
+/* The kind as far as reads allows; *guessed says that a read may still
+ * tell another. */
+- (unsigned char)kindReading:(KindReads)reads guessed:(BOOL *)guessed
+{
   unsigned char code = KindOther;
+  *guessed = NO;
   switch (_kindOfEntry) {
     case GWItemKindFolder:
       /* A document package is the document it holds (Doc.rtfd). */
@@ -789,39 +840,141 @@ static inline GWItemLazy *LazyOf(GWItem *item)
       break;
     case GWItemKindFile:
       code = KindOfName(_name);
-      if (code != 0) {
-        break;
+      if (code == 0) {
+        code = [self kindOfFileReading:reads guessed:guessed];
       }
-      /* An ELF file is what its header says, whatever its permissions
-       * (S-SHELL-116). */
-      code = KindOfRole[self.executableRole];
-      if (code != 0) {
-        break;
-      }
-      if (self.classicRole != GWClassicRoleNone) {
-        code =
-            _classicRole == GWClassicRoleApplication ? KindClassicApplication : KindClassicDocument;
-        break;
-      }
-      /* Any other program is what its permissions say, not what its name
-       * says. */
-      code = ([self loadAttributes]->mode & (S_IXUSR | S_IXGRP | S_IXOTH)) != 0 ? KindExecutable
-                                                                                : KindDocument;
       break;
     default:
       break;
   }
+  return code;
+}
+
+static void (^OutdatedKindHandler)(GWItem *);
+
++ (void)setOutdatedKindHandler:(void (^)(GWItem *))handler
+{
+  OutdatedKindHandler = [handler copy];
+}
+
+/* The kind the orders go by: kept for the item's life, so that an order
+ * made with it stays searchable.  An order asks it of every item of a
+ * folder, so no file is opened for it: a listed file that nothing read
+ * yet goes by what the listing knows (S-CORE-132). */
+- (unsigned char)kindCode
+{
+  if ((StateOf(self) & StateKind) != 0) {
+    return _kindCode;
+  }
   NSRecursiveLock *lock = LockOf(self);
   [lock lock];
-  _kindCode = code;
-  Mark(self, StateKind);
+  if ((StateOf(self) & StateKind) == 0) {
+    BOOL guessed = NO;
+    _kindCode = [self kindReading:(_hints & HintListed) == 0 ? KindReadsFile : KindReadsAttributes
+                          guessed:&guessed];
+    Mark(self, guessed ? (StateKind | StateKindGuessed) : StateKind);
+  }
   [lock unlock];
+  return _kindCode;
+}
+
+/* The kind as the file itself tells it, read where it has to be.  Where
+ * an order already went by another one, the item is reported: whoever
+ * keeps it in an order replaces it by -copyWithSettledKind. */
+- (unsigned char)settledKindCode
+{
+  unsigned state = StateOf(self);
+  if ((state & StateKind) != 0 && (state & StateKindGuessed) == 0) {
+    return _kindCode;
+  }
+  BOOL guessed = NO, report = NO;
+  NSRecursiveLock *lock = LockOf(self);
+  [lock lock];
+  unsigned char code = [self kindReading:KindReadsFile guessed:&guessed];
+  state = StateOf(self);
+  if ((state & StateKind) == 0) {
+    _kindCode = code;
+    Mark(self, StateKind);
+  }
+  else if ((state & StateKindGuessed) != 0 && code == _kindCode) {
+    __atomic_fetch_and(&_state, (unsigned short)~StateKindGuessed, __ATOMIC_SEQ_CST);
+  }
+  else if ((state & (StateKindGuessed | StateKindOutdated)) == StateKindGuessed) {
+    Mark(self, StateKindOutdated);
+    report = YES;
+  }
+  [lock unlock];
+  if (report && OutdatedKindHandler != nil) {
+    OutdatedKindHandler(self);
+  }
   return code;
+}
+
+- (BOOL)kindIsOutdated
+{
+  return (StateOf(self) & StateKindOutdated) != 0;
+}
+
+- (GWItem *)copyWithSettledKind
+{
+  NSRecursiveLock *lock = LockOf(self);
+  [lock lock];
+  unsigned char code = [self settledKindCode];
+  GWItem *copy = [[GWItem alloc] init];
+  copy->_name = _name;
+  copy->_folder = _folder;
+  copy->_inode = _inode;
+  copy->_path = _path;
+  copy->_identity = _identity;
+  copy->_finderBits = _finderBits;
+  copy->_kindOfEntry = _kindOfEntry;
+  copy->_hints = _hints;
+  copy->_linkTarget = _linkTarget;
+  copy->_executableRole = _executableRole;
+  copy->_classicRole = _classicRole;
+  copy->_kindCode = code;
+  unsigned state =
+      (StateOf(self) & ~(StateKindGuessed | StateKindOutdated | StateLazy)) | StateKind;
+  GWItemLazy *lazy = LazyOf(self);
+  if (lazy != nil) {
+    /* A record of its own: each item changes its record under its own lock. */
+    GWItemLazy *other = [[GWItemLazy alloc] init];
+    other->size = lazy->size;
+    other->blocks = lazy->blocks;
+    other->modified = lazy->modified;
+    other->changed = lazy->changed;
+    other->modifiedNanos = lazy->modifiedNanos;
+    other->changedNanos = lazy->changedNanos;
+    other->owner = lazy->owner;
+    other->mode = lazy->mode;
+    other->shown = lazy->shown;
+    other->folded = lazy->folded;
+    other->foldedFor = lazy->foldedFor;
+    other->badge = lazy->badge;
+    other->launcherName = lazy->launcherName;
+    other->launcherIcon = lazy->launcherIcon;
+    copy->_lazy = other;
+    state |= StateLazy;
+  }
+  copy->_modelBits = _modelBits;
+  copy->_state = (unsigned short)state;
+  [lock unlock];
+  return copy;
 }
 
 - (NSString *)kindDescription
 {
-  return GWKindText([self kindCode]);
+  return GWKindText([self settledKindCode]);
+}
+
+- (NSString *)listedKindDescription
+{
+  unsigned state = StateOf(self);
+  if ((state & StateKind) != 0 && (state & StateKindGuessed) == 0) {
+    return GWKindText(_kindCode);
+  }
+  BOOL guessed = NO;
+  return GWKindText([self kindReading:KindReadsNothing guessed:&guessed]);
 }
 
 #pragma mark - Display name
@@ -1070,7 +1223,7 @@ NSUInteger GWExtensionStart(NSString *name)
     /* The roles and the kind text too (S-SHELL-116). */
     [self executableRole];
     [self classicRole];
-    [self kindCode];
+    [self settledKindCode];
     (void)self.path;
     Mark(self, StateDecoration);
   }

@@ -155,6 +155,49 @@ GWExecutableRole GWExecutableRoleOfFile(NSString *path)
   return role;
 }
 
+/* Whether name[from...] is one or more runs of digits, each after a period. */
+static BOOL IsVersionTail(NSString *name, NSUInteger from)
+{
+  NSUInteger length = [name length];
+  BOOL digit = NO;
+  for (NSUInteger i = from; i < length; i++) {
+    unichar c = [name characterAtIndex:i];
+    if (c == '.') {
+      if (!digit && i > from) {
+        return NO;
+      }
+      digit = NO;
+    }
+    else if (c >= '0' && c <= '9' && i > from) {
+      digit = YES;
+    }
+    else {
+      return NO;
+    }
+  }
+  return digit;
+}
+
+GWExecutableRole GWExecutableRoleLikelyOfName(NSString *name)
+{
+  NSUInteger length = [name length];
+  if ([name hasSuffix:@".so"]) {
+    return GWExecutableRoleLibrary;
+  }
+  NSRange library = [name rangeOfString:@".so." options:NSBackwardsSearch];
+  if (library.location != NSNotFound && library.location > 0 &&
+      IsVersionTail(name, library.location + 3)) {
+    return GWExecutableRoleLibrary;
+  }
+  if (length > 2 && [name hasSuffix:@".o"]) {
+    return GWExecutableRoleObject;
+  }
+  if ([name isEqualToString:@"core"] || ([name hasPrefix:@"core."] && IsVersionTail(name, 4))) {
+    return GWExecutableRoleCoreDump;
+  }
+  return GWExecutableRoleNone;
+}
+
 NSString *GWExecutableRoleKind(GWExecutableRole role)
 {
   switch (role) {

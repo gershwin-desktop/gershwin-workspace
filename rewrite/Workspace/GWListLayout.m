@@ -978,7 +978,7 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
     return size != nil ? GWSizeText([size unsignedLongLongValue]) : @"--";
   }
   if ([column isEqualToString:@"kind"]) {
-    return item.kindDescription ?: @"";
+    return item.listedKindDescription ?: @"";
   }
   if ([column isEqualToString:@"label"]) {
     return LabelName(item.label);

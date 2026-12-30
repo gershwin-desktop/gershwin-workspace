@@ -152,12 +152,12 @@ int main(void)
     PASS(GWItemReads.attributes == 0 && GWItemReads.headers == 0 && GWItemReads.classic == 0,
          "by kind: a name with a known extension is not examined")
     (void)GWSortedItems(items, GWSortByKind, YES);
-    PASS(GWItemReads.headers == 1 && GWItemReads.attributes == 2,
-         "by kind: a file no name explains is examined, and opened when it can hold a program")
+    PASS(GWItemReads.headers == 0 && GWItemReads.attributes == 2,
+         "by kind: a file no name explains is asked for its permissions, never opened (S-CORE-132)")
     PASS(GWItemReads.classic == 0,
          "and with no information record anywhere it is not examined for a classic role")
     (void)GWSortedItems(items, GWSortByKind, NO);
-    PASS(GWItemReads.headers == 1 && GWItemReads.attributes == 2, "a second sort reads nothing")
+    PASS(GWItemReads.headers == 0 && GWItemReads.attributes == 2, "a second sort reads nothing")
     (void)GWSortedItems(items, GWSortByDateModified, YES);
     (void)GWSortedItems(items, GWSortBySize, YES);
     (void)GWSortedItems(items, GWSortByOwner, NO);

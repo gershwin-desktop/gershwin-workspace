@@ -77,6 +77,10 @@ typedef NS_ENUM(NSInteger, GWLabel) {
 @property (nonatomic, readonly, strong) NSDate *creationDate;
 @property (nonatomic, readonly, copy) NSString *owner;
 @property (nonatomic, readonly, copy) NSString *kindDescription;
+/* The kind as far as memory tells it, for a row drawn before its item was
+ * read (S-CORE-132): never reads, and is kindDescription once the
+ * decoration is loaded. */
+@property (nonatomic, readonly, copy) NSString *listedKindDescription;
 
 /* Decoration (S-CORE-025).  Set by the model only. */
 @property (nonatomic) GWLabel label;

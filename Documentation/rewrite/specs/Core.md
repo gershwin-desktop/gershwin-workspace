@@ -537,6 +537,24 @@ compared in place.  The fast sort gives exactly the order the pairwise rule
 Cards: Q-A-0220, Q-A-0272.  Test: unit `rewrite/Tests/Core/t_LazyItems.m`,
 `rewrite/Tests/Core/t_Sort.m`.
 
+**S-CORE-132** An order by kind opens no file.  A listed file whose name gives
+no kind and that nothing read yet is ordered by what the listing knows of it:
+a library, an object file or a core dump where its name says so by convention
+("libz.so.1.2", "a.o", "core"), else "Executable" or "Document" by its
+permissions (one lstat).  The kind an item is ordered by never changes, so an
+order made with it stays searchable.  The kind shown is what the file says
+(S-SHELL-116) as soon as the item was read with its decoration; a row drawn
+before that shows what the listing knows and reads nothing
+(`listedKindDescription`).  An item whose file says another kind than its order
+went by is replaced in its folder's model by an item for the same entry that
+carries all that was read, as a changed item, so every view places it where
+its kind belongs; a later listing keeps the replacement.  An item made for one
+path alone is read at once, as before.  Decision: the folder is in the order
+of its kinds for everything that was shown; an entry never shown that the
+listing took for another kind than its header says moves when it is first
+read.  Test: unit `rewrite/Tests/Core/t_KindOrder.m`,
+`rewrite/Tests/Core/t_LazyItems.m`.
+
 ### 1.8 Source cards and design notes (FolderModel)
 
 Cards covered: Q-A-0139, 0140, 0153, 0154, 0162, 0165, 0168, 0178, 0181, 0186,
