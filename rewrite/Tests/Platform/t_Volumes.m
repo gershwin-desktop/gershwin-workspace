@@ -690,17 +690,37 @@ int main(void)
            seen == nil && [limit timeIntervalSinceNow] > 0;) {
         [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
       }
+      /* The desktop and the shell services each watch for themselves. */
+      GWVolumes *other = MakeVolumes(GWSystemLinux, LinuxTable, @[]);
+      __block int told = 0;
+
+      [other setAnnouncementFile:file];
+      [other startWatching:^(GWVolumeChanges *changes, NSArray *volumes) {
+        told++;
+      }];
+      for (limit = [NSDate dateWithTimeIntervalSinceNow:3];
+           told == 0 && [limit timeIntervalSinceNow] > 0;) {
+        [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+      }
       [@"/dev/sdb\n" writeToFile:file atomically:NO encoding:NSUTF8StringEncoding error:NULL];
       /* The watcher wakes for a change of the table. */
       [watched deliverFromWatcher];
+      [other deliverFromWatcher];
       [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
-      PASS(![manager fileExistsAtPath:file], "the announcement is taken once and removed");
       PASS([[watched removals] takeExpectedRemovalOfPath:@"/media/ada/DATA" at:[NSDate date]] &&
                [[watched removals] takeExpectedRemovalOfPath:@"/media/ada/USB STICK"
                                                           at:[NSDate date]],
            "an eject from the command line raises no removal alert for the disk's volumes");
       PASS(![[watched removals] takeExpectedRemovalOfPath:@"/media/ada/Image" at:[NSDate date]],
            "a volume it did not name still alerts when it goes");
+
+      [watched deliverFromWatcher];
+      [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
+      PASS(![[watched removals] takeExpectedRemovalOfPath:@"/media/ada/DATA" at:[NSDate date]],
+           "a watcher takes an announcement once");
+      PASS([[other removals] takeExpectedRemovalOfPath:@"/media/ada/DATA" at:[NSDate date]],
+           "a second watcher learns of the same announcement");
+      [other stopWatching];
 
       [@"/media/ada/Image\n" writeToFile:file
                               atomically:NO

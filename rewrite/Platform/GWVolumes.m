@@ -107,12 +107,13 @@ NSArray *GWAnnouncedMountPoints(NSArray *announced, NSArray *volumes)
   return result;
 }
 
-/* The paths in the announcement file and when they were written; the file
- * is removed so that each announcement is taken once. */
-static NSArray *takeAnnouncements(NSString *file, NSDate **when)
+/* The announced paths and when they were written.  The file stays: the
+ * desktop and other watchers each need it, and whichever woke first would
+ * otherwise eat it.  The tools empty a stale one themselves. */
+static NSArray *readAnnouncements(NSString *file, NSDate **when)
 {
-  NSFileManager *manager = [NSFileManager defaultManager];
-  NSDictionary *attributes = [manager attributesOfItemAtPath:file error:NULL];
+  NSDictionary *attributes = [[NSFileManager defaultManager] attributesOfItemAtPath:file
+                                                                              error:NULL];
   NSString *text = [NSString stringWithContentsOfFile:file
                                              encoding:NSUTF8StringEncoding
                                                 error:NULL];
@@ -121,7 +122,6 @@ static NSArray *takeAnnouncements(NSString *file, NSDate **when)
   if (text == nil) {
     return paths;
   }
-  [manager removeItemAtPath:file error:NULL];
   *when = [attributes fileModificationDate] ?: [NSDate date];
   for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
     if ([line hasPrefix:@"/"]) {
@@ -243,6 +243,7 @@ NSString *GWEjectFailureText(GWUnmountStatus status, NSString *message)
   NSMutableDictionary *_pendingNames; /* mount point -> name until the table changes */
   void (^_handler)(GWVolumeChanges *, NSArray *);
   NSArray *_lastVolumes;
+  NSArray *_lastAnnouncement; /* paths and date, on the watcher */
   int _stopPipe[2];
   NSCondition *_watcherDone;
   BOOL _watcherRunning;
@@ -382,10 +383,14 @@ NSString *GWEjectFailureText(GWUnmountStatus status, NSString *message)
    * write it before they unmount. */
   NSArray *modes = @[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode, NSEventTrackingRunLoopMode ];
   NSDate *when = nil;
-  NSArray *announced = _announcementFile != nil ? takeAnnouncements(_announcementFile, &when) : nil;
-  if ([announced count] > 0) {
+  NSArray *announced = _announcementFile != nil ? readAnnouncements(_announcementFile, &when) : nil;
+  /* Once per watcher: a note read again after the volume is back would
+   * silence a later yank. */
+  NSArray *note = [announced count] > 0 ? @[ announced, when ] : nil;
+  if (note != nil && ![note isEqual:_lastAnnouncement]) {
+    _lastAnnouncement = note;
     [self performSelectorOnMainThread:@selector(noteAnnouncement:)
-                           withObject:@[ announced, when ]
+                           withObject:note
                         waitUntilDone:NO
                                 modes:modes];
   }
