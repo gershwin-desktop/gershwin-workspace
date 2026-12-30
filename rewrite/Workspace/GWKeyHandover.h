@@ -50,7 +50,9 @@
 
 /* The window of a viewer: it asks the handover before it takes the window
  * manager's focus offer, so a refused offer never makes it key, not even
- * briefly (Q-C-0052).  Only those offers are refused: the application
- * making a window key, or the user's press, always wins. */
+ * briefly (Q-C-0052).  An offer read while another window of the
+ * application holds the keyboard is stale and dropped as well.  Only those
+ * offers are refused: the application making a window key, or the user's
+ * press, always wins. */
 @interface GWViewerWindow : NSWindow
 @end

@@ -1429,9 +1429,21 @@ is persisted; everything else is shared.
   Only the manager's focus offer (the toolkit's focus-in event) is
   refused: a window the application makes key, or a mouse press in a
   window, ends the handover, and it lasts at most 2 s however often the
-  manager offers focus.  Test: unit `rewrite/Tests/Workspace/t_KeyHandover.m`
-  (the rule, the limit and the endings; the window wiring needs a window
-  manager) and contract Viewers/t_Keyboard.m Q-C-0091 (a new window is key).
+  manager offers focus.  The window manager's focus shows a second way,
+  as its active window (S-SHELL-340), and that one is refused during a
+  handover as well: followed, it made the other window key, which ended
+  the handover, and the offer after it took the keyboard for good (a
+  folder window that had just opened took it back from the Preferences
+  window, which stayed in front without it).  A focus offer is also
+  dropped, handover or not, while another window of the application that
+  can be key holds the keyboard: the window manager sets the focus before
+  it offers it, so it has focused that other window since, and the offers
+  are read on the toolkit's connection, after news of the active window
+  that came later.  Test: unit `rewrite/Tests/Workspace/t_KeyHandover.m`
+  (the rule, the limit and the endings), `rewrite/Tests/Workspace/t_KeyFocus.m`
+  (a late focus during a handover, a stale offer) and contract
+  Viewers/t_Keyboard.m Q-C-0091 (a new window is key),
+  Scale/t_ScaledPreferencesFront.m.
 - **S-VIEW-338** Close animation.  A closing window asks the window manager to
   shrink it into its folder's icon (the icon image, 48 by 48 at the standard
   size) or to fade when no icon is visible.  The icon is the first one found

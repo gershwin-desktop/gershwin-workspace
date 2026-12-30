@@ -4,6 +4,7 @@
  */
 
 #import "GWKeyFocus.h"
+#import "GWKeyHandover.h"
 #import <GWPlatform/GWWindowServer.h>
 
 static NSString *const ActiveWindowProperty = @"_NET_ACTIVE_WINDOW";
@@ -67,6 +68,13 @@ static NSString *const ActiveWindowProperty = @"_NET_ACTIVE_WINDOW";
   /* Named active but without the keyboard, the window manager has not
    * focused it (yet, or it declined); the keyboard decides. */
   if (![_server inputFocusIsInWindow:active]) {
+    return nil;
+  }
+  /* During a handover this is the window manager's late focus of a window
+   * other than the taker, refused here as its focus offer is (S-VIEW-337):
+   * made key, the window would also end the handover, and the offer that
+   * follows would take the keyboard for good. */
+  if ([[GWKeyHandover sharedHandover] refusesOfferTo:window at:[GWKeyHandover now]]) {
     return nil;
   }
   /* In the toolkit's order for a focus request it acts on. */

@@ -3,6 +3,7 @@
  */
 
 #import "GWKeyHandover.h"
+#import <GWPlatform/GWWindowServer.h>
 
 /* Long enough for the manager's focus offers to the closing window to have
  * come and gone, short enough that a deliberate click on another window is
@@ -82,6 +83,23 @@ static const NSTimeInterval DefaultLongestHandover = 2;
 
 @implementation GWViewerWindow
 
+/* Whether another window of the application holds the keyboard.  The
+ * window manager sets the focus on a window before it offers it the focus,
+ * so an offer read while another window has it is stale: the window manager
+ * has focused that one since.  The offers come on the toolkit's connection
+ * and can be read after later news of the active window was acted on. */
+- (BOOL)keyboardIsInAnotherWindow
+{
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  for (NSWindow *other in [NSApp windows]) {
+    if (other != self && [other isVisible] && [other canBecomeKeyWindow] &&
+        [server inputFocusIsInWindow:[server windowIDForWindow:other]]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
 - (void)sendEvent:(NSEvent *)event
 {
   GWKeyHandover *handover = [GWKeyHandover sharedHandover];
@@ -91,9 +109,10 @@ static const NSTimeInterval DefaultLongestHandover = 2;
     [handover end];
   }
   /* The window manager's focus offer arrives as this event; the toolkit
-   * would make the window key from it, so a refused offer stops here. */
+   * would make the window key from it, so a refused or stale offer stops
+   * here. */
   if (type == NSAppKitDefined && [event subtype] == GSAppKitWindowFocusIn &&
-      [handover refusesOfferTo:self at:[GWKeyHandover now]]) {
+      ([handover refusesOfferTo:self at:[GWKeyHandover now]] || [self keyboardIsInAnotherWindow])) {
     return;
   }
   [super sendEvent:event];

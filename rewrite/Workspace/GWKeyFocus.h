@@ -36,7 +36,8 @@
 
 /* Makes the window the window manager names active key, when it is a
  * window of the application that holds the keyboard and could be key and
- * is not.  Returns the window made key, nil for none. */
+ * is not, and no key handover refuses it (S-VIEW-337).  Returns the window
+ * made key, nil for none. */
 - (NSWindow *)followWindowManager;
 
 /* A connection of its own, started; nil without a window server. */

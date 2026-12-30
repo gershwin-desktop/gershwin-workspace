@@ -1026,7 +1026,8 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   has made another window key since), so are a window that is never key
   (the Dock) and, while a modal panel is
   up, every window that does not work when modal.  A hidden application is
-  left alone.  The old application has the same back end and so the same
+  left alone, and so is a window other than the taker during a key
+  handover (S-VIEW-337).  The old application has the same back end and so the same
   bug.  Test: unit `rewrite/Tests/Workspace/t_KeyFocus.m` (playing the
   window manager on a private X server: focus and active window, a frame
   focused, active without the keyboard, a window that is never key);

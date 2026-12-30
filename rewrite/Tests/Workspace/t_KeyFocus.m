@@ -11,6 +11,7 @@
 
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWKeyFocus.h"
+#import "GWKeyHandover.h"
 #import "Testing.h"
 #import <GWPlatform/GWWindowServer.h>
 #include <X11/Xatom.h>
@@ -131,6 +132,63 @@ int main(void)
   Focus(XWindowOf(never), XWindowOf(never));
   RunFor(0.5);
   PASS(![never isKeyWindow] && [first isKeyWindow], "a window that is never key stays so");
+
+  /* (S-VIEW-337) During a handover the window manager's late focus of
+   * another window does not take the keyboard from the taker: a folder
+   * window that just opened got it back from the Preferences window. */
+  {
+    GWKeyHandover *handover = [GWKeyHandover sharedHandover];
+    handover.quietInterval = 30;
+    handover.longestHandover = 30;
+    [first makeKeyWindow];
+    RunFor(0.3);
+    [handover beginForTaker:first at:[GWKeyHandover now]];
+    Focus(XWindowOf(second), XWindowOf(second));
+    RunFor(0.5);
+    PASS([first isKeyWindow] && ![second isKeyWindow],
+         "during a handover a window the window manager focuses late does not become key (%d %d)",
+         [first isKeyWindow], [second isKeyWindow]);
+    Focus(XWindowOf(first), XWindowOf(first));
+    RunFor(0.3);
+    PASS([first isKeyWindow], "the taker the window manager focuses stays key");
+    [handover end];
+    Focus(XWindowOf(second), XWindowOf(second));
+    PASS(WaitKey(second), "after the handover the window the window manager focuses is key again");
+  }
+
+  /* A focus offer read after the window manager moved the keyboard on to
+   * another window of the application is stale; acted on, it took the
+   * keyboard back from the window focused last. */
+  {
+    NSWindow *front = Shown(NSMakeRect(300, 300, 200, 150), [GWViewerWindow class]);
+    NSWindow *late = Shown(NSMakeRect(520, 300, 200, 150), [GWViewerWindow class]);
+    NSEvent * (^offer)(NSWindow *) = ^(NSWindow *window) {
+      return [NSEvent otherEventWithType:NSAppKitDefined
+                                location:NSZeroPoint
+                           modifierFlags:0
+                               timestamp:0
+                            windowNumber:[window windowNumber]
+                                 context:nil
+                                 subtype:GSAppKitWindowFocusIn
+                                   data1:0
+                                   data2:0];
+    };
+    [front makeKeyWindow];
+    Focus(XWindowOf(front), XWindowOf(front));
+    RunFor(0.3);
+    [late sendEvent:offer(late)];
+    PASS([front isKeyWindow] && ![late isKeyWindow],
+         "a focus offer to a window is dropped while another window holds the keyboard (%d %d)",
+         [front isKeyWindow], [late isKeyWindow]);
+    XSetInputFocus(wm, XWindowOf(late), RevertToParent, CurrentTime);
+    XSync(wm, False);
+    [late sendEvent:offer(late)];
+    PASS([late isKeyWindow], "the offer to the window that holds the keyboard makes it key");
+    XSetInputFocus(wm, PointerRoot, RevertToParent, CurrentTime);
+    XSync(wm, False);
+    [front sendEvent:offer(front)];
+    PASS([front isKeyWindow], "so does an offer while no window of the application holds it");
+  }
 
   XCloseDisplay(wm);
   END_SET("S-SHELL-340 the window the window manager focuses becomes key")
