@@ -703,6 +703,29 @@ static const long sourceApplication = 1;
   return YES;
 }
 
+- (BOOL)setVisibleRect:(NSRect)rect forWindow:(GWWindowID)window
+{
+  NSRect rounded = GWRoundRectOutward(rect);
+  XRectangle area;
+
+  if (_display == NULL || window == 0) {
+    return NO;
+  }
+  [self beginTrap];
+  if (NSIsEmptyRect(rounded)) {
+    XShapeCombineMask(_display, window, ShapeBounding, 0, 0, None, ShapeSet);
+  }
+  else {
+    area.x = (short)NSMinX(rounded);
+    area.y = (short)NSMinY(rounded);
+    area.width = (unsigned short)NSWidth(rounded);
+    area.height = (unsigned short)NSHeight(rounded);
+    XShapeCombineRectangles(_display, window, ShapeBounding, 0, 0, &area, 1, ShapeSet, Unsorted);
+  }
+  [self endTrap];
+  return YES;
+}
+
 - (BOOL)setShapeRects:(NSArray *)rects forWindow:(GWWindowID)window
 {
   NSUInteger count = [rects count];
@@ -1687,6 +1710,11 @@ static const long sourceApplication = 1;
 }
 
 - (BOOL)setInputRect:(NSRect)rect forWindow:(GWWindowID)window
+{
+  return NO;
+}
+
+- (BOOL)setVisibleRect:(NSRect)rect forWindow:(GWWindowID)window
 {
   return NO;
 }

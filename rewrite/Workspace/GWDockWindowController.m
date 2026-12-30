@@ -481,6 +481,8 @@ static BOOL IsPlainFolder(NSString *path)
   NSTimeInterval _lastLiveness;
   GWLivenessCache *_processTree;
   NSRect _inputRect;
+  /* S-DOCK-085: whether a compositing manager draws the clear parts. */
+  BOOL _composited;
 
   /* A press on a tile, until it is a click or a drag. */
   GWDockTile *_pressed;
@@ -2216,12 +2218,18 @@ static BOOL IsPlainFolder(NSString *path)
   return (_edge == GWScreenEdgeBottom ? NSWidth(_monitor) : NSHeight(_monitor)) / [self scale];
 }
 
+/* Magnification needs a clear window around the bar (S-DOCK-085). */
+- (BOOL)magnifies
+{
+  return _magnify && _composited;
+}
+
 /* How much a tile grows: its room around the icon grows with it, so a
  * tile at the large size is as much larger than at rest as its icon. */
 - (CGFloat)room
 {
   CGFloat rest = [self restThickness];
-  return _magnify && _largeIcon > _icon ? round(_largeIcon * rest / _icon) - rest : 0;
+  return [self magnifies] && _largeIcon > _icon ? round(_largeIcon * rest / _icon) - rest : 0;
 }
 
 - (CGFloat)restThickness
@@ -2310,6 +2318,7 @@ static BOOL IsPlainFolder(NSString *path)
 - (void)layOut
 {
   [_monitors refresh];
+  _composited = [[GWWindowServer sharedServer] hasCompositingManager];
   _monitor = [_monitors primaryScreenFrame];
   if (NSIsEmptyRect(_monitor)) {
     _monitor = [[NSScreen mainScreen] frame];
@@ -2455,6 +2464,7 @@ static BOOL IsPlainFolder(NSString *path)
     NSRect root = _hidden ? NSZeroRect : [_monitors rootRectForScreenRect:screenBar];
     [server reserveRect:root atEdge:_edge forWindow:xid];
     [self updateInputShape];
+    [self updateVisibleShape];
   }
   [[NSNotificationCenter defaultCenter]
       postNotificationName:GWDockReservationDidChangeNotification
@@ -2462,17 +2472,36 @@ static BOOL IsPlainFolder(NSString *path)
                   userInfo:@{ GWDockEdgeKey : @(_edge), GWDockThicknessKey : @(thickness) }];
 }
 
+/* A rect of the view in the X window's own coordinates: device pixels from
+ * its top left. */
+- (NSRect)windowPixelsOfViewRect:(NSRect)local
+{
+  NSRect frame = [self windowFrame];
+  NSRect screen = [self screenRectForViewRect:local];
+  return NSMakeRect(NSMinX(screen) - NSMinX(frame), NSMaxY(frame) - NSMaxY(screen),
+                    NSWidth(screen), NSHeight(screen));
+}
+
+/* Without a compositing manager the clear parts of the window show black,
+ * so it is cut down to the bar (S-DOCK-085). */
+- (void)updateVisibleShape
+{
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  GWWindowID xid = [server windowIDForWindow:[self window]];
+  if (xid == 0) {
+    return;
+  }
+  NSRect pixels = _composited ? NSZeroRect : [self windowPixelsOfViewRect:[self currentBar]];
+  [server setVisibleRect:pixels forWindow:xid];
+}
+
 /* At rest only the bar takes the pointer; once magnification is armed
  * the whole room does (S-DOCK-005).  Set only when it changes. */
 - (void)updateInputShape
 {
-  NSRect frame = [self windowFrame];
   NSSize view = [self viewSize];
   NSRect local = _armed ? NSMakeRect(0, 0, view.width, view.height) : [self restBar];
-  /* The X window's own coordinates: device pixels from its top left. */
-  NSRect screen = [self screenRectForViewRect:local];
-  NSRect pixels = NSMakeRect(NSMinX(screen) - NSMinX(frame), NSMaxY(frame) - NSMaxY(screen),
-                             NSWidth(screen), NSHeight(screen));
+  NSRect pixels = [self windowPixelsOfViewRect:local];
   if (NSEqualRects(pixels, _inputRect)) {
     return;
   }
@@ -2676,7 +2705,7 @@ static BOOL IsPlainFolder(NSString *path)
     [self stepGrowth:now];
   }
   [self updateLabel:now];
-  if (!_magnify || _hidden || !_shown) {
+  if (![self magnifies] || _hidden || !_shown) {
     return;
   }
   /* Each reading is a round trip to the server: once a frame near the
@@ -2773,7 +2802,7 @@ static BOOL IsPlainFolder(NSString *path)
     return;
   }
   NSPoint pointer = _lastPointer;
-  if (!_magnify) {
+  if (![self magnifies]) {
     /* Without magnification nothing else reads the pointer. */
     NSTimeInterval interval = _labelTile != nil ? FrameInterval : SlowReadInterval;
     if (now - _labelRead >= interval && [self readPointer:&_labelPointer]) {
@@ -2814,6 +2843,13 @@ static BOOL IsPlainFolder(NSString *path)
 
 #pragma mark - Drawing
 
+/* A hop would leave the bar, which is all that shows without a compositing
+ * manager (S-DOCK-085). */
+- (CGFloat)liftOfTile:(GWDockTile *)tile at:(NSTimeInterval)now
+{
+  return _composited ? [(GWDockBounce *)tile.bounce liftAt:now] : 0;
+}
+
 /* The icon inside a tile's cell; the running dot is in the room between
  * the icon and the screen edge. */
 - (NSRect)iconRectInCell:(NSRect)cell
@@ -2828,8 +2864,10 @@ static BOOL IsPlainFolder(NSString *path)
 {
   [[NSColor clearColor] set];
   NSRectFill(dirty);
+  [self updateVisibleShape];
   NSRect bar = [self currentBar];
-  NSInteger style = [self style];
+  /* Only the flat opaque bar has no clear corners or edges. */
+  NSInteger style = _composited ? [self style] : 0;
   BOOL shelf = style == 2 && _edge == GWScreenEdgeBottom;
   if (style == 1) {
     [self drawModernBar:bar];
@@ -2864,7 +2902,7 @@ static BOOL IsPlainFolder(NSString *path)
     }
     if (tile.bounce != nil) {
       /* A hop, then a pause, until a window shows (S-DOCK-022). */
-      icon = GWDockBouncedRect(icon, [(GWDockBounce *)tile.bounce liftAt:now], _edge);
+      icon = GWDockBouncedRect(icon, [self liftOfTile:tile at:now], _edge);
     }
     if (tile.indicators.urgent || tile == _flashTile || tile == _stackTile) {
       [self drawGlowBehind:icon urgent:tile.indicators.urgent];
@@ -3091,7 +3129,7 @@ static BOOL IsPlainFolder(NSString *path)
    * place; laid out for the press itself, it takes the tile drawn under it
    * and one click is enough (S-DOCK-031).  As in a frame, only a point
    * over the bar moves the effect. */
-  if (_magnify && _progress > 0 && !_dragging && !_fileDragOver &&
+  if ([self magnifies] && _progress > 0 && !_dragging && !_fileDragOver &&
       NSPointInRect(point, [self unionOfFrames:_frames])) {
     CGFloat along = [self alongOfPoint:point];
     if (along != _pointerAlong) {

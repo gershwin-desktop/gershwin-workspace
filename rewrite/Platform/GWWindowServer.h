@@ -146,6 +146,10 @@ typedef struct {
  * empty rect removes the shape. */
 - (BOOL)setInputRect:(NSRect)rect forWindow:(GWWindowID)window;
 
+/* Shows only rect of window, pixels from its top left, rounded outwards;
+ * an empty rect shows all of it.  The pointer's region is not touched. */
+- (BOOL)setVisibleRect:(NSRect)rect forWindow:(GWWindowID)window;
+
 /* (T-036) S-PLAT-312: the visible region of window, NSValue rects in
  * pixels from its top left; the window never takes the pointer.  Called
  * before the first display and again on each change. */

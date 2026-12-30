@@ -23,6 +23,8 @@
 #import <objc/runtime.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <X11/Xlib.h>
+#include <X11/extensions/shape.h>
 
 extern BOOL ShimIsApplicationPath(NSString *path);
 extern BOOL ShimIsPlainFolder(NSString *path);
@@ -184,6 +186,8 @@ static void UseMemoryDefaults(void)
 - (NSRect)currentBar;
 - (CGFloat)restThickness;
 - (void)updateInputShape;
+- (CGFloat)room;
+- (CGFloat)liftOfTile:(GWDockTile *)tile at:(NSTimeInterval)now;
 - (void)hideTile:(NSMenuItem *)sender;
 - (void)quitTile:(NSMenuItem *)sender;
 - (void)bringTileToFront:(NSMenuItem *)sender;
@@ -260,6 +264,40 @@ static void MakeFolder(NSString *path)
                             withIntermediateDirectories:YES
                                              attributes:nil
                                                   error:NULL];
+}
+
+static Display *Compositor;
+
+/* Owns the selection a compositing manager owns, on a connection of its own. */
+static void StartCompositor(void)
+{
+  Compositor = XOpenDisplay(NULL);
+  Window owner =
+      XCreateSimpleWindow(Compositor, DefaultRootWindow(Compositor), 0, 0, 1, 1, 0, 0, 0);
+  XSetSelectionOwner(Compositor, XInternAtom(Compositor, "_NET_WM_CM_S0", False), owner,
+                     CurrentTime);
+  XSync(Compositor, False);
+}
+
+static void StopCompositor(void)
+{
+  XCloseDisplay(Compositor);
+  Compositor = NULL;
+}
+
+/* The visible region of the Dock's window as the server has it. */
+static BOOL VisibleRect(GWDockWindowController *dock, NSRect *rect)
+{
+  Display *display = XOpenDisplay(NULL);
+  Window window = (Window)[[GWWindowServer sharedServer] windowIDForWindow:[dock window]];
+  Bool bounding, clip;
+  int x, y, cx, cy;
+  unsigned width, height, cw, ch;
+  XShapeQueryExtents(display, window, &bounding, &x, &y, &width, &height, &clip, &cx, &cy, &cw,
+                     &ch);
+  XCloseDisplay(display);
+  *rect = NSMakeRect(x, y, width, height);
+  return bounding;
 }
 
 /* A Dock built from the given defaults, with its own layout. */
@@ -568,6 +606,7 @@ int main(void)
   if (!StartApplicationServer()) {
     SKIP("no Xvfb could start")
   }
+  StartCompositor();
   PASS(ShimIsPlainFolder(docs) && !ShimIsPlainFolder(bundle) && !ShimIsPlainFolder(note) &&
            !ShimIsPlainFolder(P(root, @"missing")),
        "only a directory that is not a package is a plain folder");
@@ -897,6 +936,30 @@ int main(void)
   PASS(NSEqualRects([[dock valueForKey:@"_inputRect"] rectValue], atRest),
        "and it goes back to the bar when the pointer is gone");
   END_SET("S-DOCK-005 Q-B-0140 the input shape of the Dock")
+
+  START_SET("S-DOCK-085 a Dock without a compositing manager")
+  StopCompositor();
+  dock = MakeDock(@{@"dockposition" : @2});
+  [dock showDock];
+  frame = [dock windowFrame];
+  /* The pointer's region at rest is the bar, in the window's pixels. */
+  NSRect barInWindow = [[dock valueForKey:@"_inputRect"] rectValue];
+  NSRect visible = NSZeroRect;
+  PASS([dock room] == 0 && NSHeight(frame) == NSHeight(barInWindow),
+       "the window has no room for magnification");
+  PASS(VisibleRect(dock, &visible) && NSEqualRects(visible, barInWindow),
+       "and shows nothing but its bar");
+  GWDockTile *hopping = TileNamed(dock, @"Trash");
+  hopping.bounce = [[[GWDockBounce alloc] initWithStart:0] autorelease];
+  PASS([dock liftOfTile:hopping at:0.2] == 0, "no icon hops out of the bar");
+  StartCompositor();
+  dock = MakeDock(@{@"dockposition" : @2});
+  [dock showDock];
+  PASS([dock room] > 0 && !VisibleRect(dock, &visible), "with one it magnifies, unshaped");
+  hopping = TileNamed(dock, @"Trash");
+  hopping.bounce = [[[GWDockBounce alloc] initWithStart:0] autorelease];
+  PASS([dock liftOfTile:hopping at:0.2] > 0, "and icons hop");
+  END_SET("S-DOCK-085 a Dock without a compositing manager")
 
   START_SET("S-DOCK-005 a drag beside the bar is the desktop's")
   dock = MakeDock(@{@"dockposition" : @2});

@@ -1549,6 +1549,10 @@ not a separate process.
   in their order before the Trash, the documents TextEdit hid have none and
   come back on a click on its tile while the minimized one stays, and a
   click on a tile restores its window).
+- **S-DOCK-085** Without a compositing manager the Dock shows nothing but
+  its bar: no magnification, no launch hop, the flat opaque Classic bar
+  whatever the style, and the window shaped to the bar.  This is read when
+  the Dock is laid out.
 - **S-DOCK-072** A Dock at rest wakes nothing: it has no timer.  The frame
   timer (30 frames a second) runs only while the next frame may differ
   from this one: a tile bounces, grows in or is being launched, the tiles
