@@ -97,6 +97,15 @@ static void Paint(GWIconLayout *layout)
   [layout unlockFocus];
 }
 
+/* What the window shows in rect of the view. */
+static NSData *PixelsOf(NSView *view, NSRect rect)
+{
+  [view lockFocus];
+  NSBitmapImageRep *rep = [[[NSBitmapImageRep alloc] initWithFocusedViewRect:rect] autorelease];
+  [view unlockFocus];
+  return [rep TIFFRepresentation];
+}
+
 /* Whether everything asked to be painted since the list was emptied lies within rect. */
 static BOOL AskedOnlyWithin(NotingIconLayout *layout, NSRect rect)
 {
@@ -394,6 +403,50 @@ int main(void)
   [layout release];
   [window close];
   END_SET("S-VIEW-421 a view set aside asks for nothing")
+
+  START_SET("S-VIEW-438 a strip painted alone shows what a painting of the whole view shows")
+  /* A scroll copies what stays in view and paints only the strip that came into it.  An
+   * item paints a little past its icon and its name (the selection frame, the pills), and
+   * a strip that meets only that part must still get it. */
+  items = [MakeItems(200) retain];
+  layout = ShownLayout(items, &window);
+  GWItem *framed = [items objectAtIndex:[layout.grid columns] + 1];
+  GWStubShownSelection = [@[ framed ] retain];
+  [layout refreshSelection];
+  [window display];
+  NSRect framedIcon = [layout rectOfPart:GWItemPartIcon forItem:framed];
+  /* Two rows of the selection frame above the icon, which is flipped. */
+  NSRect strip = NSMakeRect(NSMinX(framedIcon), NSMinY(framedIcon) - 3, NSWidth(framedIcon), 2);
+  NSData *whole = PixelsOf(layout, strip);
+  [layout setNeedsDisplayInRect:strip];
+  [window displayIfNeeded];
+  NSData *alone = PixelsOf(layout, strip);
+  [layout lockFocus];
+  [[NSColor whiteColor] set];
+  NSRectFill(strip);
+  [layout unlockFocus];
+  PASS(whole != nil && ![whole isEqual:PixelsOf(layout, strip)],
+       "(the selection frame shows above the icon)");
+  PASS([alone isEqual:whole], "the strip above a selected icon is painted with its frame");
+  GWStubShownSelection = nil;
+  [layout refreshSelection];
+  [window display];
+  /* The scroll view copies on scroll, as the viewer's does. */
+  NSClipView *clip = [[layout enclosingScrollView] contentView];
+  NSUInteger wrong = 0;
+  for (NSUInteger step = 1; step <= 40; step++) {
+    /* Steps of several sizes, down and back up. */
+    CGFloat by = (step % 5 == 0 ? -1 : 1) * (CGFloat)(7 + 13 * (step % 4));
+    [clip scrollToPoint:[clip constrainScrollPoint:NSMakePoint(0, NSMinY([clip bounds]) + by)]];
+    [window displayIfNeeded];
+    NSData *scrolled = PixelsOf(layout, [layout visibleRect]);
+    [window display];
+    wrong += [scrolled isEqual:PixelsOf(layout, [layout visibleRect])] ? 0 : 1;
+  }
+  PASS([clip copiesOnScroll] && NSMinY([clip bounds]) > 200 && wrong == 0,
+       "after every step of a scroll the view shows what a painting of all of it shows");
+  [window close];
+  END_SET("S-VIEW-438 a strip painted alone shows what a painting of the whole view shows")
 
   [pool release];
   return 0;

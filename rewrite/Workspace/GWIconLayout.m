@@ -31,6 +31,8 @@ static const CGFloat DragThreshold = 3;
 
 /* A selected name's pill reaches this far past its text on each side. */
 static const CGFloat PillPadding = 8;
+/* The most an item paints past its icon and its name: the pill of a name and its edge. */
+static const CGFloat PaintReach = PillPadding + 1;
 /* A name keeps this far inside its cell on each side, so neighbouring names stay apart even
  * with their pills (S-VIEW-025). */
 static const CGFloat CellInset = 7;
@@ -1488,7 +1490,7 @@ static NSSize RoomWithoutScrollers(NSScrollView *scroll)
 {
   GWItemGeometry g = [self geometryAtIndex:index];
   NSRect label = [self shownLabelOfItem:[_items objectAtIndex:index] measured:g.label];
-  return NSUnionRect(NSInsetRect(g.icon, -4, -4), NSInsetRect(label, -(PillPadding + 1), -2));
+  return NSUnionRect(NSInsetRect(g.icon, -4, -4), NSInsetRect(label, -PaintReach, -2));
 }
 
 /* Everything the painting of an item depends on besides its rectangle, as one number:
@@ -1838,8 +1840,11 @@ static int CompareReading(const void *a, const void *b)
   [self drawBackgroundInRect:dirty];
   BOOL active = [[self window] isKeyWindow];
   NSRect visible = [self visibleRect];
-  /* Only the items near the dirty rect are looked at, not all of a big folder (S-VIEW-371). */
-  NSData *near = [self indexesMeeting:dirty mode:GWMeetingWhole];
+  /* Only the items near the dirty rect are looked at, not all of a big folder (S-VIEW-371).
+   * An item paints past its icon and its name, so the ones that far outside the rect are
+   * painted too: a strip a scroll brought into view gets all that shows in it (S-VIEW-438). */
+  NSData *near = [self indexesMeeting:NSInsetRect(dirty, -PaintReach, -PaintReach)
+                                 mode:GWMeetingWhole];
   const NSUInteger *indexes = [near bytes];
   NSMutableArray *onTop = [NSMutableArray array];
   for (NSUInteger n = 0; n < [near length] / sizeof(NSUInteger); n++) {
@@ -2000,6 +2005,10 @@ static BOOL UsesScreenFonts(void)
     [line drawInRect:row withAttributes:[self attributesOfInk:ink]];
     return;
   }
+  /* Text that starts at a fraction of a pixel comes out differently when a part of it is
+   * clipped away, and a scroll paints the strip that came into view by itself: the row
+   * starts on a whole pixel, so a name looks the same however it was painted (S-VIEW-438). */
+  row.origin = [self centerScanRect:row].origin;
   GWTextLine *text = [self textLine:line inRoom:row.size ink:ink];
   /* Text that fits its row needs no clipping. */
   BOOL clip = !(text->_used.origin.x >= 0 && text->_used.origin.y <= 0 &&

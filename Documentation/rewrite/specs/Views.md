@@ -1614,6 +1614,28 @@ is persisted; everything else is shared.
   `rewrite/Tests/Workspace/t_SidebarLook.m` (a picture drawn once is
   ready and showing it makes nothing more; all places of a sidebar are
   made ready at once).
+- **S-VIEW-438** A scroll moves what stays in view and paints only the
+  strip that came into it: the scroll view of a folder window copies on
+  scroll.  What a strip painted by itself shows is what a painting of the
+  whole view shows there.  For that the icon view paints every item that
+  can reach into the strip (an item paints up to 9 points past its icon and
+  its name: the selection frame, the pills), and starts the row of a name
+  on a whole pixel, because the toolkit draws text that starts at a
+  fraction of a pixel differently when a part of it is clipped away.
+  Decision: the window turned copying off before, which hid both (every
+  step painted the whole viewport: the harness scenarios
+  `scroll_10000_icon`, `_list` and `_column` cost 830, 1090 and 490 ms of
+  CPU, and 350, 470 and 90 ms with copying and the toolkit changes named
+  here and in gershwin-developer's `toolbar-validation-coalesced.patch`).
+  Needs the toolkit to mark only the strip that came into view
+  (gershwin-developer,
+  `clipview-scroll-exposed-strip.patch`); without it twice the strip is
+  painted and nothing else differs.  At a display scale that is not whole,
+  a view painted in parts differs from one painted whole by edge pixels
+  with and without copying; copying adds nothing to that.  Cards: none
+  (performance).  Test: unit `rewrite/Tests/Workspace/t_IconLayoutVirtual.m`
+  (the pixels after each of 40 scroll steps against a painting of the whole
+  view; the strip above a selected icon).
 
 ### 4.7 Item Flow
 

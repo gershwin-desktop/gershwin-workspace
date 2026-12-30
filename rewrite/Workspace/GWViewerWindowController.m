@@ -492,7 +492,6 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   [_scroll setHasVerticalScroller:YES];
   [_scroll setHasHorizontalScroller:YES];
   [_scroll setAutohidesScrollers:YES];
-  [[_scroll contentView] setCopiesOnScroll:NO];
   [content addSubview:_scroll];
   NSRect zero = NSMakeRect(0, 0, 100, 100);
   _iconLayout = [[GWFolderIconLayout alloc] initWithFrame:zero];
