@@ -94,6 +94,7 @@ t_NetworkUnmountIsQuick_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Cu
 # Ejecting a disk image is quick.
 t_DiskImageUnmountIsQuick_OBJC_FILES += ../../Workspace/VolumeManager.m \
                                         ../../Workspace/GWUnmountHelper.m \
+                                        ../../Workspace/GWVolumeHolders.m \
                                         ../../Workspace/FileViewer/GWVolumeID.m \
                                         ../../FSNode/FSNMountTable.m \
                                         ../../Workspace/AVFSMount.m \
@@ -106,6 +107,7 @@ t_DiskImageUnmountIsQuick_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/
 # Which files open as a disk image to mount.
 t_DiskImageKinds_OBJC_FILES += ../../Workspace/VolumeManager.m \
                                ../../Workspace/GWUnmountHelper.m \
+                               ../../Workspace/GWVolumeHolders.m \
                                ../../Workspace/FileViewer/GWVolumeID.m \
                                ../../FSNode/FSNMountTable.m \
                                ../../Workspace/AVFSMount.m \
