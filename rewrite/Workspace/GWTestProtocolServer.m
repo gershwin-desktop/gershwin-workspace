@@ -10,6 +10,7 @@
 #import "GWDockWindowController.h"
 #import "GWNetworkCommands.h"
 #import "GWNetworkPictures.h"
+#import "GWOpenWith.h"
 #import <GWCore/GWStallGuard.h>
 #import <GWPlatform/GWPlatform.h>
 
@@ -159,20 +160,33 @@ static NSNumber *NumberOf(NSWindow *window)
   /* Changes reach the views through timers of the folder model (0.05 s)
    * and the event stream; a quiet spell longer than both means settled. */
   const NSTimeInterval quiet = 0.2;
+  /* Looked again after every event and timer, and at the latest when the
+   * youngest activity has rested: waking more often only to look costs
+   * the application the time the caller wants to measure. */
+  const NSTimeInterval shortest = 0.03;
+  NSTimeInterval step = shortest;
   while ([deadline timeIntervalSinceNow] > 0) {
     [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
-                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:step]];
     /* A file operation still running is no idle application. */
     BOOL settled = ![self needsDisplay] && [[GWOperations sharedOperations] isIdle] &&
-                   ![GWFolderModel isLoading] /* (T-036) a listing off the main thread */;
+                   ![GWFolderModel isLoading] /* (T-036) a listing off the main thread */ &&
+                   ![[GWOpenWith sharedOpenWith] refreshPending] /* (S-VIEW-436) */;
+    /* Nothing else is awaited, which no timer would announce. */
+    BOOL clear = settled;
+    step = shortest;
+    NSMutableArray *active = [NSMutableArray array];
     for (GWViewerWindowController *viewer in [_delegate viewers]) {
-      if (-[viewer.lastActivity timeIntervalSinceNow] < quiet) {
+      [active addObject:viewer.lastActivity ?: [NSDate distantPast]];
+    }
+    [active addObject:[_delegate desktop].lastActivity ?: [NSDate distantPast]];
+    [active addObject:[_delegate dock].lastActivity ?: [NSDate distantPast]];
+    for (NSDate *last in active) {
+      NSTimeInterval age = -[last timeIntervalSinceNow];
+      if (age < quiet) {
+        step = clear ? MAX(step, quiet - age) : shortest;
         settled = NO;
       }
-    }
-    if (-[[_delegate desktop].lastActivity timeIntervalSinceNow] < quiet ||
-        -[[_delegate dock].lastActivity timeIntervalSinceNow] < quiet) {
-      settled = NO;
     }
     if (settled) {
       /* A settings change not yet on disk is work still to come: the
@@ -723,7 +737,9 @@ static NSUInteger ModifierMask(NSString *list)
   if (target == nil) {
     return WTPFail(@"no such window");
   }
-  if (viewer != nil) {
+  /* A window that has the keys already is not ordered again: that asks
+   * the window server and draws the window's edge for every key. */
+  if (viewer != nil && ![target isKeyWindow]) {
     [target makeKeyAndOrderFront:nil];
   }
   NSUInteger i = 0;

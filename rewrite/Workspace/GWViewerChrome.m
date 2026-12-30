@@ -466,28 +466,43 @@ NSArray *GWToolbarAllowedIdentifiers(void)
 {
   NSArray *segments = SegmentSpecs(ViewModeItem);
   for (NSUInteger i = 0; i < [segments count]; i++) {
-    if ([[[segments objectAtIndex:i] lastObject] isEqual:NSStringFromSelector(action)]) {
-      [(NSSegmentedControl *)[self viewOfItem:ViewModeItem] setSelectedSegment:(NSInteger)i];
+    NSSegmentedControl *control = (NSSegmentedControl *)[self viewOfItem:ViewModeItem];
+    NSInteger before = [control selectedSegment];
+    if ([[[segments objectAtIndex:i] lastObject] isEqual:NSStringFromSelector(action)] &&
+        before != (NSInteger)i) {
+      /* A segment that is not enabled is not selected, and the toolkit
+       * leaves drawing a new selection to its caller. */
+      [control setSelectedSegment:(NSInteger)i];
+      [control setNeedsDisplay:[control selectedSegment] != before];
     }
   }
 }
 
+/* Asked after every change of the selection: a control is told only what
+ * is new to it, since the toolkit draws a control again for every word it
+ * is told, the same word included (S-VIEW-436). */
 - (void)validateItems
 {
   for (NSToolbarItem *item in [_toolbar items]) {
     NSView *view = [item view];
     if ([view isKindOfClass:[NSSegmentedControl class]]) {
       NSArray *segments = SegmentSpecs([item itemIdentifier]);
+      NSSegmentedControl *control = (NSSegmentedControl *)view;
       for (NSUInteger i = 0; i < [segments count]; i++) {
-        [(NSSegmentedControl *)view
-            setEnabled:[self enabledForAction:NSSelectorFromString(
-                                                  [[segments objectAtIndex:i] objectAtIndex:2])]
-            forSegment:(NSInteger)i];
+        BOOL enabled = [self
+            enabledForAction:NSSelectorFromString([[segments objectAtIndex:i] objectAtIndex:2])];
+        if (enabled != [control isEnabledForSegment:(NSInteger)i]) {
+          [control setEnabled:enabled forSegment:(NSInteger)i];
+          [control setNeedsDisplay:YES];
+        }
       }
     }
     else if ([view isKindOfClass:[NSButton class]]) {
       SEL action = [self actionOfButton:(NSButton *)view];
-      [(NSButton *)view setEnabled:action != NULL && [self enabledForAction:action]];
+      BOOL enabled = action != NULL && [self enabledForAction:action];
+      if (enabled != [(NSButton *)view isEnabled]) {
+        [(NSButton *)view setEnabled:enabled];
+      }
     }
   }
 }

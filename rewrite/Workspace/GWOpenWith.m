@@ -42,8 +42,12 @@ static BOOL IsDocument(NSString *path)
          ([GWOperations isPackage:path] && ![[path pathExtension] isEqualToString:@"app"]);
 }
 
+const NSTimeInterval GWSelectionRest = 0.1;
+
 @implementation GWOpenWith {
   __weak NSMenu *_menu;
+  /* The applications the menu bar's submenu names now. */
+  NSArray *_menuNames;
   NSArray * (^_selection)(void);
   GWRebuildGate *_gate;
   NSDate *_lastRebuild;
@@ -386,12 +390,19 @@ static BOOL IsDocument(NSString *path)
  * responder chain and act on the selection of the moment. */
 - (void)fillMenu:(NSMenu *)menu forPaths:(NSArray *)paths main:(BOOL)main
 {
+  /* The default leads the list but is not marked, as in the old
+   * application. */
+  [self fillMenu:menu
+       withNames:[GWOpenWith applicationsForPaths:paths defaultName:NULL]
+        forPaths:paths
+            main:main];
+}
+
+- (void)fillMenu:(NSMenu *)menu withNames:(NSArray *)names forPaths:(NSArray *)paths main:(BOOL)main
+{
   while ([menu numberOfItems] > 0) {
     [menu removeItemAtIndex:0];
   }
-  /* The default leads the list but is not marked, as in the old
-   * application. */
-  NSArray *names = [GWOpenWith applicationsForPaths:paths defaultName:NULL];
   for (NSString *name in names) {
     NSMenuItem *item = [[NSMenuItem alloc]
         initWithTitle:GWOpenWithMenuTitle(name)
@@ -420,6 +431,7 @@ static BOOL IsDocument(NSString *path)
 - (void)attachToMenu:(NSMenu *)menu selection:(NSArray * (^)(void))selection
 {
   _menu = menu;
+  _menuNames = nil;
   _selection = [selection copy];
   /* Filled when the selection or the key window changes, not as a menu
    * delegate: GNUstep updates a delegate's menu in the middle of a key
@@ -427,7 +439,7 @@ static BOOL IsDocument(NSString *path)
    * shrinks there raises. */
   NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
   [center addObserver:self
-             selector:@selector(refreshMenu:)
+             selector:@selector(selectionChanged:)
                  name:GWItemCollectionSelectionDidChangeNotification
                object:nil];
   [center addObserver:self
@@ -437,11 +449,39 @@ static BOOL IsDocument(NSString *path)
   [self refreshMenu:nil];
 }
 
+- (void)selectionChanged:(NSNotification *)note
+{
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(refreshMenu:)
+                                             object:nil];
+  _refreshPending = YES;
+  [self performSelector:@selector(refreshMenu:)
+             withObject:nil
+             afterDelay:GWSelectionRest
+                inModes:@[
+                  NSDefaultRunLoopMode, NSEventTrackingRunLoopMode, NSModalPanelRunLoopMode
+                ]];
+}
+
+/* The menu bar's submenu names applications alone, so the same names are
+ * the same menu: a selection that moves among files of one type builds
+ * nothing (S-VIEW-436). */
 - (void)refreshMenu:(NSNotification *)note
 {
-  if (_menu != nil) {
-    [self fillMenu:_menu forPaths:_selection != nil ? _selection() : @[] main:YES];
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(refreshMenu:)
+                                             object:nil];
+  _refreshPending = NO;
+  if (_menu == nil) {
+    return;
   }
+  NSArray *paths = _selection != nil ? _selection() : @[];
+  NSArray *names = [GWOpenWith applicationsForPaths:paths defaultName:NULL];
+  if (_menuNames != nil && [names isEqualToArray:_menuNames] && [_menu numberOfItems] > 0) {
+    return;
+  }
+  _menuNames = [names copy];
+  [self fillMenu:_menu withNames:names forPaths:paths main:YES];
 }
 
 + (NSMenuItem *)menuItemForPaths:(NSArray *)paths

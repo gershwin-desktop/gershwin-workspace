@@ -155,6 +155,7 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   /* The bars follow at the end of the run loop's turn, once for all that
    * happened in it (S-VIEW-432). */
   BOOL _chromePending;
+  BOOL _previewPending;
   /* The model's items the collection was last given, in whatever order. */
   NSArray *_shownModelItems;
   /* The window's own order of them, when it keeps one (S-VIEW-016). */
@@ -659,7 +660,16 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   /* Results highlight no place (S-SRCH-005). */
   [_sidebar setHighlightedPath:[_search isActive] ? nil : _path];
   if (_preview != nil && ![_preview isHidden]) {
-    [_preview setItems:[_collection selectedItems]]; /* (T-035) a count for several (S-LOOK-200) */
+    /* What the pane shows is read and drawn for the selection that stays:
+     * while an arrow key repeats, the pane waits (S-VIEW-436). */
+    [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                             selector:@selector(showSelectionInPreview)
+                                               object:nil];
+    _previewPending = YES;
+    [self performSelector:@selector(showSelectionInPreview)
+               withObject:nil
+               afterDelay:GWSelectionRest
+                  inModes:LaterModes()];
   }
   if (_flowPane != nil) {
     /* The first of the selection is in front, as in the earlier Workspace. */
@@ -668,6 +678,16 @@ static NSString *MainThreadStoreStamp(NSString *folder)
   }
   [_toolbar validateItems];
   [_toolbar selectViewAction:[self actionOfViewType:_viewType]];
+}
+
+- (void)showSelectionInPreview
+{
+  _previewPending = NO;
+  if (_closing || _preview == nil || [_preview isHidden]) {
+    return;
+  }
+  [_preview setItems:[_collection selectedItems]]; /* (T-035) a count for several (S-LOOK-200) */
+  [self touch];
 }
 
 - (void)touch
@@ -1149,7 +1169,8 @@ static NSDictionary *SortKeyNames(void)
  * bars that have yet to follow. */
 - (NSDate *)lastActivity
 {
-  return _sizer.running || _chromePending || _changeDeferred ? [NSDate date] : _lastActivity;
+  return _sizer.running || _chromePending || _changeDeferred || _previewPending ? [NSDate date]
+                                                                                : _lastActivity;
 }
 
 - (void)setListSortColumn:(NSString *)column
@@ -2842,6 +2863,7 @@ static BOOL ItemFlowBuiltIn(void)
   [self saveState];
   [NSObject cancelPreviousPerformRequestsWithTarget:self];
   _chromePending = NO;
+  _previewPending = NO;
   _changeDeferred = NO;
   [self stopWatchingStore];
   [_model removeObserver:self];

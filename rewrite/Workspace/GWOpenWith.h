@@ -14,12 +14,20 @@
 /* Distributed; user info "app" (name) and "exts" (array) (Core.md 4). */
 extern NSString *const GWAppForExtensionDidChangeNotification;
 
+/* How long a selection has to stay as it is before what only describes
+ * it (the Open With menu, the preview pane) follows it (S-VIEW-436). */
+extern const NSTimeInterval GWSelectionRest;
+
 @interface GWOpenWith : NSObject
 
 + (GWOpenWith *)sharedOpenWith;
 
 /* Keeps the submenu filled for what selection answers. */
 - (void)attachToMenu:(NSMenu *)menu selection:(NSArray * (^)(void))selection;
+/* The menu follows the selection once it has rested for GWSelectionRest:
+ * while an arrow key repeats, nothing is looked up or built (S-VIEW-436).
+ * YES while a change still waits. */
+@property (nonatomic, readonly) BOOL refreshPending;
 /* Listens for the notice of other programs (and our own). */
 - (void)startListening;
 

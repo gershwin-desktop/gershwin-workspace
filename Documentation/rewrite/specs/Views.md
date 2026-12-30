@@ -1582,6 +1582,19 @@ is persisted; everything else is shared.
   picture, not one per selection.  The sidebar is drawn again only when
   the highlighted place changes.  Cards: none (performance).  Test: unit
   `rewrite/Tests/Workspace/t_SidebarLook.m`.
+- **S-VIEW-436** A selection that moves costs what changes on the screen.
+  When the bars are brought up to date, a toolbar control is told only
+  what is new: its enabled state when it differs, the selected view when
+  another view is shown; a control told what it already shows would draw
+  itself again for every arrow key.  The Open With menu of the menu bar
+  names applications alone, so it is built again only when the names
+  differ.  What only describes the selection, that menu and the preview
+  pane, follows it once it has rested for a tenth of a second: while an
+  arrow key repeats, nothing is looked up, read or drawn for the items
+  passed over.  The columns of the column view follow at once, since the
+  next key may enter them.  Cards: none (performance).  Test: unit
+  `rewrite/Tests/Workspace/t_ToolbarSearchField.m` (validating the same
+  state marks nothing for display; a changed state marks its control).
 
 ### 4.7 Item Flow
 

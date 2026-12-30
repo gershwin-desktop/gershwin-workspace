@@ -54,6 +54,13 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
 {
   _cancels++;
 }
+/* The window shows its folder in these views. */
+- (void)viewAsIcons:(id)sender
+{
+}
+- (void)viewAsList:(id)sender
+{
+}
 @end
 
 static NSEvent *MouseAt(NSSearchField *field, NSPoint local, NSEventType type)
@@ -140,6 +147,46 @@ int main(void)
   PASS([owner.text isEqual:@"beta"], "the window hears the text of the field (%s)",
        [owner.text UTF8String]);
   END_SET("S-SRCH-001 every change goes to the window")
+
+  START_SET("S-VIEW-436 validating tells a control only what is new")
+  /* Every control of the toolbar, shown and drawn once. */
+  NSMutableArray *controls = [NSMutableArray array];
+  CGFloat x = 0;
+  for (NSToolbarItem *item in [[toolbar toolbar] items]) {
+    NSView *view = [item view];
+    if ([view isKindOfClass:[NSButton class]] || [view isKindOfClass:[NSSegmentedControl class]]) {
+      [view setFrameOrigin:NSMakePoint(x, 0)];
+      x += NSWidth([view frame]);
+      [[window contentView] addSubview:view];
+      [controls addObject:view];
+    }
+  }
+  [toolbar validateItems];
+  [toolbar selectViewAction:@selector(viewAsIcons:)];
+  [window orderFront:nil];
+  [window display];
+  NSUInteger dirty = 0;
+  for (NSView *view in controls) {
+    dirty += [view needsDisplay] ? 1 : 0;
+  }
+  PASS([controls count] >= 3 && dirty == 0, "%lu controls are drawn",
+       (unsigned long)[controls count]);
+  [toolbar validateItems];
+  [toolbar selectViewAction:@selector(viewAsIcons:)];
+  dirty = 0;
+  for (NSView *view in controls) {
+    dirty += [view needsDisplay] ? 1 : 0;
+  }
+  PASS(dirty == 0, "validated again with nothing changed, none is drawn again (%lu)",
+       (unsigned long)dirty);
+  [toolbar selectViewAction:@selector(viewAsList:)];
+  dirty = 0;
+  for (NSView *view in controls) {
+    dirty += [view needsDisplay] ? 1 : 0;
+  }
+  PASS(dirty == 1, "another view shows in the one control that names it (%lu)",
+       (unsigned long)dirty);
+  END_SET("S-VIEW-436 validating tells a control only what is new")
 
   [window close];
   [pool release];
