@@ -76,15 +76,18 @@ static NSString *RunSearchTool(NSString *tool, GWSearchSpec *spec, NSString *fol
   NSString *tree = [[[NSFileManager defaultManager] currentDirectoryPath]
       stringByAppendingPathComponent:@"../.."];
   NSMutableDictionary *environment = [[[NSProcessInfo processInfo] environment] mutableCopy];
-  /* The libraries of the tree, not installed ones, ahead of where this
-   * system finds its other libraries. */
-  NSString *others = [environment objectForKey:@"LD_LIBRARY_PATH"];
-  [environment setObject:[NSString stringWithFormat:@"%@/Core/GWCore.framework/Versions/1:"
-                                                    @"%@/CoreServices/GWCoreServices.framework/"
-                                                    @"Versions/1%@%@",
-                                                    tree, tree, [others length] > 0 ? @":" : @"",
-                                                    [others length] > 0 ? others : @""]
-                  forKey:@"LD_LIBRARY_PATH"];
+  /* The libraries of the tree before installed ones, and after them those
+   * this test found the same way, such as GNUstep's where no loader
+   * configuration names them. */
+  NSString *libraries = [NSString stringWithFormat:@"%@/Core/GWCore.framework/Versions/1:"
+                                                   @"%@/CoreServices/GWCoreServices.framework/"
+                                                   @"Versions/1",
+                                                   tree, tree];
+  NSString *inherited = [environment objectForKey:@"LD_LIBRARY_PATH"];
+  if ([inherited length] > 0) {
+    libraries = [NSString stringWithFormat:@"%@:%@", libraries, inherited];
+  }
+  [environment setObject:libraries forKey:@"LD_LIBRARY_PATH"];
   [task setEnvironment:environment];
   [task setLaunchPath:tool];
   [task setArguments:@[
