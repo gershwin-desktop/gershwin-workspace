@@ -555,6 +555,27 @@ listing took for another kind than its header says moves when it is first
 read.  Test: unit `rewrite/Tests/Core/t_KindOrder.m`,
 `rewrite/Tests/Core/t_LazyItems.m`.
 
+- **S-CORE-134** What arrives is shown while the mouse is held.  While the
+  knob of a scroller is dragged, a menu is open or a drag is under way,
+  the toolkit turns the run loop in its tracking mode, and under a panel
+  in the modal mode; a performer or timer left to the default mode waits
+  until the button is let go.  Everything that brings what was read to
+  the screen runs in all three modes, through one helper
+  (`GWUserModes`, `GWPerformInUserModes`, `GWTimerInUserModes` of
+  `rewrite/Core/GWAskWithin.h`): the decoration queue's start of a read
+  (its results already came in every mode), the model's gathering of
+  reported changes and the change source's timer, the thumbnails'
+  refresh, the notice of changed badges, a list's deferred layout and
+  Item Flow's reload.  So rows, icons and columns scrolled to with the
+  knob fill in while it is still held, as they do for the wheel.  What
+  waits for the end of a gesture on purpose stays in the default mode: a
+  drop's question, a rename after a click, the sort of a list while a
+  button is down.  Cards: none (user report).  Test: unit
+  `rewrite/Tests/Workspace/t_ListVirtual.m` and
+  `rewrite/Tests/Workspace/t_IconLayoutVirtual.m` (after a scroll the loop
+  turns in the tracking mode alone: the rows and icons asked for are read
+  and the rows painted again).
+
 ### 1.8 Source cards and design notes (FolderModel)
 
 Cards covered: Q-A-0139, 0140, 0153, 0154, 0162, 0165, 0168, 0178, 0181, 0186,

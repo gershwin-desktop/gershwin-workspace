@@ -177,6 +177,17 @@ int main(void)
            [[layout valueForKey:@"_records"] objectForKey:[items objectAtIndex:0]] == nil,
        "the records of the items that left are gone");
   PASS([[layout valueForKey:@"_requested"] count] <= 3 * screen, "as are their requests");
+  /* (S-CORE-134) The scroller's knob still held: the loop turns in the
+   * tracking mode alone, and the icons scrolled to are read all the same. */
+  PASS([[GWDecorationQueue sharedQueue] pendingCountForClient:layout] > 0,
+       "the icons scrolled to wait to be read");
+  for (NSUInteger turn = 0;
+       turn < 400 && [[GWDecorationQueue sharedQueue] pendingCountForClient:layout] > 0; turn++) {
+    [[NSRunLoop currentRunLoop] runMode:NSEventTrackingRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+  }
+  PASS([[GWDecorationQueue sharedQueue] pendingCountForClient:layout] == 0,
+       "and are read while the mouse button is still down");
   [[GWDecorationQueue sharedQueue] cancelClient:layout];
   END_SET("S-VIEW-421 scrolling asks for what comes near and lets go of what left")
 

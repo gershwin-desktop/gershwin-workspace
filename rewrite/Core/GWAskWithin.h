@@ -9,6 +9,22 @@
 
 #import <Foundation/Foundation.h>
 
+/* The run loop modes the user can be in while the application has to go
+ * on showing what arrives: at rest, while the mouse is tracked (a scroller's
+ * knob dragged, a menu open, a drag under way) and under a panel
+ * (S-CORE-134).  A performer or a timer left to the default mode alone
+ * waits until the mouse button is let go. */
+NSArray *GWUserModes(void);
+
+/* Like performSelector:withObject:afterDelay: on the calling thread's run
+ * loop, in all of GWUserModes; taken back the same way, with
+ * cancelPreviousPerformRequestsWithTarget:. */
+void GWPerformInUserModes(id target, SEL selector, id object, NSTimeInterval delay);
+
+/* A timer on the calling thread's run loop that fires in all of
+ * GWUserModes. */
+NSTimer *GWTimerInUserModes(NSTimeInterval interval, id target, SEL selector, BOOL repeats);
+
 /* Runs work on a thread of its own, then done (which may be nil) on the
  * main thread.  What the two capture is released on the main thread: a
  * window or a model must never be deallocated by a worker, which a thread

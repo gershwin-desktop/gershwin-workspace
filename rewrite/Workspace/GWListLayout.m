@@ -1535,7 +1535,7 @@ static NSString *CellTextFromFile(NSString *path, NSString * (^read)(void))
   [NSObject cancelPreviousPerformRequestsWithTarget:self
                                            selector:@selector(reloadItems)
                                              object:nil];
-  [self performSelector:@selector(reloadItems) withObject:nil afterDelay:0];
+  GWPerformInUserModes(self, @selector(reloadItems), nil, 0);
 }
 
 /* The viewport is the clip view's: its scrolling moves the window. */

@@ -64,10 +64,9 @@ static NSUInteger IdleThreads;
     [self performSelectorOnMainThread:@selector(finish)
                            withObject:nil
                         waitUntilDone:NO
-                                modes:@[
-                                  NSDefaultRunLoopMode, NSRunLoopCommonModes, NSConnectionReplyMode,
-                                  @"NSModalPanelRunLoopMode", @"NSEventTrackingRunLoopMode"
-                                ]];
+                                modes:[GWUserModes() arrayByAddingObjectsFromArray:@[
+                                  NSRunLoopCommonModes, NSConnectionReplyMode
+                                ]]];
   }
 }
 
@@ -81,6 +80,30 @@ static NSUInteger IdleThreads;
 }
 
 @end
+
+NSArray *GWUserModes(void)
+{
+  /* By their names: AppKit declares the last two, and this is Foundation. */
+  return @[ NSDefaultRunLoopMode, @"NSEventTrackingRunLoopMode", @"NSModalPanelRunLoopMode" ];
+}
+
+void GWPerformInUserModes(id target, SEL selector, id object, NSTimeInterval delay)
+{
+  [target performSelector:selector withObject:object afterDelay:delay inModes:GWUserModes()];
+}
+
+NSTimer *GWTimerInUserModes(NSTimeInterval interval, id target, SEL selector, BOOL repeats)
+{
+  NSTimer *timer = [NSTimer timerWithTimeInterval:interval
+                                           target:target
+                                         selector:selector
+                                         userInfo:nil
+                                          repeats:repeats];
+  for (NSString *mode in GWUserModes()) {
+    [[NSRunLoop currentRunLoop] addTimer:timer forMode:mode];
+  }
+  return timer;
+}
 
 void GWDetach(void (^work)(void), void (^done)(void))
 {

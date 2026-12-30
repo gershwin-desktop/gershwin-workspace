@@ -1292,9 +1292,7 @@ static BOOL AgeingScheduled;
     /* At once after a quiet time; a report that follows another closely
      * waits out the gap, and those that come meanwhile go with it. */
     NSTimeInterval wait = _lastFlush + GWCoalescingGap - GWMonotonicNow();
-    [self performSelector:@selector(flushPending)
-               withObject:nil
-               afterDelay:MAX(0, MIN(wait, GWCoalescingGap))];
+    GWPerformInUserModes(self, @selector(flushPending), nil, MAX(0, MIN(wait, GWCoalescingGap)));
   }
 }
 
@@ -1846,7 +1844,7 @@ static BOOL AgeingScheduled;
   _listedThisTurn = YES;
   if (!AgeingScheduled) {
     AgeingScheduled = YES;
-    [GWFolderModel performSelector:@selector(listingsAged) withObject:nil afterDelay:0];
+    GWPerformInUserModes([GWFolderModel class], @selector(listingsAged), nil, 0);
   }
 }
 

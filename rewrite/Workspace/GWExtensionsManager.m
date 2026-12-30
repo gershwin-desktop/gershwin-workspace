@@ -343,7 +343,7 @@ const NSTimeInterval GWExtensionBadgeLifetime = 2.0;
     return;
   }
   _badgeNoticePending = YES;
-  [self performSelector:@selector(postBadgeNotice) withObject:nil afterDelay:0];
+  GWPerformInUserModes(self, @selector(postBadgeNotice), nil, 0);
 }
 
 - (void)postBadgeNotice

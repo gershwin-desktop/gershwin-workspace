@@ -5,6 +5,7 @@
 
 #import "GWEventsChangeSource.h"
 #import "../CoreServices/GWEventStream.h"
+#import "GWAskWithin.h"
 #import "GWPollingChangeSource.h"
 #import "GWStallGuard.h"
 
@@ -101,7 +102,9 @@ static const NSTimeInterval GWQuietPeriod = 0.05;
                                       selector:@selector(due:)
                                       userInfo:nil
                                        repeats:NO];
-    [[NSRunLoop mainRunLoop] addTimer:_timer forMode:NSDefaultRunLoopMode];
+    for (NSString *mode in GWUserModes()) {
+      [[NSRunLoop mainRunLoop] addTimer:_timer forMode:mode];
+    }
   }
   else {
     [_timer setFireDate:due];

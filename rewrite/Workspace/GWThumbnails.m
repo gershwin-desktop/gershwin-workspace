@@ -503,13 +503,11 @@ static volatile int EnabledSetting = -1;
   }
   if (_refresh == nil) {
     NSTimeInterval quiet = [NSDate timeIntervalSinceReferenceDate] - _refreshed;
-    _refresh = [NSTimer
-        scheduledTimerWithTimeInterval:quiet > RefreshDelay || quiet < 0 ? FirstRefreshDelay
-                                                                         : RefreshDelay
-                                target:self
-                              selector:@selector(refreshWindows:)
-                              userInfo:nil
-                               repeats:NO];
+    /* Also while the mouse is tracked: the pictures of what the knob of
+     * a scroller is dragged to show up before it is let go (S-CORE-134). */
+    _refresh =
+        GWTimerInUserModes(quiet > RefreshDelay || quiet < 0 ? FirstRefreshDelay : RefreshDelay,
+                           self, @selector(refreshWindows:), NO);
   }
 }
 

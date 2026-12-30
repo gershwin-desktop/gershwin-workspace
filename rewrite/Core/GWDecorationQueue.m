@@ -135,7 +135,9 @@ static const double BulkWordInterval = 0.1;
 {
   if (!_scheduled) {
     _scheduled = YES;
-    [self performSelector:@selector(readBatches) withObject:nil afterDelay:0];
+    /* Also while the mouse is tracked: rows scrolled to with the
+     * scroller's knob are read before the button is let go (S-CORE-134). */
+    GWPerformInUserModes(self, @selector(readBatches), nil, 0);
   }
 }
 

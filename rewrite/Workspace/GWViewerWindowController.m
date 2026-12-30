@@ -74,7 +74,7 @@ static const NSTimeInterval SettleTime = 1.0;
  * done: also while a menu or a drag tracks and under a panel. */
 static NSArray *LaterModes(void)
 {
-  return @[ NSDefaultRunLoopMode, NSEventTrackingRunLoopMode, NSModalPanelRunLoopMode ];
+  return GWUserModes();
 }
 
 static BOOL GlobalFlag(NSString *key)
@@ -1424,7 +1424,7 @@ static NSDictionary *SortKeyNames(void)
   if (_pollAgain) {
     /* Written again while it was looked at. */
     _pollAgain = NO;
-    [self performSelector:@selector(pollStore) withObject:nil afterDelay:0];
+    GWPerformInUserModes(self, @selector(pollStore), nil, 0);
   }
   NSString *stamp = [result objectAtIndex:2];
   /* The window may meanwhile show another folder or have saved its own. */

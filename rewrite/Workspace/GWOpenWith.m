@@ -458,9 +458,7 @@ const NSTimeInterval GWSelectionRest = 0.1;
   [self performSelector:@selector(refreshMenu:)
              withObject:nil
              afterDelay:GWSelectionRest
-                inModes:@[
-                  NSDefaultRunLoopMode, NSEventTrackingRunLoopMode, NSModalPanelRunLoopMode
-                ]];
+                inModes:GWUserModes()];
 }
 
 /* The menu bar's submenu names applications alone, so the same names are

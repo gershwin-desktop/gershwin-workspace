@@ -226,6 +226,18 @@ int main(void)
   [list scrollPoint:NSMakePoint(0, (far + 1000) * rowHeight)];
   PASS([queue pendingCountForClient:list] <= 3 * screen + 2,
        "what was asked for rows that left unread is taken back");
+  /* (S-CORE-134) The scroller's knob still held: the loop turns in the
+   * tracking mode alone, and the rows that came into view are read and
+   * painted all the same. */
+  [window display];
+  [list.painted removeAllObjects];
+  for (NSUInteger turn = 0; turn < 400 && [queue pendingCountForClient:list] > 0; turn++) {
+    [[NSRunLoop currentRunLoop] runMode:NSEventTrackingRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+  }
+  PASS([queue pendingCountForClient:list] == 0,
+       "rows scrolled to are read while the mouse button is still down");
+  PASS([list.painted count] >= screen, "and painted again with all their cells");
   [queue drainUpTo:1000];
   [list scrollPoint:NSMakePoint(0, 0)];
   [queue drainUpTo:1000];

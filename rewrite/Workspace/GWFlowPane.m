@@ -6,6 +6,7 @@
 #import "GWFlowPane.h"
 #import "GWImageDrawing.h"
 #import "GWLayoutHost.h"
+#import <GWCore/GWAskWithin.h>
 #import <GWCore/GWItem.h>
 #import <ItemFlow/ItemFlow.h>
 
@@ -358,7 +359,7 @@ static const NSUInteger PictureReach = 15;
 - (void)carouselDidDrawFirst
 {
   _drawn = YES;
-  [self performSelector:@selector(reload) withObject:nil afterDelay:0];
+  GWPerformInUserModes(self, @selector(reload), nil, 0);
 }
 
 - (void)viewWillMoveToWindow:(NSWindow *)window
