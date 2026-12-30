@@ -8,12 +8,16 @@
 #import "GWToolPath.h"
 #import "GWUnmountHelper.h"
 
-#include <dirent.h>
-#include <errno.h>
-#include <signal.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/types.h>
+
+/* Windows has neither /proc nor fstat, and nothing is forced off there,
+ * so no holder is ever named and there is never one to end. */
+#ifndef _WIN32
+#include <dirent.h>
+#include <errno.h>
+#include <signal.h>
 #include <unistd.h>
 
 /* Reads the target of a /proc link, or nil when the link is gone (the
@@ -81,6 +85,8 @@ static BOOL processUsesPath(pid_t pid, NSString *path)
   closedir(dir);
   return found;
 }
+
+#endif /* !_WIN32 */
 
 @implementation GWVolumeHolders
 
@@ -154,6 +160,17 @@ static NSArray *holdersFromFstat(NSString *path)
 }
 #endif
 
+#ifdef _WIN32
++ (NSArray *)processesUsingPath:(NSString *)path
+{
+  return [NSArray array];
+}
+
++ (BOOL)quitProcesses:(NSArray *)holders
+{
+  return [holders count] == 0;
+}
+#else
 + (NSArray *)processesUsingPath:(NSString *)path
 {
   NSMutableArray *holders = [NSMutableArray array];
@@ -212,5 +229,6 @@ static NSArray *holdersFromFstat(NSString *path)
   }
   return allEnded;
 }
+#endif /* _WIN32 */
 
 @end
