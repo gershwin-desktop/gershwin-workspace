@@ -113,3 +113,7 @@ t_GWProgressRowLayout_TOOL_LIBS += -lgnustep-gui
 # Where the progress window opens.
 t_GWProgressPanelPlace_OBJC_FILES += ../../Operation/GWProgressPanel.m
 t_GWProgressPanelPlace_TOOL_LIBS += -lgnustep-gui
+
+# A row that comes or goes while the progress window is drawn.
+t_GWProgressPanelDrawing_OBJC_FILES += ../../Operation/GWProgressPanel.m
+t_GWProgressPanelDrawing_TOOL_LIBS += -lgnustep-gui

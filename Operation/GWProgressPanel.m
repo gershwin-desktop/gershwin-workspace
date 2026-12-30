@@ -235,6 +235,88 @@ static NSTextField *rowLabel(NSRect frame)
 
 @end
 
+/* The window of the rows, which knows when it is being drawn.  Drawing a bar
+ * can serve the calls that wait for this thread: the theme tells the Dock how
+ * far the bar got, and a message being sent runs the loop. */
+@interface GWProgressWindow : NSPanel {
+  NSUInteger _drawings;
+  id _listener;
+  SEL _action;
+}
+
+- (BOOL)isDrawing;
+
+/* Sends action to listener from the run loop, once, when the drawing going
+ * on is over. */
+- (void)whenDrawnPerform:(SEL)action target:(id)listener;
+
+@end
+
+@implementation GWProgressWindow
+
+- (BOOL)isDrawing
+{
+  return _drawings > 0;
+}
+
+- (void)whenDrawnPerform:(SEL)action target:(id)listener
+{
+  _action = action;
+  _listener = listener;
+}
+
+- (void)drawingDidEnd
+{
+  id listener = _listener;
+
+  _drawings--;
+  if (_drawings > 0 || listener == nil) {
+    return;
+  }
+  _listener = nil;
+  [listener performSelector:_action
+                 withObject:nil
+                 afterDelay:0.0
+                    inModes:[NSArray arrayWithObjects:NSDefaultRunLoopMode, NSModalPanelRunLoopMode,
+                                                      NSEventTrackingRunLoopMode, nil]];
+}
+
+/* Coming to the screen, the window draws its views without -display. */
+- (void)orderWindow:(NSWindowOrderingMode)place relativeTo:(NSInteger)otherWindow
+{
+  _drawings++;
+  @try {
+    [super orderWindow:place relativeTo:otherWindow];
+  }
+  @finally {
+    [self drawingDidEnd];
+  }
+}
+
+- (void)display
+{
+  _drawings++;
+  @try {
+    [super display];
+  }
+  @finally {
+    [self drawingDidEnd];
+  }
+}
+
+- (void)displayIfNeeded
+{
+  _drawings++;
+  @try {
+    [super displayIfNeeded];
+  }
+  @finally {
+    [self drawingDidEnd];
+  }
+}
+
+@end
+
 @implementation GWProgressPanel
 
 + (GWProgressPanel *)sharedPanel
@@ -257,7 +339,7 @@ static NSTextField *rowLabel(NSRect frame)
     /* Not deferred: the frame changes as rows come and go, also before
      * the panel is first shown, and a window that does not exist yet on
      * the screen is placed by the window manager on its own terms. */
-    _panel = [[NSPanel alloc]
+    _panel = [[GWProgressWindow alloc]
         initWithContentRect:contentRect
                   styleMask:(NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask)
                     backing:NSBackingStoreBuffered
@@ -339,6 +421,45 @@ static NSTextField *rowLabel(NSRect frame)
   [_panel setFrame:[_panel frameRectForContentRect:content] display:YES];
 }
 
+/* Puts the rows there are into the window and takes the others out.  An
+ * operation can begin or end while the window is being drawn; a view that
+ * leaves the window in its own drawing makes that drawing fail, and the loop
+ * then never draws a window again.  So the views follow once it is drawn. */
+- (void)updateList
+{
+  GWProgressWindow *window = (GWProgressWindow *)_panel;
+  NSArray *shown;
+  NSUInteger i;
+
+  if ([window isDrawing]) {
+    [window whenDrawnPerform:@selector(updateList) target:self];
+    return;
+  }
+  shown = [NSArray arrayWithArray:[_listView subviews]];
+  for (i = 0; i < [shown count]; i++) {
+    GWProgressRow *row = [shown objectAtIndex:i];
+
+    if ([_rows indexOfObjectIdenticalTo:row] == NSNotFound) {
+      [row removeFromSuperview];
+    }
+  }
+  for (i = 0; i < [_rows count]; i++) {
+    GWProgressRow *row = [_rows objectAtIndex:i];
+
+    if ([row superview] != _listView) {
+      [_listView addSubview:row];
+    }
+  }
+  if ([_rows count] == 0) {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                             selector:@selector(showPanel)
+                                               object:nil];
+    [_panel orderOut:nil];
+    return;
+  }
+  [self layoutRows];
+}
+
 - (GWProgressRow *)addRowWithDelegate:(id<GWProgressRowDelegate>)delegate
 {
   CGFloat width = NSWidth([[_scrollView contentView] frame]);
@@ -346,9 +467,8 @@ static NSTextField *rowLabel(NSRect frame)
 
   [row setDelegate:delegate];
   [_rows addObject:row];
-  [_listView addSubview:row];
   RELEASE(row);
-  [self layoutRows];
+  [self updateList];
 
   if ([_panel isVisible] == NO) {
     [NSObject cancelPreviousPerformRequestsWithTarget:self
@@ -416,17 +536,8 @@ static NSTextField *rowLabel(NSRect frame)
     return;
   }
   [row setDelegate:nil];
-  [row removeFromSuperview];
   [_rows removeObjectIdenticalTo:row];
-
-  if ([_rows count] == 0) {
-    [NSObject cancelPreviousPerformRequestsWithTarget:self
-                                             selector:@selector(showPanel)
-                                               object:nil];
-    [_panel orderOut:nil];
-    return;
-  }
-  [self layoutRows];
+  [self updateList];
 }
 
 @end
