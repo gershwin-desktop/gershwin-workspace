@@ -4,6 +4,7 @@
  */
 
 #import "GWDesktopLayout.h"
+#import "GWRenderingCache.h"
 
 /* (T-039) Desktop columns are at least this wide, so a name of a full
  * plate (120 points) and its neighbour's never touch (S-DESK-020). */
@@ -210,11 +211,41 @@ NSDictionary *GWDesktopPlacesOfCells(NSDictionary *cells, GWIconGrid *grid)
   return NSMakeSize([rep pixelsWide] / scale, [rep pixelsHigh] / scale);
 }
 
+/* What a kept rendering of monitor was made with, apart from the files. */
+- (NSString *)keptKeyForMonitor:(NSRect)monitor
+{
+  if ([_pictureSources count] == 0) {
+    return nil;
+  }
+  CGFloat red = 0, green = 0, blue = 0, alpha = 1;
+  [[_backgroundColor colorUsingColorSpaceName:NSCalibratedRGBColorSpace] getRed:&red
+                                                                          green:&green
+                                                                           blue:&blue
+                                                                          alpha:&alpha];
+  return [NSString stringWithFormat:@"desktop|%@|%d|%g %g %g %g|%@|%g",
+                                    [_pictureSources componentsJoinedByString:@"|"],
+                                    (int)_pictureStyle, (double)red, (double)green, (double)blue,
+                                    (double)alpha, NSStringFromSize(monitor.size),
+                                    (double)[[self window] userSpaceScaleFactor]];
+}
+
 - (NSImage *)renderingForMonitor:(NSRect)monitor
 {
   NSString *key = NSStringFromRect(monitor);
   NSImage *rendering = [_renderings objectForKey:key];
   if (rendering != nil) {
+    return rendering;
+  }
+  NSString *keptKey = [self keptKeyForMonitor:monitor];
+  NSBitmapImageRep *kept = keptKey != nil ? GWKeptRendering(keptKey, _pictureSources) : nil;
+  if (kept != nil) {
+    /* Into an image of the window server like a rendering made anew, so
+     * the pixels are held once and an exposed part is copied from it. */
+    rendering = [[NSImage alloc] initWithSize:monitor.size];
+    [rendering lockFocus];
+    [kept drawInRect:NSMakeRect(0, 0, monitor.size.width, monitor.size.height)];
+    [rendering unlockFocus];
+    [_renderings setObject:rendering forKey:key];
     return rendering;
   }
   NSImage *source = [self source];
@@ -224,6 +255,13 @@ NSDictionary *GWDesktopPlacesOfCells(NSDictionary *cells, GWIconGrid *grid)
   rendering = GWBackgroundRendering(source, [self sizeOfPicture:source], _backgroundColor,
                                     monitor.size, _pictureStyle);
   [_renderings setObject:rendering forKey:key];
+  if (keptKey != nil) {
+    [rendering lockFocus];
+    NSBitmapImageRep *pixels = [[NSBitmapImageRep alloc]
+        initWithFocusedViewRect:NSMakeRect(0, 0, monitor.size.width, monitor.size.height)];
+    [rendering unlockFocus];
+    GWKeepRendering(pixels, keptKey, _pictureSources);
+  }
   return rendering;
 }
 

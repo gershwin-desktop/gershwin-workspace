@@ -1074,6 +1074,32 @@ Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
   application.  Cards: none.  Test: unit
   `rewrite/Tests/Workspace/t_LookInsideSelection.m` (the menu asks the
   class, no panel is made).
+
+- **S-SHELL-361** What the first picture on the screen is made of is kept
+  between starts.  The desktop picture is a file several times the size of
+  a monitor that has to be decoded and scaled, the application's icon a
+  500-pixel picture scaled to 128; both come out the same at every start.
+  The pixels of a monitor's rendering and of the icon are kept in the
+  user's caches (`Library/Caches/WorkspaceNext/Renderings`, at most twelve
+  files, the oldest go).  A kept rendering is taken only when what it was
+  made from is what it is now: its name is made of the picture's path, the
+  style, the color under it, the monitor's size and the scale factor, and
+  it records the size and the modification time of the picture file; any
+  difference, a file cut short or of another layout, and the rendering is
+  made anew and kept again.  The file is written on another thread, whole
+  or not at all.  With the icon kept, it is set before the desktop window
+  is made, so the toolkit does not decode the bundle's picture for the
+  window either.  Measured: a start with files cached showed the desktop
+  after 368 ms before and after 298 ms now, with 190 ms of processor time
+  until idle; about 100 ms of what remains is the toolkit waiting for the
+  notification server, which the measuring harness removes before every
+  start and a running session keeps, and 40 to 50 ms pass in the loader
+  and the runtime before `main`.  Cards: none (performance).  Test: unit
+  `rewrite/Tests/Workspace/t_RenderingCache.m` (kept pixel for pixel; not
+  taken for another key, a changed, older or missing file, a damaged
+  file; only twelve kept), `rewrite/Tests/Workspace/t_DesktopPictureLoad.m`
+  (the next start reads no picture and shows the same pixels; another
+  style, color, monitor or picture file is read again).
 # Part 7: localization (40x)
 
 - **S-SHELL-400** Every string the user reads (menus, windows, alerts,

@@ -475,6 +475,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   _layout.pictureStyle = (GWBackgroundStyle)[[info objectForKey:@"imagestyle"] integerValue];
   /* Read when the desktop is drawn, and again only when a monitor or the
    * style changes (S-DESK-054). */
+  _layout.pictureSources = shown ? @[ path ] : nil;
   _layout.pictureLoader = shown ? ^NSImage * {
     return [[NSImage alloc] initWithContentsOfFile:path];
   } : nil;

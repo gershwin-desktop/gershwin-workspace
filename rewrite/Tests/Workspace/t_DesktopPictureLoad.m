@@ -12,6 +12,7 @@
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWDesktopBackground.h"
 #import "GWDesktopLayout.h"
+#import "GWRenderingCache.h"
 #import "IconLayoutStubs.h"
 #import "Testing.h"
 
@@ -106,6 +107,73 @@ int main(void)
     Draw(layout, all);
     PASS(reads == 1, "no picture reads nothing");
     END_SET("S-DESK-054 a picture that cannot be read is asked for once")
+
+    START_SET("S-SHELL-361 a rendering kept from an earlier start is not made again")
+    if (NSApp == nil) {
+      SKIP("no Xvfb could start")
+    }
+    NSString *root = [NSTemporaryDirectory()
+        stringByAppendingPathComponent:[[NSProcessInfo processInfo] globallyUniqueString]];
+    NSString *file = [root stringByAppendingPathComponent:@"picture"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:root
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+    [@"one" writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    GWSetRenderingFolder([root stringByAppendingPathComponent:@"kept"]);
+    __block NSInteger reads = 0;
+    GWDesktopLayout * (^start)(void) = ^{
+      GWDesktopLayout *layout = [[GWDesktopLayout alloc] initWithFrame:all];
+      layout.monitorRects = @[ [NSValue valueWithRect:all] ];
+      layout.pictureSources = @[ file ];
+      layout.pictureLoader = ^NSImage * {
+        reads++;
+        return Photo();
+      };
+      return layout;
+    };
+    GWDesktopLayout *first = start();
+    Draw(first, all);
+    GWWaitForKeptRenderings();
+    PASS(reads == 1, "the first start reads the picture");
+    GWDesktopLayout *second = start();
+    Draw(second, all);
+    PASS(reads == 1, "the next start reads nothing");
+    PASS([[second valueForKey:@"_renderings"] count] == 1, "and has its rendering");
+    NSImage *made = [[first valueForKey:@"_renderings"] objectForKey:NSStringFromRect(all)];
+    NSImage *taken = [[second valueForKey:@"_renderings"] objectForKey:NSStringFromRect(all)];
+    NSBitmapImageRep *a = nil, *b = nil;
+    [made lockFocus];
+    a = [[NSBitmapImageRep alloc] initWithFocusedViewRect:all];
+    [made unlockFocus];
+    [taken lockFocus];
+    b = [[NSBitmapImageRep alloc] initWithFocusedViewRect:all];
+    [taken unlockFocus];
+    PASS(a != nil && [a pixelsWide] == [b pixelsWide] && [a pixelsHigh] == [b pixelsHigh] &&
+             memcmp([a bitmapData], [b bitmapData], (size_t)([a bytesPerRow] * [a pixelsHigh])) ==
+                 0,
+         "which is the same picture, pixel for pixel");
+
+    second.pictureStyle = GWBackgroundTile;
+    Draw(second, all);
+    PASS(reads == 2, "another style is not what was kept");
+    GWWaitForKeptRenderings();
+    second.backgroundColor = [NSColor redColor];
+    Draw(second, all);
+    PASS(reads == 3, "nor another color");
+    GWWaitForKeptRenderings();
+    second.monitorRects = @[ [NSValue valueWithRect:left] ];
+    Draw(second, left);
+    PASS(reads == 4, "nor a monitor of another size");
+    GWWaitForKeptRenderings();
+
+    [@"another picture" writeToFile:file atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    GWDesktopLayout *third = start();
+    Draw(third, all);
+    PASS(reads == 5, "a changed picture file is read again");
+    GWWaitForKeptRenderings();
+    [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
+    END_SET("S-SHELL-361 a rendering kept from an earlier start is not made again")
   }
   return 0;
 }

@@ -80,7 +80,7 @@ t_LabelDot_OBJC_FILES += GWLabelDot.m
 
 # (T-040) The routines that redraw a picture into another one keep its top
 # at the top: built in as they are, with ARC like the application.
-t_ImageOrientation_OBJC_FILES += GWAppIcon.m GWLabelDot.m GWCustomIcons.m GWDockTile.m
+t_ImageOrientation_OBJC_FILES += GWRenderingCache.m GWAppIcon.m GWLabelDot.m GWCustomIcons.m GWDockTile.m
 ../../Workspace/GWAppIcon.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWCustomIcons.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWDockTile.m_FILE_FLAGS += -fobjc-arc
@@ -345,9 +345,10 @@ t_SpringWindows_OBJC_FILES += GWSpringLoader.m \
 # (S-DESK-025, S-DESK-032) The desktop layout is built in as it is, on the icon
 # view, with ARC like the application, with the stand-ins of
 # Support/IconLayoutStubs.m.
-t_DesktopHit_OBJC_FILES += GWDesktopLayout.m GWDesktopBackground.m \
+t_DesktopHit_OBJC_FILES += GWRenderingCache.m GWDesktopLayout.m GWDesktopBackground.m \
   GWIconLayout.m GWArrangeLogically.m Support/IconLayoutStubs.m
 ../../Workspace/GWDesktopLayout.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWRenderingCache.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWDesktopBackground.m_FILE_FLAGS += -fobjc-arc
 
 # (S-INSP-001, S-INSP-002, S-INSP-004) The Info windows are made for real on a
@@ -451,7 +452,7 @@ t_PrefsBackground_OBJC_FILES += GWPreferencesWindow.m
 
 # (S-DESK-036, S-DESK-040) The drag inside the desktop is driven through the
 # desktop layout as in t_DesktopHit.
-t_DesktopDrag_OBJC_FILES += GWDesktopLayout.m GWDesktopBackground.m \
+t_DesktopDrag_OBJC_FILES += GWRenderingCache.m GWDesktopLayout.m GWDesktopBackground.m \
   GWIconLayout.m GWArrangeLogically.m Support/IconLayoutStubs.m
 
 # (S-VIEW-021, S-VIEW-353, S-VIEW-357) Pure rules of Clean Up and of the
@@ -461,10 +462,15 @@ t_RewindRules_OBJC_FILES += GWRewindRules.m
 ../../Workspace/GWRewindRules.m_FILE_FLAGS += -fobjc-arc
 
 # (S-DESK-029) The one colour source: the layout is built in as in t_DesktopHit.
-t_BackgroundColor_OBJC_FILES += GWDesktopLayout.m GWDesktopBackground.m \
+t_BackgroundColor_OBJC_FILES += GWRenderingCache.m GWDesktopLayout.m GWDesktopBackground.m \
   GWIconLayout.m GWArrangeLogically.m Support/IconLayoutStubs.m
+# (S-SHELL-361) Renderings kept between starts; t_AppIcon and t_DesktopGrid
+# include the source that keeps them.
+t_RenderingCache_OBJC_FILES += GWRenderingCache.m
+t_AppIcon_OBJC_FILES += GWRenderingCache.m
+t_DesktopGrid_OBJC_FILES += GWRenderingCache.m
 # (S-DESK-054) The picture is read when drawn and let go afterwards.
-t_DesktopPictureLoad_OBJC_FILES += GWDesktopLayout.m GWDesktopBackground.m \
+t_DesktopPictureLoad_OBJC_FILES += GWRenderingCache.m GWDesktopLayout.m GWDesktopBackground.m \
   GWIconLayout.m GWArrangeLogically.m Support/IconLayoutStubs.m
 # The Preferences window uses the shared colour conversion.
 t_PreferencesWindow_OBJC_FILES += GWDesktopBackground.m

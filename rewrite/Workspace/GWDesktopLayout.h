@@ -45,6 +45,11 @@ NSDictionary *GWDesktopPlacesOfCells(NSDictionary *cells, GWIconGrid *grid);
  * (S-DESK-054). */
 @property (nonatomic, copy) NSImage * (^pictureLoader)(void);
 @property (nonatomic) GWBackgroundStyle pictureStyle;
+/* The files the loader reads, set before it.  With them the rendering of a
+ * monitor is kept between starts and taken as it is while those files, the
+ * monitor, the style and the color stay what they were, so a start neither
+ * decodes nor scales the picture (S-SHELL-361); nil keeps nothing. */
+@property (nonatomic, copy) NSArray *pictureSources;
 /* The usable area of S-DESK-011 in the layout's coordinates. */
 - (void)setIconArea:(NSRect)area;
 /* Where a stored place may be: the monitors without the menu bar and

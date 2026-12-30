@@ -127,6 +127,13 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   /* Before the desktop, so its first icons already wear their badges
    * (S-EXT-001). */
   [[GWExtensionsManager sharedManager] loadExtensions];
+  /* A window asks for the application's icon when it is made.  With the
+   * icon kept from an earlier start in place, the toolkit does not decode
+   * the bundle's large picture for the desktop window (S-SHELL-361). */
+  NSImage *keptIcon = GWKeptWorkspaceIcon(GWWorkspaceIconPixels);
+  if (keptIcon != nil) {
+    [NSApp setApplicationIconImage:keptIcon];
+  }
   /* The desktop before the menu is built (S-DESK-008). */
   if (![self startDesktop]) {
     return;
@@ -168,12 +175,15 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
    * here, which takes a while when it has to be started first. */
   GWHoldDragPasteboard();
   /* (T-039) Before the Dock and the menu take it; 128 pixels stay sharp
-   * at the largest magnified size (S-DOCK-048). */
-  [NSApp setApplicationIconImage:GWWorkspaceIcon(128)];
-  /* The picture the icon was made of is several times its size, and so is
-   * the copy the window server keeps of it; nothing draws it again. */
-  NSImage *full = [NSImage imageNamed:@"Workspace"];
-  [full setName:nil];
+   * at the largest magnified size (S-DOCK-048).  Already in place when it
+   * was kept from an earlier start. */
+  if (GWKeptWorkspaceIcon(GWWorkspaceIconPixels) == nil) {
+    [NSApp setApplicationIconImage:GWWorkspaceIcon(GWWorkspaceIconPixels)];
+    /* The picture the icon was made of is several times its size, and so
+     * is the copy the window server keeps of it; nothing draws it again. */
+    NSImage *full = [NSImage imageNamed:@"Workspace"];
+    [full setName:nil];
+  }
 }
 
 /* The standard folders of the home folder that the sidebar lists, made
