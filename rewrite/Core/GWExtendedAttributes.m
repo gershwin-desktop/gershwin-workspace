@@ -19,7 +19,7 @@
 #include <mntent.h>
 #include <sys/statfs.h>
 #include <sys/xattr.h>
-#elif defined(__FreeBSD__)
+#elif defined(__FreeBSD__) || defined(__NetBSD__)
 #include <sys/extattr.h>
 #endif
 
@@ -30,8 +30,9 @@ void GWXattrSetRefusedForTesting(BOOL refused)
   refusedForTesting = refused;
 }
 
-#if defined(__FreeBSD__)
-/* FreeBSD names the namespace apart; only the user namespace is used. */
+#if defined(__FreeBSD__) || defined(__NetBSD__)
+/* FreeBSD and NetBSD, which has the same calls, name the namespace apart;
+ * only the user namespace is used. */
 static const char *UserName(const char *name)
 {
   if (strncmp(name, "user.", 5) != 0) {
@@ -50,7 +51,7 @@ int GWXattrSet(const char *path, const char *name, const void *value, size_t siz
   }
 #if defined(__linux__)
   return lsetxattr(path, name, value, size, 0);
-#elif defined(__FreeBSD__)
+#elif defined(__FreeBSD__) || defined(__NetBSD__)
   const char *user = UserName(name);
   if (user == NULL) {
     return -1;
@@ -74,7 +75,7 @@ int GWXattrSetOnDescriptor(int descriptor, const char *name, const void *value, 
   }
 #if defined(__linux__)
   return fsetxattr(descriptor, name, value, size, 0);
-#elif defined(__FreeBSD__)
+#elif defined(__FreeBSD__) || defined(__NetBSD__)
   const char *user = UserName(name);
   if (user == NULL) {
     return -1;
@@ -94,7 +95,7 @@ ssize_t GWXattrGet(const char *path, const char *name, void *value, size_t size)
 {
 #if defined(__linux__)
   return lgetxattr(path, name, value, size);
-#elif defined(__FreeBSD__)
+#elif defined(__FreeBSD__) || defined(__NetBSD__)
   const char *user = UserName(name);
   if (user == NULL) {
     return -1;
@@ -114,7 +115,7 @@ ssize_t GWXattrList(const char *path, char *list, size_t size)
 {
 #if defined(__linux__)
   return llistxattr(path, list, size);
-#elif defined(__FreeBSD__)
+#elif defined(__FreeBSD__) || defined(__NetBSD__)
   /* The kernel gives each name after a length byte and without "user.";
    * the Linux form is five bytes longer per name, so the needed length is
    * worked out from the kernel's list first. */
@@ -164,7 +165,7 @@ int GWXattrRemove(const char *path, const char *name)
   }
 #if defined(__linux__)
   return lremovexattr(path, name);
-#elif defined(__FreeBSD__)
+#elif defined(__FreeBSD__) || defined(__NetBSD__)
   const char *user = UserName(name);
   if (user == NULL) {
     return -1;
