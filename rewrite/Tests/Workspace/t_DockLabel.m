@@ -174,6 +174,10 @@ int main(void)
   [dock setValue:@YES forKey:@"_startupScanned"];
   [dock layOut];
   [dock showDock];
+  /* The Dock magnifies only under a compositing manager, and there is none
+   * on the test's X server.  Without magnification the label would read the
+   * real pointer rather than the one PointAt sets. */
+  [dock setValue:@YES forKey:@"_composited"];
   [dock setValue:@YES forKey:@"_magnify"];
   [dock computeFramesInto:[dock valueForKey:@"_frames"] progress:0];
   PASS([[dock valueForKey:@"_shown"] boolValue], "the Dock is shown");
