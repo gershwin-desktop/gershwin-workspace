@@ -129,6 +129,7 @@ extern const int FSNMaxLabelTextSize;
 
   // DS_Store free positioning support for Mac interoperability
   NSMutableDictionary *customIconPositions; // filename -> NSValue(NSPoint) iloc top-left CENTER coords
+  NSMutableDictionary *autoIconPositions;   // filename -> NSValue the grid put in customIconPositions
   CGFloat dsStoreIconHeight;                // Icon height for coordinate conversion
 
   // Non-retained reference to the enclosing NSClipView being observed
@@ -304,6 +305,12 @@ extern const int FSNMaxLabelTextSize;
  * to persist the real on-screen layout on window close instead of re-reading
  * a stale .DS_Store that may still carry foreign colliding positions. */
 - (NSDictionary *)liveIconPositions;
+
+/* Forget the cells the grid itself handed out (customIconPositions entries
+ * nobody has moved since), so that the next layout lays those icons out on
+ * the current grid.  For when the view's size changed under them, such as a
+ * new screen resolution.  Icons the user placed keep their positions. */
+- (void)forgetAutoPlacedPositions;
 
 /* Free-positioning icon repositioning */
 - (void)repositionIcon:(FSNIcon *)icon toCenterPoint:(NSPoint)point;
